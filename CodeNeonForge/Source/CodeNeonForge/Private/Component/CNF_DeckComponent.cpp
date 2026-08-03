@@ -12,9 +12,19 @@ void UCNF_DeckComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// 마스터 덱을 뽑을 덱으로 복사 후 초기 셔플
+	if (!ensureMsgf(!MasterDeck.IsEmpty(), TEXT("CNF_DeckComponent: MasterDeck이 비어 있습니다. 블루프린트에서 카드를 채워주세요.")))
+	{
+		return;
+	}
+
 	Deck = MasterDeck;
-	ShuffleDiscardPileIntoDeck();
+
+	// 초기 셔플은 델리게이트 없이 인플레이스로 수행 (UI 미준비 상태)
+	for (int32 i = Deck.Num() - 1; i > 0; --i)
+	{
+		const int32 j = FMath::RandRange(0, i);
+		Deck.Swap(i, j);
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,6 +32,11 @@ void UCNF_DeckComponent::BeginPlay()
 // ─────────────────────────────────────────────────────────────────────────────
 void UCNF_DeckComponent::DrawCards(int32 Count)
 {
+	if (Count <= 0)
+	{
+		return;
+	}
+
 	for (int32 i = 0; i < Count; ++i)
 	{
 		if (Hand.Num() >= MaxHandSize)
@@ -141,6 +156,11 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 // ─────────────────────────────────────────────────────────────────────────────
 void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 {
+	if (DiscardPile.IsEmpty())
+	{
+		return;
+	}
+
 	Deck.Append(DiscardPile);
 	DiscardPile.Empty();
 
