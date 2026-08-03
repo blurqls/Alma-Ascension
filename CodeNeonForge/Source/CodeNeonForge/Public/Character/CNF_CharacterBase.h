@@ -41,10 +41,10 @@ private:
 	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
 	
 	
-	//attribute랑 Deck Component는 일시적으로 주석처리 할게용
+	//Deck Component는 일시적으로 주석처리 할게용
 	
-	//UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))
-	//TObjectPtr<UCNF_AttributeSet> AttributeSet;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCNF_AttributeSet> AttributeSet;
 
 	//UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
 	//TObjectPtr<UCNF_DeckComponent> DeckComponent;

@@ -2,8 +2,7 @@
 
 #include "Character/CNF_CharacterBase.h"
 #include "AbilitySystemComponent.h"
-
-// #include "GAS/CNF_AttributeSet.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
 // #include "GAS/Abilities/CNF_Ability_CardBase.h"
 // #include "Components/CNF_DeckComponent.h"
 
@@ -30,10 +29,10 @@ void ACNF_CharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// if (AttributeSet)
-	// {
-	// 	AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
-	// }
+	if (AttributeSet)
+	{
+		AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
+	 }
 }
 
 void ACNF_CharacterBase::PossessedBy(AController* NewController)
