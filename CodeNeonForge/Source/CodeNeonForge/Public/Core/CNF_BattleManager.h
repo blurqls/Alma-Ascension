@@ -4,13 +4,67 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Info.h"
+#include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Engine/DataTable.h"
 #include "CNF_BattleManager.generated.h"
 
 class ACNF_CharacterBase;
 
+// ─── 물약 타입 ────────────────────────────────────────────────────────────────
+
+UENUM(BlueprintType)
+enum class ECNFPotionType : uint8
+{
+	None		 UMETA(DisplayName = "None"),
+	HealthPotion UMETA(DisplayName = "Health Potion"),
+	ManaPotion	 UMETA(DisplayName = "Mana Potion"),
+	PoisonPotion UMETA(DisplayName = "Poison/Vulnerable Potion"),
+	BombPotion	 UMETA(DisplayName = "Bomb Potion"),
+};
+
+// ─── 카드 보상 데이터 테이블 행 ──────────────────────────────────────────────────
+
+USTRUCT(BlueprintType)
+struct FCNF_CardRewardRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	TSubclassOf<UCNF_Ability_CardBase> CardClass;
+};
+
+// ─── 전투 보상 구조체 ─────────────────────────────────────────────────────────
+
+USTRUCT(BlueprintType)
+struct FCNF_BattleReward
+{
+	GENERATED_BODY()
+
+	/* 골드 보상 (15~25 난수). */
+	UPROPERTY(BlueprintReadOnly)
+	int32 GoldReward = 0;
+
+	/* 카드 드래프트 후보 3장. */
+	UPROPERTY(BlueprintReadOnly)
+	TArray<TSubclassOf<UCNF_Ability_CardBase>> CardDraftOptions;
+
+	/* 물약 드롭 성공 여부. */
+	UPROPERTY(BlueprintReadOnly)
+	bool bHasPotionReward = false;
+
+	/* 드롭된 물약 타입. bHasPotionReward == false 이면 None. */
+	UPROPERTY(BlueprintReadOnly)
+	ECNFPotionType PotionReward = ECNFPotionType::None;
+
+	/* 엘리트/보스 전투 한정 유물 보상 포함 여부. RelicComponent 구현 후 확장. */
+	UPROPERTY(BlueprintReadOnly)
+	bool bHasRelicReward = false;
+};
+
 // ─── UI 연동 델리게이트 ──────────────────────────────────────────────────────
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTurnChanged,    bool, bIsPlayerTurn, int32, CurrentRound);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam (FOnBattleFinished, bool, bIsPlayerVictory);
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTurnChanged,    bool, bIsPlayerTurn,   int32,            CurrentRound);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBattleFinished, bool, bIsPlayerVictory, FCNF_BattleReward, RewardData);
 
 UCLASS()
 class CODENEONFORGE_API ACNF_BattleManager : public AInfo
@@ -36,7 +90,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	TObjectPtr<ACNF_CharacterBase> PlayerCharacter;
 
-	// ─── 핵심 턴제 연산 ─────────────────────────────────────────────────────
+	// ─── 보상 설정 ──────────────────
+
+	/* 카드 드래프트 데이터 테이블. FCNF_CardRewardRow 행 타입 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
+	TObjectPtr<UDataTable> CardDataTable;
+
+	/* 현재 물약 드롭 확률(%). 기본 40. 드롭 성공 시 -10, 실패 시 +10. 범위 10~90. */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Reward")
+	float CurrentPotionDropChance = 40.0f;
+
+	// ─── 핵심 턴제 연산 ─────────────
 
 	/* 전투 참여자 등록. TeamID == 0 이면 PlayerCharacter 로 자동 지정. 중복 무시. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
@@ -62,7 +126,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void CheckWinCondition();
 
-	// ─── UMG UI 델리게이트 ──────────────────────────────────────────────────
+	/* 전투 승리 보상 생성. Gold 난수, 카드 드래프트 3장, 동적 물약 드롭 판정(Pity System). */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	FCNF_BattleReward GenerateBattleReward();
+
+	// ─── UMG UI 델리게이트 ──────────────
 
 	UPROPERTY(BlueprintAssignable, Category = "Battle|Delegates")
 	FOnTurnChanged OnTurnChanged;

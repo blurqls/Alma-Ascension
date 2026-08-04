@@ -62,9 +62,9 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
-		// 마나 3으로 완충
+		// 마나 3으로 완충, 방어도 0 리셋
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 3.0f);
-		// TODO: Block 어트리뷰트 AttributeSet 추가 후 SetNumericAttributeBase(GetBlockAttribute(), 0.0f)
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
 	}
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
@@ -112,7 +112,7 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 			continue;
 		}
 
-		// TODO: 적 Intent 시스템 구현 후 Combatant->ExecuteIntent() 호출
+		// 적 Intent 시스템 구현 후 Combatant->ExecuteIntent() 호출
 	}
 
 	CheckWinCondition();
@@ -161,18 +161,76 @@ void ACNF_BattleManager::CheckWinCondition()
 
 	if (AliveAllies == 0)
 	{
-		OnBattleFinished.Broadcast(false);
+		OnBattleFinished.Broadcast(false, FCNF_BattleReward{});
 		return;
 	}
 
 	if (AliveEnemies == 0)
 	{
-		// TODO: PlayerCharacter->RelicComponent->OnBattleEnd() 전투 종료 유물 효과 트리거
-		OnBattleFinished.Broadcast(true);
+		//PlayerCharacter->RelicComponent->OnBattleEnd() 전투 종료 유물 효과 트리거
+		OnBattleFinished.Broadcast(true, GenerateBattleReward());
 		return;
 	}
 
 	// 승패 미정: 다음 라운드
 	++CurrentRoundNumber;
 	StartPlayerTurn();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GenerateBattleReward
+// ─────────────────────────────────────────────────────────────────────────────
+FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
+{
+	FCNF_BattleReward Reward;
+
+	// Gold: 15~25 난수
+	Reward.GoldReward = FMath::RandRange(15, 25);
+
+	// 카드 드래프트: CardDataTable에서 중복 없이 3장 무작위 선택
+	if (CardDataTable)
+	{
+		TArray<FName> RowNames = CardDataTable->GetRowNames();
+
+		// Fisher-Yates 셔플로 순서 무작위화
+		for (int32 i = RowNames.Num() - 1; i > 0; --i)
+		{
+			const int32 j = FMath::RandRange(0, i);
+			RowNames.Swap(i, j);
+		}
+
+		const int32 DrawCount = FMath::Min(3, RowNames.Num());
+		for (int32 i = 0; i < DrawCount; ++i)
+		{
+			if (const FCNF_CardRewardRow* Row = CardDataTable->FindRow<FCNF_CardRewardRow>(
+				RowNames[i], TEXT("GenerateBattleReward")))
+			{
+				if (Row->CardClass)
+				{
+					Reward.CardDraftOptions.Add(Row->CardClass);
+				}
+			}
+		}
+	}
+
+	// 물약 동적 드롭 판정 (Pity System)
+	// Roll <= CurrentPotionDropChance 이면 드롭 성공
+	const float Roll = FMath::RandRange(0.0f, 100.0f);
+	if (Roll <= CurrentPotionDropChance)
+	{
+		Reward.bHasPotionReward = true;
+		// None(0) 제외, HealthPotion(1)~BombPotion(4) 중 무작위
+		Reward.PotionReward = static_cast<ECNFPotionType>(FMath::RandRange(1, 4));
+		// 연속 드롭 방지: 확률 10% 감소 (하한 10%)
+		CurrentPotionDropChance = FMath::Max(10.0f, CurrentPotionDropChance - 10.0f);
+	}
+	else
+	{
+		Reward.bHasPotionReward = false;
+		Reward.PotionReward     = ECNFPotionType::None;
+		// 미드롭 보정: 확률 10% 증가 (상한 90%)
+		CurrentPotionDropChance = FMath::Min(90.0f, CurrentPotionDropChance + 10.0f);
+	}
+
+	return Reward;
 }

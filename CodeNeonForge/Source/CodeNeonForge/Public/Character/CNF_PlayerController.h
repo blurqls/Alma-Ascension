@@ -4,20 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Core/CNF_BattleManager.h"
 #include "CNF_PlayerController.generated.h"
 
-class ACNF_BattleManager;
 class ACNF_CharacterBase;
-
-UENUM(BlueprintType)
-enum class ECNFPotionType : uint8
-{
-	None			UMETA(DisplayName = "None"),
-	HealthPotion	UMETA(DisplayName = "Health Potion"),
-	ManaPotion		UMETA(DisplayName = "Mana Potion"),
-	PoisonPotion	UMETA(DisplayName = "Poison/Vulnerable Potion"),
-	BombPotion		UMETA(DisplayName = "Bomb Potion"),
-};
 
 UCLASS()
 class CODENEONFORGE_API ACNF_PlayerController : public APlayerController
@@ -27,11 +17,11 @@ class CODENEONFORGE_API ACNF_PlayerController : public APlayerController
 public:
 	ACNF_PlayerController();
 
-	/* 물약 슬롯 (인덱스 0~2). ECNFPotionType::None 이면 비어 있음 */
+	/* 물약 슬롯 (인덱스 0~2). ECNFPotionType::None 이면 비어 있음. */
 	UPROPERTY(BlueprintReadWrite, Replicated, Category = "Potion")
 	TArray<ECNFPotionType> PotionSlots;
 
-	// ─── Server RPCs ─────────────
+	// ─── Server RPCs ─────────────────────────────────────────────────────────
 
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_PlayCardAbility(int32 HandIndex, ACNF_CharacterBase* TargetChar);
