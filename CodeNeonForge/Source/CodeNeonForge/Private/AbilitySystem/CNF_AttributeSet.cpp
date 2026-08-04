@@ -6,26 +6,30 @@
 
 UCNF_AttributeSet::UCNF_AttributeSet()
 {
-	InitHealth(100.0f);
-	InitMaxHealth(100.0f);
-	InitMana(5.0f);
-	InitMaxMana(5.0f);
-	InitSpeed(300.0f);
-	InitCombatReadiness(0.0f);
-	InitBurstGauge(0.0f);
+	InitHealth(80.0f);
+	InitMaxHealth(80.0f);
+	InitMana(3.0f);
+	InitMaxMana(3.0f);
+	InitBlock(0.0f);
+	InitStrength(0.0f);
+	InitDexterity(0.0f);
+	InitVulnerable(0.0f);
+	InitWeak(0.0f);
 }
 
 void UCNF_AttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Health, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, MaxHealth, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Mana, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, MaxMana, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Speed, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, CombatReadiness, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, BurstGauge, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Health,     COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, MaxHealth,  COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Mana,       COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, MaxMana,    COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Block,      COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Strength,   COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Dexterity,  COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Vulnerable, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Weak,       COND_None, REPNOTIFY_Always);
 }
 
 void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -38,7 +42,7 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	}
 	else if (Attribute == GetMaxHealthAttribute())
 	{
-		NewValue = FMath::Clamp(NewValue, 1.0f, 9999.0f);
+		NewValue = FMath::Max(1.0f, NewValue);
 	}
 	else if (Attribute == GetManaAttribute())
 	{
@@ -46,19 +50,15 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	}
 	else if (Attribute == GetMaxManaAttribute())
 	{
-		NewValue = 5.0f;
+		NewValue = FMath::Max(1.0f, NewValue);
 	}
-	else if (Attribute == GetSpeedAttribute())
+	else if (Attribute == GetBlockAttribute()      ||
+	         Attribute == GetStrengthAttribute()   ||
+	         Attribute == GetDexterityAttribute()  ||
+	         Attribute == GetVulnerableAttribute() ||
+	         Attribute == GetWeakAttribute())
 	{
-		NewValue = FMath::Clamp(NewValue, 1.0f, 500.0f);
-	}
-	else if (Attribute == GetCombatReadinessAttribute())
-	{
-		NewValue = FMath::Clamp(NewValue, 0.0f, 100.0f);
-	}
-	else if (Attribute == GetBurstGaugeAttribute())
-	{
-		NewValue = FMath::Clamp(NewValue, 0.0f, 100.0f);
+		NewValue = FMath::Max(0.0f, NewValue);
 	}
 }
 
@@ -79,10 +79,6 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 			}
 			OnOutOfHealth.Broadcast(TargetActor);
 		}
-	}
-	else if (Data.EvaluatedData.Attribute == GetBurstGaugeAttribute())
-	{
-		SetBurstGauge(FMath::Clamp(GetBurstGauge(), 0.0f, 100.0f));
 	}
 }
 
@@ -106,18 +102,27 @@ void UCNF_AttributeSet::OnRep_MaxMana(const FGameplayAttributeData& OldMaxMana)
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, MaxMana, OldMaxMana);
 }
 
-void UCNF_AttributeSet::OnRep_Speed(const FGameplayAttributeData& OldSpeed)
+void UCNF_AttributeSet::OnRep_Block(const FGameplayAttributeData& OldBlock)
 {
-	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Speed, OldSpeed);
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Block, OldBlock);
 }
 
-void UCNF_AttributeSet::OnRep_CombatReadiness(const FGameplayAttributeData& OldCombatReadiness)
+void UCNF_AttributeSet::OnRep_Strength(const FGameplayAttributeData& OldStrength)
 {
-	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, CombatReadiness, OldCombatReadiness);
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Strength, OldStrength);
 }
 
-void UCNF_AttributeSet::OnRep_BurstGauge(const FGameplayAttributeData& OldBurstGauge)
+void UCNF_AttributeSet::OnRep_Dexterity(const FGameplayAttributeData& OldDexterity)
 {
-	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, BurstGauge, OldBurstGauge);
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Dexterity, OldDexterity);
 }
 
+void UCNF_AttributeSet::OnRep_Vulnerable(const FGameplayAttributeData& OldVulnerable)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Vulnerable, OldVulnerable);
+}
+
+void UCNF_AttributeSet::OnRep_Weak(const FGameplayAttributeData& OldWeak)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Weak, OldWeak);
+}

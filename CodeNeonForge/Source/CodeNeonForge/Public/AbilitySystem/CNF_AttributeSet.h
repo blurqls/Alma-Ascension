@@ -27,33 +27,56 @@ public:
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
 
+	// ─── 생명력 어트리뷰트 ──────────────────────────────────────────────────────
+
+	/* 현재 체력. 0 도달 시 OnOutOfHealth 발송. */
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Health, Category = "Attributes")
 	FGameplayAttributeData Health;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Health)
 
+	/* 최대 체력. 유물/이벤트로 확장 가능. */
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_MaxHealth, Category = "Attributes")
 	FGameplayAttributeData MaxHealth;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, MaxHealth)
 
+	// ─── 에너지 어트리뷰트 ──────────────────────────────────────────────────────
+
+	/* 현재 에너지(마나). 카드 시전 시 소모. 매 플레이어 턴 시작 시 MaxMana 로 완충. */
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Mana, Category = "Attributes")
 	FGameplayAttributeData Mana;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Mana)
 
+	/* 최대 에너지. 기본 3, 유물로 최대 5까지 확장 가능. */
 	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_MaxMana, Category = "Attributes")
 	FGameplayAttributeData MaxMana;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, MaxMana)
 
-	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Speed, Category = "Attributes")
-	FGameplayAttributeData Speed;
-	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Speed)
+	// ─── 전투 상태 어트리뷰트 ───────────────────────────────────────────────────
 
-	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_CombatReadiness, Category = "Attributes")
-	FGameplayAttributeData CombatReadiness;
-	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, CombatReadiness)
+	/* 방어도. 수신 대미지를 우선 흡수; 초과분만 체력 감소. 플레이어 턴 시작 시 0 리셋. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Block, Category = "Attributes")
+	FGameplayAttributeData Block;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Block)
 
-	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_BurstGauge, Category = "Attributes")
-	FGameplayAttributeData BurstGauge;
-	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, BurstGauge)
+	/* 힘. 공격 카드 피해량에 +Strength 가산. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Strength, Category = "Attributes")
+	FGameplayAttributeData Strength;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Strength)
+
+	/* 민첩. 방어 카드 방어도 획득 시 +Dexterity 가산. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Dexterity, Category = "Attributes")
+	FGameplayAttributeData Dexterity;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Dexterity)
+
+	/* 취약 턴 수. 0 초과 시 수신 대미지 +50%(×1.5). 턴 종료 시 1 차감. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Vulnerable, Category = "Attributes")
+	FGameplayAttributeData Vulnerable;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Vulnerable)
+
+	/* 약화 턴 수. 0 초과 시 공격 대미지 -25%(×0.75). 턴 종료 시 1 차감. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Weak, Category = "Attributes")
+	FGameplayAttributeData Weak;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Weak)
 
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnOutOfHealth OnOutOfHealth;
@@ -68,9 +91,13 @@ protected:
 	UFUNCTION()
 	void OnRep_MaxMana(const FGameplayAttributeData& OldMaxMana);
 	UFUNCTION()
-	void OnRep_Speed(const FGameplayAttributeData& OldSpeed);
+	void OnRep_Block(const FGameplayAttributeData& OldBlock);
 	UFUNCTION()
-	void OnRep_CombatReadiness(const FGameplayAttributeData& OldCombatReadiness);
+	void OnRep_Strength(const FGameplayAttributeData& OldStrength);
 	UFUNCTION()
-	void OnRep_BurstGauge(const FGameplayAttributeData& OldBurstGauge);
+	void OnRep_Dexterity(const FGameplayAttributeData& OldDexterity);
+	UFUNCTION()
+	void OnRep_Vulnerable(const FGameplayAttributeData& OldVulnerable);
+	UFUNCTION()
+	void OnRep_Weak(const FGameplayAttributeData& OldWeak);
 };
