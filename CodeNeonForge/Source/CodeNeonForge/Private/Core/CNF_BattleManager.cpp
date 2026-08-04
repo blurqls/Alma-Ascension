@@ -58,6 +58,8 @@ void ACNF_BattleManager::StartPlayerTurn()
 	}
 
 	bIsPlayerTurn = true;
+	TurnCardsPlayedCount  = 0;
+	PendingTargetCharacter = nullptr;
 	OnTurnChanged.Broadcast(true, CurrentRoundNumber);
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())

@@ -90,6 +90,13 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	TSubclassOf<UCNF_Ability_CardBase> CardClass = Deck->Hand[HandIndex];
 
+	// GenericAttack이 TriggerEventData 대신 BM에서 대상을 읽도록 사전 설정
+	ACNF_BattleManager* BM = GetBattleManager();
+	if (BM)
+	{
+		BM->PendingTargetCharacter = TargetChar;
+	}
+
 	// 마나 차감 및 시전 — CommitAbility 내부에서 마나 차감 처리
 	ASC->TryActivateAbilityByClass(CardClass);
 

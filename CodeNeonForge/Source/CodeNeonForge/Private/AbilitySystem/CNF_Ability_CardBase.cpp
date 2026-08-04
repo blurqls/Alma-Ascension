@@ -24,7 +24,7 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 	}
 
 	// Out-of-Turn 해킹 방지: 플레이어 턴 여부 검증
-	UWorld* World = ActorInfo ? ActorInfo->OwnerActor->GetWorld() : nullptr;
+	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid()) ? ActorInfo->OwnerActor->GetWorld() : nullptr;
 	if (World)
 	{
 		const ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(

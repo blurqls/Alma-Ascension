@@ -90,6 +90,14 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	TObjectPtr<ACNF_CharacterBase> PlayerCharacter;
 
+	/* Server_PlayCardAbility → GenericAttack ActivateAbility 간 대상 캐릭터 전달용. */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	TObjectPtr<ACNF_CharacterBase> PendingTargetCharacter;
+
+	/* 이번 플레이어 턴에 시전된 카드 수. StartPlayerTurn 시 0 리셋. Chain Finisher 계산용. */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	int32 TurnCardsPlayedCount = 0;
+
 	// ─── 보상 설정 ──────────────────
 
 	/* 카드 드래프트 데이터 테이블. FCNF_CardRewardRow 행 타입 사용. */
