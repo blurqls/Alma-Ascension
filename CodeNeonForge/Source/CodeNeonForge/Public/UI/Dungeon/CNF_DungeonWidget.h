@@ -1,0 +1,55 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "CNF_DungeonWidget.generated.h"
+
+
+class UCanvasPanel;
+class UDragDropOperation;
+/**
+ * 
+ */
+UCLASS()
+class CODENEONFORGE_API UCNF_DungeonWidget : public UUserWidget
+{
+	GENERATED_BODY()
+	
+public:
+	// 카드들의 곡선 배치를 갱신하는 함수
+	UFUNCTION(BlueprintCallable, Category = "Card UI")
+	void UpdateCardLayout();
+
+	// 덱에서 새 카드를 1장 뽑아서 핸드에 추가하는 함수
+	UFUNCTION(BlueprintCallable, Category = "Card UI")
+	void DrawCard();
+
+protected:
+	virtual void NativeConstruct() override;
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+protected:
+	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
+	UPROPERTY(meta = (BindWidget))
+	UCanvasPanel* CardHandCanvas;
+
+	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<UUserWidget> CardWidgetClass;
+
+	// 기본적으로 손에 쥐고 있을 카드의 개수
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	int32 DefaultHandSize = 5;
+
+	// --- 곡선 배치 수학 연산을 위한 세팅 값 ---
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float CardSpacing = 120.0f;     // 카드 간의 가로 간격
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float CurveStrength = 15.0f;    // 굴곡 강도 (양 끝으로 갈수록 Y축으로 내려가는 정도)
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float RotationStrength = 6.0f;  // 카드 회전 강도 (각도)
+};
