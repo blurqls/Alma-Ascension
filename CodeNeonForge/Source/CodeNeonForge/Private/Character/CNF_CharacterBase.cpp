@@ -5,19 +5,24 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Component/CNF_DeckComponent.h"
+// #include "Component/CNF_RelicComponent.h"
+// #include "Component/CNF_PotionComponent.h"
+#include "Core/CNF_BattleManager.h"
+#include "Kismet/GameplayStatics.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
+	: TeamID(0)
 {
-	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bCanEverTick = false;
 
 	AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AbilitySystemComponent->SetIsReplicated(true);
 	AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 
-	AttributeSet = CreateDefaultSubobject<UCNF_AttributeSet>(TEXT("AttributeSet"));
-	DeckComponent = CreateDefaultSubobject<UCNF_DeckComponent>(TEXT("DeckComponent"));
-
-	TeamID = 0;
+	AttributeSet    = CreateDefaultSubobject<UCNF_AttributeSet>   (TEXT("AttributeSet"));
+	DeckComponent   = CreateDefaultSubobject<UCNF_DeckComponent>  (TEXT("DeckComponent"));
+	// RelicComponent  = CreateDefaultSubobject<UCNF_RelicComponent> (TEXT("RelicComponent"));
+	// PotionComponent = CreateDefaultSubobject<UCNF_PotionComponent>(TEXT("PotionComponent"));
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -28,21 +33,24 @@ UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
 void ACNF_CharacterBase::BeginPlay()
 {
 	Super::BeginPlay();
-
-	if (AttributeSet)
-	{
-		AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
-	 }
 }
 
 void ACNF_CharacterBase::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 
-	if (AbilitySystemComponent)
+	if (!AbilitySystemComponent)
 	{
-		AbilitySystemComponent->InitAbilityActorInfo(this, this);
-		InitializeAbilities();
+		return;
+	}
+
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+	InitializeAbilities();
+
+	// 체력 소진 시 HandleDeath 바인딩
+	if (AttributeSet)
+	{
+		AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
 	}
 }
 
@@ -63,6 +71,7 @@ void ACNF_CharacterBase::InitializeAbilities()
 		return;
 	}
 
+	// 덱에 등록된 카드 어빌리티를 GAS 에 일괄 등록
 	for (TSubclassOf<UCNF_Ability_CardBase> CardClass : DeckComponent->Deck)
 	{
 		if (CardClass)
@@ -71,8 +80,6 @@ void ACNF_CharacterBase::InitializeAbilities()
 			AbilitySystemComponent->GiveAbility(AbilitySpec);
 		}
 	}
-
-	DeckComponent->DrawCards(3);
 }
 
 void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
@@ -82,10 +89,18 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		return;
 	}
 
+	// 래그돌 피직스 전환
 	if (USkeletalMeshComponent* MeshComp = GetMesh())
 	{
 		MeshComp->SetSimulatePhysics(true);
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+
+	// BattleManager 에 패배 통보
+	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	{
+		BM->OnBattleFinished.Broadcast(false, FCNF_BattleReward{});
 	}
 }
 

@@ -90,12 +90,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	TSubclassOf<UCNF_Ability_CardBase> CardClass = Deck->Hand[HandIndex];
 
-	// 마나 차감
-	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	const float EnergyCost  = static_cast<float>(CardClass.GetDefaultObject()->EnergyCost);
-	ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), CurrentMana - EnergyCost);
-
-	// GAS 카드 어빌리티 시전 — EndAbility 이후에도 턴이 유지되어 추가 카드 시전 가능
+	// 마나 차감 및 시전 — CommitAbility 내부에서 마나 차감 처리
 	ASC->TryActivateAbilityByClass(CardClass);
 
 	// 손패에서 버림 더미(bExhausted 이면 소멸 더미)로 이동
