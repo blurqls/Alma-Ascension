@@ -1,0 +1,29 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/GameModeBase.h"
+#include "CNF_GameMode.generated.h"
+
+class ACNF_BattleManager;
+
+UCLASS()
+class CODENEONFORGE_API ACNF_GameMode : public AGameModeBase
+{
+	GENERATED_BODY()
+
+public:
+	ACNF_GameMode();
+
+	/* 현재 월드에 스폰된 BattleManager 인스턴스. 전투 맵 한정. */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	TObjectPtr<ACNF_BattleManager> BattleManagerInstance;
+
+	/* 선택된 노드 레벨 이름으로 전이. 페이드아웃 후 OpenLevel 호출. */
+	UFUNCTION(BlueprintCallable, Category = "Level")
+	void TransitionToLevel(FName LevelName);
+
+protected:
+	virtual void BeginPlay() override;
+};
