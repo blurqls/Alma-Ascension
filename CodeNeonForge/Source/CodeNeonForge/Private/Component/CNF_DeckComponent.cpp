@@ -18,8 +18,7 @@ void UCNF_DeckComponent::BeginPlay()
 	}
 
 	Deck = MasterDeck;
-
-	// 초기 셔플은 델리게이트 없이 인플레이스로 수행 (UI 미준비 상태)
+	
 	for (int32 i = Deck.Num() - 1; i > 0; --i)
 	{
 		const int32 j = FMath::RandRange(0, i);
@@ -27,9 +26,7 @@ void UCNF_DeckComponent::BeginPlay()
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DrawCards
-// ─────────────────────────────────────────────────────────────────────────────
+// 카드 드로우
 void UCNF_DeckComponent::DrawCards(int32 Count)
 {
 	if (Count <= 0)
@@ -60,9 +57,7 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// OnCardPlayed
-// ─────────────────────────────────────────────────────────────────────────────
+
 void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 {
 	if (!Hand.IsValidIndex(HandIndex))
@@ -88,9 +83,7 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DiscardHand
-// ─────────────────────────────────────────────────────────────────────────────
+// 패 버리기
 void UCNF_DeckComponent::DiscardHand()
 {
 	for (int32 i = Hand.Num() - 1; i >= 0; --i)
@@ -110,9 +103,7 @@ void UCNF_DeckComponent::DiscardHand()
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ExhaustCard
-// ─────────────────────────────────────────────────────────────────────────────
+// Exhaust 카드 추가
 void UCNF_DeckComponent::ExhaustCard(int32 HandIndex)
 {
 	if (!Hand.IsValidIndex(HandIndex))
@@ -126,9 +117,7 @@ void UCNF_DeckComponent::ExhaustCard(int32 HandIndex)
 	OnCardExhausted.Broadcast(Card);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// AddCardToDeck
-// ─────────────────────────────────────────────────────────────────────────────
+// 덱에 카드 추가
 void UCNF_DeckComponent::AddCardToDeck(TSubclassOf<UCNF_Ability_CardBase> NewCard)
 {
 	if (NewCard)
@@ -137,9 +126,7 @@ void UCNF_DeckComponent::AddCardToDeck(TSubclassOf<UCNF_Ability_CardBase> NewCar
 	}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// RemoveCardFromDeck
-// ─────────────────────────────────────────────────────────────────────────────
+// 덱에서 카드 제거 
 bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 {
 	if (!Deck.IsValidIndex(DeckIndex))
@@ -151,9 +138,7 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 	return true;
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ShuffleDiscardPileIntoDeck  (Fisher-Yates)
-// ─────────────────────────────────────────────────────────────────────────────
+// 피셔-예이트 방식
 void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 {
 	if (DiscardPile.IsEmpty())

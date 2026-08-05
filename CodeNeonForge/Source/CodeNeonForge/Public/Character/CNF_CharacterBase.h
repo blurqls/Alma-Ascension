@@ -11,8 +11,9 @@ class UAbilitySystemComponent;
 class UCNF_AttributeSet;
 class UCNF_DeckComponent;
 class UCNF_Ability_CardBase;
-// class UCNF_RelicComponent;
-// class UCNF_PotionComponent;
+class UDataTable;
+class UCNF_RelicComponent;
+class UCNF_PotionComponent;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilitySystemInterface
@@ -50,6 +51,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCNF_DeckComponent> DeckComponent;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UDataTable> CardDataTable;
 
 	// UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Relic", meta = (AllowPrivateAccess = "true"))
 	// TObjectPtr<UCNF_RelicComponent> RelicComponent;

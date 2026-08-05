@@ -3,8 +3,34 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
 #include "CNF_GameInstance.generated.h"
+
+
+/* 기존의 구조에서 변경을 좀 했습니다!
+ * 저희의 기존 덱 구조는 이제 TArrary로 관리하고 해당 TArray 안에 여러 개의 카드 ID를 가지는 거였는데요, 
+ * 이 상태에서 덱을 여러개 가지게 되면 TArray<TArray> 구조를 사용하게 되는데, 이 구조는 조금 UE 상에서 사용하기 불편해서 리플렉션을 못쓴다보니 
+ * 그래서 그냥 카드가 아닌 덱을 여러개 가지기 위해서 덱 자체를 이제 구조체로 저장해서 여러개의 덱을 가질 수 있게 변경했습니다. 
+ */
+
+
+// 덱을 저장하는 구조체 
+// 로비에서 선택 가능한 덱 하나를 표현. CardIDs 는 CNF_CardDataRow RowName 과 여전히 일치
+
+USTRUCT(BlueprintType)
+struct FCNF_DeckSaveData
+{
+	GENERATED_BODY()
+
+	/* 덱 표시 이름. 로비 UI 에서 사용. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Deck")
+	FName DeckName;
+
+	/* 이 덱에 포함된 카드 목록. 에디터에서 DataTable Row 를 드롭다운으로 선택. 중복 허용. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Deck")
+	TArray<FDataTableRowHandle> CardHandles;
+};
 
 UCLASS()
 class CODENEONFORGE_API UCNF_GameInstance : public UGameInstance
@@ -13,8 +39,6 @@ class CODENEONFORGE_API UCNF_GameInstance : public UGameInstance
 
 public:
 	virtual void Init() override;
-
-	// ─── 5대 영구 세션 변수 ──────────────────────────────────────────────────────
 
 	/* 바벨탑 현재 등반 층수 (1~100). 스테이지 승리 시 ++ 연산. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
@@ -32,11 +56,32 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> MasterDeckCardIDs;
 
+	//덱 목록
+
+	/*사용할 수 있는 덱 목록.*/
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Deck")
+	TArray<FCNF_DeckSaveData> DeckList;
+
+	/* 전투에서 사용할려고 선택한 덱 목록*/
+	UPROPERTY(BlueprintReadWrite, Category = "Deck")
+	int32 SelectedDeckIndex = 0;
+
 	/* 회차 중 수집한 성유물 ID 리스트. 전투 시작 시 RelicComponent 에 일괄 주입. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> AcquiredRelicIDs;
 
-	// ─── 회차 세션 연산 ──────────────────────────────────────────────────────────
+	// 회차 세션
+
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	bool SelectDeck(int32 DeckIndex);
+
+	/* 현재 회차 MasterDeckCardIDs 를 새 덱 프리셋으로 DeckList 에 추가. 던전 클리어 시 호출. */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void SaveCurrentDeckAsNewPreset(FName NewDeckName);
+
+	/* 선택한 카드 ID 를 현재 회차 덱에 추가. 카드 보상 선택 UI 에서 호출. */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void AddCardToDeck(FName CardID);
 
 	/* 플레이어 사망 시 세션을 스타팅 덱·기본 골드(100G)로 초기화. */
 	UFUNCTION(BlueprintCallable, Category = "Session")

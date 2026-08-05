@@ -8,6 +8,8 @@
 // #include "Component/CNF_RelicComponent.h"
 // #include "Component/CNF_PotionComponent.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameInstance.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
@@ -32,6 +34,25 @@ UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
 
 void ACNF_CharacterBase::BeginPlay()
 {
+	// 플레이어 캐릭터(TeamID==0)만 GameInstance 덱을 주입하는 방식으로 변경
+	// MasterDeck이 채워진 상태에서 Deck으로 복사한다
+	if (TeamID == 0 && DeckComponent && CardDataTable)
+	{
+		if (const UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+		{
+			for (const FName& CardID : GI->MasterDeckCardIDs)
+			{
+				const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
+					CardID, TEXT("CNF_CharacterBase::BeginPlay"));
+
+				if (Row && Row->AbilityClass)
+				{
+					DeckComponent->MasterDeck.Add(Row->AbilityClass);
+				}
+			}
+		}
+	}
+
 	Super::BeginPlay();
 }
 

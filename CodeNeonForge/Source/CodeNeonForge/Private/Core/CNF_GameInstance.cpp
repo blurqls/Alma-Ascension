@@ -22,6 +22,54 @@ void UCNF_GameInstance::Init()
 // ─────────────────────────────────────────────────────────────────────────────
 // ResetSession
 // ─────────────────────────────────────────────────────────────────────────────
+bool UCNF_GameInstance::SelectDeck(int32 DeckIndex)
+{
+	if (!DeckList.IsValidIndex(DeckIndex))
+	{
+		return false;
+	}
+
+	SelectedDeckIndex = DeckIndex;
+
+	MasterDeckCardIDs.Empty();
+	for (const FDataTableRowHandle& Handle : DeckList[DeckIndex].CardHandles)
+	{
+		if (!Handle.RowName.IsNone())
+		{
+			MasterDeckCardIDs.Add(Handle.RowName);
+		}
+	}
+	return true;
+}
+
+void UCNF_GameInstance::SaveCurrentDeckAsNewPreset(FName NewDeckName)
+{
+	if (MasterDeckCardIDs.IsEmpty())
+	{
+		return;
+	}
+
+	FCNF_DeckSaveData NewPreset;
+	NewPreset.DeckName = NewDeckName;
+
+	for (const FName& CardID : MasterDeckCardIDs)
+	{
+		FDataTableRowHandle Handle;
+		Handle.RowName = CardID;
+		NewPreset.CardHandles.Add(Handle);
+	}
+
+	DeckList.Add(NewPreset);
+}
+
+void UCNF_GameInstance::AddCardToDeck(FName CardID)
+{
+	if (!CardID.IsNone())
+	{
+		MasterDeckCardIDs.Add(CardID);
+	}
+}
+
 void UCNF_GameInstance::ResetSession()
 {
 	// 플레이어 사망 시 회차 초기화. AscensionLevel 은 해금 상태이므로 유지.
