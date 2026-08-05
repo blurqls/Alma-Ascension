@@ -1,6 +1,6 @@
 ﻿// Fill out your copyright notice in the Description page of Project Settings.
 
-#include "CodeNeonForge/Public/CNFGameplayTags.h"
+#include "CodeNeonForge/Public/Tags/CNFGameplayTags.h"
 
 namespace CNFTags
 {
