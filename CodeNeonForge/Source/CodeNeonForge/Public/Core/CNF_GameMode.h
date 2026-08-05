@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "Core/CNF_BattleManager.h"
 #include "CNF_GameMode.generated.h"
 
 class ACNF_BattleManager;
@@ -20,10 +21,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	TObjectPtr<ACNF_BattleManager> BattleManagerInstance;
 
+	/* 바벨탑 최대 층수. 이 층을 클리어하면 던전 완료 처리. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle")
+	int32 MaxBabelFloor = 10;
+
+	/* 로비 레벨 이름. 던전 클리어/사망 후 복귀 대상. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Level")
+	FName LobbyLevelName = TEXT("LobbyLevel");
+
 	/* 선택된 노드 레벨 이름으로 전이. 페이드아웃 후 OpenLevel 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Level")
 	void TransitionToLevel(FName LevelName);
 
 protected:
 	virtual void BeginPlay() override;
+
+private:
+	UFUNCTION()
+	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
 };
