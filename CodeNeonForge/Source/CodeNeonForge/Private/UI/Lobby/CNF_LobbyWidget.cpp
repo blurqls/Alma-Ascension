@@ -2,4 +2,82 @@
 
 
 #include "UI/Lobby/CNF_LobbyWidget.h"
+#include "Components/Button.h"
 
+void UCNF_LobbyWidget::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	// 각 버튼이 유효한지 확인 후 클릭 이벤트 델리게이트 바인딩
+	if (Btn_GameStart)
+	{
+		Btn_GameStart->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
+	}
+    
+	if (Btn_Codex)
+	{
+		Btn_Codex->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
+	}
+    
+	if (Btn_Character)
+	{
+		Btn_Character->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
+	}
+    
+	if (Btn_Setting)
+	{
+		Btn_Setting->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
+	}
+    
+	if (Btn_Exit)
+	{
+		Btn_Exit->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
+	}
+}
+
+void UCNF_LobbyWidget::OnGameStartClicked()
+{
+	
+}
+
+void UCNF_LobbyWidget::OnCodexClicked()
+{
+	ShowUI(CodexUIClass, CodexUIInstance);
+}
+
+void UCNF_LobbyWidget::OnCharacterClicked()
+{
+	ShowUI(CharacterUIClass, CharacterUIInstance);
+}
+
+void UCNF_LobbyWidget::OnSettingClicked()
+{
+	ShowUI(SettingUIClass, SettingUIInstance);
+}
+
+void UCNF_LobbyWidget::OnExitClicked()
+{
+	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
+	{
+		PlayerController->ConsoleCommand(TEXT("quit"));
+	}
+}
+
+void UCNF_LobbyWidget::ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UIInstance)
+{
+	if (!UIClass)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("UI 클래스가 등록되지 않았습니다! 블루프린트를 확인하세요."));
+		return;
+	}
+	
+	if (!UIInstance)
+	{
+		UIInstance = CreateWidget<UUserWidget>(GetWorld(), UIClass);
+	}
+	
+	if (UIInstance && !UIInstance->IsInViewport())
+	{
+		UIInstance->AddToViewport(10); 
+	}
+}

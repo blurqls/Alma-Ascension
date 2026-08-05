@@ -19,6 +19,12 @@ void ACNF_PlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 	PotionSlots.Init(ECNFPotionType::None, 3);
+
+	// 카드 배틀은 전적으로 UI(마우스) 조작이므로 입력 모드를 UI 전용으로 고정
+	FInputModeUIOnly InputMode;
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	SetInputMode(InputMode);
+	bShowMouseCursor = true;
 }
 
 void ACNF_PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
