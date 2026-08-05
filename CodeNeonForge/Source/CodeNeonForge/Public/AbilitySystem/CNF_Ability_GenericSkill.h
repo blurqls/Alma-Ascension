@@ -4,12 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_Ability_GenericSkill.generated.h"
 
 /**
  * 범용 방어/기술(Skill) 카드 어빌리티.
- * 시전자 자신의 Block 수치에 BaseBlock을 가산한다. 대상 지정 없음.
- * 파이프라인: CommitAbility → 방어도 가산 → RelicComp::OnCardPlayed(false) → EndAbility
+ * FCNF_CardDataRow 데이터테이블의 BaseBlock을 기반으로 시전자 자신의 Block 수치를 가산한다.
  */
 UCLASS(BlueprintType, Blueprintable)
 class CODENEONFORGE_API UCNF_Ability_GenericSkill : public UCNF_Ability_CardBase
@@ -19,9 +19,9 @@ class CODENEONFORGE_API UCNF_Ability_GenericSkill : public UCNF_Ability_CardBase
 public:
 	UCNF_Ability_GenericSkill();
 
-	/* 스킬 시전 시 가산할 기본 방어도 수치. FCNF_CardDataRow::BaseBlock과 연동. */
+	/* 카드 DataTable 행 데이터. 블루프린트 자식 클래스에서 지정. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	float BaseBlock = 8.0f;
+	FCNF_CardDataRow CurrentCardData;
 
 protected:
 	virtual void ActivateAbility(

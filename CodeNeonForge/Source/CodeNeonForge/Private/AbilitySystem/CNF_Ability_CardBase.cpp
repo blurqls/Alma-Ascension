@@ -5,6 +5,7 @@
 #include "Core/CNF_BattleManager.h"
 #include "AbilitySystemComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Tags/CNFGameplayTags.h"
 
 UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 {
@@ -57,10 +58,21 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		return false;
 	}
 
-	// 마나 차감: Mana = Mana - EnergyCost
+	// 마나 차감: GE_ManaCost 사용 (SetByCaller "Data.ManaCost")
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
-	if (ASC)
+	if (ASC && ManaCostEffectClass)
 	{
+		const float CostValue = static_cast<float>(EnergyCost);
+		FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(ManaCostEffectClass, 1.0f, ASC->MakeEffectContext());
+		if (SpecHandle.IsValid())
+		{
+			SpecHandle.Data->SetSetByCallerMagnitude(CNFTags::CNFData::Data_ManaCost, -CostValue);
+			ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		}
+	}
+	else if (ASC)
+	{
+		// 폴백: CostGameplayEffectClass 지정 안 되었을 시 직접 차감
 		const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(),
 			CurrentMana - static_cast<float>(EnergyCost));

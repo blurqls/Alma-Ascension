@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CNF_DamageExecution.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
+#include "Tags/CNFGameplayTags.h"
 #include "GameplayTagContainer.h"
 
 // ─── Attribute Capture 구조체 ───────────
@@ -54,7 +55,7 @@ void UCNF_DamageExecution::Execute_Implementation(
 
 	// BaseDamage (SetByCaller "Data.Damage")
 	const float BaseDamage = Spec.GetSetByCallerMagnitude(
-		FGameplayTag::RequestGameplayTag(FName("Data.Damage")), false, 0.f);
+		CNFTags::CNFData::Data_Damage, false, 0.f);
 
 	// ── 공격쪽 어트리뷰트 캡쳐 -- 
 	float Strength = 0.f;

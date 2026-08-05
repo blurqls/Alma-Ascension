@@ -18,6 +18,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	int32 EnergyCost = 1;
 
+	// 마나 차감 적용 GameplayEffect (GE_ManaCost). SetByCaller "Data.ManaCost" 사용.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
+	TSubclassOf<UGameplayEffect> ManaCostEffectClass;
+
 	// 콤보 역할 태그 (Starter / Finisher / Enhancer 등 블루프린트에서 지정)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	FName ComboRole;

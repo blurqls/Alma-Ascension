@@ -12,6 +12,7 @@
 #include "GameFramework/Character.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Tags/CNFGameplayTags.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ActivateAbility
@@ -106,7 +107,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			if (SpecHandle.IsValid())
 			{
 				SpecHandle.Data->SetSetByCallerMagnitude(
-					FGameplayTag::RequestGameplayTag(FName("Data.Damage")), Damage);
+					CNFTags::CNFData::Data_Damage, Damage);
 
 				SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 			}
@@ -128,17 +129,17 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 	static const FName ShieldFinisher = "ShieldFinisher";
 	static const FName ChainFinisher  = "ChainFinisher";
 
-	// 표식 참멸 일섬: 표식 소지 시 32+STR (표식 소비), 미소지 시 12+STR
+	// 표식 참멸 일섬: 표식 소지 시 (BaseDamage * 2.0f) + STR (표식 소비), 미소지 시 BaseDamage + STR
 	if (CurrentCardData.ComboRole == MarkFinisher)
 	{
-		const FGameplayTag MarkTag = FGameplayTag::RequestGameplayTag(FName("Status.Mark"));
+		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
 		UAbilitySystemComponent* TargetASC = TargetChar ? TargetChar->GetAbilitySystemComponent() : nullptr;
 		if (TargetASC && TargetASC->HasMatchingGameplayTag(MarkTag))
 		{
 			TargetASC->RemoveLooseGameplayTag(MarkTag);
-			return 32.0f + Strength;
+			return (CurrentCardData.BaseDamage * 2.0f) + Strength;
 		}
-		return 12.0f + Strength;
+		return CurrentCardData.BaseDamage + Strength;
 	}
 
 	// 방패 밀쳐내기: 플레이어 현재 Block×2 + STR
@@ -148,12 +149,12 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 		return (CurrentBlock * 2.0f) + Strength;
 	}
 
-	// 연쇄 격동: 14 + (이번 턴 시전 횟수 × 8) + STR
+	// 연쇄 격동: BaseDamage + (이번 턴 시전 횟수 × 4.0f) + STR
 	if (CurrentCardData.ComboRole == ChainFinisher)
 	{
-		return 14.0f + (static_cast<float>(TurnCardsPlayed) * 8.0f) + Strength;
+		return CurrentCardData.BaseDamage + (static_cast<float>(TurnCardsPlayed) * 4.0f) + Strength;
 	}
 
-	// 기본 공격
+	// 기본 공격: 데이터테이블 BaseDamage + Strength
 	return CurrentCardData.BaseDamage + Strength;
 }

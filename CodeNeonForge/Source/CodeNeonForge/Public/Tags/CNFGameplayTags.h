@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include "CoreMinimal.h"
 #include "NativeGameplayTags.h"
@@ -34,6 +34,13 @@ namespace CNFTags
         CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Character_Role_Boss);
     }
 
+    namespace CNFData
+    {
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Damage);
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_Block);
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Data_ManaCost);
+    }
+
     namespace CNFStates
     {
         namespace Core
@@ -41,6 +48,11 @@ namespace CNFTags
             CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_TurnActive);
             CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Dead);
             CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(State_Burst_Ready);
+        }
+
+        namespace Status
+        {
+            CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Status_Mark);
         }
 
         namespace Buff

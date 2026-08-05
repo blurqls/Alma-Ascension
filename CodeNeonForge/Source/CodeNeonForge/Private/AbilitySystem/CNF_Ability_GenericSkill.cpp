@@ -3,6 +3,10 @@
 #include "AbilitySystem/CNF_Ability_GenericSkill.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 UCNF_Ability_GenericSkill::UCNF_Ability_GenericSkill()
 {
@@ -25,16 +29,55 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 		return;
 	}
 
+	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid())
+		? ActorInfo->OwnerActor->GetWorld()
+		: nullptr;
+
+	//  시전 애니메이션 재생
+	if (!CurrentCardData.CastAnimation.IsNull())
+	{
+		if (UAnimMontage* Montage = CurrentCardData.CastAnimation.LoadSynchronous())
+		{
+			if (ACharacter* AvatarChar = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+			{
+				AvatarChar->PlayAnimMontage(Montage);
+			}
+		}
+	}
+
+	//  VFX & SFX — 시전자 본인 위치에 스폰
+	AActor* AvatarActor = GetAvatarActorFromActorInfo();
+	if (AvatarActor && World)
+	{
+		const FVector EffectLocation = AvatarActor->GetActorLocation();
+
+		if (!CurrentCardData.CardVFX.IsNull())
+		{
+			if (UNiagaraSystem* VFXSystem = CurrentCardData.CardVFX.LoadSynchronous())
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, VFXSystem, EffectLocation);
+			}
+		}
+
+		if (!CurrentCardData.CardSFX.IsNull())
+		{
+			if (USoundBase* SFX = CurrentCardData.CardSFX.LoadSynchronous())
+			{
+				UGameplayStatics::SpawnSoundAtLocation(World, SFX, EffectLocation);
+			}
+		}
+	}
+
+	// 방어도 연산: BaseBlock + Dexterity(민첩)
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (ASC)
 	{
-		// 방어도 가산 — FinalBlock = CurrentBlock + BaseBlock
+		const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+		const float GainedBlock = CurrentCardData.BaseBlock + Dexterity;
 		const float CurrentBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + BaseBlock);
-	}
 
-	//  TODO — RelicComponent->OnCardPlayed(false) 스킬 카드 성유물 패시브 트리거
-	// RelicComponent 구현 완료 후 AvatarActor의 RelicComponent를 조회하여 호출
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + GainedBlock);
+	}
 
 	// 정상 종료
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

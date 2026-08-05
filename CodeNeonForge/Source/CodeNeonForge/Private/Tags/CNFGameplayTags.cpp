@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "CodeNeonForge/Public/Tags/CNFGameplayTags.h"
 
@@ -28,6 +28,13 @@ namespace CNFTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Character_Role_Boss,"Character.Role.Boss","바벨탑 층별 보스 몬스터 식별 태그");
     }
 
+    namespace CNFData
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Data_Damage, "Data.Damage", "SetByCaller 전술 대미지 전달 태그");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Data_Block, "Data.Block", "SetByCaller 전술 방어도 전달 태그");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Data_ManaCost, "Data.ManaCost", "SetByCaller 마나 차감 코스트 전달 태그");
+    }
+
     namespace CNFStates
     {
         namespace Core
@@ -35,6 +42,11 @@ namespace CNFTags
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_TurnActive,"State.TurnActive","RTA 턴 티커에서 턴 권한을 부여받은 상태 태그 (Out-of-turn 패킷 해킹 방어용)");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Dead,"State.Dead","체력 고갈 사망 상태 레이어 태그 (행동 및 카드 시전 차단)");
             UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Burst_Ready,"State.Burst.Ready","버스트 게이지 100% 충전 완료 상태 태그");
+        }
+
+        namespace Status
+        {
+            UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Mark, "Status.Mark", "콤보 연계 폭발 전술 표식 태그");
         }
 
         namespace Buff

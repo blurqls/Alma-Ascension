@@ -11,10 +11,10 @@ class ACNF_CharacterBase;
 
 /**
  * 기본 공격 카드 어빌리티.
- * FCNF_CardDataRow를 통째로 받아 ComboRole에 따라 대미지 공식을 전환한다.
- *   MarkFinisher  — 표식 소지 시 32+STR, 미소지 시 12+STR (표식 소비)
+ * FCNF_CardDataRow 데이터테이블의 BaseDamage를 기반으로 ComboRole에 따라 대미지 공식을 전환한다.
+ *   MarkFinisher  — 표식 소지 시 (BaseDamage × 2)+STR, 미소지 시 BaseDamage+STR (표식 소비)
  *   ShieldFinisher — Block×2+STR
- *   ChainFinisher  — 14+(TurnCardsPlayed×8)+STR
+ *   ChainFinisher  — BaseDamage+(TurnCardsPlayed×4)+STR
  *   기본            — BaseDamage+STR
  */
 UCLASS(BlueprintType, Blueprintable)
