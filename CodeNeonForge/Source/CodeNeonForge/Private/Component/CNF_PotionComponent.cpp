@@ -1,0 +1,191 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "Component/CNF_PotionComponent.h"
+#include "AbilitySystemInterface.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "Math/UnrealMathUtility.h"
+
+UCNF_PotionComponent::UCNF_PotionComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	PotionSlots.SetNum(3);
+}
+
+void UCNF_PotionComponent::BeginPlay()
+{
+	Super::BeginPlay();
+}
+
+
+const FCNF_PotionDataRow* UCNF_PotionComponent::FindPotionRow(FName PotionID) const
+{
+	if (!PotionDataTable || PotionID.IsNone())
+	{
+		return nullptr;
+	}
+	return PotionDataTable->FindRow<FCNF_PotionDataRow>(PotionID, TEXT("CNF_PotionComponent"));
+}
+
+UCNF_AttributeSet* UCNF_PotionComponent::GetOwnerAttributeSet() const
+{
+	const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(GetOwner());
+	if (!ASI)
+	{
+		return nullptr;
+	}
+
+	UAbilitySystemComponent* ASC = ASI->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return nullptr;
+	}
+
+	return const_cast<UCNF_AttributeSet*>(ASC->GetSet<UCNF_AttributeSet>());
+}
+
+UCNF_AttributeSet* UCNF_PotionComponent::GetTargetAttributeSet(AActor* TargetActor) const
+{
+	if (!TargetActor)
+	{
+		return nullptr;
+	}
+
+	const IAbilitySystemInterface* ASI = Cast<IAbilitySystemInterface>(TargetActor);
+	if (!ASI)
+	{
+		return nullptr;
+	}
+
+	UAbilitySystemComponent* ASC = ASI->GetAbilitySystemComponent();
+	if (!ASC)
+	{
+		return nullptr;
+	}
+
+	return const_cast<UCNF_AttributeSet*>(ASC->GetSet<UCNF_AttributeSet>());
+}
+
+void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
+{
+	PotionSlots[SlotIndex].PotionID = NAME_None;
+	OnPotionUsed.Broadcast(SlotIndex);
+}
+
+
+bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
+{
+	//  슬롯 유효성 검사
+	if (!PotionSlots.IsValidIndex(SlotIndex) || PotionSlots[SlotIndex].PotionID.IsNone())
+	{
+		return false;
+	}
+
+	const FCNF_PotionDataRow* Row = FindPotionRow(PotionSlots[SlotIndex].PotionID);
+	if (!Row)
+	{
+		return false;
+	}
+
+	//  효과 타입 분기
+	switch (Row->EffectType)
+	{
+		case ECNF_PotionEffectType::Heal:
+		{
+			UCNF_AttributeSet* AS = GetOwnerAttributeSet();
+			if (AS)
+			{
+				AS->SetHealth(FMath::Clamp(AS->GetHealth() + Row->Value, 0.f, AS->GetMaxHealth()));
+			}
+			break;
+		}
+
+		case ECNF_PotionEffectType::Energy:
+		{
+			UCNF_AttributeSet* AS = GetOwnerAttributeSet();
+			if (AS)
+			{
+				AS->SetMana(FMath::Clamp(AS->GetMana() + Row->Value, 0.f, AS->GetMaxMana()));
+			}
+			break;
+		}
+
+		case ECNF_PotionEffectType::Block:
+		{
+			UCNF_AttributeSet* AS = GetOwnerAttributeSet();
+			if (AS)
+			{
+				AS->SetBlock(AS->GetBlock() + Row->Value);
+			}
+			break;
+		}
+
+		case ECNF_PotionEffectType::DebuffWeak:
+		{
+			UCNF_AttributeSet* AS = GetTargetAttributeSet(TargetActor);
+			if (AS)
+			{
+				AS->SetWeak(AS->GetWeak() + Row->Value);
+			}
+			break;
+		}
+
+		case ECNF_PotionEffectType::BombDamage:
+		{
+			UCNF_AttributeSet* AS = GetTargetAttributeSet(TargetActor);
+			if (AS)
+			{
+				// Block 우선 흡수 후 초과분만 Health 감소
+				const float RemainingBlock = FMath::Max(0.f, AS->GetBlock() - Row->Value);
+				const float DamageToHealth = FMath::Max(0.f, Row->Value - AS->GetBlock());
+				AS->SetBlock(RemainingBlock);
+				AS->SetHealth(FMath::Max(0.f, AS->GetHealth() - DamageToHealth));
+			}
+			break;
+		}
+	}
+
+	// 슬롯 소모 및 UI 갱신
+	ClearSlot(SlotIndex);
+	return true;
+}
+
+
+
+bool UCNF_PotionComponent::EquipPotion(FName PotionID)
+{
+	if (PotionID.IsNone())
+	{
+		return false;
+	}
+
+	for (int32 i = 0; i < PotionSlots.Num(); ++i)
+	{
+		if (PotionSlots[i].PotionID.IsNone())
+		{
+			PotionSlots[i].PotionID = PotionID;
+			OnPotionEquipped.Broadcast(i, PotionID);
+			return true;
+		}
+	}
+
+	// 슬롯이 모두 꽉 참
+	return false;
+}
+
+
+void UCNF_PotionComponent::DiscardPotion(int32 SlotIndex)
+{
+	if (!PotionSlots.IsValidIndex(SlotIndex) || PotionSlots[SlotIndex].PotionID.IsNone())
+	{
+		return;
+	}
+
+	ClearSlot(SlotIndex);
+}
+
+
+bool UCNF_PotionComponent::IsSlotEmpty(int32 SlotIndex) const
+{
+	return !PotionSlots.IsValidIndex(SlotIndex) || PotionSlots[SlotIndex].PotionID.IsNone();
+}

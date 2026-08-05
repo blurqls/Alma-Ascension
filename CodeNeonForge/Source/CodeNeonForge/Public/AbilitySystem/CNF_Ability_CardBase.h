@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Engine/DataTable.h"
 #include "CNF_Ability_CardBase.generated.h"
 
 UCLASS(Abstract, BlueprintType, Blueprintable)
@@ -13,6 +14,10 @@ class CODENEONFORGE_API UCNF_Ability_CardBase : public UGameplayAbility
 
 public:
 	UCNF_Ability_CardBase();
+
+	/** DataTable 행 참조. UI에서 카드 이름·아이콘·설명 등을 꺼낼 때 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
+	FDataTableRowHandle CardDataHandle;
 
 	// 에너지 소모량
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
