@@ -1,5 +1,3 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-
-#include "Data/TempDataTable.h"
-
+#include "Data/CNF_CardDataRow.h"

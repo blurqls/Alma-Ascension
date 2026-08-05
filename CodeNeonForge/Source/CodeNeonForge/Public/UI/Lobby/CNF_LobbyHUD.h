@@ -6,6 +6,7 @@
 #include "GameFramework/HUD.h"
 #include "CNF_LobbyHUD.generated.h"
 
+class UCNF_LobbyWidget;
 /**
  * 
  */
@@ -14,4 +15,13 @@ class CODENEONFORGE_API ACNF_LobbyHUD : public AHUD
 {
 	GENERATED_BODY()
 	
+protected:
+	
+	virtual void BeginPlay() override;
+
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UCNF_LobbyWidget> LobbyWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<UCNF_LobbyWidget> LobbyWidgetInstance;
 };
