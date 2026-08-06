@@ -125,9 +125,16 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	// FGameplayEventData 페이로드에 TargetChar를 담아 스레드 안전하게 전달
 	FGameplayEventData EventData;
 	EventData.Target = TargetChar;
+	EventData.Instigator = PlayerChar;
 
-	// GAS 어빌리티 시전 및 이벤트 페이로드 전달
-	ASC->TryActivateAbilityByClass(Row->AbilityClass);
+	if (FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Row->AbilityClass))
+	{
+		ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
+	}
+	else
+	{
+		ASC->TryActivateAbilityByClass(Row->AbilityClass);
+	}
 
 	// 손패에서 버림 더미(bExhausted 이면 소멸 더미)로 이동
 	Deck->OnCardPlayed(HandIndex);

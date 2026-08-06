@@ -44,6 +44,15 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		++BM->TurnCardsPlayedCount;
 	}
 
+	// CardDataHandle 수치 자동 동기화
+	if (CurrentCardData.BaseDamage <= 0.0f && !CardDataHandle.RowName.IsNone() && CardDataHandle.DataTable)
+	{
+		if (const FCNF_CardDataRow* Row = CardDataHandle.DataTable->FindRow<FCNF_CardDataRow>(CardDataHandle.RowName, TEXT("GenericAttack_Sync")))
+		{
+			CurrentCardData = *Row;
+		}
+	}
+
 	// TriggerEventData.Target 우선, 없으면 BM->PendingTargetCharacter
 	ACNF_CharacterBase* TargetChar = nullptr;
 	if (TriggerEventData && TriggerEventData->Target != nullptr)

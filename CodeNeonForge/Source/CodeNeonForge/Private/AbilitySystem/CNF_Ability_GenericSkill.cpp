@@ -33,6 +33,15 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 		? ActorInfo->OwnerActor->GetWorld()
 		: nullptr;
 
+	// CardDataHandle 수치 자동 동기화
+	if (CurrentCardData.BaseBlock <= 0.0f && !CardDataHandle.RowName.IsNone() && CardDataHandle.DataTable)
+	{
+		if (const FCNF_CardDataRow* Row = CardDataHandle.DataTable->FindRow<FCNF_CardDataRow>(CardDataHandle.RowName, TEXT("GenericSkill_Sync")))
+		{
+			CurrentCardData = *Row;
+		}
+	}
+
 	//  시전 애니메이션 재생
 	if (!CurrentCardData.CastAnimation.IsNull())
 	{
