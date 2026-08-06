@@ -16,7 +16,11 @@ void UCNF_GameInstance::Init()
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 
-	// TODO: SaveSession 존재 시 LoadSession() 으로 복원
+	// 기본 0번 스타팅 덱 선택 주입
+	if (!DeckList.IsEmpty())
+	{
+		SelectDeck(0);
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

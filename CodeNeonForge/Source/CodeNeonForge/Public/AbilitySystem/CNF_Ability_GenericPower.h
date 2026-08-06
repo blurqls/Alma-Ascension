@@ -4,13 +4,13 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_Ability_GenericPower.generated.h"
 
 /**
  * 범용 파워/패시브 카드 어빌리티.
- * 전투 동안 영구 지속되는 힘(Strength) 버프를 시전자에게 가산한다.
+ * FCNF_CardDataRow 데이터테이블의 BaseDamage를 기반으로 전투 동안 영구 지속되는 힘(Strength) 버프를 시전자에게 가산한다.
  * 시전 후 카드는 재사용 불가한 소멸 더미(ExhaustPile)로 이동한다.
- * 파이프라인: CommitAbility → Strength 가산 → RelicComp::OnCardPlayed(false) → EndAbility
  */
 UCLASS(BlueprintType, Blueprintable)
 class CODENEONFORGE_API UCNF_Ability_GenericPower : public UCNF_Ability_CardBase
@@ -20,9 +20,9 @@ class CODENEONFORGE_API UCNF_Ability_GenericPower : public UCNF_Ability_CardBase
 public:
 	UCNF_Ability_GenericPower();
 
-	/* 파워 카드가 전투 동안 영구히 부여할 힘 버프 수치. FCNF_CardDataRow와 연동. */
+	/* 카드 DataTable 행 데이터. 블루프린트 자식 클래스에서 지정. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	float GrantedStrength = 3.0f;
+	FCNF_CardDataRow CurrentCardData;
 
 protected:
 	virtual void ActivateAbility(

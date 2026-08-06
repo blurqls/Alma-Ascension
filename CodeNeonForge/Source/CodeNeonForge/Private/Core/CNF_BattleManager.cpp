@@ -2,9 +2,11 @@
 
 #include "Core/CNF_BattleManager.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_AIController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Data/CNF_CardDataRow.h"
 
 ACNF_BattleManager::ACNF_BattleManager()
 {
@@ -114,7 +116,12 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 			continue;
 		}
 
-		// 적 Intent 시스템 구현 후 Combatant->ExecuteIntent() 호출
+		// 적 몬스터 AI 의도 행동 실행 및 다음 턴 의도 예고 선택
+		if (ACNF_AIController* AI = Cast<ACNF_AIController>(Combatant->GetController()))
+		{
+			AI->ExecuteCurrentIntent();
+			AI->SelectNextIntent();
+		}
 	}
 
 	CheckWinCondition();
@@ -204,12 +211,12 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		const int32 DrawCount = FMath::Min(3, RowNames.Num());
 		for (int32 i = 0; i < DrawCount; ++i)
 		{
-			if (const FCNF_CardRewardRow* Row = CardDataTable->FindRow<FCNF_CardRewardRow>(
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
 				RowNames[i], TEXT("GenerateBattleReward")))
 			{
-				if (Row->CardClass)
+				if (Row->AbilityClass)
 				{
-					Reward.CardDraftOptions.Add(Row->CardClass);
+					Reward.CardDraftOptions.Add(Row->AbilityClass);
 				}
 			}
 		}

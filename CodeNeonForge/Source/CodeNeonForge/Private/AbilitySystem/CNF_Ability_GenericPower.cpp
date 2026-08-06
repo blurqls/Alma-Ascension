@@ -3,6 +3,10 @@
 #include "AbilitySystem/CNF_Ability_GenericPower.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "GameFramework/Character.h"
+#include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 UCNF_Ability_GenericPower::UCNF_Ability_GenericPower()
 {
@@ -26,16 +30,52 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 		return;
 	}
 
+	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid())
+		? ActorInfo->OwnerActor->GetWorld()
+		: nullptr;
+
+	//  시전 애니메이션 재생
+	if (!CurrentCardData.CastAnimation.IsNull())
+	{
+		if (UAnimMontage* Montage = CurrentCardData.CastAnimation.LoadSynchronous())
+		{
+			if (ACharacter* AvatarChar = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+			{
+				AvatarChar->PlayAnimMontage(Montage);
+			}
+		}
+	}
+
+	//  VFX & SFX — 시전자 본인 위치에 스폰
+	AActor* AvatarActor = GetAvatarActorFromActorInfo();
+	if (AvatarActor && World)
+	{
+		const FVector EffectLocation = AvatarActor->GetActorLocation();
+
+		if (!CurrentCardData.CardVFX.IsNull())
+		{
+			if (UNiagaraSystem* VFXSystem = CurrentCardData.CardVFX.LoadSynchronous())
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, VFXSystem, EffectLocation);
+			}
+		}
+
+		if (!CurrentCardData.CardSFX.IsNull())
+		{
+			if (USoundBase* SFX = CurrentCardData.CardSFX.LoadSynchronous())
+			{
+				UGameplayStatics::SpawnSoundAtLocation(World, SFX, EffectLocation);
+			}
+		}
+	}
+
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (ASC)
 	{
-		//  영구 Strength 가산 — FinalStrength = CurrentStrength + GrantedStrength
+		// 데이터테이블의 BaseDamage 수치만큼 영구 Strength 가산
 		const float CurrentStrength = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurrentStrength + GrantedStrength);
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurrentStrength + CurrentCardData.BaseDamage);
 	}
-
-	// TODO — RelicComponent->OnCardPlayed(false) 파워 카드 성유물 패시브 트리거
-	// RelicComponent 구현 완료 후 AvatarActor의 RelicComponent를 조회하여 호출
 
 	// 정상 종료 — bExhausted=true 이므로 DeckComponent::OnCardPlayed가 ExhaustPile로 라우팅
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

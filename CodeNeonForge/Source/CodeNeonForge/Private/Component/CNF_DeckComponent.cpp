@@ -12,7 +12,8 @@ void UCNF_DeckComponent::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (!ensureMsgf(!MasterDeck.IsEmpty(), TEXT("CNF_DeckComponent: MasterDeck이 비어 있습니다. 블루프린트에서 카드를 채워주세요.")))
+	// MasterDeck 이 주입되었을 때만 Deck 복사 및 셔플 진행
+	if (MasterDeck.IsEmpty())
 	{
 		return;
 	}

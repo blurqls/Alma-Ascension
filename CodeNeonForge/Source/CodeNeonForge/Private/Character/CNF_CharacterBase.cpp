@@ -34,10 +34,11 @@ UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
 
 void ACNF_CharacterBase::BeginPlay()
 {
-	// 플레이어 캐릭터(TeamID==0)만 GameInstance 덱을 주입하는 방식으로 변경
-	// MasterDeck이 채워진 상태에서 Deck으로 복사한다
+	// 플레이어 캐릭터(TeamID==0)는 GameInstance 의 마스터 덱 카드 ID 리스트를 읽어와 DeckComponent 에 주입
 	if (TeamID == 0 && DeckComponent && CardDataTable)
 	{
+		DeckComponent->MasterDeck.Empty();
+
 		if (const UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 		{
 			for (const FName& CardID : GI->MasterDeckCardIDs)
@@ -54,6 +55,9 @@ void ACNF_CharacterBase::BeginPlay()
 	}
 
 	Super::BeginPlay();
+
+	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록
+	InitializeAbilities();
 }
 
 void ACNF_CharacterBase::PossessedBy(AController* NewController)
@@ -66,7 +70,6 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	}
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
-	InitializeAbilities();
 
 	// 체력 소진 시 HandleDeath 바인딩
 	if (AttributeSet)

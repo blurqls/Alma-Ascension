@@ -52,9 +52,12 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 	if (GI->CurrentBabelFloor > MaxBabelFloor)
 	{
 		// 던전 클리어: 진화된 덱 저장 후 세션 리셋
-		const FName PresetName = FName(*FString::Printf(TEXT("%s_Clear"), *GI->DeckList.IsValidIndex(GI->SelectedDeckIndex)
-			? GI->DeckList[GI->SelectedDeckIndex].DeckName.ToString()
-			: TEXT("Deck")));
+		FString DeckNameStr = TEXT("Deck");
+		if (GI->DeckList.IsValidIndex(GI->SelectedDeckIndex))
+		{
+			DeckNameStr = GI->DeckList[GI->SelectedDeckIndex].DeckName.ToString();
+		}
+		const FName PresetName = FName(*FString::Printf(TEXT("%s_Clear"), *DeckNameStr));
 		GI->SaveCurrentDeckAsNewPreset(PresetName);
 		GI->ResetSession();
 		TransitionToLevel(LobbyLevelName);
