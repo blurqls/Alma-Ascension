@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Init
@@ -53,6 +54,13 @@ void UCNF_GameInstance::SaveCurrentDeckAsNewPreset(FName NewDeckName)
 		return;
 	}
 
+	// 원본 덱의 첫 핸들에서 DataTable 참조 복사 (TObjectPtr 간 직접 대입으로 const 변환 없음)
+	const FDataTableRowHandle* SourceHandle = nullptr;
+	if (DeckList.IsValidIndex(SelectedDeckIndex) && !DeckList[SelectedDeckIndex].CardHandles.IsEmpty())
+	{
+		SourceHandle = &DeckList[SelectedDeckIndex].CardHandles[0];
+	}
+
 	FCNF_DeckSaveData NewPreset;
 	NewPreset.DeckName = NewDeckName;
 
@@ -60,6 +68,10 @@ void UCNF_GameInstance::SaveCurrentDeckAsNewPreset(FName NewDeckName)
 	{
 		FDataTableRowHandle Handle;
 		Handle.RowName = CardID;
+		if (SourceHandle)
+		{
+			Handle.DataTable = SourceHandle->DataTable;
+		}
 		NewPreset.CardHandles.Add(Handle);
 	}
 
@@ -90,7 +102,10 @@ void UCNF_GameInstance::ResetSession()
 // ─────────────────────────────────────────────────────────────────────────────
 void UCNF_GameInstance::SaveSession()
 {
-	// TODO: UCNF_SaveGameSubsystem 연동 후 세션 데이터 주입 및 CNF_LocalPlayerData.sav 기록
+	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
+	{
+		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -98,5 +113,7 @@ void UCNF_GameInstance::SaveSession()
 // ─────────────────────────────────────────────────────────────────────────────
 void UCNF_GameInstance::LoadSession()
 {
-	// TODO: UCNF_SaveGameSubsystem 연동 후 CNF_LocalPlayerData.sav 에서 세션 데이터 복원
+	// SaveGameSubsystem::Initialize() 에서 LoadGameFromSlot() 자동 호출됨
+	ensureMsgf(GetSubsystem<UCNF_SaveGameSubsystem>() != nullptr,
+		TEXT("CNF_GameInstance::LoadSession: SaveGameSubsystem을 찾을 수 없습니다."));
 }
