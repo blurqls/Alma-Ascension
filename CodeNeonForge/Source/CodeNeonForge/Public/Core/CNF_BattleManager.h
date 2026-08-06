@@ -44,9 +44,9 @@ struct FCNF_BattleReward
 	UPROPERTY(BlueprintReadOnly)
 	int32 GoldReward = 0;
 
-	/* 카드 드래프트 후보 3장. */
+	/* 카드 드래프트 후보 3장 카드 ID. */
 	UPROPERTY(BlueprintReadOnly)
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> CardDraftOptions;
+	TArray<FName> CardDraftOptions;
 
 	/* 물약 드롭 성공 여부. */
 	UPROPERTY(BlueprintReadOnly)

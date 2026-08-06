@@ -81,6 +81,13 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 			PlayedCardID, TEXT("CNF_DeckComponent::OnCardPlayed")))
 		{
 			bShouldExhaust = Row->bExhaust;
+			if (!bShouldExhaust && Row->AbilityClass)
+			{
+				if (const UCNF_Ability_CardBase* CDO = Row->AbilityClass->GetDefaultObject<UCNF_Ability_CardBase>())
+				{
+					bShouldExhaust = CDO->bExhausted;
+				}
+			}
 		}
 	}
 
@@ -110,6 +117,13 @@ void UCNF_DeckComponent::DiscardHand()
 				CardID, TEXT("CNF_DeckComponent::DiscardHand")))
 			{
 				bEthereal = Row->bEthereal;
+				if (!bEthereal && Row->AbilityClass)
+				{
+					if (const UCNF_Ability_CardBase* CDO = Row->AbilityClass->GetDefaultObject<UCNF_Ability_CardBase>())
+					{
+						bEthereal = CDO->bEthereal;
+					}
+				}
 			}
 		}
 

@@ -244,14 +244,7 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		const int32 DrawCount = FMath::Min(3, RowNames.Num());
 		for (int32 i = 0; i < DrawCount; ++i)
 		{
-			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
-				RowNames[i], TEXT("GenerateBattleReward")))
-			{
-				if (Row->AbilityClass)
-				{
-					Reward.CardDraftOptions.Add(Row->AbilityClass);
-				}
-			}
+			Reward.CardDraftOptions.Add(RowNames[i]);
 		}
 	}
 
