@@ -55,11 +55,11 @@ private:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UDataTable> CardDataTable;
 
-	// UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Relic", meta = (AllowPrivateAccess = "true"))
-	// TObjectPtr<UCNF_RelicComponent> RelicComponent;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Relic", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCNF_RelicComponent> RelicComponent;
 
-	// UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Potion", meta = (AllowPrivateAccess = "true"))
-	// TObjectPtr<UCNF_PotionComponent> PotionComponent;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Potion", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UCNF_PotionComponent> PotionComponent;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team", meta = (AllowPrivateAccess = "true"))
 	int32 TeamID;

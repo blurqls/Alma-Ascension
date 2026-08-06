@@ -5,8 +5,8 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Component/CNF_DeckComponent.h"
-// #include "Component/CNF_RelicComponent.h"
-// #include "Component/CNF_PotionComponent.h"
+#include "Component/CNF_RelicComponent.h"
+#include "Component/CNF_PotionComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameInstance.h"
 #include "Data/CNF_CardDataRow.h"
@@ -23,8 +23,8 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 
 	AttributeSet    = CreateDefaultSubobject<UCNF_AttributeSet>   (TEXT("AttributeSet"));
 	DeckComponent   = CreateDefaultSubobject<UCNF_DeckComponent>  (TEXT("DeckComponent"));
-	// RelicComponent  = CreateDefaultSubobject<UCNF_RelicComponent> (TEXT("RelicComponent"));
-	// PotionComponent = CreateDefaultSubobject<UCNF_PotionComponent>(TEXT("PotionComponent"));
+	RelicComponent  = CreateDefaultSubobject<UCNF_RelicComponent> (TEXT("RelicComponent"));
+	PotionComponent = CreateDefaultSubobject<UCNF_PotionComponent>(TEXT("PotionComponent"));
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
