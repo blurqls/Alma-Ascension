@@ -34,6 +34,8 @@ UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
 
 void ACNF_CharacterBase::BeginPlay()
 {
+	Super::BeginPlay();
+	
 	// 플레이어 캐릭터(TeamID==0)는 GameInstance 의 마스터 덱 카드 ID 리스트를 읽어와 DeckComponent 에 주입
 	if (TeamID == 0 && DeckComponent)
 	{
@@ -44,8 +46,6 @@ void ACNF_CharacterBase::BeginPlay()
 
 		DeckComponent->InitDeck();
 	}
-
-	Super::BeginPlay();
 
 	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록
 	InitializeAbilities();
