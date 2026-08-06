@@ -120,11 +120,16 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	}
 
-	// BattleManager 에 패배 통보
-	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	// 승패 판정은 CheckWinCondition에 위임 — 직접 Broadcast 시 이중 호출 발생
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		BM->OnBattleFinished.Broadcast(false, FCNF_BattleReward{});
+		return;
+	}
+	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+	{
+		BM->CheckWinCondition();
 	}
 }
 

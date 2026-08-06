@@ -132,7 +132,7 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_BattleManager::CheckWinCondition()
 {
-	if (!HasAuthority())
+	if (!HasAuthority() || bBattleFinished)
 	{
 		return;
 	}
@@ -170,13 +170,14 @@ void ACNF_BattleManager::CheckWinCondition()
 
 	if (AliveAllies == 0)
 	{
+		bBattleFinished = true;
 		OnBattleFinished.Broadcast(false, FCNF_BattleReward{});
 		return;
 	}
 
 	if (AliveEnemies == 0)
 	{
-		//PlayerCharacter->RelicComponent->OnBattleEnd() 전투 종료 유물 효과 트리거
+		bBattleFinished = true;
 		OnBattleFinished.Broadcast(true, GenerateBattleReward());
 		return;
 	}

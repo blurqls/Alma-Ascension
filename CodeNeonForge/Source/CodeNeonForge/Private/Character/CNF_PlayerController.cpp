@@ -162,12 +162,7 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 		return;
 	}
 
-	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
-	if (Deck)
-	{
-		Deck->DiscardHand();
-	}
-
+	// DiscardHand는 BattleManager::EndPlayerTurn() 내부에서 처리
 	ACNF_BattleManager* BM = GetBattleManager();
 	if (BM)
 	{

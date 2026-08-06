@@ -79,6 +79,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	bool bIsPlayerTurn = false;
 
+	/* OnBattleFinished 중복 Broadcast 방지 플래그 */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	bool bBattleFinished = false;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	int32 CurrentRoundNumber = 0;
 
