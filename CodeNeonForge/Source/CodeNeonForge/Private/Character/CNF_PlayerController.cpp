@@ -4,6 +4,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Core/CNF_BattleManager.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_PotionComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "AbilitySystemComponent.h"
@@ -120,12 +121,14 @@ bool ACNF_PlayerController::Server_UsePotion_Validate(int32 SlotIndex, ACNF_Char
 		return false;
 	}
 
-	if (!PotionSlots.IsValidIndex(SlotIndex))
+	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
+	if (!PlayerChar)
 	{
 		return false;
 	}
 
-	return PotionSlots[SlotIndex] != ECNFPotionType::None;
+	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
+	return PotionComp && !PotionComp->IsSlotEmpty(SlotIndex);
 }
 
 void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
@@ -136,83 +139,11 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 		return;
 	}
 
-	UAbilitySystemComponent* PlayerASC = PlayerChar->GetAbilitySystemComponent();
-	if (!PlayerASC)
+	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
+	if (PotionComp)
 	{
-		return;
+		PotionComp->UsePotion(SlotIndex, TargetChar);
 	}
-
-	switch (PotionSlots[SlotIndex])
-	{
-	case ECNFPotionType::HealthPotion:
-		if (TargetChar)
-		{
-			UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
-			if (TargetASC)
-			{
-				const float MaxHP = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-				const float CurHP = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-				TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(),
-					FMath::Min(CurHP + 50.f, MaxHP));
-			}
-		}
-		break;
-
-	case ECNFPotionType::ManaPotion:
-		{
-			const float MaxMana = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxManaAttribute());
-			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), MaxMana);
-		}
-		break;
-
-	case ECNFPotionType::PoisonPotion:
-		{
-			ACNF_BattleManager* BM = GetBattleManager();
-			if (BM)
-			{
-				for (ACNF_CharacterBase* Combatant : BM->Combatants)
-				{
-					if (Combatant && Combatant->GetTeamID() != 0)
-					{
-						UAbilitySystemComponent* EnemyASC = Combatant->GetAbilitySystemComponent();
-						if (EnemyASC)
-						{
-							EnemyASC->AddLooseGameplayTag(FGameplayTag::RequestGameplayTag(FName("Status.Poison")));
-							EnemyASC->AddLooseGameplayTag(FGameplayTag::RequestGameplayTag(FName("Status.Vulnerable")));
-						}
-					}
-				}
-			}
-		}
-		break;
-
-	case ECNFPotionType::BombPotion:
-		{
-			ACNF_BattleManager* BM = GetBattleManager();
-			if (BM)
-			{
-				for (ACNF_CharacterBase* Combatant : BM->Combatants)
-				{
-					if (Combatant && Combatant->GetTeamID() != 0)
-					{
-						UAbilitySystemComponent* EnemyASC = Combatant->GetAbilitySystemComponent();
-						if (EnemyASC)
-						{
-							const float CurHP = EnemyASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-							EnemyASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(),
-								FMath::Max(CurHP - 40.f, 0.f));
-						}
-					}
-				}
-			}
-		}
-		break;
-
-	default:
-		break;
-	}
-
-	PotionSlots[SlotIndex] = ECNFPotionType::None;
 }
 
 // ─── Server_EndPlayerTurn ───────────────────────
