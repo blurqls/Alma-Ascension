@@ -127,17 +127,21 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	EventData.Target = TargetChar;
 	EventData.Instigator = PlayerChar;
 
+	bool bActivated = false;
 	if (FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Row->AbilityClass))
 	{
-		ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
+		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
 	}
 	else
 	{
-		ASC->TryActivateAbilityByClass(Row->AbilityClass);
+		bActivated = ASC->TryActivateAbilityByClass(Row->AbilityClass);
 	}
 
-	// 손패에서 버림 더미(bExhausted 이면 소멸 더미)로 이동
-	Deck->OnCardPlayed(HandIndex);
+	// 어빌리티가 실제로 활성화된 경우에만 손패에서 제거
+	if (bActivated)
+	{
+		Deck->OnCardPlayed(HandIndex);
+	}
 }
 
 // ─── Server_UsePotion ─────────────────────────
