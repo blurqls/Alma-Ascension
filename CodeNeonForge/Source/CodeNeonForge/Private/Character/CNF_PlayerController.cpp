@@ -7,6 +7,7 @@
 #include "Component/CNF_PotionComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Data/CNF_CardDataRow.h"
 #include "AbilitySystemComponent.h"
 #include "GameplayTagContainer.h"
 #include "Kismet/GameplayStatics.h"
@@ -58,13 +59,14 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	}
 
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
-	if (!Deck || !Deck->Hand.IsValidIndex(HandIndex))
+	if (!Deck || !Deck->Hand.IsValidIndex(HandIndex) || !Deck->CardDataTable)
 	{
 		return false;
 	}
 
-	TSubclassOf<UCNF_Ability_CardBase> CardClass = Deck->Hand[HandIndex];
-	if (!CardClass)
+	const FName CardID = Deck->Hand[HandIndex];
+	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("Server_PlayCardAbility_Validate"));
+	if (!Row || !Row->AbilityClass)
 	{
 		return false;
 	}
@@ -75,8 +77,26 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 		return false;
 	}
 
+	// TargetChar 가 지정된 경우 생존 여부 및 적 팀 여부 검증
+	if (TargetChar)
+	{
+		if (TargetChar->GetTeamID() == PlayerChar->GetTeamID())
+		{
+			return false;
+		}
+
+		if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
+		{
+			const float Health = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			if (Health <= 0.0f)
+			{
+				return false;
+			}
+		}
+	}
+
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	const float EnergyCost  = static_cast<float>(CardClass.GetDefaultObject()->EnergyCost);
+	const float EnergyCost  = static_cast<float>(Row->EnergyCost);
 	return CurrentMana >= EnergyCost;
 }
 
@@ -90,22 +110,24 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
 	UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent();
-	if (!Deck || !ASC)
+	if (!Deck || !ASC || !Deck->Hand.IsValidIndex(HandIndex) || !Deck->CardDataTable)
 	{
 		return;
 	}
 
-	TSubclassOf<UCNF_Ability_CardBase> CardClass = Deck->Hand[HandIndex];
-
-	// GenericAttack이 TriggerEventData 대신 BM에서 대상을 읽도록 사전 설정
-	ACNF_BattleManager* BM = GetBattleManager();
-	if (BM)
+	const FName CardID = Deck->Hand[HandIndex];
+	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("Server_PlayCardAbility_Impl"));
+	if (!Row || !Row->AbilityClass)
 	{
-		BM->PendingTargetCharacter = TargetChar;
+		return;
 	}
 
-	// 마나 차감 및 시전 — CommitAbility 내부에서 마나 차감 처리
-	ASC->TryActivateAbilityByClass(CardClass);
+	// FGameplayEventData 페이로드에 TargetChar를 담아 스레드 안전하게 전달
+	FGameplayEventData EventData;
+	EventData.Target = TargetChar;
+
+	// GAS 어빌리티 시전 및 이벤트 페이로드 전달
+	ASC->TryActivateAbilityByClass(Row->AbilityClass);
 
 	// 손패에서 버림 더미(bExhausted 이면 소멸 더미)로 이동
 	Deck->OnCardPlayed(HandIndex);

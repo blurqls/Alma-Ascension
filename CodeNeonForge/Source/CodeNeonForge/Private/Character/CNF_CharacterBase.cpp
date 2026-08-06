@@ -35,23 +35,14 @@ UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
 void ACNF_CharacterBase::BeginPlay()
 {
 	// 플레이어 캐릭터(TeamID==0)는 GameInstance 의 마스터 덱 카드 ID 리스트를 읽어와 DeckComponent 에 주입
-	if (TeamID == 0 && DeckComponent && CardDataTable)
+	if (TeamID == 0 && DeckComponent)
 	{
-		DeckComponent->MasterDeck.Empty();
-
 		if (const UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 		{
-			for (const FName& CardID : GI->MasterDeckCardIDs)
-			{
-				const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
-					CardID, TEXT("CNF_CharacterBase::BeginPlay"));
-
-				if (Row && Row->AbilityClass)
-				{
-					DeckComponent->MasterDeck.Add(Row->AbilityClass);
-				}
-			}
+			DeckComponent->MasterDeck = GI->MasterDeckCardIDs;
 		}
+
+		DeckComponent->InitDeck();
 	}
 
 	Super::BeginPlay();
@@ -90,18 +81,21 @@ void ACNF_CharacterBase::OnRep_PlayerState()
 
 void ACNF_CharacterBase::InitializeAbilities()
 {
-	if (!HasAuthority() || !AbilitySystemComponent || !DeckComponent)
+	if (!HasAuthority() || !AbilitySystemComponent || !DeckComponent || !DeckComponent->CardDataTable)
 	{
 		return;
 	}
 
-	// 덱에 등록된 카드 어빌리티를 GAS 에 일괄 등록
-	for (TSubclassOf<UCNF_Ability_CardBase> CardClass : DeckComponent->Deck)
+	// 덱에 등록된 FName CardID 들의 AbilityClass 를 데이터테이블에서 찾아 GAS 에 일괄 등록
+	for (const FName& CardID : DeckComponent->Deck)
 	{
-		if (CardClass)
+		if (const FCNF_CardDataRow* Row = DeckComponent->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("InitializeAbilities")))
 		{
-			FGameplayAbilitySpec AbilitySpec(CardClass, 1, -1, this);
-			AbilitySystemComponent->GiveAbility(AbilitySpec);
+			if (Row->AbilityClass)
+			{
+				FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, this);
+				AbilitySystemComponent->GiveAbility(AbilitySpec);
+			}
 		}
 	}
 }
@@ -120,7 +114,7 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	}
 
-	// 승패 판정은 CheckWinCondition에 위임 — 직접 Broadcast 시 이중 호출 발생
+	// BattleManager 에서 사망자 제거 및 승패 판정
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -129,6 +123,7 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
 		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
 	{
+		BM->Combatants.Remove(this);
 		BM->CheckWinCondition();
 	}
 }

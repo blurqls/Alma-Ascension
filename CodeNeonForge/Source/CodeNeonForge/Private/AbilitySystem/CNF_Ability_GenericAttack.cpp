@@ -123,13 +123,11 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 float UCNF_Ability_GenericAttack::CalculateDamage(
 	ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed) const
 {
-	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-
 	static const FName MarkFinisher   = "MarkFinisher";
 	static const FName ShieldFinisher = "ShieldFinisher";
 	static const FName ChainFinisher  = "ChainFinisher";
 
-	// 표식 참멸 일섬: 표식 소지 시 (BaseDamage * 2.0f) + STR (표식 소비), 미소지 시 BaseDamage + STR
+	// 표식 참멸 일섬: 표식 소지 시 (BaseDamage * 2.0f) (표식 소비), 미소지 시 BaseDamage
 	if (CurrentCardData.ComboRole == MarkFinisher)
 	{
 		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
@@ -137,24 +135,24 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 		if (TargetASC && TargetASC->HasMatchingGameplayTag(MarkTag))
 		{
 			TargetASC->RemoveLooseGameplayTag(MarkTag);
-			return (CurrentCardData.BaseDamage * 2.0f) + Strength;
+			return CurrentCardData.BaseDamage * 2.0f;
 		}
-		return CurrentCardData.BaseDamage + Strength;
+		return CurrentCardData.BaseDamage;
 	}
 
-	// 방패 밀쳐내기: 플레이어 현재 Block×2 + STR
+	// 방패 밀쳐내기: 플레이어 현재 Block×2
 	if (CurrentCardData.ComboRole == ShieldFinisher)
 	{
 		const float CurrentBlock = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-		return (CurrentBlock * 2.0f) + Strength;
+		return CurrentBlock * 2.0f;
 	}
 
-	// 연쇄 격동: BaseDamage + (이번 턴 시전 횟수 × 4.0f) + STR
+	// 연쇄 격동: BaseDamage + (이번 턴 시전 횟수 × 4.0f)
 	if (CurrentCardData.ComboRole == ChainFinisher)
 	{
-		return CurrentCardData.BaseDamage + (static_cast<float>(TurnCardsPlayed) * 4.0f) + Strength;
+		return CurrentCardData.BaseDamage + (static_cast<float>(TurnCardsPlayed) * 4.0f);
 	}
 
-	// 기본 공격: 데이터테이블 BaseDamage + Strength
-	return CurrentCardData.BaseDamage + Strength;
+	// 기본 공격: 데이터테이블 BaseDamage (Strength 가산은 CNF_DamageExecution 에제 전담)
+	return CurrentCardData.BaseDamage;
 }

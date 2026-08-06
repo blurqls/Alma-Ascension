@@ -4,9 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
-#include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "CNF_CardDataRow.generated.h"
 
+class UCNF_Ability_CardBase;
 class UTexture2D;
 class UNiagaraSystem;
 class USoundBase;

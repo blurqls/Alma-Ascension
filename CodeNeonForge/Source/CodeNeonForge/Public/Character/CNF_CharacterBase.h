@@ -51,9 +51,6 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCNF_DeckComponent> DeckComponent;
-	
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck", meta = (AllowPrivateAccess = "true"))
-	TObjectPtr<UDataTable> CardDataTable;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Relic", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UCNF_RelicComponent> RelicComponent;

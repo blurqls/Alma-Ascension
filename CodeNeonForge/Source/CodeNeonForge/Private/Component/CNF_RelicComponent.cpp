@@ -70,15 +70,17 @@ bool UCNF_RelicComponent::CheckRecipeMatch(const TArray<FName>& IngredientIDs, F
 
 void UCNF_RelicComponent::ConsumeIngredients(const TArray<int32>& IngredientIndices)
 {
-	
-	TArray<int32> Sorted = IngredientIndices;
-	Sorted.Sort([](int32 A, int32 B) { return A > B; });
+	TArray<int32> UniqueSorted = IngredientIndices;
+	// 중복 인덱스 제거 후 내림차순 정렬하여 안전하게 RemoveAt 실행
+	UniqueSorted.Sort([](int32 A, int32 B) { return A > B; });
 
-	for (int32 Idx : Sorted)
+	int32 LastIdx = -1;
+	for (int32 Idx : UniqueSorted)
 	{
-		if (Relics.IsValidIndex(Idx))
+		if (Idx != LastIdx && Relics.IsValidIndex(Idx))
 		{
 			Relics.RemoveAt(Idx);
+			LastIdx = Idx;
 		}
 	}
 }

@@ -32,6 +32,12 @@ void ACNF_GameMode::BeginPlay()
 
 void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
 {
+	if (bBattleFinishedHandled)
+	{
+		return;
+	}
+	bBattleFinishedHandled = true;
+
 	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
 	if (!GI)
 	{

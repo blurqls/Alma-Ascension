@@ -11,6 +11,12 @@ ACNF_AIController::ACNF_AIController()
 {
 }
 
+void ACNF_AIController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+	SelectNextIntent();
+}
+
 void ACNF_AIController::SelectNextIntent()
 {
 	if (MonsterData.IntentPattern.Num() == 0)
@@ -45,9 +51,15 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	{
 		if (TargetASC && SelfASC)
 		{
-			// 기본 공격 대미지 계산 및 플레이어 방어도/체력 차감
+			// Weak / Vulnerable 스탯 캡처 적용
+			const float SelfWeak = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+			const float TargetVulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+
+			const float WeakMult = (SelfWeak > 0.0f) ? 0.75f : 1.0f;
+			const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
+
 			const float Strength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			const float TotalDamage = CurrentIntent.Value + Strength;
+			const float TotalDamage = (CurrentIntent.Value + Strength) * WeakMult * VulnerableMult;
 			const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
 			const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
@@ -67,6 +79,26 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 몬스터 방어도 획득
 			const float CurrentBlock = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + CurrentIntent.Value);
+		}
+		break;
+	}
+	case ECNF_EnemyIntentType::Buff:
+	{
+		if (SelfASC)
+		{
+			// 몬스터 자신 힘(Strength) 버프 가산
+			const float CurrentStrength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurrentStrength + CurrentIntent.Value);
+		}
+		break;
+	}
+	case ECNF_EnemyIntentType::Debuff:
+	{
+		if (TargetASC)
+		{
+			// 플레이어 대상 약화(Weak) 디버프 부여
+			const float CurrentWeak = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), CurrentWeak + CurrentIntent.Value);
 		}
 		break;
 	}

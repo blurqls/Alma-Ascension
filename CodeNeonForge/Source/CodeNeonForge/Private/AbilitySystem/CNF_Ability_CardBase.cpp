@@ -24,16 +24,18 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 		return false;
 	}
 
-	// Out-of-Turn 해킹 방지: 플레이어 턴 여부 검증
+	// Out-of-Turn 해킹 방지: 플레이어 턴 여부 검증 (Fail-Closed)
 	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid()) ? ActorInfo->OwnerActor->GetWorld() : nullptr;
-	if (World)
+	if (!World)
 	{
-		const ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-			UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()));
-		if (!BM || !BM->bIsPlayerTurn)
-		{
-			return false;
-		}
+		return false;
+	}
+
+	const ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()));
+	if (!BM || !BM->bIsPlayerTurn)
+	{
+		return false;
 	}
 
 	// 에너지(마나) 검증: 현재 마나 >= EnergyCost

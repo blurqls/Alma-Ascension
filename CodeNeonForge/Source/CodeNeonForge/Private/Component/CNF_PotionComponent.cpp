@@ -87,6 +87,8 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 		return false;
 	}
 
+	bool bEffectApplied = false;
+
 	//  효과 타입 분기
 	switch (Row->EffectType)
 	{
@@ -96,6 +98,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			if (AS)
 			{
 				AS->SetHealth(FMath::Clamp(AS->GetHealth() + Row->Value, 0.f, AS->GetMaxHealth()));
+				bEffectApplied = true;
 			}
 			break;
 		}
@@ -106,6 +109,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			if (AS)
 			{
 				AS->SetMana(FMath::Clamp(AS->GetMana() + Row->Value, 0.f, AS->GetMaxMana()));
+				bEffectApplied = true;
 			}
 			break;
 		}
@@ -116,6 +120,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			if (AS)
 			{
 				AS->SetBlock(AS->GetBlock() + Row->Value);
+				bEffectApplied = true;
 			}
 			break;
 		}
@@ -126,6 +131,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			if (AS)
 			{
 				AS->SetWeak(AS->GetWeak() + Row->Value);
+				bEffectApplied = true;
 			}
 			break;
 		}
@@ -140,14 +146,20 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				const float DamageToHealth = FMath::Max(0.f, Row->Value - AS->GetBlock());
 				AS->SetBlock(RemainingBlock);
 				AS->SetHealth(FMath::Max(0.f, AS->GetHealth() - DamageToHealth));
+				bEffectApplied = true;
 			}
 			break;
 		}
 	}
 
-	// 슬롯 소모 및 UI 갱신
-	ClearSlot(SlotIndex);
-	return true;
+	if (bEffectApplied)
+	{
+		// 효과 적용 성공 시에만 슬롯 소모 및 UI 갱신
+		ClearSlot(SlotIndex);
+		return true;
+	}
+
+	return false;
 }
 
 

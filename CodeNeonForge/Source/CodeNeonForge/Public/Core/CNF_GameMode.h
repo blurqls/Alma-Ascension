@@ -39,4 +39,7 @@ protected:
 private:
 	UFUNCTION()
 	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
+
+	/* 전투 종료 중복 처리 방지 플래그 */
+	bool bBattleFinishedHandled = false;
 };

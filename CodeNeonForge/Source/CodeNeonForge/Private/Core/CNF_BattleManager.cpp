@@ -7,11 +7,33 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Net/UnrealNetwork.h"
 
 ACNF_BattleManager::ACNF_BattleManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
+}
+
+void ACNF_BattleManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(ACNF_BattleManager, bIsPlayerTurn);
+	DOREPLIFETIME(ACNF_BattleManager, bBattleFinished);
+	DOREPLIFETIME(ACNF_BattleManager, CurrentRoundNumber);
+	DOREPLIFETIME(ACNF_BattleManager, Combatants);
+	DOREPLIFETIME(ACNF_BattleManager, PlayerCharacter);
+}
+
+void ACNF_BattleManager::Multicast_OnTurnChanged_Implementation(bool bInIsPlayerTurn, int32 InCurrentRound)
+{
+	OnTurnChanged.Broadcast(bInIsPlayerTurn, InCurrentRound);
+}
+
+void ACNF_BattleManager::Multicast_OnBattleFinished_Implementation(bool bInIsPlayerVictory, const FCNF_BattleReward& InRewardData)
+{
+	OnBattleFinished.Broadcast(bInIsPlayerVictory, InRewardData);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -62,7 +84,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 	bIsPlayerTurn = true;
 	TurnCardsPlayedCount  = 0;
 	PendingTargetCharacter = nullptr;
-	OnTurnChanged.Broadcast(true, CurrentRoundNumber);
+	Multicast_OnTurnChanged(true, CurrentRoundNumber);
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
@@ -94,7 +116,7 @@ void ACNF_BattleManager::EndPlayerTurn()
 		DeckComp->DiscardHand();
 	}
 
-	OnTurnChanged.Broadcast(false, CurrentRoundNumber);
+	Multicast_OnTurnChanged(false, CurrentRoundNumber);
 
 	ExecuteEnemyIntents();
 }
@@ -116,7 +138,17 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 			continue;
 		}
 
-		// 적 몬스터 AI 의도 행동 실행 및 다음 턴 의도 예고 선택
+		// 몬스터 체력 캡처 후 생존 여부 검증 (죽은 몬스터 행동 방지)
+		if (UAbilitySystemComponent* ASC = Combatant->GetAbilitySystemComponent())
+		{
+			const float Health = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			if (Health <= 0.0f)
+			{
+				continue;
+			}
+		}
+
+		// 살아있는 적 몬스터 AI 의도 행동 실행 및 다음 턴 의도 예고 선택
 		if (ACNF_AIController* AI = Cast<ACNF_AIController>(Combatant->GetController()))
 		{
 			AI->ExecuteCurrentIntent();
@@ -171,14 +203,14 @@ void ACNF_BattleManager::CheckWinCondition()
 	if (AliveAllies == 0)
 	{
 		bBattleFinished = true;
-		OnBattleFinished.Broadcast(false, FCNF_BattleReward{});
+		Multicast_OnBattleFinished(false, FCNF_BattleReward{});
 		return;
 	}
 
 	if (AliveEnemies == 0)
 	{
 		bBattleFinished = true;
-		OnBattleFinished.Broadcast(true, GenerateBattleReward());
+		Multicast_OnBattleFinished(true, GenerateBattleReward());
 		return;
 	}
 

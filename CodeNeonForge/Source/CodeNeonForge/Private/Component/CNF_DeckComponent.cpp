@@ -1,6 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "Component/CNF_DeckComponent.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Math/UnrealMathUtility.h"
 
 UCNF_DeckComponent::UCNF_DeckComponent()
@@ -11,15 +10,22 @@ UCNF_DeckComponent::UCNF_DeckComponent()
 void UCNF_DeckComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	InitDeck();
+}
 
-	// MasterDeck 이 주입되었을 때만 Deck 복사 및 셔플 진행
+void UCNF_DeckComponent::InitDeck()
+{
 	if (MasterDeck.IsEmpty())
 	{
 		return;
 	}
 
 	Deck = MasterDeck;
-	
+	DiscardPile.Empty();
+	ExhaustPile.Empty();
+	Hand.Empty();
+
+	// 피셔-예이트 셔플
 	for (int32 i = Deck.Num() - 1; i > 0; --i)
 	{
 		const int32 j = FMath::RandRange(0, i);
@@ -52,12 +58,11 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 			ShuffleDiscardPileIntoDeck();
 		}
 
-		TSubclassOf<UCNF_Ability_CardBase> DrawnCard = Deck.Pop();
-		Hand.Add(DrawnCard);
-		OnCardDrawn.Broadcast(DrawnCard);
+		const FName DrawnCardID = Deck.Pop();
+		Hand.Add(DrawnCardID);
+		OnCardDrawn.Broadcast(DrawnCardID);
 	}
 }
-
 
 void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 {
@@ -66,21 +71,28 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 		return;
 	}
 
-	TSubclassOf<UCNF_Ability_CardBase> PlayedCard = Hand[HandIndex];
+	const FName PlayedCardID = Hand[HandIndex];
 	Hand.RemoveAt(HandIndex);
 
-	const UCNF_Ability_CardBase* CardCDO = PlayedCard ? PlayedCard->GetDefaultObject<UCNF_Ability_CardBase>() : nullptr;
-	const bool bShouldExhaust = CardCDO && CardCDO->bExhausted;
+	bool bShouldExhaust = false;
+	if (CardDataTable && !PlayedCardID.IsNone())
+	{
+		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
+			PlayedCardID, TEXT("CNF_DeckComponent::OnCardPlayed")))
+		{
+			bShouldExhaust = Row->bExhaust;
+		}
+	}
 
 	if (bShouldExhaust)
 	{
-		ExhaustPile.Add(PlayedCard);
-		OnCardExhausted.Broadcast(PlayedCard);
+		ExhaustPile.Add(PlayedCardID);
+		OnCardExhausted.Broadcast(PlayedCardID);
 	}
 	else
 	{
-		DiscardPile.Add(PlayedCard);
-		OnCardDiscarded.Broadcast(PlayedCard);
+		DiscardPile.Add(PlayedCardID);
+		OnCardDiscarded.Broadcast(PlayedCardID);
 	}
 }
 
@@ -89,18 +101,27 @@ void UCNF_DeckComponent::DiscardHand()
 {
 	for (int32 i = Hand.Num() - 1; i >= 0; --i)
 	{
-		TSubclassOf<UCNF_Ability_CardBase> Card = Hand[i];
-		const UCNF_Ability_CardBase* CDO = Card ? Card->GetDefaultObject<UCNF_Ability_CardBase>() : nullptr;
+		const FName CardID = Hand[i];
+		bool bEthereal = false;
 
-		// bEthereal 카드는 턴 종료 시 유지
-		if (CDO && CDO->bEthereal)
+		if (CardDataTable && !CardID.IsNone())
+		{
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
+				CardID, TEXT("CNF_DeckComponent::DiscardHand")))
+			{
+				bEthereal = Row->bEthereal;
+			}
+		}
+
+		// bEthereal 카드는 턴 종료 시 손패에 유지
+		if (bEthereal)
 		{
 			continue;
 		}
 
 		Hand.RemoveAt(i);
-		DiscardPile.Add(Card);
-		OnCardDiscarded.Broadcast(Card);
+		DiscardPile.Add(CardID);
+		OnCardDiscarded.Broadcast(CardID);
 	}
 }
 
@@ -112,18 +133,18 @@ void UCNF_DeckComponent::ExhaustCard(int32 HandIndex)
 		return;
 	}
 
-	TSubclassOf<UCNF_Ability_CardBase> Card = Hand[HandIndex];
+	const FName CardID = Hand[HandIndex];
 	Hand.RemoveAt(HandIndex);
-	ExhaustPile.Add(Card);
-	OnCardExhausted.Broadcast(Card);
+	ExhaustPile.Add(CardID);
+	OnCardExhausted.Broadcast(CardID);
 }
 
 // 덱에 카드 추가
-void UCNF_DeckComponent::AddCardToDeck(TSubclassOf<UCNF_Ability_CardBase> NewCard)
+void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 {
-	if (NewCard)
+	if (!NewCardID.IsNone())
 	{
-		Deck.Add(NewCard);
+		Deck.Add(NewCardID);
 	}
 }
 

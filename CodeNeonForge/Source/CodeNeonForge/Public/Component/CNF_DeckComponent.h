@@ -7,10 +7,10 @@
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "CNF_DeckComponent.generated.h"
 
-// UI 연동 델리게이트
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDrawn,      TSubclassOf<UCNF_Ability_CardBase>, DrawnCard);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDiscarded,  TSubclassOf<UCNF_Ability_CardBase>, DiscardedCard);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardExhausted,  TSubclassOf<UCNF_Ability_CardBase>, ExhaustedCard);
+// UI 연동 델리게이트 (FName CardID 기반)
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDrawn,      FName, DrawnCardID);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDiscarded,  FName, DiscardedCardID);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardExhausted,  FName, ExhaustedCardID);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnDeckReshuffled);
 
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
@@ -21,34 +21,42 @@ class CODENEONFORGE_API UCNF_DeckComponent : public UActorComponent
 public:
 	UCNF_DeckComponent();
 
-	// ─── 4대 카드 메모리 영역 ───────────────────────────────────────────────
+	// ─── 4대 카드 메모리 영역 (FName CardID 경량화) ───────────────────────────────
 
 	/* 뽑을 덱 (Draw Pile) */
 	UPROPERTY(BlueprintReadOnly, Category = "Deck")
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> Deck;
+	TArray<FName> Deck;
 
 	/* 현재 손패 (Hand) */
 	UPROPERTY(BlueprintReadOnly, Category = "Deck")
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> Hand;
+	TArray<FName> Hand;
 
 	/* 버림 더미 (Discard Pile) */
 	UPROPERTY(BlueprintReadOnly, Category = "Deck")
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> DiscardPile;
+	TArray<FName> DiscardPile;
 
 	/* 소멸 덱 (Exhaust Pile) — 해당 전투 동안 영구 제외 */
 	UPROPERTY(BlueprintReadOnly, Category = "Deck")
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> ExhaustPile;
+	TArray<FName> ExhaustPile;
 
 	// ─── 설정 값 ────────────────────────────────────────────────────────────
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck")
 	int32 MaxHandSize = 10;
 
-	/** 마스터 덱 목록. BeginPlay 시 Deck 으로 복사 후 셔플. */
+	/** 마스터 덱 카드 ID 목록 (GameInstance 등에서 주입). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck")
-	TArray<TSubclassOf<UCNF_Ability_CardBase>> MasterDeck;
+	TArray<FName> MasterDeck;
+
+	/* 카드 마스터 데이터 테이블 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Deck")
+	TObjectPtr<UDataTable> CardDataTable;
 
 	// ─── 핵심 알고리즘──────────────────────────────────────────────────────────
+
+	/* MasterDeck 으로부터 Deck 복사 및 Fisher-Yates 셔플 수행 */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void InitDeck();
 
 	/*
 	 * Count 만큼 손패로 드로우.
@@ -81,9 +89,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void ShuffleDiscardPileIntoDeck();
 
-	/* Deck 끝에 카드 추가 (전투 중 카드 획득 등). */
+	/* Deck 끝에 카드 ID 추가 (전투 중 카드 획득 등). */
 	UFUNCTION(BlueprintCallable, Category = "Deck")
-	void AddCardToDeck(TSubclassOf<UCNF_Ability_CardBase> NewCard);
+	void AddCardToDeck(FName NewCardID);
 
 	/** Deck[DeckIndex] 의 카드를 제거. 유효하지 않은 인덱스면 false 반환. */
 	UFUNCTION(BlueprintCallable, Category = "Deck")

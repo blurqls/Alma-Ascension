@@ -22,7 +22,7 @@ public:
 	ACNF_AIController();
 
 	/* 데이터테이블 행에서 가져온 몬스터 의도 패턴 정보 */
-	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "AI")
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "AI")
 	FCNF_MonsterDataRow MonsterData;
 
 	/* 현재 턴에 선택된 몬스터 의도 (다음 몬스터 턴 시 실행) */
@@ -36,4 +36,7 @@ public:
 	/* 선택된 CurrentIntent 행동 집행 (공격 대미지 / 방어도 획득 / 디버프 부여) */
 	UFUNCTION(BlueprintCallable, Category = "AI")
 	void ExecuteCurrentIntent();
+
+protected:
+	virtual void OnPossess(APawn* InPawn) override;
 };

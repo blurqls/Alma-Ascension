@@ -76,22 +76,22 @@ public:
 
 	// ─── 전투 상태 ───────────────────────────────────────────────────────────
 
-	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	bool bIsPlayerTurn = false;
 
 	/* OnBattleFinished 중복 Broadcast 방지 플래그 */
-	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	bool bBattleFinished = false;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	int32 CurrentRoundNumber = 0;
 
 	/* 전투 참여자 전원 (플레이어 + 적) */
-	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	TArray<TObjectPtr<ACNF_CharacterBase>> Combatants;
 
 	/* TeamID == 0 기준으로 자동 분류 */
-	UPROPERTY(BlueprintReadOnly, Category = "Battle")
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	TObjectPtr<ACNF_CharacterBase> PlayerCharacter;
 
 	/* Server_PlayCardAbility → GenericAttack ActivateAbility 간 대상 캐릭터 전달용. */
@@ -142,6 +142,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	FCNF_BattleReward GenerateBattleReward();
 
+	// ─── NetMulticast RPC (클라이언트 UI 동기화) ──────────────────────────
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_OnTurnChanged(bool bInIsPlayerTurn, int32 InCurrentRound);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_OnBattleFinished(bool bInIsPlayerVictory, const FCNF_BattleReward& InRewardData);
+
 	// ─── UMG UI 델리게이트 ──────────────
 
 	UPROPERTY(BlueprintAssignable, Category = "Battle|Delegates")
@@ -149,4 +157,7 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Battle|Delegates")
 	FOnBattleFinished OnBattleFinished;
+
+protected:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

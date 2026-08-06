@@ -62,6 +62,20 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	}
 }
 
+void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute, float OldValue, float NewValue)
+{
+	Super::PostAttributeChange(Attribute, OldValue, NewValue);
+
+	if (Attribute == GetHealthAttribute())
+	{
+		if (NewValue <= 0.0f)
+		{
+			AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
+			OnOutOfHealth.Broadcast(TargetActor);
+		}
+	}
+}
+
 void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
 {
 	Super::PostGameplayEffectExecute(Data);
@@ -69,16 +83,6 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	if (Data.EvaluatedData.Attribute == GetHealthAttribute())
 	{
 		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
-
-		if (GetHealth() <= 0.0f)
-		{
-			AActor* TargetActor = nullptr;
-			if (Data.Target.AbilityActorInfo.IsValid() && Data.Target.AbilityActorInfo->AvatarActor.IsValid())
-			{
-				TargetActor = Data.Target.AbilityActorInfo->AvatarActor.Get();
-			}
-			OnOutOfHealth.Broadcast(TargetActor);
-		}
 	}
 }
 
