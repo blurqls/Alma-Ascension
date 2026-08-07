@@ -2,6 +2,7 @@
 
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "CodeNeonForge.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Init
@@ -17,10 +18,16 @@ void UCNF_GameInstance::Init()
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: DeckList=%d개"), DeckList.Num());
+
 	// 기본 0번 스타팅 덱 선택 주입
 	if (!DeckList.IsEmpty())
 	{
 		SelectDeck(0);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameInstance] Init: DeckList가 비어있음 - BP_GameInstance에서 덱을 설정했는지 확인"));
 	}
 }
 
@@ -31,6 +38,7 @@ bool UCNF_GameInstance::SelectDeck(int32 DeckIndex)
 {
 	if (!DeckList.IsValidIndex(DeckIndex))
 	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameInstance] SelectDeck(%d) 실패: 유효하지 않은 인덱스 (DeckList=%d개)"), DeckIndex, DeckList.Num());
 		return false;
 	}
 
@@ -44,6 +52,9 @@ bool UCNF_GameInstance::SelectDeck(int32 DeckIndex)
 			MasterDeckCardIDs.Add(Handle.RowName);
 		}
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] SelectDeck(%d) 성공: 덱명=%s, 카드=%d장"),
+		DeckIndex, *DeckList[DeckIndex].DeckName.ToString(), MasterDeckCardIDs.Num());
 	return true;
 }
 
@@ -88,6 +99,8 @@ void UCNF_GameInstance::AddCardToDeck(FName CardID)
 
 void UCNF_GameInstance::ResetSession()
 {
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] ResetSession: 세션 초기화 (BabelFloor=%d, Gold=%d)"), CurrentBabelFloor, PlayerGold);
+
 	// 플레이어 사망 시 회차 초기화. AscensionLevel 은 해금 상태이므로 유지.
 	CurrentBabelFloor = 1;
 	PlayerGold        = 100;

@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Core/CNF_BattleManager.h"
+#include "CodeNeonForge.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_AIController.h"
 #include "Component/CNF_DeckComponent.h"
@@ -52,6 +53,9 @@ void ACNF_BattleManager::RegisterCombatant(ACNF_CharacterBase* NewCombatant)
 	{
 		PlayerCharacter = NewCombatant;
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 배틀 참여하는 사람 등록: %s (TeamID=%d), 총 플레이어=%d명"),
+		*NewCombatant->GetName(), NewCombatant->GetTeamID(), Combatants.Num());
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -62,6 +66,16 @@ void ACNF_BattleManager::StartBattle()
 	if (!HasAuthority())
 	{
 		return;
+	}
+
+	const int32 AllyCount  = Combatants.FilterByPredicate([](const TObjectPtr<ACNF_CharacterBase>& C){ return C && C->GetTeamID() == 0; }).Num();
+	const int32 EnemyCount = Combatants.Num() - AllyCount;
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 시작 ===== 플레이어=%d명 (아군=%d, 적=%d)"),
+		Combatants.Num(), AllyCount, EnemyCount);
+
+	if (Combatants.IsEmpty())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[BattleManager] StartBattle: Combatants가 비어있음 - RegisterCombatant가 호출됐는지 확인"));
 	}
 
 	CurrentRoundNumber = 1;
@@ -78,8 +92,13 @@ void ACNF_BattleManager::StartPlayerTurn()
 {
 	if (!HasAuthority() || !PlayerCharacter)
 	{
+		UE_LOG(LogCNF, Warning, TEXT("[BattleManager] StartPlayerTurn 스킵: Authority=%s, PlayerCharacter=%s"),
+			HasAuthority() ? TEXT("OK") : TEXT("없음"),
+			PlayerCharacter ? TEXT("OK") : TEXT("null"));
 		return;
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 플레이어 턴 시작 (라운드 %d) ====="), CurrentRoundNumber);
 
 	bIsPlayerTurn = true;
 	TurnCardsPlayedCount  = 0;
@@ -109,6 +128,9 @@ void ACNF_BattleManager::EndPlayerTurn()
 		return;
 	}
 
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 플레이어 턴 종료 (라운드 %d, 사용카드=%d장) ====="),
+		CurrentRoundNumber, TurnCardsPlayedCount);
+
 	bIsPlayerTurn = false;
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
@@ -130,6 +152,8 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 	{
 		return;
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 적 턴 시작 (플레이어=%d명) ====="), Combatants.Num());
 
 	for (TObjectPtr<ACNF_CharacterBase> Combatant : Combatants)
 	{
@@ -200,8 +224,11 @@ void ACNF_BattleManager::CheckWinCondition()
 		}
 	}
 
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 승패 판정: 생존 아군=%d, 생존 적=%d"), AliveAllies, AliveEnemies);
+
 	if (AliveAllies == 0)
 	{
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 패배 ====="));
 		bBattleFinished = true;
 		Multicast_OnBattleFinished(false, FCNF_BattleReward{});
 		return;
@@ -209,6 +236,7 @@ void ACNF_BattleManager::CheckWinCondition()
 
 	if (AliveEnemies == 0)
 	{
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 승리 ====="));
 		bBattleFinished = true;
 		Multicast_OnBattleFinished(true, GenerateBattleReward());
 		return;
@@ -216,6 +244,7 @@ void ACNF_BattleManager::CheckWinCondition()
 
 	// 승패 미정: 다음 라운드
 	++CurrentRoundNumber;
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 다음 라운드 진입: %d"), CurrentRoundNumber);
 	StartPlayerTurn();
 }
 

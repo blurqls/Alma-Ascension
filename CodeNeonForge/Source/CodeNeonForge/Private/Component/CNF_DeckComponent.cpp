@@ -1,6 +1,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Math/UnrealMathUtility.h"
+#include "CodeNeonForge.h"
 
 UCNF_DeckComponent::UCNF_DeckComponent()
 {
@@ -17,6 +18,8 @@ void UCNF_DeckComponent::InitDeck()
 {
 	if (MasterDeck.IsEmpty())
 	{
+		UE_LOG(LogCNF, Verbose, TEXT("[DeckComponent] InitDeck 스킵: MasterDeck이 비어있음 (%s)"),
+			GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"));
 		return;
 	}
 
@@ -31,6 +34,9 @@ void UCNF_DeckComponent::InitDeck()
 		const int32 j = FMath::RandRange(0, i);
 		Deck.Swap(i, j);
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): %d장 셔플됨"),
+		GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"), Deck.Num());
 }
 
 // 카드 드로우
@@ -40,6 +46,8 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 	{
 		return;
 	}
+
+	const int32 HandBefore = Hand.Num();
 
 	for (int32 i = 0; i < Count; ++i)
 	{
@@ -62,6 +70,9 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 		Hand.Add(DrawnCardID);
 		OnCardDrawn.Broadcast(DrawnCardID);
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DrawCards(%d): 손패 %d→%d장, DrawPile=%d장 남음"),
+		Count, HandBefore, Hand.Num(), Deck.Num());
 }
 
 void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
@@ -95,17 +106,21 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 	{
 		ExhaustPile.Add(PlayedCardID);
 		OnCardExhausted.Broadcast(PlayedCardID);
+		UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 소멸: %s → ExhaustPile"), *PlayedCardID.ToString());
 	}
 	else
 	{
 		DiscardPile.Add(PlayedCardID);
 		OnCardDiscarded.Broadcast(PlayedCardID);
+		UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 사용: %s → DiscardPile"), *PlayedCardID.ToString());
 	}
 }
 
 // 패 버리기
 void UCNF_DeckComponent::DiscardHand()
 {
+	const int32 HandSizeBefore = Hand.Num();
+
 	for (int32 i = Hand.Num() - 1; i >= 0; --i)
 	{
 		const FName CardID = Hand[i];
@@ -137,6 +152,9 @@ void UCNF_DeckComponent::DiscardHand()
 		DiscardPile.Add(CardID);
 		OnCardDiscarded.Broadcast(CardID);
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DiscardHand: %d장 → DiscardPile (Ethereal 유지=%d장)"),
+		HandSizeBefore - Hand.Num(), Hand.Num());
 }
 
 // Exhaust 카드 추가
@@ -182,6 +200,7 @@ void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 		return;
 	}
 
+	const int32 RecycledCount = DiscardPile.Num();
 	Deck.Append(DiscardPile);
 	DiscardPile.Empty();
 
@@ -192,5 +211,6 @@ void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 		Deck.Swap(i, j);
 	}
 
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DiscardPile → Deck 재셔플: %d장"), RecycledCount);
 	OnDeckReshuffled.Broadcast();
 }

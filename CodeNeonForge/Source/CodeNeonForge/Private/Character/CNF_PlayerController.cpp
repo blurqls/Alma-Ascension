@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Character/CNF_PlayerController.h"
+#include "CodeNeonForge.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Core/CNF_BattleManager.h"
 #include "Component/CNF_DeckComponent.h"
@@ -27,6 +28,9 @@ void ACNF_PlayerController::BeginPlay()
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	SetInputMode(InputMode);
 	bShowMouseCursor = true;
+
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] BeginPlay: %s (IsLocalController=%s)"),
+		*GetName(), IsLocalController() ? TEXT("true") : TEXT("false"));
 }
 
 void ACNF_PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -102,6 +106,9 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 
 void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar)
 {
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 사용 요청: HandIndex=%d, Target=%s"),
+		HandIndex, TargetChar ? *TargetChar->GetName() : TEXT("없음"));
+
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
 	if (!PlayerChar)
 	{
@@ -140,7 +147,12 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	// 어빌리티가 실제로 활성화된 경우에만 손패에서 제거
 	if (bActivated)
 	{
+		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 활성화 성공: %s"), *CardID.ToString());
 		Deck->OnCardPlayed(HandIndex);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 활성화 실패: %s (GAS에 등록됐는지 확인)"), *CardID.ToString());
 	}
 }
 
@@ -189,6 +201,8 @@ bool ACNF_PlayerController::Server_EndPlayerTurn_Validate()
 
 void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 {
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 턴 종료 RPC 수신"));
+
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
 	if (!PlayerChar)
 	{
@@ -200,5 +214,9 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 	if (BM)
 	{
 		BM->EndPlayerTurn();
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_EndPlayerTurn: BattleManager를 찾을 수 없음"));
 	}
 }
