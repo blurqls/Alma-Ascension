@@ -5,6 +5,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Character/CNF_AIController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Component/CNF_PotionComponent.h"
@@ -79,6 +80,13 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	if (AttributeSet)
 	{
 		AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
+	}
+
+	// BattleManager에 전투 참여자로 등록
+	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	{
+		BM->RegisterCombatant(this);
 	}
 }
 
@@ -165,4 +173,31 @@ void ACNF_CharacterBase::Tick(float DeltaTime)
 void ACNF_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+}
+
+void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow)
+{
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), MonsterRow.MaxHealth);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), MonsterRow.MaxHealth);
+	}
+
+	// TODO:: 비동기 방식으로 변경하기. 현재는 동기 로드(LoadSynchronous)로 임시 처리.
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		if (USkeletalMesh* LoadedMesh = MonsterRow.MonsterMesh.LoadSynchronous())
+		{
+			MeshComp->SetSkeletalMesh(LoadedMesh);
+		}
+	}
+
+	if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))
+	{
+		AIController->MonsterData = MonsterRow;
+
+		// OnPossess 시점엔 MonsterData가 비어있어 CurrentIntent가 기본값(Attack, Value=0)으로 잡히므로,
+		// 데이터가 채워진 지금 다시 선택해서 첫 턴 Intent를 유효한 값으로 갱신.
+		AIController->SelectNextIntent();
+	}
 }

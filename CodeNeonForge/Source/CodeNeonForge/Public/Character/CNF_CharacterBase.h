@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
+#include "Data/CNF_MonsterDataRow.h"
 #include "CNF_CharacterBase.generated.h"
 
 class UAbilitySystemComponent;
@@ -27,6 +28,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Team")
 	int32 GetTeamID() const { return TeamID; }
+
+	/* 몬스터 DataTable 행으로 체력 및 AI Intent 패턴 초기화. */
+	UFUNCTION(BlueprintCallable, Category = "Monster")
+	void InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow);
 
 protected:
 	virtual void BeginPlay() override;

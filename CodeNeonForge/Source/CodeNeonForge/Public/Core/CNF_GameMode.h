@@ -8,6 +8,8 @@
 #include "CNF_GameMode.generated.h"
 
 class ACNF_BattleManager;
+class ACNF_CharacterBase;
+class UDataTable;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_GameMode : public AGameModeBase
@@ -33,6 +35,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Level")
 	void TransitionToLevel(FName LevelName);
 
+	// TODO:: 임시 코드 추후 삭제 예정. 임시로 작성한 몹과 조우 테스트용 설정.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	TObjectPtr<UDataTable> TestMonsterDataTable;
+
+	// TODO:: 임시 코드 추후 삭제 예정.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	FName TestMonsterRowName = TEXT("TMonster_001");
+
+	// TODO:: 임시 코드 추후 삭제 예정.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	TSubclassOf<ACNF_CharacterBase> TestMonsterClass;
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -50,4 +64,7 @@ private:
 	FTimerHandle DebugStartBattleTimerHandle;
 
 	void Debug_ForceStartBattle();
+
+	// TODO:: 임시 코드 추후 삭제 예정, 임시로 작성한 몹과 조우 추가
+	void SpawnTestMonsterEncounter();
 };

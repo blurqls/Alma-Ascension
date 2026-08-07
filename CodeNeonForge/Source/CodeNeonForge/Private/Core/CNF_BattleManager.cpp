@@ -9,6 +9,8 @@
 #include "AbilitySystemComponent.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Net/UnrealNetwork.h"
+#include "TimerManager.h"
+#include "Kismet/GameplayStatics.h"
 
 ACNF_BattleManager::ACNF_BattleManager()
 {
@@ -116,6 +118,23 @@ void ACNF_BattleManager::StartPlayerTurn()
 	{
 		DeckComp->DrawCards(5);
 	}
+
+	// TODO:: 전체 루프 확인용 임시 코드. UI/입력 연동되면 제거.
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
+	{
+		if (!Combatant)
+		{
+			continue;
+		}
+
+		if (const UAbilitySystemComponent* CombatantASC = Combatant->GetAbilitySystemComponent())
+		{
+			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			const float MaxHealthVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f"), *Combatant->GetName(), CurHealth, MaxHealthVal);
+		}
+	}
+	
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

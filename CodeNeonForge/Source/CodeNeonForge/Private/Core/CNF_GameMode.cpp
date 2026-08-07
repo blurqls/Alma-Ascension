@@ -6,6 +6,8 @@
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
+#include "Character/CNF_AIController.h"
+#include "Data/CNF_MonsterDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 
@@ -47,6 +49,43 @@ void ACNF_GameMode::BeginPlay()
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleManager 스폰 실패!"));
 	}
+
+	// TODO:: 임시 코드 추후 삭제 예정, 임시로 작성한 몹과 조우 추가
+	SpawnTestMonsterEncounter();
+}
+
+void ACNF_GameMode::SpawnTestMonsterEncounter()
+{
+	if (!HasAuthority() || !TestMonsterDataTable || !TestMonsterClass)
+	{
+		return;
+	}
+
+	const FCNF_MonsterDataRow* Row = TestMonsterDataTable->FindRow<FCNF_MonsterDataRow>(
+		TestMonsterRowName, TEXT("SpawnTestMonsterEncounter"));
+	if (!Row)
+	{
+		return;
+	}
+
+	// TODO:: 몹 스폰 좌표가 없어서 고정좌표 사용, 추후 변경 필요
+	const FVector SpawnLocation(300.0f, 0.0f, 100.0f);
+
+	ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
+		TestMonsterClass, SpawnLocation, FRotator::ZeroRotator);
+	if (!SpawnedMonster)
+	{
+		return;
+	}
+
+	ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
+	if (!AIController)
+	{
+		AIController = GetWorld()->SpawnActor<ACNF_AIController>();
+		AIController->Possess(SpawnedMonster);
+	}
+
+	SpawnedMonster->InitializeFromMonsterData(*Row);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

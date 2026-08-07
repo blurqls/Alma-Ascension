@@ -83,6 +83,9 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	bool bBattleFinished = false;
 
+	/* StartBattle 중복 호출 방지 플래그 */
+	bool bBattleStarted = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	int32 CurrentRoundNumber = 0;
 
