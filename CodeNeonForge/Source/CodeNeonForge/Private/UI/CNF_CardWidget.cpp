@@ -5,6 +5,10 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/DragDropOperation.h"
 #include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/Image.h"
+#include "Data/CNF_CardDataRow.h"
+#include "Engine/DataTable.h"
 
 void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
@@ -46,7 +50,7 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
     Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 
     // 드래그 앤 드롭 오퍼레이션 생성
-    UDragDropOperation* DragOperation = NewObject<UDragDropOperation>();
+    UDragDropOperation* DragOperation = NewObject<UDragDropOperation>(this);
     if (DragOperation)
     {
         // 1. 드롭할 때 던전 위젯이 이 카드의 정보를 읽을 수 있도록 Payload에 Self를 담아줍니다.
@@ -63,5 +67,42 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
         }
 
         OutOperation = DragOperation;
+    }
+}
+
+void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
+{
+    if (!CardDataTable || CardID.IsNone()) return;
+
+    // CardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
+    const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("UpdateCardUI"));
+    
+    if (Row)
+    {
+        // 1. 카드 이름 텍스트 갱신
+        if (CardNameText)
+        {
+            CardNameText->SetText(Row->CardName); // 구조체에 CardName이 있다고 가정
+        }
+
+        // 2. 에너지 코스트 갱신
+        if (EnergyCostText)
+        {
+            EnergyCostText->SetText(FText::AsNumber(Row->EnergyCost));
+        }
+
+        // 3. 카드 설명 갱신
+        if (DescriptionText)
+        {
+            DescriptionText->SetText(Row->Description); // 구조체에 Description(FText)이 있다고 가정
+        }
+
+        // 4. 카드 이미지 갱신 (구조체에 이미지가 있다면)
+        /*
+        if (CardImage && Row->CardIcon)
+        {
+            CardImage->SetBrushFromTexture(Row->CardIcon);
+        }
+        */
     }
 }

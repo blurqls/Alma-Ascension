@@ -9,6 +9,7 @@
 
 class UCanvasPanel;
 class UDragDropOperation;
+class UDataTable;
 /**
  * 
  */
@@ -24,20 +25,28 @@ public:
 
 	// 덱에서 새 카드를 1장 뽑아서 핸드에 추가하는 함수
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
-	void DrawCard();
+	void DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDataTable* InCardDataTable);
+	
+	UFUNCTION(BlueprintCallable, Category = "Card UI")
+	void RefreshHandUI();
 
 protected:
 	virtual void NativeConstruct() override;
 	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 protected:
+	
+	// 덱 이벤트 수신용 래퍼 함수 (델리게이트의 매개변수 FName과 맞춰줍니다)
+	UFUNCTION()
+	void OnCardStateChanged(FName CardID);
+	
 	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
 	UPROPERTY(meta = (BindWidget))
 	UCanvasPanel* CardHandCanvas;
 
 	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
-	TSubclassOf<UUserWidget> CardWidgetClass;
+	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;
 
 	// 기본적으로 손에 쥐고 있을 카드의 개수
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")

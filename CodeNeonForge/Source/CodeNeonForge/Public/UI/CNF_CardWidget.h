@@ -11,6 +11,7 @@
  */
 class UTextBlock;
 class USizeBox;
+class UDataTable; 
 
 UCLASS()
 class CODENEONFORGE_API UCNF_CardWidget : public UUserWidget
@@ -29,10 +30,29 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	USizeBox* CardVisualRoot;
 
-	// 카드 정보 표시용 텍스트
-	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* Txt_Cost;
+public:
+	UPROPERTY(BlueprintReadWrite, Category = "Card")
+	FName CardID;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* Txt_Name;
+	UPROPERTY(BlueprintReadWrite, Category = "Card")
+	int32 HandIndex;
+
+	// 데이터 테이블을 받아와서 UI를 갱신하는 함수
+	UFUNCTION(BlueprintCallable, Category = "Card")
+	void UpdateCardUI(UDataTable* CardDataTable);
+
+protected:
+	// UMG 블루프린트에서 동일한 이름으로 생성해야 연결됩니다 (BindWidget)
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* CardNameText;
+
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* EnergyCostText;
+
+	UPROPERTY(meta = (BindWidget))
+	UTextBlock* DescriptionText;
+
+	// 카드의 일러스트가 들어갈 이미지 (필요 시 주석 해제)
+	// UPROPERTY(meta = (BindWidget))
+	// UImage* CardImage;
 };
