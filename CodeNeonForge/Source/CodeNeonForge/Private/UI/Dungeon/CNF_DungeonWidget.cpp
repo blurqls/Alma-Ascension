@@ -5,6 +5,7 @@
 
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/Button.h"
 #include "Blueprint/DragDropOperation.h"
 #include "Math/UnrealMathUtility.h"
 #include "Character/CNF_PlayerController.h"
@@ -50,6 +51,17 @@ void UCNF_DungeonWidget::NativeConstruct()
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: GetOwningPlayer() 캐스트 실패 (ACNF_PlayerController 아님)"));
+    }
+
+    // 2. 턴 넘기기 버튼 클릭 이벤트 바인딩
+    if (EndTurnButton)
+    {
+        EndTurnButton->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnEndTurnButtonClicked);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: EndTurnButton 바인딩 완료"));
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: EndTurnButton이 null - BindWidget 실패 가능성"));
     }
 
     RefreshHandUI();
@@ -260,4 +272,20 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: CardID=%s → RefreshHandUI 호출"), *CardID.ToString());
     RefreshHandUI();
+}
+
+void UCNF_DungeonWidget::OnEndTurnButtonClicked()
+{
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: 턴 종료 버튼 클릭"));
+
+    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+    {
+        // 서버에 턴 종료 요청 (유효성 검사는 Server_EndPlayerTurn_Validate에서 처리됨)
+        PC->Server_EndPlayerTurn();
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: Server_EndPlayerTurn 요청 전송"));
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OnEndTurnButtonClicked: GetOwningPlayer() 캐스트 실패 - 턴 종료 요청 불가"));
+    }
 }

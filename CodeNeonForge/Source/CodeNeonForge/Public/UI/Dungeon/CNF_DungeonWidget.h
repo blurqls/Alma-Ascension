@@ -10,6 +10,7 @@
 class UCanvasPanel;
 class UDragDropOperation;
 class UDataTable;
+class UButton;
 /**
  * 
  */
@@ -35,14 +36,22 @@ protected:
 	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 
 protected:
-	
+
 	// 덱 이벤트 수신용 래퍼 함수 (델리게이트의 매개변수 FName과 맞춰줍니다)
 	UFUNCTION()
 	void OnCardStateChanged(FName CardID);
-	
+
+	// 턴 넘기기 버튼 클릭 시 서버에 턴 종료 요청을 보내는 핸들러
+	UFUNCTION()
+	void OnEndTurnButtonClicked();
+
 	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
 	UPROPERTY(meta = (BindWidget))
 	UCanvasPanel* CardHandCanvas;
+
+	// 턴 넘기기 버튼 (UMG 디자이너에서 동일한 이름으로 생성 필수)
+	UPROPERTY(meta = (BindWidget))
+	UButton* EndTurnButton;
 
 	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
