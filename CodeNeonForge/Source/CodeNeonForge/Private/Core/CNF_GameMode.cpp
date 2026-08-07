@@ -7,6 +7,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 
 ACNF_GameMode::ACNF_GameMode()
 {
@@ -31,11 +32,52 @@ void ACNF_GameMode::BeginPlay()
 	{
 		BattleManagerInstance->OnBattleFinished.AddDynamic(this, &ACNF_GameMode::HandleBattleFinished);
 		UE_LOG(LogCNF, Log, TEXT("[GameMode] BattleManager 스폰 성공: %s"), *BattleManagerInstance->GetName());
+
+		// TEMP/DEBUG: 실제 전투 트리거(방 진입 등)가 아직 없으므로,
+		// 모든 캐릭터의 BeginPlay(DeckComponent 덱 주입 포함)가 끝난 뒤 실행되도록
+		// 한 프레임 이상 지연시켜 강제로 전투를 개시한다.
+		GetWorldTimerManager().SetTimer(
+			DebugStartBattleTimerHandle,
+			this,
+			&ACNF_GameMode::Debug_ForceStartBattle,
+			0.2f,
+			false);
 	}
 	else
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleManager 스폰 실패!"));
 	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Debug_ForceStartBattle (TEMP)
+// 실제 전투 트리거가 준비되기 전까지, 던전 진입 시 레벨의 모든 캐릭터를
+// BattleManager에 강제로 등록하고 StartBattle()을 호출해 플레이어 턴까지 세팅한다.
+// 실제 트리거(방 진입/몬스터 조우 등)가 구현되면 이 함수와 호출부를 제거할 것.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::Debug_ForceStartBattle()
+{
+	if (!BattleManagerInstance)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] Debug_ForceStartBattle 스킵: BattleManagerInstance가 null"));
+		return;
+	}
+
+	TArray<AActor*> FoundCharacters;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_CharacterBase::StaticClass(), FoundCharacters);
+
+	for (AActor* Actor : FoundCharacters)
+	{
+		if (ACNF_CharacterBase* Character = Cast<ACNF_CharacterBase>(Actor))
+		{
+			BattleManagerInstance->RegisterCombatant(Character);
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] Debug_ForceStartBattle: 캐릭터 %d명 등록 완료 → 전투 강제 개시"),
+		FoundCharacters.Num());
+
+	BattleManagerInstance->StartBattle();
 }
 
 void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)

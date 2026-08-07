@@ -12,11 +12,14 @@
 #include "Component/CNF_DeckComponent.h"
 #include "UI/CNF_CardWidget.h"
 #include "Engine/DataTable.h"
+#include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
 {
     Super::NativeConstruct();
-    
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 시작"));
+
     // 1. 플레이어 폰의 DeckComponent를 찾아 이벤트 바인딩
     if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
     {
@@ -29,17 +32,42 @@ void UCNF_DungeonWidget::NativeConstruct()
                 DeckComp->OnCardDrawn.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
                 DeckComp->OnCardDiscarded.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
                 DeckComp->OnCardExhausted.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
+
+                UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: DeckComponent 이벤트 바인딩 완료 (%s)"),
+                    *PlayerChar->GetName());
+            }
+            else
+            {
+                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: DeckComponent를 찾지 못함 (%s)"),
+                    *PlayerChar->GetName());
             }
         }
+        else
+        {
+            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: PlayerController->GetPawn() 캐스트 실패"));
+        }
     }
-    
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: GetOwningPlayer() 캐스트 실패 (ACNF_PlayerController 아님)"));
+    }
+
     RefreshHandUI();
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 완료"));
 }
 
 
 void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDataTable* InCardDataTable)
 {
-    if (!CardWidgetClass || !CardHandCanvas) return;
+    if (!CardWidgetClass || !CardHandCanvas)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] DrawCardFromDeck 스킵: CardWidgetClass=%s, CardHandCanvas=%s (CardID=%s, HandIndex=%d)"),
+            CardWidgetClass ? TEXT("OK") : TEXT("null"),
+            CardHandCanvas ? TEXT("OK") : TEXT("null"),
+            *InCardID.ToString(), InHandIndex);
+        return;
+    }
 
     // UCNF_CardWidget으로 캐스팅하여 데이터 주입
     UCNF_CardWidget* NewCard = CreateWidget<UCNF_CardWidget>(GetWorld(), CardWidgetClass);
@@ -48,27 +76,46 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDat
         // UI 위젯에 실제 카드 데이터 바인딩
         NewCard->CardID = InCardID;
         NewCard->HandIndex = InHandIndex;
-        
+
         // 데이터 테이블을 넘겨주어 화면 상의 이름/코스트 텍스트를 즉시 갱신
         NewCard->UpdateCardUI(InCardDataTable);
-        
+
         UPanelSlot* PanelSlot = CardHandCanvas->AddChild(NewCard);
-        
+
         UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(PanelSlot);
         if (CanvasSlot)
         {
-            CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f)); 
+            CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
             CanvasSlot->SetAlignment(FVector2D(0.5f, 1.0f));
             CanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
-            CanvasSlot->SetSize(FVector2D(150.0f, 220.0f)); 
+            CanvasSlot->SetSize(FVector2D(150.0f, 220.0f));
             CanvasSlot->SetAutoSize(true);
         }
+        else
+        {
+            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] DrawCardFromDeck: PanelSlot이 UCanvasPanelSlot이 아님 (CardID=%s)"),
+                *InCardID.ToString());
+        }
+
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] DrawCardFromDeck 완료: CardID=%s, HandIndex=%d, 현재 카드 위젯 수=%d"),
+            *InCardID.ToString(), InHandIndex, CardHandCanvas->GetChildrenCount());
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] DrawCardFromDeck: CreateWidget 실패 (CardID=%s, HandIndex=%d)"),
+            *InCardID.ToString(), InHandIndex);
     }
 }
 
 void UCNF_DungeonWidget::RefreshHandUI()
 {
-    if (!CardHandCanvas) return;
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI 시작"));
+
+    if (!CardHandCanvas)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI 스킵: CardHandCanvas가 null (BindWidget 실패 가능성)"));
+        return;
+    }
 
     // 1. 캔버스에 남아있는 기존 카드 위젯들을 모두 지웁니다 (중복 방지)
     CardHandCanvas->ClearChildren();
@@ -80,25 +127,52 @@ void UCNF_DungeonWidget::RefreshHandUI()
         {
             if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
             {
+                UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI: Hand %d장 재생성 시작"), DeckComp->Hand.Num());
+
                 // 손패 개수만큼 카드 재생성
                 for (int32 i = 0; i < DeckComp->Hand.Num(); ++i)
                 {
                     DrawCardFromDeck(DeckComp->Hand[i], i, DeckComp->CardDataTable);
                 }
             }
+            else
+            {
+                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: DeckComponent를 찾지 못함 (%s)"),
+                    *PlayerChar->GetName());
+            }
         }
+        else
+        {
+            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: PlayerController->GetPawn() 캐스트 실패"));
+        }
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: GetOwningPlayer() 캐스트 실패 (ACNF_PlayerController 아님)"));
     }
 
     // 3. 부채꼴 정렬 갱신
     UpdateCardLayout();
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI 완료: 카드 위젯 %d개"), CardHandCanvas->GetChildrenCount());
 }
 
 void UCNF_DungeonWidget::UpdateCardLayout()
 {
-    if (!CardHandCanvas) return;        
+    if (!CardHandCanvas)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] UpdateCardLayout 스킵: CardHandCanvas가 null"));
+        return;
+    }
 
     int32 TotalCards = CardHandCanvas->GetChildrenCount();
-    if (TotalCards == 0) return;
+    if (TotalCards == 0)
+    {
+        UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] UpdateCardLayout: 카드가 0장이라 배치 스킵"));
+        return;
+    }
+
+    UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] UpdateCardLayout: %d장 부채꼴 배치 갱신"), TotalCards);
 
     // 중앙 인덱스 계산 (5장일 경우 2.0)
     float CenterIndex = (TotalCards - 1) / 2.0f;
@@ -130,22 +204,32 @@ bool UCNF_DungeonWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDr
 {
     Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
 
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 시작"));
+
     if (InOperation)
     {
         // 1. 드래그 중인 페이로드를 데이터를 가진 커스텀 카드 위젯으로 캐스팅
         UCNF_CardWidget* DroppedCard = Cast<UCNF_CardWidget>(InOperation->Payload);
-        
+
         if (DroppedCard && CardHandCanvas->HasChild(DroppedCard))
         {
+            UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop: 카드 드롭 확인 (HandIndex=%d)"), DroppedCard->HandIndex);
+
             // 2. 플레이어 컨트롤러를 통해 서버에 카드 사용 요청
             if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
             {
                 // 타겟을 지정하는 카드일 경우, 마우스 위치 기반의 Trace 등으로 몬스터(TargetChar)를 찾아야 합니다.
                 // 논타겟 카드라면 nullptr로 넘깁니다.
-                ACNF_CharacterBase* TargetChar = nullptr; 
-                
+                ACNF_CharacterBase* TargetChar = nullptr;
+
                 // 손패 인덱스를 넘겨 실제 Ability 실행 요청
                 PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar);
+                UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop: Server_PlayCardAbility 요청 전송 (HandIndex=%d)"),
+                    DroppedCard->HandIndex);
+            }
+            else
+            {
+                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
             }
 
             // 3. 사용한 카드를 캔버스(핸드)에서 제거
@@ -157,14 +241,23 @@ bool UCNF_DungeonWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDr
             // 4. 남은 카드를 다시 부채꼴 모양으로 재배치
             UpdateCardLayout();
 
+            UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 완료: 드롭 성공"));
             return true; // 드롭 성공
         }
+
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: Payload가 카드 위젯이 아니거나 CardHandCanvas의 자식이 아님"));
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: InOperation이 null"));
     }
 
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 완료: 드롭 실패"));
     return false; // 드롭 실패
 }
 
 void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
 {
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: CardID=%s → RefreshHandUI 호출"), *CardID.ToString());
     RefreshHandUI();
 }

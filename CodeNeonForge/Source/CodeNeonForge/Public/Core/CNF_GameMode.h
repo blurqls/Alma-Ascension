@@ -42,4 +42,12 @@ private:
 
 	/* 전투 종료 중복 처리 방지 플래그 */
 	bool bBattleFinishedHandled = false;
+
+	// ─── TEMP/DEBUG ───────────────────────────────────────────────────────────
+	// 실제 전투 트리거(방 진입, 몬스터 조우 등)가 아직 준비되지 않아
+	// 던전 진입 시 레벨의 모든 캐릭터를 강제로 등록하고 전투를 임의로 개시하는 테스트 훅.
+	// 실제 트리거 로직이 완성되면 이 함수와 타이머 호출부를 제거할 것.
+	FTimerHandle DebugStartBattleTimerHandle;
+
+	void Debug_ForceStartBattle();
 };
