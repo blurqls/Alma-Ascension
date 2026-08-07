@@ -94,6 +94,12 @@ void UCNF_GameInstance::ResetSession()
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 
+	// 사망 후 스타팅 덱(0번) 재선택 주입
+	if (!DeckList.IsEmpty())
+	{
+		SelectDeck(0);
+	}
+
 	SaveSession();
 }
 

@@ -23,6 +23,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	FCNF_CardDataRow CurrentCardData;
 
+	/* 방어도 적용 GameplayEffect (GE_GenericBlock). SetByCaller "Data.Block" 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
+	TSubclassOf<UGameplayEffect> GenericBlockEffectClass;
+
 protected:
 	virtual void ActivateAbility(
 		const FGameplayAbilitySpecHandle Handle,

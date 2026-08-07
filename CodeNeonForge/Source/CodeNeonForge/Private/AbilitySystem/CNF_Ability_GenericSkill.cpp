@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "Tags/CNFGameplayTags.h"
 
 UCNF_Ability_GenericSkill::UCNF_Ability_GenericSkill()
 {
@@ -83,9 +84,27 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 	{
 		const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
 		const float GainedBlock = CurrentCardData.BaseBlock + Dexterity;
-		const float CurrentBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + GainedBlock);
+		if (GenericBlockEffectClass)
+		{
+			// GE_GenericBlock 적용 — SetByCaller "Data.Block"
+			FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(
+				GenericBlockEffectClass, 1.0f, ASC->MakeEffectContext());
+
+			if (SpecHandle.IsValid())
+			{
+				SpecHandle.Data->SetSetByCallerMagnitude(
+					CNFTags::CNFData::Data_Block, GainedBlock);
+
+				ASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+			}
+		}
+		else
+		{
+			// Fallback: Direct C++ Attribute 가산
+			const float CurrentBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + GainedBlock);
+		}
 	}
 
 	// 정상 종료
