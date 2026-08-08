@@ -19,6 +19,7 @@ class CODENEONFORGE_API ACNF_DungeonHUD : public AHUD
 protected:
 	virtual void BeginPlay() override;
 
+	// 던전 위젯 클래스 , 인스턴스
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UCNF_DungeonWidget> DungeonWidgetClass;
 
