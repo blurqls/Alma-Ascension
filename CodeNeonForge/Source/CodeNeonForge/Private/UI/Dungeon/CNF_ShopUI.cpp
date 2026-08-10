@@ -1,0 +1,168 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_ShopUI.h"
+#include "Core/CNF_GameInstance.h"
+#include "Data/CNF_CardDataRow.h"
+#include "Data/CNF_RelicDataRow.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Components/PanelWidget.h"
+#include "Engine/DataTable.h"
+#include "CodeNeonForge.h"
+
+void UCNF_ShopUI::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (Btn_Close)
+	{
+		Btn_Close->OnClicked.AddDynamic(this, &UCNF_ShopUI::OnCloseClicked);
+	}
+	if (Btn_CardRemoval)
+	{
+		Btn_CardRemoval->OnClicked.AddDynamic(this, &UCNF_ShopUI::OnCardRemovalClicked);
+	}
+
+	if (Text_CardRemovalCost)
+	{
+		Text_CardRemovalCost->SetText(FText::AsNumber(CardRemovalCost));
+	}
+
+	RefreshGoldUI();
+	GenerateShopStock();
+}
+
+void UCNF_ShopUI::RefreshGoldUI()
+{
+	if (Text_PlayerGold)
+	{
+		if (UCNF_GameInstance* GI = GetCNFGameInstance())
+		{
+			Text_PlayerGold->SetText(FText::AsNumber(GI->PlayerGold));
+		}
+	}
+}
+
+void UCNF_ShopUI::GenerateShopStock()
+{
+	// ─── 1. 판매 카드 무작위 추출 및 컨테이너 준비 ──────────────────────────────
+	if (CardContainer && CardDataTable)
+	{
+		CardContainer->ClearChildren();
+		TArray<FName> RowNames = CardDataTable->GetRowNames();
+
+		// Fisher-Yates 셔플
+		for (int32 i = RowNames.Num() - 1; i > 0; --i)
+		{
+			const int32 j = FMath::RandRange(0, i);
+			RowNames.Swap(i, j);
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[ShopUI] 상점 판매 카드 풀 %d장 로딩 완료"), FMath::Min(CardStockCount, RowNames.Num()));
+	}
+
+	// ─── 2. 판매 성유물 무작위 추출 ───────────────────────────────────────────────
+	if (RelicContainer && RelicDataTable)
+	{
+		RelicContainer->ClearChildren();
+		static const FString ContextString(TEXT("Shop_Relics"));
+		TArray<FCNF_RelicDataRow*> RelicRows;
+		RelicDataTable->GetAllRows<FCNF_RelicDataRow>(ContextString, RelicRows);
+
+		UE_LOG(LogCNF, Log, TEXT("[ShopUI] 상점 판매 성유물 풀 %d개 로딩 완료"), FMath::Min(RelicStockCount, RelicRows.Num()));
+	}
+}
+
+bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return false;
+	}
+
+	if (GI->PlayerGold < Price)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
+		return false;
+	}
+
+	GI->PlayerGold -= Price;
+	GI->AddCardToDeck(CardID);
+	RefreshGoldUI();
+
+	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 구매 성공: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
+	return true;
+}
+
+bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return false;
+	}
+
+	if (GI->PlayerGold < Price)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
+		return false;
+	}
+
+	GI->PlayerGold -= Price;
+	GI->AcquiredRelicIDs.Add(RelicID);
+	RefreshGoldUI();
+
+	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 성유물 구매 성공: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
+	return true;
+}
+
+int32 UCNF_ShopUI::CalculateCardPrice(ECNF_CardRarity Rarity) const
+{
+	switch (Rarity)
+	{
+	case ECNF_CardRarity::Basic:
+	case ECNF_CardRarity::Common:
+		return FMath::RandRange(45, 55);
+	case ECNF_CardRarity::Uncommon:
+		return FMath::RandRange(68, 82);
+	case ECNF_CardRarity::Rare:
+		return FMath::RandRange(135, 165);
+	default:
+		return 50;
+	}
+}
+
+int32 UCNF_ShopUI::CalculateRelicPrice(bool bIsRare) const
+{
+	return bIsRare ? FMath::RandRange(250, 300) : FMath::RandRange(140, 160);
+}
+
+void UCNF_ShopUI::OnCloseClicked()
+{
+	ClosePopup();
+}
+
+void UCNF_ShopUI::OnCardRemovalClicked()
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return;
+	}
+
+	if (GI->PlayerGold < CardRemovalCost)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족"));
+		return;
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 서비스 요청 (비용: %dG)"), CardRemovalCost);
+	// TODO: 카드 제거 대상 선택 팝업 연결
+}
+
+UCNF_GameInstance* UCNF_ShopUI::GetCNFGameInstance() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return Cast<UCNF_GameInstance>(GI);
+}

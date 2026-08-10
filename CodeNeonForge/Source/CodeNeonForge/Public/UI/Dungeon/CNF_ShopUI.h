@@ -1,0 +1,124 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/CNF_PopupBaseUI.h"
+#include "CNF_ShopUI.generated.h"
+
+class UTextBlock;
+class UButton;
+class UPanelWidget;
+class UDataTable;
+class UCNF_GameInstance;
+
+/**
+ * 던전 상점(Shop) UI C++ 베이스 클래스
+ * CNF_PopupBaseUI를 상속받아 ESC 닫기를 지원하며,
+ * 판매 카드, 성유물, 물약 목록 생성 및 골드 기반 구매, 카드 제거 서비스를 제공합니다.
+ */
+UCLASS()
+class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void NativeConstruct() override;
+
+protected:
+	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────
+
+	/* 현재 소지 골드 표시 텍스트 */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> Text_PlayerGold;
+
+	/* 판매 카드 목록 컨테이너 (Horizontal Box 또는 Scroll Box 자유롭게 사용 가능) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UPanelWidget> CardContainer;
+
+	/* 판매 성유물 목록 컨테이너 (Horizontal Box 또는 Scroll Box 자유롭게 사용 가능) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UPanelWidget> RelicContainer;
+
+	/* 판매 물약 목록 컨테이너 (Horizontal Box 또는 Scroll Box 자유롭게 사용 가능) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UPanelWidget> PotionContainer;
+
+	/* 카드 제거 서비스 버튼 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CardRemoval;
+
+	/* 카드 제거 비용 표시 텍스트 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_CardRemovalCost;
+
+	/* 상점 닫기 / 나가기 버튼 */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Btn_Close;
+
+	// ─── 데이터테이블 에셋 지정 ──────────────────────────────────────────────────────
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UDataTable> CardDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UDataTable> RelicDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UDataTable> PotionDataTable;
+
+	/* 개별 상품 위젯 클래스 (WBP_ShopItem) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
+	TSubclassOf<UUserWidget> ShopItemWidgetClass;
+
+	// ─── 상점 기본 설정 ──────────────────────────────────────────────────────────────
+
+	/* 카드 제거 서비스 기본 비용 (기본값: 75G) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")
+	int32 CardRemovalCost = 75;
+
+	/* 판매할 카드 수량 (기본값: 5장) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")
+	int32 CardStockCount = 5;
+
+	/* 판매할 성유물 수량 (기본값: 3개) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")
+	int32 RelicStockCount = 3;
+
+public:
+	/* 카드 희귀도별 가격 계산 함수 */
+	UFUNCTION(BlueprintPure, Category = "Shop")
+	int32 CalculateCardPrice(ECNF_CardRarity Rarity) const;
+
+	/* 성유물 가격 계산 함수 */
+	UFUNCTION(BlueprintPure, Category = "Shop")
+	int32 CalculateRelicPrice(bool bIsRare) const;
+
+public:
+	// ─── 구매 & 상점 조작 인터페이스 (블루프린트 호출 가능) ───────────────────────────
+
+	/* 카드 구매 처리 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	bool TryPurchaseCard(FName CardID, int32 Price);
+
+	/* 성유물 구매 처리 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	bool TryPurchaseRelic(FName RelicID, int32 Price);
+
+	/* 골드 UI 텍스트 갱신 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void RefreshGoldUI();
+
+	/* 상점 상품 무작위 생성 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	void GenerateShopStock();
+
+private:
+	UFUNCTION()
+	void OnCloseClicked();
+
+	UFUNCTION()
+	void OnCardRemovalClicked();
+
+	UCNF_GameInstance* GetCNFGameInstance() const;
+};
