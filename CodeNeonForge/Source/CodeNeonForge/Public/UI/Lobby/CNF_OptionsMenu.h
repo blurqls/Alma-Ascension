@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_PopupBaseUI.h"
 #include "CNF_OptionsMenu.generated.h"
 
 class USlider;
@@ -16,9 +16,10 @@ class UCNF_SettingsSubsystem;
  * CodeNeonForge 옵션 메뉴 UI 베이스 클래스.
  * WBP_OptionsMenu 블루프린트에 상속받아 사용하며,
  * BindWidget 위젯들과 C++ CNF_SettingsSubsystem을 자동으로 유기적 연결합니다.
+ * CNF_PopupBaseUI를 상속받아 ESC 닫기 및 포커스 처리가 통합 지원됩니다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_OptionsMenu : public UUserWidget
+class CODENEONFORGE_API UCNF_OptionsMenu : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 

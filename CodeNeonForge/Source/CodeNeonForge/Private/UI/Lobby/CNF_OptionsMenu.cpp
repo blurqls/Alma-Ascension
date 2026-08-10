@@ -220,5 +220,5 @@ void UCNF_OptionsMenu::OnApplyButtonClicked()
 
 void UCNF_OptionsMenu::OnCloseButtonClicked()
 {
-	RemoveFromParent();
+	ClosePopup();
 }
