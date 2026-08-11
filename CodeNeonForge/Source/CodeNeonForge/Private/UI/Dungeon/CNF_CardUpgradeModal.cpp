@@ -1,0 +1,201 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_CardUpgradeModal.h"
+#include "Core/CNF_GameInstance.h"
+#include "UI/CNF_CardWidget.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Components/ScrollBox.h"
+#include "Components/NamedSlot.h"
+#include "CodeNeonForge.h"
+
+void UCNF_CardUpgradeModal::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (Btn_ConfirmUpgrade)
+	{
+		Btn_ConfirmUpgrade->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
+	}
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnBackToGridButtonClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnCancelButtonClicked);
+	}
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed); // 기본 2단계 숨김
+	}
+
+	RefreshDeckList();
+}
+
+void UCNF_CardUpgradeModal::RefreshDeckList()
+{
+	if (!ScrollBox_DeckCards)
+	{
+		return;
+	}
+
+	ScrollBox_DeckCards->ClearChildren();
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+	UpgradedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return;
+	}
+
+	const TArray<FName>& MasterDeck = GI->MasterDeckCardIDs;
+	int32 UpgradeableCardCount = 0;
+
+	for (int32 i = 0; i < MasterDeck.Num(); ++i)
+	{
+		const FName CardID = MasterDeck[i];
+		if (CardID.IsNone())
+		{
+			continue;
+		}
+
+		// ⭐️ 이미 강화된 카드(_Plus 또는 +)는 목록에서 제외
+		const FString CardIDStr = CardID.ToString();
+		if (CardIDStr.EndsWith(TEXT("_Plus")) || CardIDStr.EndsWith(TEXT("+")))
+		{
+			continue;
+		}
+
+		if (CardWidgetClass)
+		{
+			UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(CreatedWidget))
+			{
+				CardWidget->CardID = CardID;
+				CardWidget->HandIndex = i; // 덱 슬롯 번호
+				CardWidget->UpdateCardUI(CardDataTable);
+				ScrollBox_DeckCards->AddChild(CardWidget);
+				++UpgradeableCardCount;
+			}
+			else if (CreatedWidget)
+			{
+				ScrollBox_DeckCards->AddChild(CreatedWidget);
+				++UpgradeableCardCount;
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 미강화 카드 %d / %d장 전시 완료"), UpgradeableCardCount, MasterDeck.Num());
+}
+
+void UCNF_CardUpgradeModal::SelectCardForUpgrade(int32 DeckIndex, FName InCardID)
+{
+	SelectedDeckIndex = DeckIndex;
+	SelectedCardID = InCardID;
+
+	const FString OrigStr = SelectedCardID.ToString();
+	UpgradedCardID = FName(*(OrigStr + TEXT("_Plus")));
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 선택됨: %s (인덱스 %d) ➔ 2단계 미리보기 진입"),
+		*SelectedCardID.ToString(), SelectedDeckIndex);
+
+	UpdatePreviewCards();
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UCNF_CardUpgradeModal::UpdatePreviewCards()
+{
+	if (!CardWidgetClass)
+	{
+		return;
+	}
+
+	// 1. Before 카드 생성 및 장착
+	if (NamedSlot_BeforeCard)
+	{
+		UUserWidget* BeforeWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+		if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(BeforeWidget))
+		{
+			CardWidget->CardID = SelectedCardID;
+			CardWidget->UpdateCardUI(CardDataTable);
+			NamedSlot_BeforeCard->SetContent(CardWidget);
+		}
+	}
+
+	// 2. After 강화 카드 생성 및 장착
+	if (NamedSlot_AfterCard)
+	{
+		UUserWidget* AfterWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+		if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(AfterWidget))
+		{
+			CardWidget->CardID = UpgradedCardID;
+			CardWidget->UpdateCardUI(CardDataTable);
+			NamedSlot_AfterCard->SetContent(CardWidget);
+		}
+	}
+}
+
+void UCNF_CardUpgradeModal::CancelCardSelection()
+{
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+	UpgradedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 다시 고르기 ➔ 1단계 덱 목록 복귀"));
+}
+
+void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(SelectedDeckIndex))
+	{
+		return;
+	}
+
+	GI->MasterDeckCardIDs[SelectedDeckIndex] = UpgradedCardID;
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정: %s → %s (덱 %d번)"),
+		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), SelectedDeckIndex);
+
+	OnCardUpgraded.Broadcast(UpgradedCardID);
+	ClosePopup();
+}
+
+void UCNF_CardUpgradeModal::OnConfirmButtonClicked()
+{
+	ConfirmCardUpgrade();
+}
+
+void UCNF_CardUpgradeModal::OnBackToGridButtonClicked()
+{
+	CancelCardSelection();
+}
+
+void UCNF_CardUpgradeModal::OnCancelButtonClicked()
+{
+	ClosePopup();
+}
+
+UCNF_GameInstance* UCNF_CardUpgradeModal::GetCNFGameInstance() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return Cast<UCNF_GameInstance>(GI);
+}

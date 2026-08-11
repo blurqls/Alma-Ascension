@@ -1,0 +1,120 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/CNF_PopupBaseUI.h"
+#include "CNF_CampfireRestUI.generated.h"
+
+class UTextBlock;
+class UButton;
+class UCNF_GameInstance;
+class ACNF_CharacterBase;
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCampfireRestCompleted);
+
+/**
+ * 바벨탑 휴식터(Campfire Rest) 화로 정비 화면 C++ 베이스 클래스
+ * 1) 휴식 (체력 30% 회복), 2) 제련 (카드 1장 강화), 3) 성유물 연금술 선택지를 제공합니다.
+ */
+UCLASS()
+class CODENEONFORGE_API UCNF_CampfireRestUI : public UCNF_PopupBaseUI
+{
+	GENERATED_BODY()
+
+protected:
+	virtual void NativeConstruct() override;
+
+protected:
+	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────
+
+	/* 현재 플레이어 체력 표출 텍스트 (예: "HP 45 / 80") */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_HealthStatus;
+
+	/* 🛌 휴식 선택지 버튼 */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Btn_Rest;
+
+	/* 휴식 회복량 표시 텍스트 (예: "+24 HP 회복") */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_RestAmount;
+
+	/* 🔨 제련 선택지 버튼 */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> Btn_Forge;
+
+	/* 🔮 성유물 연금술 선택지 버튼 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_Fusion;
+
+	/* 다음 층으로 진행하기 버튼 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_Proceed;
+
+	// ─── 서브 모달 위젯 클래스 지정 ──────────────────────────────────────────────────
+
+	/* 카드 제련 모달 위젯 클래스 (WBP_CardUpgradeModal) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire|UI")
+	TSubclassOf<UUserWidget> CardUpgradeModalClass;
+
+	/* 성유물 연금술 모달 위젯 클래스 (WBP_RelicFusionModal) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire|UI")
+	TSubclassOf<UUserWidget> RelicFusionModalClass;
+
+	// ─── 수치 및 설정 ───────────────────────────────────────────────────────────────
+
+	/* 기본 휴식 체력 회복 비율 (기본값: 30% = 0.30f) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire")
+	float BaseHealRatio = 0.30f;
+
+	/* 승천 5단계 이상 시 패널티 회복 비율 (20% = 0.20f) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire")
+	float AscensionHealRatio = 0.20f;
+
+	/* 계산된 실제 회복 체력 수치 */
+	UPROPERTY(BlueprintReadOnly, Category = "Campfire")
+	float CalculatedHealAmount = 0.0f;
+
+public:
+	// ─── 델리게이트 이벤트 ─────────────────────────────────────────────────────────
+
+	UPROPERTY(BlueprintAssignable, Category = "Campfire")
+	FOnCampfireRestCompleted OnCampfireCompleted;
+
+public:
+	// ─── 정비 실행 인터페이스 (블루프린트 호출 가능) ─────────────────────────────────
+
+	/* 🛌 휴식 실행 (체력 회복) */
+	UFUNCTION(BlueprintCallable, Category = "Campfire")
+	void ExecuteRestOption();
+
+	/* 🔨 제련 실행 (카드 강화 모달 호출) */
+	UFUNCTION(BlueprintCallable, Category = "Campfire")
+	void ExecuteForgeOption();
+
+	/* 🔮 성유물 연금술 실행 */
+	UFUNCTION(BlueprintCallable, Category = "Campfire")
+	void ExecuteFusionOption();
+
+	/* 정비 완료 후 지도/다음 층 전이 */
+	UFUNCTION(BlueprintCallable, Category = "Campfire")
+	void CompleteAndProceed();
+
+private:
+	UFUNCTION()
+	void OnRestButtonClicked();
+
+	UFUNCTION()
+	void OnForgeButtonClicked();
+
+	UFUNCTION()
+	void OnFusionButtonClicked();
+
+	UFUNCTION()
+	void OnProceedButtonClicked();
+
+	void UpdateRestUI();
+	UCNF_GameInstance* GetCNFGameInstance() const;
+	ACNF_CharacterBase* GetPlayerCharacter() const;
+};

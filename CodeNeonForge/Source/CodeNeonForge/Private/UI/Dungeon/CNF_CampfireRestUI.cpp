@@ -1,0 +1,200 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_CampfireRestUI.h"
+#include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Kismet/GameplayStatics.h"
+#include "CodeNeonForge.h"
+
+void UCNF_CampfireRestUI::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (Btn_Rest)
+	{
+		Btn_Rest->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
+	}
+	if (Btn_Forge)
+	{
+		Btn_Forge->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnForgeButtonClicked);
+	}
+	if (Btn_Fusion)
+	{
+		Btn_Fusion->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnFusionButtonClicked);
+	}
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
+	}
+
+	UpdateRestUI();
+}
+
+void UCNF_CampfireRestUI::UpdateRestUI()
+{
+	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+
+	float CurrentHealth = 0.0f;
+	float MaxHealth = 80.0f;
+
+	if (PlayerChar)
+	{
+		if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+		{
+			CurrentHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			MaxHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+		}
+	}
+
+	// 1. 승천 난이도에 따른 회복 비율 연산 (승천 5 이상 시 20% 패널티)
+	const float HealRatio = (GI && GI->AscensionLevel >= 5) ? AscensionHealRatio : BaseHealRatio;
+	CalculatedHealAmount = FMath::RoundToFloat(MaxHealth * HealRatio);
+
+	// 2. 체력 텍스트 갱신
+	if (Text_HealthStatus)
+	{
+		Text_HealthStatus->SetText(FText::Format(
+			NSLOCTEXT("Campfire", "HPFormat", "HP {0} / {1}"),
+			FText::AsNumber(FMath::RoundToInt(CurrentHealth)),
+			FText::AsNumber(FMath::RoundToInt(MaxHealth))
+		));
+	}
+
+	// 3. 휴식 버튼 회복량 표시
+	if (Text_RestAmount)
+	{
+		Text_RestAmount->SetText(FText::Format(
+			NSLOCTEXT("Campfire", "HealAmountFormat", "+{0} HP 회복"),
+			FText::AsNumber(FMath::RoundToInt(CalculatedHealAmount))
+		));
+	}
+
+	// 4. 카드 제련 버튼 조건 검사 (마스터 덱에 미강화 카드가 1장도 없으면 제련 비활성화)
+	if (Btn_Forge && GI)
+	{
+		bool bHasUpgradeableCard = false;
+		for (const FName& CardID : GI->MasterDeckCardIDs)
+		{
+			const FString CardIDStr = CardID.ToString();
+			if (!CardID.IsNone() && !CardIDStr.EndsWith(TEXT("_Plus")) && !CardIDStr.EndsWith(TEXT("+")))
+			{
+				bHasUpgradeableCard = true;
+				break;
+			}
+		}
+		Btn_Forge->SetIsEnabled(bHasUpgradeableCard);
+	}
+
+	// 5. 성유물 연금술 버튼 조건 검사 (소지 성유물 3개 미만 시 비활성화)
+	if (Btn_Fusion && GI)
+	{
+		Btn_Fusion->SetIsEnabled(GI->AcquiredRelicIDs.Num() >= 3);
+	}
+}
+
+void UCNF_CampfireRestUI::ExecuteRestOption()
+{
+	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();
+	if (!PlayerChar)
+	{
+		CompleteAndProceed();
+		return;
+	}
+
+	if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+	{
+		const float CurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+		const float NewHP = FMath::Min(MaxHP, CurrentHP + CalculatedHealAmount);
+
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+
+		UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 휴식 실행 완료: HP %0.f → %0.f (회복량: +%0.f)"),
+			CurrentHP, NewHP, CalculatedHealAmount);
+	}
+
+	CompleteAndProceed();
+}
+
+void UCNF_CampfireRestUI::ExecuteForgeOption()
+{
+	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 카드 제련 모달 스폰 시도"));
+
+	if (CardUpgradeModalClass)
+	{
+		UUserWidget* UpgradeModal = CreateWidget<UUserWidget>(this, CardUpgradeModalClass);
+		if (UpgradeModal)
+		{
+			UpgradeModal->AddToViewport(15);
+			return;
+		}
+	}
+
+	CompleteAndProceed();
+}
+
+void UCNF_CampfireRestUI::ExecuteFusionOption()
+{
+	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 성유물 연금술 모달 스폰 시도"));
+
+	if (RelicFusionModalClass)
+	{
+		UUserWidget* FusionModal = CreateWidget<UUserWidget>(this, RelicFusionModalClass);
+		if (FusionModal)
+		{
+			FusionModal->AddToViewport(15);
+			return;
+		}
+	}
+
+	CompleteAndProceed();
+}
+
+void UCNF_CampfireRestUI::CompleteAndProceed()
+{
+	OnCampfireCompleted.Broadcast();
+	ClosePopup();
+}
+
+void UCNF_CampfireRestUI::OnRestButtonClicked()
+{
+	ExecuteRestOption();
+}
+
+void UCNF_CampfireRestUI::OnForgeButtonClicked()
+{
+	ExecuteForgeOption();
+}
+
+void UCNF_CampfireRestUI::OnFusionButtonClicked()
+{
+	ExecuteFusionOption();
+}
+
+void UCNF_CampfireRestUI::OnProceedButtonClicked()
+{
+	CompleteAndProceed();
+}
+
+UCNF_GameInstance* UCNF_CampfireRestUI::GetCNFGameInstance() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return Cast<UCNF_GameInstance>(GI);
+}
+
+ACNF_CharacterBase* UCNF_CampfireRestUI::GetPlayerCharacter() const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+	return PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+}

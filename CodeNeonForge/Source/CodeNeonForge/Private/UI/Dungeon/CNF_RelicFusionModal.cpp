@@ -1,0 +1,235 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_RelicFusionModal.h"
+#include "Core/CNF_GameInstance.h"
+#include "Data/CNF_RelicDataRow.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Components/Image.h"
+#include "Components/ScrollBox.h"
+#include "Engine/DataTable.h"
+#include "CodeNeonForge.h"
+
+void UCNF_RelicFusionModal::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	SelectedRelicIDs.Init(NAME_None, 3);
+
+	if (Btn_Slot_1)
+	{
+		Btn_Slot_1->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot1Clicked);
+	}
+	if (Btn_Slot_2)
+	{
+		Btn_Slot_2->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot2Clicked);
+	}
+	if (Btn_Slot_3)
+	{
+		Btn_Slot_3->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot3Clicked);
+	}
+	if (Btn_Synthesize)
+	{
+		Btn_Synthesize->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSynthesizeButtonClicked);
+		Btn_Synthesize->SetIsEnabled(false); // 재료 3개 채워지기 전 비활성화
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnCancelButtonClicked);
+	}
+	if (Text_ModalTitle)
+	{
+		Text_ModalTitle->SetText(FText::FromString(TEXT("성유물 연금술 (3개 합성 연성)")));
+	}
+
+	UpdateSlotVisuals();
+	RefreshOwnedRelics();
+}
+
+void UCNF_RelicFusionModal::RefreshOwnedRelics()
+{
+	if (!ScrollBox_OwnedRelics)
+	{
+		return;
+	}
+
+	ScrollBox_OwnedRelics->ClearChildren();
+
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI || !RelicDataTable)
+	{
+		return;
+	}
+
+	// 현재 슬롯에 등록되지 않은 소지 성유물만 리스트에 전시
+	TArray<FName> AvailableRelics = GI->AcquiredRelicIDs;
+	for (const FName& SelectedID : SelectedRelicIDs)
+	{
+		if (!SelectedID.IsNone())
+		{
+			AvailableRelics.RemoveSingle(SelectedID);
+		}
+	}
+
+	for (const FName& RelicID : AvailableRelics)
+	{
+		if (RelicID.IsNone())
+		{
+			continue;
+		}
+
+		if (RelicItemWidgetClass)
+		{
+			UUserWidget* RelicWidget = CreateWidget<UUserWidget>(this, RelicItemWidgetClass);
+			if (RelicWidget)
+			{
+				ScrollBox_OwnedRelics->AddChild(RelicWidget);
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 소지 성유물 %d개 갱신 완료"), AvailableRelics.Num());
+}
+
+bool UCNF_RelicFusionModal::AddRelicToSlot(FName InRelicID)
+{
+	if (InRelicID.IsNone())
+	{
+		return false;
+	}
+
+	// 빈 슬롯(인덱스 0~2) 찾기
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (SelectedRelicIDs[i].IsNone())
+		{
+			SelectedRelicIDs[i] = InRelicID;
+			UpdateSlotVisuals();
+			RefreshOwnedRelics();
+			UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 재료 슬롯 %d번에 등록: %s"), i + 1, *InRelicID.ToString());
+			return true;
+		}
+	}
+
+	return false; // 모든 슬롯이 꽉 참
+}
+
+void UCNF_RelicFusionModal::RemoveRelicFromSlot(int32 SlotIndex)
+{
+	if (SelectedRelicIDs.IsValidIndex(SlotIndex) && !SelectedRelicIDs[SlotIndex].IsNone())
+	{
+		UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 슬롯 %d번에서 제거: %s"), SlotIndex + 1, *SelectedRelicIDs[SlotIndex].ToString());
+		SelectedRelicIDs[SlotIndex] = NAME_None;
+		UpdateSlotVisuals();
+		RefreshOwnedRelics();
+	}
+}
+
+void UCNF_RelicFusionModal::UpdateSlotVisuals()
+{
+	bool bAllSlotsFilled = true;
+
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FName RelicID = SelectedRelicIDs.IsValidIndex(i) ? SelectedRelicIDs[i] : NAME_None;
+		UImage* TargetImage = (i == 0) ? Image_Slot_1 : ((i == 1) ? Image_Slot_2 : Image_Slot_3);
+
+		if (RelicID.IsNone())
+		{
+			bAllSlotsFilled = false;
+			if (TargetImage)
+			{
+				TargetImage->SetVisibility(ESlateVisibility::Hidden);
+			}
+		}
+		else
+		{
+			if (TargetImage && RelicDataTable)
+			{
+				static const FString ContextString(TEXT("RelicFusionSlot"));
+				if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RelicID, ContextString))
+				{
+					if (UTexture2D* IconTex = Row->RelicIcon.LoadSynchronous())
+					{
+						TargetImage->SetBrushFromTexture(IconTex);
+						TargetImage->SetVisibility(ESlateVisibility::Visible);
+					}
+				}
+			}
+		}
+	}
+
+	if (Btn_Synthesize)
+	{
+		Btn_Synthesize->SetIsEnabled(bAllSlotsFilled);
+	}
+}
+
+void UCNF_RelicFusionModal::ExecuteRelicFusion()
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI || !RelicDataTable)
+	{
+		return;
+	}
+
+	// 1. 소지 성유물에서 3개 재료 제거
+	for (const FName& RelicID : SelectedRelicIDs)
+	{
+		if (!RelicID.IsNone())
+		{
+			GI->AcquiredRelicIDs.RemoveSingle(RelicID);
+		}
+	}
+
+	// 2. 새로운 성유물 추출 (랜덤 또는 상위 등급)
+	TArray<FName> AllRelicRowNames = RelicDataTable->GetRowNames();
+	for (const FName& Owned : GI->AcquiredRelicIDs)
+	{
+		AllRelicRowNames.Remove(Owned); // 이미 가진 것 제외
+	}
+
+	FName SynthesizedResultID = NAME_None;
+	if (AllRelicRowNames.Num() > 0)
+	{
+		const int32 RandIdx = FMath::RandRange(0, AllRelicRowNames.Num() - 1);
+		SynthesizedResultID = AllRelicRowNames[RandIdx];
+		GI->AcquiredRelicIDs.Add(SynthesizedResultID);
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 성유물 합성 연성 완료! 획득: %s"), *SynthesizedResultID.ToString());
+
+	OnRelicFusionCompleted.Broadcast(SynthesizedResultID);
+	ClosePopup();
+}
+
+void UCNF_RelicFusionModal::OnSlot1Clicked()
+{
+	RemoveRelicFromSlot(0);
+}
+
+void UCNF_RelicFusionModal::OnSlot2Clicked()
+{
+	RemoveRelicFromSlot(1);
+}
+
+void UCNF_RelicFusionModal::OnSlot3Clicked()
+{
+	RemoveRelicFromSlot(2);
+}
+
+void UCNF_RelicFusionModal::OnSynthesizeButtonClicked()
+{
+	ExecuteRelicFusion();
+}
+
+void UCNF_RelicFusionModal::OnCancelButtonClicked()
+{
+	ClosePopup();
+}
+
+UCNF_GameInstance* UCNF_RelicFusionModal::GetCNFGameInstance() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return Cast<UCNF_GameInstance>(GI);
+}
