@@ -24,10 +24,16 @@ const FCNF_RelicDataRow* UCNF_RelicComponent::FindRelicRow(FName RelicID) const
 
 TArray<FCNF_RelicItem> UCNF_RelicComponent::FilterRelicPool(const TArray<FCNF_RelicItem>& Pool) const
 {
+	TSet<FName> OwnedIDs;
+	for (const FCNF_RelicItem& Owned : Relics)
+	{
+		OwnedIDs.Add(Owned.RelicID);
+	}
+
 	TArray<FCNF_RelicItem> Filtered;
 	for (const FCNF_RelicItem& Item : Pool)
 	{
-		if (!Item.bIsRecipeExclusive)
+		if (!Item.bIsRecipeExclusive && !OwnedIDs.Contains(Item.RelicID))
 		{
 			Filtered.Add(Item);
 		}
