@@ -142,6 +142,14 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnRewardReady(const FCNF_BattleReward& InReward);
 
+	/* 확정된 노드 타입을 실제로 실행한다 (Combat/Boss → GameMode 전투 개시, Reward → 스텁 처리). */
+	UFUNCTION(BlueprintCallable, Category = "Node")
+	void ResolveNode(ECNF_NodeType NodeType);
+
+	/* 스테이지(10층 전부) 클리어 처리. StageIndex 가 마지막 스테이지면 전체 런 클리어로 분기. */
+	UFUNCTION(BlueprintCallable, Category = "Node")
+	void HandleStageCleared();
+
 protected:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -152,14 +160,8 @@ private:
 	/* 2~9층용 3개 선택지 랜덤 생성. 3개가 전부 동일 타입이면 1개를 반전시켜 다양성을 보장. */
 	TArray<FCNF_NodeOption> GenerateNodeOptions() const;
 
-	/* 확정된 노드 타입을 실제로 실행한다 (Combat/Boss → GameMode 전투 개시, Reward → 스텁 처리). */
-	void ResolveNode(ECNF_NodeType NodeType);
-
 	/* 현재 노드 처리가 끝났을 때 호출. 층을 증가시키고 다음 진행을 결정한다. */
 	void OnNodeCompleted();
-
-	/* 스테이지(10층 전부) 클리어 처리. StageIndex 가 마지막 스테이지면 전체 런 클리어로 분기. */
-	void HandleStageCleared();
 
 	/* 전체 스테이지 클리어(최종 보스 격파) 처리: 덱 프리셋 저장 + 세션 리셋 + Hall 복귀. */
 	void HandleFullRunCleared();
