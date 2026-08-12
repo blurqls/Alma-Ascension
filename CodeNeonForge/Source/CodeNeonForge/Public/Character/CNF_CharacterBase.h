@@ -15,6 +15,9 @@ class UCNF_Ability_CardBase;
 class UDataTable;
 class UCNF_RelicComponent;
 class UCNF_PotionComponent;
+class UWidgetComponent;
+class UCNF_HealthBarWidget;
+struct FOnAttributeChangeData;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilitySystemInterface
@@ -33,6 +36,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Monster")
 	void InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow);
 
+	/* 헤드 위에 띄울 체력바 위젯 클래스. 지정된 캐릭터(주로 몬스터)에만 표시된다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UCNF_HealthBarWidget> HealthBarWidgetClass;
+
+	/* 체력바 위젯을 캐릭터 루트 기준 위로 띄울 높이. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	float HealthBarHeightOffset = 100.0f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void PossessedBy(AController* NewController) override;
@@ -42,6 +53,9 @@ protected:
 
 	UFUNCTION()
 	void HandleDeath(AActor* DeadActor);
+
+	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
+	void UpdateHealthBarWidget();
 
 public:
 	virtual void Tick(float DeltaTime) override;
@@ -65,4 +79,7 @@ private:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team", meta = (AllowPrivateAccess = "true"))
 	int32 TeamID;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UWidgetComponent> HealthBarWidgetComponent;
 };

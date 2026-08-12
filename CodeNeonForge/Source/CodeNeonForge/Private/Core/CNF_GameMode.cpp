@@ -7,9 +7,12 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
 #include "Character/CNF_AIController.h"
+#include "Data/CNF_BattleDataRow.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Math/RotationMatrix.h"
 
 ACNF_GameMode::ACNF_GameMode()
 {
@@ -49,43 +52,39 @@ void ACNF_GameMode::BeginPlay()
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleManager 스폰 실패!"));
 	}
-
-	// TODO:: 임시 코드 추후 삭제 예정, 임시로 작성한 몹과 조우 추가
-	SpawnTestMonsterEncounter();
 }
 
-void ACNF_GameMode::SpawnTestMonsterEncounter()
+// TODO:: 임시 코드 추후 삭제 예정. 플레이어 카메라 시야 방향(Yaw)에 수직인 축을 따라
+// 몹을 나열하는 스폰 위치/회전을 계산한다. 몹은 카메라를 바라보도록 회전시킨다.
+FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, int32 TotalMonsterCount) const
 {
-	if (!HasAuthority() || !TestMonsterDataTable || !TestMonsterClass)
+	FVector CameraLocation = FVector::ZeroVector;
+	FRotator CameraRotation = FRotator::ZeroRotator;
+
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
 	{
-		return;
+		if (PC->PlayerCameraManager)
+		{
+			CameraLocation = PC->PlayerCameraManager->GetCameraLocation();
+			CameraRotation = PC->PlayerCameraManager->GetCameraRotation();
+		}
 	}
 
-	const FCNF_MonsterDataRow* Row = TestMonsterDataTable->FindRow<FCNF_MonsterDataRow>(
-		TestMonsterRowName, TEXT("SpawnTestMonsterEncounter"));
-	if (!Row)
-	{
-		return;
-	}
+	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 카메라 위/아래 각도에 밀려나지 않도록).
+	const FRotator FlatCameraRotation(0.0f, CameraRotation.Yaw, 0.0f);
+	const FVector ForwardVector = FlatCameraRotation.Vector();
+	const FVector RightVector   = FRotationMatrix(FlatCameraRotation).GetUnitAxis(EAxis::Y);
 
-	// TODO:: 몹 스폰 좌표가 없어서 고정좌표 사용, 추후 변경 필요
-	const FVector SpawnLocation(300.0f, 0.0f, 100.0f);
+	const FVector FormationCenter = CameraLocation + ForwardVector * MonsterSpawnDistance;
+	const float OffsetFromCenter = (SpawnIndex - (TotalMonsterCount - 1) * 0.5f) * MonsterSpawnSpacing;
 
-	ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
-		TestMonsterClass, SpawnLocation, FRotator::ZeroRotator);
-	if (!SpawnedMonster)
-	{
-		return;
-	}
+	FVector SpawnLocation = FormationCenter + RightVector * OffsetFromCenter;
+	SpawnLocation.Z = MonsterSpawnHeight;
 
-	ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
-	if (!AIController)
-	{
-		AIController = GetWorld()->SpawnActor<ACNF_AIController>();
-		AIController->Possess(SpawnedMonster);
-	}
+	// 몹이 플레이어를 향하도록, 카메라 시야의 반대 방향을 바라보게 회전.
+	const FRotator SpawnRotation = (-ForwardVector).Rotation();
 
-	SpawnedMonster->InitializeFromMonsterData(*Row);
+	return FTransform(SpawnRotation, SpawnLocation);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,10 +112,14 @@ void ACNF_GameMode::Debug_ForceStartBattle()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] Debug_ForceStartBattle: 캐릭터 %d명 등록 완료 → 전투 강제 개시"),
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] Debug_ForceStartBattle: 캐릭터 %d명 등록 완료 → 몹 조우 스폰 후 전투 개시"),
 		FoundCharacters.Num());
 
-	BattleManagerInstance->StartBattle();
+	if (TryStartBattleEvent(TestBattleID))
+	{
+		BattleManagerInstance->StartBattle();	
+	}
+	
 }
 
 void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
@@ -174,4 +177,58 @@ void ACNF_GameMode::TransitionToLevel(FName LevelName)
 {
 	// TODO: UMG 화면 페이드아웃 연출 후 OpenLevel 호출
 	UGameplayStatics::OpenLevel(this, LevelName);
+}
+
+bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
+{
+	if (!HasAuthority() || !BattleManagerInstance || !BattleDataTable || !MonsterDataTable || !DefaultMonsterClass)
+	{
+		return false;
+	}
+	
+	
+	// BattleID에서 읽어오기
+	const FCNF_BattleDataRow* BattleRow = BattleDataTable->FindRow<FCNF_BattleDataRow>(
+	BattleID, TEXT("SpawnTestMonsterEncounter"));
+	if (!BattleRow)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleDataRow에서 BattleID '%s' 를 찾을 수 없음"), *BattleID.ToString());
+		return false;
+	}
+	
+	// 몬스터 배치
+	const int32 TotalMonsterCount = BattleRow->MonsterComposition.Num();
+	int32 SpawnIndex = 0;
+	for (const FName& MonsterID : BattleRow->MonsterComposition)
+	{
+		const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("SpawnTestMonsterEncounter"));
+		if (!MonsterRow)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[GameMode] SpawnTestMonsterEncounter: MonsterID '%s' 를 찾을 수 없음"), *MonsterID.ToString());
+			++SpawnIndex;
+			continue;
+		}
+
+		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex, TotalMonsterCount);
+		++SpawnIndex;
+
+		ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
+			DefaultMonsterClass, SpawnTransform.GetLocation(), SpawnTransform.Rotator());
+		if (!SpawnedMonster)
+		{
+			continue;
+		}
+
+		ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
+		if (!AIController)
+		{
+			AIController = GetWorld()->SpawnActor<ACNF_AIController>();
+			AIController->Possess(SpawnedMonster);
+		}
+
+		SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
+		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
+	}
+	
+	return true;
 }

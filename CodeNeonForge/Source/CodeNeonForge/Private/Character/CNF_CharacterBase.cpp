@@ -13,6 +13,8 @@
 #include "Core/CNF_GameInstance.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
+#include "Components/WidgetComponent.h"
+#include "UI/Battle/CNF_HealthBarWidget.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
 	: TeamID(0)
@@ -27,6 +29,13 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	DeckComponent   = CreateDefaultSubobject<UCNF_DeckComponent>  (TEXT("DeckComponent"));
 	RelicComponent  = CreateDefaultSubobject<UCNF_RelicComponent> (TEXT("RelicComponent"));
 	PotionComponent = CreateDefaultSubobject<UCNF_PotionComponent>(TEXT("PotionComponent"));
+
+	// HealthBarWidgetClass가 지정된 캐릭터(주로 몬스터)에서만 BeginPlay 시 활성화된다.
+	HealthBarWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidgetComponent"));
+	HealthBarWidgetComponent->SetupAttachment(RootComponent);
+	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 16.0f));
+	HealthBarWidgetComponent->SetVisibility(false);
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -59,6 +68,17 @@ void ACNF_CharacterBase::BeginPlay()
 
 	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록
 	InitializeAbilities();
+
+	// HealthBarWidgetClass가 지정된 캐릭터(주로 몬스터)만 헤드 위 체력바를 띄운다.
+	// HealthBarHeightOffset은 BP 디폴트값이 적용된 이후인 여기서 반영해야 한다(생성자 시점엔 아직 BP 오버라이드 전).
+	if (HealthBarWidgetComponent && HealthBarWidgetClass)
+	{
+		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset));
+		HealthBarWidgetComponent->SetWidgetClass(HealthBarWidgetClass);
+		HealthBarWidgetComponent->SetVisibility(true);
+		HealthBarWidgetComponent->InitWidget();
+		UpdateHealthBarWidget();
+	}
 }
 
 void ACNF_CharacterBase::PossessedBy(AController* NewController)
@@ -81,6 +101,13 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	{
 		AttributeSet->OnOutOfHealth.AddDynamic(this, &ACNF_CharacterBase::HandleDeath);
 	}
+
+	// 체력바 위젯이 매 체력 변화에 실시간으로 갱신되도록 바인딩
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleHealthAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleHealthAttributeChanged);
+	UpdateHealthBarWidget();
 
 	// BattleManager에 전투 참여자로 등록
 	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
@@ -162,6 +189,24 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		BM->Combatants.Remove(this);
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] BattleManager에서 제거 후 승패 판정"));
 		BM->CheckWinCondition();
+	}
+}
+
+void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data)
+{
+	UpdateHealthBarWidget();
+}
+
+void ACNF_CharacterBase::UpdateHealthBarWidget()
+{
+	if (!HealthBarWidgetComponent || !AttributeSet)
+	{
+		return;
+	}
+
+	if (UCNF_HealthBarWidget* HealthBarWidget = Cast<UCNF_HealthBarWidget>(HealthBarWidgetComponent->GetUserWidgetObject()))
+	{
+		HealthBarWidget->UpdateHealth(AttributeSet->GetHealth(), AttributeSet->GetMaxHealth());
 	}
 }
 
