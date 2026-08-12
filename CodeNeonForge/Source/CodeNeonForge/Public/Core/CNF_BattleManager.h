@@ -6,6 +6,7 @@
 #include "GameFramework/Info.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Engine/DataTable.h"
+#include "Data/CNF_RelicDataRow.h"
 #include "CNF_BattleManager.generated.h"
 
 class ACNF_CharacterBase;
@@ -56,9 +57,13 @@ struct FCNF_BattleReward
 	UPROPERTY(BlueprintReadOnly)
 	ECNFPotionType PotionReward = ECNFPotionType::None;
 
-	/* 엘리트/보스 전투 한정 유물 보상 포함 여부. RelicComponent 구현 후 확장. */
+	/* 엘리트/보스 전투 한정 유물 보상 포함 여부. */
 	UPROPERTY(BlueprintReadOnly)
 	bool bHasRelicReward = false;
+
+	/* 드랍된 유물 정보. bHasRelicReward == false 이면 RelicID == NAME_None. */
+	UPROPERTY(BlueprintReadOnly)
+	FCNF_RelicItem RelicReward;
 };
 
 // ─── UI 연동 델리게이트 ──────────────────────────────────────────────────────
@@ -110,6 +115,14 @@ public:
 	/* 카드 드래프트 데이터 테이블. FCNF_CardRewardRow 행 타입 사용. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
 	TObjectPtr<UDataTable> CardDataTable;
+
+	/* 유물 드랍 풀 데이터 테이블. FCNF_RelicDataRow 행 타입 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
+	TObjectPtr<UDataTable> RelicDataTable;
+
+	/* true 이면 엘리트/보스 전투 — 전투 승리 시 유물 1개 드랍. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Reward")
+	bool bIsEliteBattle = false;
 
 	/* 현재 물약 드롭 확률(%). 기본 40. 드롭 성공 시 -10, 실패 시 +10. 범위 10~90. */
 	UPROPERTY(BlueprintReadOnly, Category = "Battle|Reward")

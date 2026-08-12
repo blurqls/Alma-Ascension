@@ -5,9 +5,11 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_AIController.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Core/CNF_GameInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -82,7 +84,13 @@ void ACNF_BattleManager::StartBattle()
 
 	CurrentRoundNumber = 1;
 
-	// TODO: PlayerCharacter->RelicComponent->OnBattleStart() 유물 패시브 트리거
+	if (PlayerCharacter)
+	{
+		if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			RelicComp->OnBattleStart();
+		}
+	}
 
 	StartPlayerTurn();
 }
@@ -313,6 +321,39 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		Reward.PotionReward     = ECNFPotionType::None;
 		// 미드롭 보정: 확률 10% 증가 (상한 90%)
 		CurrentPotionDropChance = FMath::Min(90.0f, CurrentPotionDropChance + 10.0f);
+	}
+
+	// 유물 드랍 (엘리트/보스 전투 한정)
+	if (bIsEliteBattle && RelicDataTable && PlayerCharacter)
+	{
+		// 전체 RelicDataTable 행을 후보 풀로 변환
+		TArray<FCNF_RelicItem> CandidatePool;
+		for (const FName& RowName : RelicDataTable->GetRowNames())
+		{
+			if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("")))
+			{
+				FCNF_RelicItem Item;
+				Item.RelicID           = RowName;
+				Item.bIsRecipeExclusive = Row->bIsRecipeExclusive;
+				CandidatePool.Add(Item);
+			}
+		}
+
+		if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			const FCNF_RelicItem Dropped = RelicComp->GrantRandomRelic(CandidatePool);
+			if (!Dropped.RelicID.IsNone())
+			{
+				Reward.bHasRelicReward = true;
+				Reward.RelicReward     = Dropped;
+
+				// GameInstance에 영구 저장 (상점 구매 흐름과 동일)
+				if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+				{
+					GI->AcquiredRelicIDs.AddUnique(Dropped.RelicID);
+				}
+			}
+		}
 	}
 
 	return Reward;
