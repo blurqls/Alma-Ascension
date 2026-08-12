@@ -290,16 +290,11 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] HandleCardDroppedInZone: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
     }
 
-    // 2. 사용한 카드를 캔버스(핸드)에서 제거
-    DroppedCard->RemoveFromParent();
-
-    // ※ 주의: 실제 게임 로직에 따라 드롭 즉시 DrawCard()를 호출할지, 서버의 응답/턴 시스템에 맡길지 결정해야 합니다.
-    // 덱 빌딩 장르 특성상, 카드를 사용했다고 무조건 새로 한 장을 즉시 뽑지는 않으므로 여기선 제외했습니다.
-
-    // 3. 남은 카드를 다시 부채꼴 모양으로 재배치
-    UpdateCardLayout();
-
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 완료"));
+    // 2. 카드는 여기서 바로 제거하지 않습니다. 사용 가능 여부(마나, 턴, 타겟 등)는 서버
+    // (Server_PlayCardAbility_Validate)가 최종 판단하며, 실제로 카드가 소모됐을 때만
+    // Deck->OnCardPlayed → OnCardDiscarded/OnCardExhausted → RefreshHandUI 흐름으로 손패에서 사라집니다. 
+    
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 완료: 서버에 요청 전송"));
 }
 
 void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)

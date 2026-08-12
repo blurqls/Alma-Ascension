@@ -23,10 +23,6 @@ class CODENEONFORGE_API UCNF_Ability_GenericAttack : public UCNF_Ability_CardBas
 	GENERATED_BODY()
 
 public:
-	/* 카드 DataTable 행 데이터. 블루프린트 자식 클래스에서 지정. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	FCNF_CardDataRow CurrentCardData;
-
 	/* 대미지 적용 GameplayEffect (GE_GenericDamage). SetByCaller "Data.Damage" 사용. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	TSubclassOf<UGameplayEffect> GenericDamageEffectClass;

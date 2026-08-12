@@ -12,6 +12,11 @@ UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 }
 
+void UCNF_Ability_CardBase::SetCardData(const FCNF_CardDataRow& InRow)
+{
+	CurrentCardData = InRow;
+}
+
 bool UCNF_Ability_CardBase::CanActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -46,7 +51,7 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 	}
 
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	return CurrentMana >= static_cast<float>(EnergyCost);
+	return CurrentMana >= static_cast<float>(CurrentCardData.EnergyCost);
 }
 
 bool UCNF_Ability_CardBase::CommitAbility(
@@ -64,7 +69,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (ASC && ManaCostEffectClass)
 	{
-		const float CostValue = static_cast<float>(EnergyCost);
+		const float CostValue = static_cast<float>(CurrentCardData.EnergyCost);
 		FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(ManaCostEffectClass, 1.0f, ASC->MakeEffectContext());
 		if (SpecHandle.IsValid())
 		{
@@ -77,7 +82,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		// 폴백: CostGameplayEffectClass 지정 안 되었을 시 직접 차감
 		const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(),
-			CurrentMana - static_cast<float>(EnergyCost));
+			CurrentMana - static_cast<float>(CurrentCardData.EnergyCost));
 	}
 
 	return true;

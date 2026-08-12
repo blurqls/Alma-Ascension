@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
 #include "Engine/DataTable.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_Ability_CardBase.generated.h"
 
 UCLASS(Abstract, BlueprintType, Blueprintable)
@@ -15,29 +16,18 @@ class CODENEONFORGE_API UCNF_Ability_CardBase : public UGameplayAbility
 public:
 	UCNF_Ability_CardBase();
 
-	/** DataTable 행 참조. UI에서 카드 이름·아이콘·설명 등을 꺼낼 때 사용. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	FDataTableRowHandle CardDataHandle;
+	/* 시전되는 카드의 DataTable 행 데이터 전체. 여러 카드가 같은 어빌리티 블루프린트(예: 기본 공격)를
+	 * 공유할 수 있도록, 카드마다 새로 만들 필요 없이 시전 직전에 SetCardData()로 주입됩니다. */
+	UPROPERTY(BlueprintReadOnly, Category = "Card")
+	FCNF_CardDataRow CurrentCardData;
 
-	// 에너지 소모량
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	int32 EnergyCost = 1;
+	/* Server_PlayCardAbility_Implementation이 실제 시전 직전에 호출하여 이 어빌리티 인스턴스에
+	 * 해당 카드의 실제 수치(BaseDamage, EnergyCost, ComboRole, bExhaust, bEthereal 등)를 채워 넣습니다. */
+	void SetCardData(const FCNF_CardDataRow& InRow);
 
 	// 마나 차감 적용 GameplayEffect (GE_ManaCost). SetByCaller "Data.ManaCost" 사용.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	TSubclassOf<UGameplayEffect> ManaCostEffectClass;
-
-	// 콤보 역할 태그 (Starter / Finisher / Enhancer 등 블루프린트에서 지정)
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	FName ComboRole;
-
-	// true 이면 시전 후 ExhaustPile 로 이동
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	bool bExhausted = false;
-
-	// true 이면 턴 종료 시 버리지 않고 유지
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	bool bEthereal = false;
 
 	// UGameplayAbility overrides
 	virtual bool CanActivateAbility(

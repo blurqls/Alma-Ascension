@@ -9,6 +9,9 @@
 #include "Components/Image.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Engine/DataTable.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "AbilitySystemComponent.h"
+#include "Character/CNF_CharacterBase.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -159,7 +162,18 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
         // 3. 카드 설명 갱신
         if (DescriptionText)
         {
-            const float ArgValue = (Row->CardType == ECNF_CardType::Skill) ? Row->BaseBlock : Row->BaseDamage;
+            UAbilitySystemComponent* OwnerASC = nullptr;
+            if (APawn* OwningPawn = GetOwningPlayerPawn())
+            {
+                if (ACNF_CharacterBase* OwningChar = Cast<ACNF_CharacterBase>(OwningPawn))
+                {
+                    OwnerASC = OwningChar->GetAbilitySystemComponent();
+                }
+            }
+
+            const float ArgValue = (Row->CardType == ECNF_CardType::Skill)
+                ? UCNF_AttributeSet::CalculatePreviewBlock(Row->BaseBlock, OwnerASC)
+                : UCNF_AttributeSet::CalculatePreviewDamage(Row->BaseDamage, OwnerASC);
 
             FFormatNamedArguments Args;
             Args.Add(TEXT("argv"), FText::AsNumber(ArgValue));

@@ -7,11 +7,13 @@
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
+#include "CodeNeonForge.h"
 
 UCNF_Ability_GenericPower::UCNF_Ability_GenericPower()
 {
-	ComboRole  = FName("Power");
-	bExhausted = true;	// 파워 카드는 시전 후 ExhaustPile로 이동 (재사용 불가)
+	// 파워 카드는 항상 시전 후 ExhaustPile로 이동 (재사용 불가). DataTable의 bExhaust와 무관하게
+	// "이 어빌리티 클래스 자체가 파워 타입이다"라는 고정 규칙이라 CDO 기본값으로 유지.
+	CurrentCardData.bExhaust = true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,15 +35,6 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid())
 		? ActorInfo->OwnerActor->GetWorld()
 		: nullptr;
-
-	// CardDataHandle 수치 자동 동기화
-	if (CurrentCardData.BaseDamage <= 0.0f && !CardDataHandle.RowName.IsNone() && CardDataHandle.DataTable)
-	{
-		if (const FCNF_CardDataRow* Row = CardDataHandle.DataTable->FindRow<FCNF_CardDataRow>(CardDataHandle.RowName, TEXT("GenericPower_Sync")))
-		{
-			CurrentCardData = *Row;
-		}
-	}
 
 	//  시전 애니메이션 재생
 	if (!CurrentCardData.CastAnimation.IsNull())

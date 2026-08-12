@@ -82,6 +82,17 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnOutOfHealth OnOutOfHealth;
 
+	// ─── UI 미리보기용 계산 ─────────────────────────────────────────────────────
+	// 카드 텍스트({argv}) 등에서 "지금 시전하면 실제로 얼마나 들어가는지" 보여주기 위한 용도.
+
+	/* BaseDamage + 현재 Strength. ASC가 없으면 BaseDamage 그대로 반환. */
+	UFUNCTION(BlueprintCallable, Category = "Attributes|Preview")
+	static float CalculatePreviewDamage(float BaseDamage, const UAbilitySystemComponent* ASC);
+
+	/* BaseBlock + 현재 Dexterity. ASC가 없으면 BaseBlock 그대로 반환. */
+	UFUNCTION(BlueprintCallable, Category = "Attributes|Preview")
+	static float CalculatePreviewBlock(float BaseBlock, const UAbilitySystemComponent* ASC);
+
 protected:
 	UFUNCTION()
 	void OnRep_Health(const FGameplayAttributeData& OldHealth);

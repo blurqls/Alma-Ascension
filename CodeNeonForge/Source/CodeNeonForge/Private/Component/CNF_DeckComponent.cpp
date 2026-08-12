@@ -103,7 +103,7 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 			{
 				if (const UCNF_Ability_CardBase* CDO = Row->AbilityClass->GetDefaultObject<UCNF_Ability_CardBase>())
 				{
-					bShouldExhaust = CDO->bExhausted;
+					bShouldExhaust = CDO->CurrentCardData.bExhaust;
 				}
 			}
 		}
@@ -144,7 +144,7 @@ void UCNF_DeckComponent::DiscardHand()
 				{
 					if (const UCNF_Ability_CardBase* CDO = Row->AbilityClass->GetDefaultObject<UCNF_Ability_CardBase>())
 					{
-						bEthereal = CDO->bEthereal;
+						bEthereal = CDO->CurrentCardData.bEthereal;
 					}
 				}
 			}

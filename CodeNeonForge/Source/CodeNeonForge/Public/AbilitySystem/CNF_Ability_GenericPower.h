@@ -20,10 +20,6 @@ class CODENEONFORGE_API UCNF_Ability_GenericPower : public UCNF_Ability_CardBase
 public:
 	UCNF_Ability_GenericPower();
 
-	/* 카드 DataTable 행 데이터. 블루프린트 자식 클래스에서 지정. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	FCNF_CardDataRow CurrentCardData;
-
 protected:
 	virtual void ActivateAbility(
 		const FGameplayAbilitySpecHandle Handle,

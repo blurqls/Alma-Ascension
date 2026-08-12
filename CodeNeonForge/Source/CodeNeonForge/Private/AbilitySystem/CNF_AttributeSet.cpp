@@ -130,3 +130,21 @@ void UCNF_AttributeSet::OnRep_Weak(const FGameplayAttributeData& OldWeak)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Weak, OldWeak);
 }
+
+float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbilitySystemComponent* ASC)
+{
+	if (!ASC)
+	{
+		return BaseDamage;
+	}
+	return BaseDamage + ASC->GetNumericAttribute(GetStrengthAttribute());
+}
+
+float UCNF_AttributeSet::CalculatePreviewBlock(float BaseBlock, const UAbilitySystemComponent* ASC)
+{
+	if (!ASC)
+	{
+		return BaseBlock;
+	}
+	return BaseBlock + ASC->GetNumericAttribute(GetDexterityAttribute());
+}

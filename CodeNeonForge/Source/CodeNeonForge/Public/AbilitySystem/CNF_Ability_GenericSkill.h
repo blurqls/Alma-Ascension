@@ -19,10 +19,6 @@ class CODENEONFORGE_API UCNF_Ability_GenericSkill : public UCNF_Ability_CardBase
 public:
 	UCNF_Ability_GenericSkill();
 
-	/* 카드 DataTable 행 데이터. 블루프린트 자식 클래스에서 지정. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
-	FCNF_CardDataRow CurrentCardData;
-
 	/* 방어도 적용 GameplayEffect (GE_GenericBlock). SetByCaller "Data.Block" 사용. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	TSubclassOf<UGameplayEffect> GenericBlockEffectClass;
