@@ -6,6 +6,7 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Button.h"
+#include "Components/TextBlock.h"
 #include "Blueprint/DragDropOperation.h"
 #include "Math/UnrealMathUtility.h"
 #include "Character/CNF_PlayerController.h"
@@ -16,6 +17,8 @@
 #include "UI/Dungeon/CNF_CardDropZone.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -43,6 +46,19 @@ void UCNF_DungeonWidget::NativeConstruct()
             else
             {
                 UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: DeckComponent를 찾지 못함 (%s)"),
+                    *PlayerChar->GetName());
+            }
+
+            // 마나(코스트) 변경 시 CostText를 갱신하도록 연결
+            if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+            {
+                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
+                    .AddUObject(this, &UCNF_DungeonWidget::HandleManaAttributeChanged);
+                SetCostText(ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute()));
+            }
+            else
+            {
+                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: AbilitySystemComponent를 찾지 못해 마나 UI 바인딩 스킵 (%s)"),
                     *PlayerChar->GetName());
             }
         }
@@ -159,6 +175,16 @@ void UCNF_DungeonWidget::RefreshHandUI()
                 for (int32 i = 0; i < DeckComp->Hand.Num(); ++i)
                 {
                     DrawCardFromDeck(DeckComp->Hand[i], i, DeckComp->CardDataTable);
+                }
+
+                // 덱/묘지 잔여 장수 텍스트 갱신
+                if (DeckCountText)
+                {
+                    DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("남은 덱수 : %d"), DeckComp->Deck.Num())));
+                }
+                if (DiscardCountText)
+                {
+                    DiscardCountText->SetText(FText::FromString(FString::Printf(TEXT("현재 묘지 수 : %d"), DeckComp->DiscardPile.Num())));
                 }
             }
             else
@@ -280,6 +306,19 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: CardID=%s → RefreshHandUI 호출"), *CardID.ToString());
     RefreshHandUI();
+}
+
+void UCNF_DungeonWidget::HandleManaAttributeChanged(const FOnAttributeChangeData& Data)
+{
+    SetCostText(Data.NewValue);
+}
+
+void UCNF_DungeonWidget::SetCostText(float ManaValue)
+{
+    if (CostText)
+    {
+        CostText->SetText(FText::FromString(FString::Printf(TEXT("남은 코스트 : %d"), FMath::RoundToInt(ManaValue))));
+    }
 }
 
 void UCNF_DungeonWidget::OnEndTurnButtonClicked()

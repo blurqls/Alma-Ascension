@@ -48,6 +48,7 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 	}
 
 	const int32 HandBefore = Hand.Num();
+	bool bAnyDrawn = false;
 
 	for (int32 i = 0; i < Count; ++i)
 	{
@@ -68,7 +69,13 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 
 		const FName DrawnCardID = Deck.Pop();
 		Hand.Add(DrawnCardID);
-		OnCardDrawn.Broadcast(DrawnCardID);
+		bAnyDrawn = true;
+	}
+
+	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 뽑힌 게 있을 때 한 번만 알립니다.
+	if (bAnyDrawn)
+	{
+		OnCardDrawn.Broadcast(NAME_None);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DrawCards(%d): 손패 %d→%d장, DrawPile=%d장 남음"),
@@ -120,6 +127,7 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 void UCNF_DeckComponent::DiscardHand()
 {
 	const int32 HandSizeBefore = Hand.Num();
+	bool bAnyDiscarded = false;
 
 	for (int32 i = Hand.Num() - 1; i >= 0; --i)
 	{
@@ -150,7 +158,13 @@ void UCNF_DeckComponent::DiscardHand()
 
 		Hand.RemoveAt(i);
 		DiscardPile.Add(CardID);
-		OnCardDiscarded.Broadcast(CardID);
+		bAnyDiscarded = true;
+	}
+
+	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려진 게 있을 때 한 번만 알립니다.
+	if (bAnyDiscarded)
+	{
+		OnCardDiscarded.Broadcast(NAME_None);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DiscardHand: %d장 → DiscardPile (Ethereal 유지=%d장)"),

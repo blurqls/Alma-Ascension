@@ -12,6 +12,8 @@ class UDragDropOperation;
 class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
+class UTextBlock;
+struct FOnAttributeChangeData;
 /**
  *
  */
@@ -49,6 +51,12 @@ protected:
 	UFUNCTION()
 	void HandleCardDroppedInZone(class UCNF_CardWidget* DroppedCard);
 
+	// 플레이어 마나(코스트) 어트리뷰트 변경 시 호출되어 CostText를 갱신
+	void HandleManaAttributeChanged(const FOnAttributeChangeData& Data);
+
+	// CostText에 실제로 값을 세팅. 델리게이트가 이미 새 값을 넘겨주므로 재조회 없이 바로 사용.
+	void SetCostText(float ManaValue);
+
 	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
 	UPROPERTY(meta = (BindWidget))
 	UCanvasPanel* CardHandCanvas;
@@ -61,6 +69,16 @@ protected:
 	// 원하는 위치/크기로 배치하고 이름을 동일하게 맞출 것.
 	UPROPERTY(meta = (BindWidget))
 	UCNF_CardDropZone* CardDropZone;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* DeckCountText;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* DiscardCountText;
+
+	// 남은 마나(코스트)를 표시할 텍스트. UMG 디자이너에서 이름을 "CostText"로 맞춰서 배치.
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* CostText;
 
 	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
