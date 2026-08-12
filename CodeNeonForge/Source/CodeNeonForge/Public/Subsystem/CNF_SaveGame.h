@@ -38,4 +38,35 @@ public:
 	/* 아카식 도감 해금된 적 몬스터 ID 리스트 */
 	UPROPERTY(VisibleAnywhere, Category = "SaveData")
 	TArray<FName> UnlockedMonsterIDs;
+
+	// ─── 진행 중인 런 체크포인트 ────────────────────────────────────────────────
+	// 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 기록되고, 사망/전체 클리어 시 초기화된다.
+
+	/* 저장된 진행 중인 런이 있는지 여부. Hall에서 이어하기 판단에 사용. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	bool bHasSavedRun = false;
+
+	/* 저장 시점의 절대 층수 (1 ~ 스테이지수*스테이지당층수). */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	int32 SavedBabelFloor = 1;
+
+	/* 저장 시점의 승천 난이도. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	int32 SavedAscensionLevel = 0;
+
+	/* 저장 시점의 소지 골드. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	int32 SavedGold = 100;
+
+	/* 저장 시점의 마스터 덱 카드 ID 리스트. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	TArray<FName> SavedMasterDeckCardIDs;
+
+	/* 저장 시점까지 수집한 성유물 ID 리스트. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	TArray<FName> SavedAcquiredRelicIDs;
+
+	/* 저장 시점의 선택된 덱 인덱스. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	int32 SavedSelectedDeckIndex = 0;
 };

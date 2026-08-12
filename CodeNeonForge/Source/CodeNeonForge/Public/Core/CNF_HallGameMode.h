@@ -4,18 +4,18 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
-#include "CNF_StagingGameMode.generated.h"
+#include "CNF_HallGameMode.generated.h"
 
 /**
- * 스테이징 레벨 전용 게임모드
+ * Hall(스테이징 허브) 레벨 전용 게임모드
  */
 UCLASS()
-class CODENEONFORGE_API ACNF_StagingGameMode : public AGameModeBase
+class CODENEONFORGE_API ACNF_HallGameMode : public AGameModeBase
 {
 	GENERATED_BODY()
 
 public:
-	ACNF_StagingGameMode();
+	ACNF_HallGameMode();
 
 protected:
 	virtual void BeginPlay() override;

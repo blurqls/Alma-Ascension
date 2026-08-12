@@ -4,6 +4,7 @@
 #include "CodeNeonForge.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_NodeManager.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_PotionComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
@@ -43,6 +44,13 @@ ACNF_BattleManager* ACNF_PlayerController::GetBattleManager() const
 {
 	return Cast<ACNF_BattleManager>(
 		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())
+	);
+}
+
+ACNF_NodeManager* ACNF_PlayerController::GetNodeManager() const
+{
+	return Cast<ACNF_NodeManager>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass())
 	);
 }
 
@@ -218,5 +226,77 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 	else
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_EndPlayerTurn: BattleManager를 찾을 수 없음"));
+	}
+}
+
+// ─── Server_SelectDungeonNode ───────────────────
+
+bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	return NM && NM->IsValidNodeOption(OptionIndex);
+}
+
+void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 던전 노드 선택 RPC 수신: Index=%d"), OptionIndex);
+
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->SelectNodeByOption(OptionIndex);
+	}
+}
+
+// ─── Server_ChooseNextStage ───────────────────
+
+bool ACNF_PlayerController::Server_ChooseNextStage_Validate()
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	return NM && NM->IsAwaitingStageClearChoice();
+}
+
+void ACNF_PlayerController::Server_ChooseNextStage_Implementation()
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 다음 스테이지 진행 RPC 수신"));
+
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->ChooseContinueNextStage();
+	}
+}
+
+// ─── Server_ChooseReturnToHall ───────────────────
+
+bool ACNF_PlayerController::Server_ChooseReturnToHall_Validate()
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	return NM && NM->IsAwaitingStageClearChoice();
+}
+
+void ACNF_PlayerController::Server_ChooseReturnToHall_Implementation()
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 진행 저장 후 Hall 복귀 RPC 수신"));
+
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->ChooseSaveAndReturnToHall();
+	}
+}
+
+// ─── Server_ConfirmRoomReward ───────────────────
+
+bool ACNF_PlayerController::Server_ConfirmRoomReward_Validate(FName ChosenCardID)
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	return NM && NM->IsAwaitingRewardChoice() && NM->IsValidRewardCard(ChosenCardID);
+}
+
+void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName ChosenCardID)
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 보상방 카드 선택 RPC 수신: CardID=%s"), *ChosenCardID.ToString());
+
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->ConfirmRoomReward(ChosenCardID);
 	}
 }

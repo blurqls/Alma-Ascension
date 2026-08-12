@@ -10,6 +10,9 @@
 class UDataTable;
 class UCNF_EventRoomUI;
 
+/* 이벤트 선택 처리(보상/패널티 적용)까지 끝나고 방이 닫혔을 때. NodeManager 가 다음 층 진행을 위해 구독. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventFinished);
+
 /**
  * 미스테리 이벤트룸 진행 담당. EventDataTable에서 row를 읽어 EventRoomUI를 띄우고
  * 선택 결과를 받아 적용한다.
@@ -34,6 +37,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	TObjectPtr<UCNF_EventRoomUI> ActiveEventWidget;
 
+	UPROPERTY(BlueprintAssignable, Category = "Event|Delegates")
+	FOnEventFinished OnEventFinished;
+
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void StartEvent(FName EventID);
 
@@ -43,4 +49,9 @@ public:
 private:
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);
+
+	/* CardRemoveCount/RelicRemoveCount 적용. bPlayerChoosesXXX 플래그는 현재 직접 선택 UI가
+	   없어 랜덤 제거로 대체하고 경고 로그를 남긴다 (TODO: 선택형 제거 UI). */
+	void ApplyCardRemoval(int32 Count, bool bPlayerChooses) const;
+	void ApplyRelicRemoval(int32 Count, bool bPlayerChooses) const;
 };

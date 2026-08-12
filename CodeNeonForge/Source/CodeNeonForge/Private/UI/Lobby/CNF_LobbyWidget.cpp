@@ -3,6 +3,7 @@
 
 #include "UI/Lobby/CNF_LobbyWidget.h"
 #include "Components/Button.h"
+#include "Kismet/GameplayStatics.h"
 
 void UCNF_LobbyWidget::NativeConstruct()
 {
@@ -37,7 +38,8 @@ void UCNF_LobbyWidget::NativeConstruct()
 
 void UCNF_LobbyWidget::OnGameStartClicked()
 {
-	
+	// Hall 레벨(마을/스테이징 허브)로 전환
+	UGameplayStatics::OpenLevel(this, TEXT("Hall"));
 }
 
 void UCNF_LobbyWidget::OnCodexClicked()

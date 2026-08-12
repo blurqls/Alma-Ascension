@@ -71,7 +71,7 @@ struct FCNF_BattleReward
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTurnChanged,    bool, bIsPlayerTurn,   int32,            CurrentRound);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBattleFinished, bool, bIsPlayerVictory, FCNF_BattleReward, RewardData);
 
-UCLASS()
+UCLASS(Blueprintable)
 class CODENEONFORGE_API ACNF_BattleManager : public AInfo
 {
 	GENERATED_BODY()
@@ -157,6 +157,12 @@ public:
 	/* 전투 승리 보상 생성. Gold 난수, 카드 드래프트 3장, 동적 물약 드롭 판정(Pity System). */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	FCNF_BattleReward GenerateBattleReward();
+
+	/* 생존한 적(TeamID!=0, Health>0) 중 체력이 가장 낮은 하나를 기본 타겟으로 반환.
+	   적이 1마리뿐이면 자연스럽게 그 몹이 지정된다. 생존한 적이 없으면 nullptr.
+	   카드 드롭 시 별도로 타겟을 지정하지 않은 경우의 자동 타겟팅에 사용. */
+	UFUNCTION(BlueprintPure, Category = "Battle")
+	ACNF_CharacterBase* GetDefaultEnemyTarget() const;
 
 	// ─── NetMulticast RPC (클라이언트 UI 동기화) ──────────────────────────
 

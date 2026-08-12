@@ -35,6 +35,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void UnlockCodexItem(FName ItemID, FName ItemCategory);
 
+	/* 진행 중인 런 체크포인트 저장. 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 호출. */
+	UFUNCTION(BlueprintCallable, Category = "SaveGame")
+	void SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
+		const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs, int32 SelectedDeckIndex);
+
+	/* 진행 중인 런 체크포인트 삭제. 사망(ResetSession) 또는 전체 클리어 시 호출. */
+	UFUNCTION(BlueprintCallable, Category = "SaveGame")
+	void ClearRunProgress();
+
+	/* 이어할 수 있는 저장된 런이 있는지 여부. */
+	UFUNCTION(BlueprintPure, Category = "SaveGame")
+	bool HasSavedRun() const;
+
+	/* 디스크의 .sav 파일을 삭제하고 완전히 새 SaveGame 데이터로 초기화(최고기록/도감/진행 중인 런 전부 포함). */
+	UFUNCTION(BlueprintCallable, Category = "SaveGame")
+	void ResetSaveData();
+
 	/* 현재 메모리에 로드된 SaveGame 데이터 객체 참조 */
 	UPROPERTY(BlueprintReadOnly, Category = "SaveGame")
 	TObjectPtr<UCNF_SaveGame> CurrentSaveData;

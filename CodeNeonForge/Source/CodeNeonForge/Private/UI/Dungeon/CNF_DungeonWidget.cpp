@@ -11,8 +11,11 @@
 #include "Character/CNF_PlayerController.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Core/CNF_BattleManager.h"
 #include "UI/CNF_CardWidget.h"
+#include "UI/Dungeon/CNF_CardDropZone.h"
 #include "Engine/DataTable.h"
+#include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -62,6 +65,17 @@ void UCNF_DungeonWidget::NativeConstruct()
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: EndTurnButton이 null - BindWidget 실패 가능성"));
+    }
+
+    // 3. 카드 드롭 전용 구역 바인딩 (화면 전체가 아니라 이 구역에 드롭해야만 카드 사용 처리)
+    if (CardDropZone)
+    {
+        CardDropZone->OnCardDroppedInZone.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDroppedInZone);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: CardDropZone 바인딩 완료"));
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: CardDropZone이 null - BindWidget 실패 가능성"));
     }
 
     RefreshHandUI();
@@ -212,60 +226,54 @@ void UCNF_DungeonWidget::UpdateCardLayout()
     }
 }
 
-bool UCNF_DungeonWidget::NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
 {
-    Super::NativeOnDrop(InGeometry, InDragDropEvent, InOperation);
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 시작"));
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 시작"));
-
-    if (InOperation)
+    // CardDropZone 이 카드 위젯이라는 것까진 확인해서 넘겨주지만, 우리 손패(CardHandCanvas)에서
+    // 나온 카드가 맞는지는 여기서 한 번 더 검증한다.
+    if (!DroppedCard || !CardHandCanvas || !CardHandCanvas->HasChild(DroppedCard))
     {
-        // 1. 드래그 중인 페이로드를 데이터를 가진 커스텀 카드 위젯으로 캐스팅
-        UCNF_CardWidget* DroppedCard = Cast<UCNF_CardWidget>(InOperation->Payload);
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] HandleCardDroppedInZone: 카드 위젯이 아니거나 CardHandCanvas의 자식이 아님 - 무시"));
+        return;
+    }
 
-        if (DroppedCard && CardHandCanvas->HasChild(DroppedCard))
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: 카드 드롭 확인 (HandIndex=%d)"), DroppedCard->HandIndex);
+
+    // 1. 플레이어 컨트롤러를 통해 서버에 카드 사용 요청
+    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+    {
+        // TODO:: 몬스터를 직접 클릭해서 타겟을 바꾸는 기능은 아직 없음(3D 월드 클릭 처리 별도 작업 필요).
+        // 그때까진 생존한 적 중 체력이 가장 낮은 하나를 기본 타겟으로 자동 지정한다
+        // (적이 1마리뿐이면 자연스럽게 그 몹이 지정됨). 논타겟 카드는 GAS 어빌리티 쪽에서
+        // TargetChar 를 그냥 안 쓰므로 여기서 항상 채워 넘겨도 무방하다.
+        ACNF_CharacterBase* TargetChar = nullptr;
+        if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+            UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
         {
-            UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop: 카드 드롭 확인 (HandIndex=%d)"), DroppedCard->HandIndex);
-
-            // 2. 플레이어 컨트롤러를 통해 서버에 카드 사용 요청
-            if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
-            {
-                // 타겟을 지정하는 카드일 경우, 마우스 위치 기반의 Trace 등으로 몬스터(TargetChar)를 찾아야 합니다.
-                // 논타겟 카드라면 nullptr로 넘깁니다.
-                ACNF_CharacterBase* TargetChar = nullptr;
-
-                // 손패 인덱스를 넘겨 실제 Ability 실행 요청
-                PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar);
-                UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop: Server_PlayCardAbility 요청 전송 (HandIndex=%d)"),
-                    DroppedCard->HandIndex);
-            }
-            else
-            {
-                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
-            }
-
-            // 3. 사용한 카드를 캔버스(핸드)에서 제거
-            DroppedCard->RemoveFromParent();
-
-            // ※ 주의: 실제 게임 로직에 따라 드롭 즉시 DrawCard()를 호출할지, 서버의 응답/턴 시스템에 맡길지 결정해야 합니다.
-            // 덱 빌딩 장르 특성상, 카드를 사용했다고 무조건 새로 한 장을 즉시 뽑지는 않으므로 여기선 제외했습니다.
-
-            // 4. 남은 카드를 다시 부채꼴 모양으로 재배치
-            UpdateCardLayout();
-
-            UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 완료: 드롭 성공"));
-            return true; // 드롭 성공
+            TargetChar = BM->GetDefaultEnemyTarget();
         }
 
-        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: Payload가 카드 위젯이 아니거나 CardHandCanvas의 자식이 아님"));
+        // 손패 인덱스를 넘겨 실제 Ability 실행 요청
+        PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d)"),
+            DroppedCard->HandIndex);
     }
     else
     {
-        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeOnDrop: InOperation이 null"));
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] HandleCardDroppedInZone: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
     }
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeOnDrop 완료: 드롭 실패"));
-    return false; // 드롭 실패
+    // 2. 사용한 카드를 캔버스(핸드)에서 제거
+    DroppedCard->RemoveFromParent();
+
+    // ※ 주의: 실제 게임 로직에 따라 드롭 즉시 DrawCard()를 호출할지, 서버의 응답/턴 시스템에 맡길지 결정해야 합니다.
+    // 덱 빌딩 장르 특성상, 카드를 사용했다고 무조건 새로 한 장을 즉시 뽑지는 않으므로 여기선 제외했습니다.
+
+    // 3. 남은 카드를 다시 부채꼴 모양으로 재배치
+    UpdateCardLayout();
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 완료"));
 }
 
 void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)

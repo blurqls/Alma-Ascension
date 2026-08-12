@@ -86,6 +86,14 @@ void ACNF_BattleManager::StartBattle()
 
 	if (PlayerCharacter)
 	{
+		// 직전 전투가 플레이어 턴 도중(카드로 마지막 적을 처치) 승리로 끝난 경우 EndPlayerTurn/DiscardHand
+		// 를 거치지 않아 그 전투의 손패가 그대로 남아있을 수 있다. 새 전투 시작 전 방어적으로 비워서
+		// StartPlayerTurn 의 DrawCards(5)가 "이전 손패 + 5장"이 되는 것을 방지한다.
+		if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			DeckComp->DiscardHand();
+		}
+
 		if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
 		{
 			RelicComp->OnBattleStart();
@@ -182,7 +190,11 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 
 	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 적 턴 시작 (플레이어=%d명) ====="), Combatants.Num());
 
-	for (TObjectPtr<ACNF_CharacterBase> Combatant : Combatants)
+	// 배열 복사본을 순회한다: 몹의 공격으로 플레이어(또는 다른 몹)가 죽으면 그 사망 처리 콜백이
+	// 동기적으로 Combatants 를 변형시킬 가능성이 있는데(과거 실제로 크래시난 적 있음),
+	// 원본 배열이 아닌 복사본을 순회하면 그 변형과 무관하게 안전하게 끝까지 순회할 수 있다.
+	const TArray<TObjectPtr<ACNF_CharacterBase>> CombatantsSnapshot = Combatants;
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : CombatantsSnapshot)
 	{
 		if (!Combatant || Combatant->GetTeamID() == 0)
 		{
@@ -357,4 +369,41 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	}
 
 	return Reward;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GetDefaultEnemyTarget
+// ─────────────────────────────────────────────────────────────────────────────
+ACNF_CharacterBase* ACNF_BattleManager::GetDefaultEnemyTarget() const
+{
+	ACNF_CharacterBase* BestTarget = nullptr;
+	float LowestHealth = TNumericLimits<float>::Max();
+
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
+	{
+		if (!Combatant || Combatant->GetTeamID() == 0)
+		{
+			continue;
+		}
+
+		const UAbilitySystemComponent* ASC = Combatant->GetAbilitySystemComponent();
+		if (!ASC)
+		{
+			continue;
+		}
+
+		const float Health = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		if (Health <= 0.0f)
+		{
+			continue;
+		}
+
+		if (Health < LowestHealth)
+		{
+			LowestHealth = Health;
+			BestTarget = Combatant;
+		}
+	}
+
+	return BestTarget;
 }

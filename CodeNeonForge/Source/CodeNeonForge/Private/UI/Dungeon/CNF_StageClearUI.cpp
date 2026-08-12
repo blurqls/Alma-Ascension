@@ -1,0 +1,74 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_StageClearUI.h"
+#include "UI/Dungeon/CNF_EventChoiceButton.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Character/CNF_PlayerController.h"
+#include "CodeNeonForge.h"
+
+void UCNF_StageClearUI::HandleStageCleared(int32 ClearedStageIndex, bool bIsFinalStage)
+{
+	// 전체 클리어(마지막 스테이지)는 선택지 없이 GameMode/NodeManager 가 자동으로 Hall 로 이동시키므로
+	// 이 선택 UI는 띄우지 않는다.
+	if (bIsFinalStage)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[StageClearUI] 전체 클리어(Stage=%d) - 선택 UI 없이 자동 진행"), ClearedStageIndex);
+		SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[StageClearUI] Stage=%d 클리어 - 선택 UI 표시"), ClearedStageIndex);
+	SetVisibility(ESlateVisibility::Visible);
+
+	if (!ButtonBox || !ChoiceButtonClass)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[StageClearUI] ButtonBox 또는 ChoiceButtonClass 미설정"));
+		return;
+	}
+
+	ButtonBox->ClearChildren();
+
+	AddChoiceButton(0, NextStageLabel);
+	AddChoiceButton(1, ReturnToHallLabel);
+}
+
+void UCNF_StageClearUI::AddChoiceButton(int32 Index, const FText& Label)
+{
+	UCNF_EventChoiceButton* Button = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass);
+	if (!Button)
+	{
+		return;
+	}
+
+	Button->ChoiceIndex = Index;
+	Button->SetChoiceText(Label);
+	Button->SetChoiceDescription(FText::GetEmpty());
+	Button->OnEventChoicePicked.AddDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
+
+	if (UVerticalBoxSlot* NewSlot = ButtonBox->AddChildToVerticalBox(Button))
+	{
+		NewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+		NewSlot->SetHorizontalAlignment(HAlign_Fill);
+		NewSlot->SetPadding(FMargin(0.f, 4.f));
+	}
+}
+
+void UCNF_StageClearUI::HandleButtonPicked(int32 ChoiceIndex)
+{
+	UE_LOG(LogCNF, Log, TEXT("[StageClearUI] 선택: Index=%d"), ChoiceIndex);
+
+	SetVisibility(ESlateVisibility::Collapsed);
+
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+	{
+		if (ChoiceIndex == 0)
+		{
+			PC->Server_ChooseNextStage();
+		}
+		else
+		{
+			PC->Server_ChooseReturnToHall();
+		}
+	}
+}

@@ -3,9 +3,12 @@
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "Core/CNF_GameInstance.h"
 #include "UI/CNF_CardWidget.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
+#include "GameFramework/PlayerController.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardRewardDraft::NativeConstruct()
@@ -14,6 +17,9 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 	if (Btn_Skip)
 	{
+		// AddToViewport/RemoveFromParent 를 반복하며 위젯을 재사용하면 NativeConstruct 가 매번 다시 호출되어
+		// 중복 바인딩될 수 있으므로, 먼저 해제한 뒤 다시 바인딩한다(미바인딩 상태에서 RemoveDynamic 은 안전한 no-op).
+		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
 		Btn_Skip->OnClicked.AddDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
 	}
 
@@ -33,6 +39,11 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 
 	CardDraftContainer->ClearChildren();
 
+	if (!CardWidgetClass)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardWidgetClass 미설정 - 카드 위젯을 하나도 생성하지 못함"));
+	}
+
 	for (int32 i = 0; i < InCardOptions.Num(); ++i)
 	{
 		const FName CardID = InCardOptions[i];
@@ -49,6 +60,7 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 				CardWidget->CardID = CardID;
 				CardWidget->HandIndex = i;
 				CardWidget->UpdateCardUI(CardDataTable);
+				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
 				CardDraftContainer->AddChild(CardWidget);
 			}
 			else if (CreatedWidget)
@@ -71,12 +83,44 @@ void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
 		GI->AddCardToDeck(ChosenCardID);
-		UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 덱에 추가 완료: %s (현재 덱 크기: %d장)"),
+		UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 마스터 목록에 추가 완료: %s (현재 목록 크기: %d장)"),
 			*ChosenCardID.ToString(), GI->MasterDeckCardIDs.Num());
+	}
+
+	// GameInstance::MasterDeckCardIDs 는 "다음에 캐릭터가 스폰될 때 주입될 마스터 목록"일 뿐이라
+	// (ACNF_CharacterBase::BeginPlay 에서 딱 한 번만 주입됨), 이미 스폰되어 이번 런을 진행 중인
+	// 캐릭터의 DeckComponent 에는 자동으로 반영되지 않는다. 지금 뽑고 있는 덱에도 즉시 반영되도록
+	// 살아있는 플레이어 캐릭터의 DeckComponent 에 직접 추가한다.
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+		{
+			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				DeckComp->AddCardToDeck(ChosenCardID);
+				UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 진행 중인 DeckComponent 에도 즉시 반영: %s"), *ChosenCardID.ToString());
+			}
+			else
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] DeckComponent를 찾지 못함 - 이번 런에는 반영 안 됨"));
+			}
+		}
+		else
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] PC->GetPawn() 캐스트 실패 - 이번 런에는 반영 안 됨"));
+		}
 	}
 
 	OnCardRewardSelected.Broadcast(ChosenCardID);
 	ClosePopup();
+}
+
+void UCNF_CardRewardDraft::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard)
+{
+	if (ClickedCard)
+	{
+		SelectCard(ClickedCard->CardID);
+	}
 }
 
 void UCNF_CardRewardDraft::OnSkipButtonClicked()

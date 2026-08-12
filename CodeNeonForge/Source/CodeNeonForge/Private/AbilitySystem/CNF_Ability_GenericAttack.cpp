@@ -13,6 +13,7 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Tags/CNFGameplayTags.h"
+#include "CodeNeonForge.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ActivateAbility
@@ -110,6 +111,10 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			const int32 CardsPlayed = BM ? BM->TurnCardsPlayedCount : 1;
 			const float Damage = CalculateDamage(TargetChar, SourceASC, CardsPlayed);
 
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] %s → %s 대미지 적용 시도: CalculateDamage=%.1f (BaseDamage=%.1f, ComboRole=%s)"),
+				*GetAvatarActorFromActorInfo()->GetName(), *TargetChar->GetName(), Damage,
+				CurrentCardData.BaseDamage, *CurrentCardData.ComboRole.ToString());
+
 			FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
 				GenericDamageEffectClass, 1.0f, SourceASC->MakeEffectContext());
 
@@ -120,7 +125,23 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 
 				SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
 			}
+			else
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[GenericAttack] MakeOutgoingSpec 실패: GenericDamageEffectClass=%s"),
+					*GenericDamageEffectClass->GetName());
+			}
 		}
+		else
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[GenericAttack] 대미지 적용 스킵: SourceASC=%s, TargetASC=%s"),
+				SourceASC ? TEXT("OK") : TEXT("null"), TargetASC ? TEXT("OK") : TEXT("null"));
+		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GenericAttack] 대미지 적용 블록 스킵: TargetChar=%s, GenericDamageEffectClass=%s"),
+			TargetChar ? *TargetChar->GetName() : TEXT("null"),
+			GenericDamageEffectClass ? TEXT("OK") : TEXT("null"));
 	}
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

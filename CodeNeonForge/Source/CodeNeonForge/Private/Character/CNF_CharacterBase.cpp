@@ -177,7 +177,13 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 	}
 
-	// BattleManager 에서 사망자 제거 및 승패 판정
+	// 승패 판정 트리거.
+	// 주의: 여기서 BM->Combatants 배열을 직접 건드리면 안 된다. 이 사망 처리는
+	// BattleManager::ExecuteEnemyIntents() 가 바로 그 Combatants 를 range-for 로 순회하는
+	// 도중(몹의 공격이 플레이어를 죽이는 경우) 동기적으로 호출될 수 있는데, 순회 중인 배열을
+	// 안에서 Remove() 하면 반복자가 깨져 크래시가 난다(TCheckedPointerIterator 검증 실패).
+	// 죽은 캐릭터는 Combatants 에서 제거하지 않아도 CheckWinCondition/ExecuteEnemyIntents
+	// 양쪽 다 Health<=0 체크로 이미 걸러내므로 배열에서 굳이 빼지 않아도 안전하다.
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -186,14 +192,16 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
 		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
 	{
-		BM->Combatants.Remove(this);
-		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] BattleManager에서 제거 후 승패 판정"));
+		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 승패 판정 트리거"));
 		BM->CheckWinCondition();
 	}
 }
 
 void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data)
 {
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s %s 변경: %.1f → %.1f (TeamID=%d)"),
+		*GetName(), *Data.Attribute.GetName(), Data.OldValue, Data.NewValue, TeamID);
+
 	UpdateHealthBarWidget();
 }
 

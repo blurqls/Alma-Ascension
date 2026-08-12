@@ -91,8 +91,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	void SaveSession();
 
+	/* 진행 중인 런 체크포인트를 .sav 파일에 기록. 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 호출. */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	void SaveRunProgress();
+
 	/* .sav 파일에서 세션 데이터를 복원. 레벨 로드 후 GameMode 에서 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	void LoadSession();
+
+	/* 세이브 파일(.sav)을 완전히 삭제하고 현재 회차 세션도 새 게임 상태로 초기화한다.
+	   최고기록/도감 해금/저장된 런 체크포인트까지 전부 사라지는 전체 초기화(테스트/디버그용). */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	void ResetAllProgress();
 
 };

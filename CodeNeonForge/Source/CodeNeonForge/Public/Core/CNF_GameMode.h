@@ -5,9 +5,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_NodeManager.h"
+#include "Core/CNF_NodeTypes.h"
+#include "Core/CNF_EventManager.h"
 #include "CNF_GameMode.generated.h"
 
 class ACNF_BattleManager;
+class ACNF_NodeManager;
+class ACNF_EventManager;
 class ACNF_CharacterBase;
 class UDataTable;
 
@@ -19,54 +24,89 @@ class CODENEONFORGE_API ACNF_GameMode : public AGameModeBase
 public:
 	ACNF_GameMode();
 
-	/* 현재 월드에 스폰된 BattleManager 인스턴스. 전투 맵 한정. */
+	/* 현재 월드에 스폰된 BattleManager 인스턴스. 전투 노드가 시작될 때마다 새로 스폰된다. */
 	UPROPERTY(BlueprintReadOnly, Category = "Battle")
 	TObjectPtr<ACNF_BattleManager> BattleManagerInstance;
 
-	/* 바벨탑 최대 층수. 이 층을 클리어하면 던전 완료 처리. */
+	/* 스폰할 BattleManager 클래스. CardDataTable/RelicDataTable 등을 에디터에서 지정하려면
+	   ACNF_BattleManager를 상속한 BP를 만들어 여기에 지정할 것 (기본값은 순수 C++ 클래스). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle")
-	int32 MaxBabelFloor = 10;
+	TSubclassOf<ACNF_BattleManager> BattleManagerClass = ACNF_BattleManager::StaticClass();
 
-	/* 로비 레벨 이름. 던전 클리어/사망 후 복귀 대상. */
+	/* 던전 진행(스테이지/층/노드 선택)을 관리하는 매니저. 던전 레벨 진입 시 1회 스폰. */
+	UPROPERTY(BlueprintReadOnly, Category = "Node")
+	TObjectPtr<ACNF_NodeManager> NodeManagerInstance;
+
+	/* 스폰할 NodeManager 클래스. StageCount/FloorsPerStage 등을 에디터에서 조정하려면
+	   ACNF_NodeManager를 상속한 BP를 만들어 여기에 지정할 것 (기본값은 순수 C++ 클래스). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
+	TSubclassOf<ACNF_NodeManager> NodeManagerClass = ACNF_NodeManager::StaticClass();
+
+	/* 이벤트(미스테리 룸) 진행 매니저. 던전 레벨 진입 시 1회 스폰. */
+	UPROPERTY(BlueprintReadOnly, Category = "Node")
+	TObjectPtr<ACNF_EventManager> EventManagerInstance;
+
+	/* 스폰할 EventManager 클래스. EventDataTable/EventRoomWidgetClass 를 지정하려면
+	   ACNF_EventManager 를 상속한 BP를 만들어 여기에 지정할 것. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
+	TSubclassOf<ACNF_EventManager> EventManagerClass = ACNF_EventManager::StaticClass();
+
+	/* Hall(스테이징 허브) 레벨 이름. 사망 시, 그리고 스테이지 클리어 후 저장 선택 시 복귀 대상. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Level")
-	FName LobbyLevelName = TEXT("LobbyLevel");
+	FName HallLevelName = TEXT("Hall");
 
 	/* 선택된 노드 레벨 이름으로 전이. 페이드아웃 후 OpenLevel 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Level")
 	void TransitionToLevel(FName LevelName);
 
-	
-	/* 배틀 이벤트를 시작하는 함수, 실패시 false를 반환 */
+	/* NodeManager 가 Combat/Boss 노드를 확정했을 때 호출. BattleID를 결정하고 조우를 개시한다. */
+	void StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIndex);
+
+	/* NodeManager 가 Event 노드를 확정했을 때 호출. EventDataTable에서 무작위 이벤트를 골라 EventManager 로 시작시킨다. */
+	void StartEventNode();
+
+	/* NodeManager 가 Reward 노드를 확정했을 때 호출. 전투 없이 BattleManager::GenerateBattleReward() 로직을 재사용해 보상을 생성한다. */
+	FCNF_BattleReward GenerateRoomReward();
+
+	/* BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 스폰 + BattleManager 에 등록한다. 실패 시 false. */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
 	bool TryStartBattleEvent(FName BattleID);
-	
-	
-	
-	// TODO:: 임시 코드 추후 삭제 예정. 실제 필드/던전 진입 트리거가 생기면 그쪽에서 BattleID를 받아와야 함.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+
+	// ─── 전투 조우 데이터 ───────────────────────────────────────────────────────
+
+	// TODO:: 실제 필드/던전 진입 트리거가 완전히 대체하기 전까지의 폴백용 BattleID.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	FName TestBattleID = TEXT("Battle_001");
 
-	// TODO:: 임시 코드 추후 삭제 예정. 몹 조우 구성 조회용 데이터 테이블 (FCNF_BattleDataRow).
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	/* 몹 조우 구성 조회용 데이터 테이블 (FCNF_BattleDataRow). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TObjectPtr<UDataTable> BattleDataTable;
 
-	// TODO:: 임시 코드 추후 삭제 예정. 몹 개별 데이터 조회용 데이터 테이블 (FCNF_MonsterDataRow).
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	/* 몹 개별 데이터 조회용 데이터 테이블 (FCNF_MonsterDataRow). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TObjectPtr<UDataTable> MonsterDataTable;
 
-	// TODO:: 임시 코드 추후 삭제 예정.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TSubclassOf<ACNF_CharacterBase> DefaultMonsterClass;
 
-	// TODO:: 임시 코드 추후 삭제 예정. 몹 스폰 시 플레이어 카메라로부터의 전방 거리.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	/* 일반 Combat 노드에서 사용할 BattleID 풀. 매 조우마다 무작위로 하나 선택. 비어있으면 TestBattleID 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
+	TArray<FName> CombatBattleIDPool;
+
+	/* 스테이지 번호(1~StageCount) -> 그 스테이지 Boss 노드에서 사용할 BattleID. 없으면 TestBattleID로 대체. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
+	TMap<int32, FName> BossBattleIDByStage;
+
+	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
+	// 플레이어 카메라 시야 방향(Yaw)에 수직인 축을 따라 몹을 나열하는 배치.
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnDistance = 1500.0f;
 
-	// TODO:: 임시 코드 추후 삭제 예정. 몹 사이의 가로(카메라 방향에 수직) 스폰 간격.
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnSpacing = 1000.0f;
 
-	// TODO:: 임시 코드 추후 삭제 예정. 몹 스폰 높이(Z).
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Temp")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnHeight = 100.0f;
 
 protected:
@@ -76,17 +116,32 @@ private:
 	UFUNCTION()
 	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
 
-	/* 전투 종료 중복 처리 방지 플래그 */
+	/* EventManagerInstance::OnEventFinished 구독 콜백. 이벤트방 종료를 NodeManager 에 전달한다. */
+	UFUNCTION()
+	void HandleEventFinished();
+
+	/* 전투 종료 중복 처리 방지 플래그. 새 전투 개시(StartCombatEncounter) 시 리셋됨. */
 	bool bBattleFinishedHandled = false;
 
-	// ─── TEMP/DEBUG ───────────────────────────────────────────────────────────
-	// 실제 전투 트리거(방 진입, 몬스터 조우 등)가 아직 준비되지 않아
-	// 던전 진입 시 레벨의 모든 캐릭터를 강제로 등록하고 전투를 임의로 개시하는 테스트 훅.
-	// 실제 트리거 로직이 완성되면 이 함수와 타이머 호출부를 제거할 것.
-	FTimerHandle DebugStartBattleTimerHandle;
+	/* Combat/Boss 노드 확정 후, 캐릭터 BeginPlay(덱 주입 등) 완료를 기다리기 위한 지연 타이머. */
+	FTimerHandle CombatStartTimerHandle;
 
-	void Debug_ForceStartBattle();
+	/* StartCombatEncounter 에서 결정되어 타이머 콜백(RegisterCombatantsAndStartBattle)까지 전달되는 BattleID. */
+	FName PendingBattleID;
 
-	// TODO:: 임시 코드 추후 삭제 예정. 플레이어 카메라 시야 방향에 수직인 라인 위에 몹 스폰 위치/회전을 계산.
+	/* NodeType/StageIndex 로부터 이번 조우에 사용할 BattleID를 결정한다. */
+	FName ResolveBattleID(ECNF_NodeType NodeType, int32 InStageIndex) const;
+
+	/* 지연 이후 실제로 참전자를 등록하고(플레이어 먼저, 몹은 TryStartBattleEvent 내부에서) BattleManager::StartBattle() 을 호출한다. */
+	void RegisterCombatantsAndStartBattle();
+
+	/* 이전 조우의 BattleManager/스폰된 몬스터를 정리한다. */
+	void ClearPreviousEncounter();
+
+	/* 플레이어 카메라 시야 방향에 수직인 라인 위에 몹 스폰 위치/회전을 계산. */
 	FTransform GetMonsterSpawnTransform(int32 SpawnIndex, int32 TotalMonsterCount) const;
+
+	/* TryStartBattleEvent 로 스폰된 몬스터 목록. 다음 조우 시작 전 정리 대상. */
+	UPROPERTY()
+	TArray<TObjectPtr<ACNF_CharacterBase>> SpawnedMonsters;
 };

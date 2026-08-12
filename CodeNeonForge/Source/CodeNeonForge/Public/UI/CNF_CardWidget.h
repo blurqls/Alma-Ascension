@@ -11,13 +11,22 @@
  */
 class UTextBlock;
 class USizeBox;
-class UDataTable; 
+class UDataTable;
 class UImage;
+class UCNF_CardWidget;
+
+/* 좌클릭 감지 시 브로드캐스트. 전투 손패에서는 아무도 구독하지 않아 기존 드래그 동작에 영향 없음.
+   카드 보상 드래프트처럼 "클릭 = 선택"인 화면에서 구독해서 사용한다. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardWidgetClicked, UCNF_CardWidget*, ClickedCard);
 
 UCLASS()
 class CODENEONFORGE_API UCNF_CardWidget : public UUserWidget
 {
 	GENERATED_BODY()
+
+public:
+	UPROPERTY(BlueprintAssignable, Category = "Card")
+	FOnCardWidgetClicked OnCardWidgetClicked;
 
 protected:
 	// 마우스 호버 및 클릭 이벤트 오버라이드

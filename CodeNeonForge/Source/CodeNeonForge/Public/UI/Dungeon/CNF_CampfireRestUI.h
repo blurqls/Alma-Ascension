@@ -44,12 +44,14 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_Forge;
 
-	/* 🔮 성유물 연금술 선택지 버튼 */
-	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	/* 🔮 성유물 연금술 선택지 버튼. 같은 3대 선택지인 Btn_Rest/Btn_Forge 와 동일하게 필수로 지정 */
+	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_Fusion;
 
-	/* 다음 층으로 진행하기 버튼 */
-	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	// 없으면 제련/연금술 완료 후(서브 모달 종료 후) 이 화면을 나갈 방법이 없어 진행이 막히므로
+	// (ExecuteRestOption 경로는 자동으로 CompleteAndProceed 를 타지만, Forge/Fusion 경로는
+	// 서브 모달 종료 후 이 버튼을 눌러야만 OnCampfireCompleted 가 브로드캐스트됨) 필수 바인딩으로 지정.
+	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_Proceed;
 
 	// ─── 서브 모달 위젯 클래스 지정 ──────────────────────────────────────────────────

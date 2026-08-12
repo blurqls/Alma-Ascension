@@ -56,6 +56,58 @@ void UCNF_SaveGameSubsystem::UpdateHighestRecord(int32 ReachedFloor, int32 Score
 	}
 }
 
+void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
+	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs, int32 SelectedDeckIndex)
+{
+	if (!CurrentSaveData)
+	{
+		LoadGameFromSlot();
+	}
+
+	if (CurrentSaveData)
+	{
+		CurrentSaveData->bHasSavedRun          = true;
+		CurrentSaveData->SavedBabelFloor       = BabelFloor;
+		CurrentSaveData->SavedAscensionLevel   = Ascension;
+		CurrentSaveData->SavedGold             = Gold;
+		CurrentSaveData->SavedMasterDeckCardIDs = MasterDeckCardIDs;
+		CurrentSaveData->SavedAcquiredRelicIDs  = AcquiredRelicIDs;
+		CurrentSaveData->SavedSelectedDeckIndex = SelectedDeckIndex;
+
+		SaveGameToSlot();
+	}
+}
+
+void UCNF_SaveGameSubsystem::ClearRunProgress()
+{
+	if (!CurrentSaveData)
+	{
+		LoadGameFromSlot();
+	}
+
+	if (CurrentSaveData && CurrentSaveData->bHasSavedRun)
+	{
+		CurrentSaveData->bHasSavedRun = false;
+		CurrentSaveData->SavedMasterDeckCardIDs.Empty();
+		CurrentSaveData->SavedAcquiredRelicIDs.Empty();
+
+		SaveGameToSlot();
+	}
+}
+
+bool UCNF_SaveGameSubsystem::HasSavedRun() const
+{
+	return CurrentSaveData && CurrentSaveData->bHasSavedRun;
+}
+
+void UCNF_SaveGameSubsystem::ResetSaveData()
+{
+	UGameplayStatics::DeleteGameInSlot(SaveSlotName, UserIndex);
+
+	CurrentSaveData = Cast<UCNF_SaveGame>(UGameplayStatics::CreateSaveGameObject(UCNF_SaveGame::StaticClass()));
+	SaveGameToSlot();
+}
+
 void UCNF_SaveGameSubsystem::UnlockCodexItem(FName ItemID, FName ItemCategory)
 {
 	if (!CurrentSaveData)

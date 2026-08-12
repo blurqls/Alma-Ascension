@@ -1,11 +1,13 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Core/CNF_EventManager.h"
+#include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -85,26 +87,92 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 
 	if (!Choice.RewardCardID.IsNone())
 	{
-		// TODO:: 카드를 획득합니다.
+		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
+		{
+			GameInstance->AddCardToDeck(Choice.RewardCardID);
+		}
+
+		// GameInstance::MasterDeckCardIDs 는 "다음에 캐릭터가 스폰될 때 주입될 마스터 목록"일 뿐이라
+		// 이미 스폰되어 이번 런을 진행 중인 캐릭터의 DeckComponent 에는 자동으로 반영되지 않는다.
+		// 지금 뽑고 있는 덱에도 즉시 반영되도록 살아있는 캐릭터에 직접 추가한다.
+		if (PlayerChar)
+		{
+			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				DeckComp->AddCardToDeck(Choice.RewardCardID);
+			}
+		}
 	}
 
-	if (Choice.CardRemoveCount > 0)
-	{
-		// TODO:: 카드를 제거합니다 (bPlayerChoosesCardRemoval에 따라 직접 선택/랜덤 제거).
-	}
+	ApplyCardRemoval(Choice.CardRemoveCount, Choice.bPlayerChoosesCardRemoval);
 
 	if (!Choice.RewardRelicID.IsNone())
 	{
-		// TODO:: 유물을 획득합니다.
+		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
+		{
+			GameInstance->AcquiredRelicIDs.AddUnique(Choice.RewardRelicID);
+		}
 	}
 
-	if (Choice.RelicRemoveCount > 0)
-	{
-		// TODO:: 유물을 제거합니다 (bPlayerChoosesRelicRemoval에 따라 직접 선택/랜덤 제거).
-	}
+	ApplyRelicRemoval(Choice.RelicRemoveCount, Choice.bPlayerChoosesRelicRemoval);
 
 	// TODO:: 결과화면이 있는 경우 결과화면 UI처리
 	EndEvent();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ApplyCardRemoval / ApplyRelicRemoval
+// bPlayerChoosesXXX == true 인 경우 원래는 플레이어가 직접 대상을 골라야 하지만,
+// 아직 선택형 제거 UI가 없어 랜덤 제거로 대체한다. (TODO: 전용 선택 UI 제작 후 교체)
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
+{
+	if (Count <= 0)
+	{
+		return;
+	}
+
+	UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>();
+	if (!GameInstance)
+	{
+		return;
+	}
+
+	if (bPlayerChooses)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemoveCount: 직접 선택 UI 미구현 - 랜덤 제거로 대체"));
+	}
+
+	for (int32 i = 0; i < Count && GameInstance->MasterDeckCardIDs.Num() > 0; ++i)
+	{
+		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->MasterDeckCardIDs.Num() - 1);
+		GameInstance->MasterDeckCardIDs.RemoveAt(RemoveIndex);
+	}
+}
+
+void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) const
+{
+	if (Count <= 0)
+	{
+		return;
+	}
+
+	UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>();
+	if (!GameInstance)
+	{
+		return;
+	}
+
+	if (bPlayerChooses)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] RelicRemoveCount: 직접 선택 UI 미구현 - 랜덤 제거로 대체"));
+	}
+
+	for (int32 i = 0; i < Count && GameInstance->AcquiredRelicIDs.Num() > 0; ++i)
+	{
+		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->AcquiredRelicIDs.Num() - 1);
+		GameInstance->AcquiredRelicIDs.RemoveAt(RemoveIndex);
+	}
 }
 
 void ACNF_EventManager::EndEvent()
@@ -116,4 +184,7 @@ void ACNF_EventManager::EndEvent()
 	}
 
 	CurrentEventRow = FCNF_EventDataRow();
+
+	// 이벤트 방 종료 - NodeManager 가 이걸 구독해 다음 층으로 진행한다.
+	OnEventFinished.Broadcast();
 }

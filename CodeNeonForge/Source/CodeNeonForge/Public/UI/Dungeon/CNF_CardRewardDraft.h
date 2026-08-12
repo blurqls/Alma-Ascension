@@ -11,6 +11,7 @@ class UButton;
 class UPanelWidget;
 class UDataTable;
 class UCNF_GameInstance;
+class UCNF_CardWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardRewardSelected, FName, ChosenCardID);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardRewardSkipped);
@@ -74,6 +75,10 @@ public:
 private:
 	UFUNCTION()
 	void OnSkipButtonClicked();
+
+	/* SetupRewardCards 로 생성된 각 카드 위젯의 OnCardWidgetClicked 구독 콜백. 클릭=선택으로 처리. */
+	UFUNCTION()
+	void HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard);
 
 	UCNF_GameInstance* GetCNFGameInstance() const;
 };

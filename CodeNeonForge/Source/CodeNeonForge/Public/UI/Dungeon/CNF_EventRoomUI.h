@@ -36,7 +36,9 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* EventDescriptionTextBlock;
 
-	UPROPERTY(meta = (BindWidgetOptional))
+	// 없으면 InitializeEvent 가 조기 리턴해 선택지 버튼이 하나도 안 뜨고,
+	// 이벤트를 선택할 방법이 없어 진행이 영원히 멈추므로 필수 바인딩으로 지정.
+	UPROPERTY(meta = (BindWidget))
 	UVerticalBox* ButtonBox;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Event")

@@ -4,6 +4,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Tags/CNFGameplayTags.h"
 #include "GameplayTagContainer.h"
+#include "CodeNeonForge.h"
 
 // ─── Attribute Capture 구조체 ───────────
 
@@ -81,7 +82,10 @@ void UCNF_DamageExecution::Execute_Implementation(
 	const float FinalHealthDamage = FMath::Max(0.f, CalculatedDamage - TargetBlock);
 	const float RemainingBlock    = FMath::Max(0.f, TargetBlock - CalculatedDamage);
 
-	//출력 
+	UE_LOG(LogCNF, Log, TEXT("[DamageExecution] BaseDamage=%.1f, Strength=%.1f, Weak=%.1f, Vulnerable=%.1f, TargetBlock=%.1f → CalculatedDamage=%.1f, FinalHealthDamage=%.1f, RemainingBlock=%.1f"),
+		BaseDamage, Strength, Weak, Vulnerable, TargetBlock, CalculatedDamage, FinalHealthDamage, RemainingBlock);
+
+	//출력
 	// Block 을 잔여량으로 Override
 	OutExecutionOutput.AddOutputModifier(
 		FGameplayModifierEvaluatedData(C.BlockDef.AttributeToCapture,

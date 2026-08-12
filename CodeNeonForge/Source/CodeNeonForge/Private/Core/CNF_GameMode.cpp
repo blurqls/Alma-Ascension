@@ -3,7 +3,10 @@
 #include "Core/CNF_GameMode.h"
 #include "CodeNeonForge.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_NodeManager.h"
+#include "Core/CNF_EventManager.h"
 #include "Core/CNF_GameInstance.h"
+#include "Data/CNF_EventDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
 #include "Character/CNF_AIController.h"
@@ -19,6 +22,7 @@ ACNF_GameMode::ACNF_GameMode()
 	DefaultPawnClass       = ACNF_CharacterBase::StaticClass();
 	PlayerControllerClass  = ACNF_PlayerController::StaticClass();
 	BattleManagerInstance  = nullptr;
+	NodeManagerInstance    = nullptr;
 }
 
 void ACNF_GameMode::BeginPlay()
@@ -27,31 +31,42 @@ void ACNF_GameMode::BeginPlay()
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] BeginPlay: 던전 레벨 진입"));
 
-	// 전투 맵 진입 시 BattleManager 동적 스폰
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.Owner = this;
-	BattleManagerInstance = GetWorld()->SpawnActor<ACNF_BattleManager>(
-		ACNF_BattleManager::StaticClass(), SpawnParams);
-
-	if (BattleManagerInstance)
+	// 던전 진행(스테이지/층/노드) 전담 매니저는 레벨당 1회만 스폰
+	// TSubclassOf<->UClass* 양방향 암시적 변환 때문에 삼항연산자로 쓰면 "ambiguous conditional
+	// expression" 컴파일 에러가 나므로, UClass* 로 먼저 명시적으로 뽑아낸 뒤 널 체크한다.
+	UClass* NodeManagerClassToSpawn = NodeManagerClass.Get();
+	if (!NodeManagerClassToSpawn)
 	{
-		BattleManagerInstance->OnBattleFinished.AddDynamic(this, &ACNF_GameMode::HandleBattleFinished);
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] BattleManager 스폰 성공: %s"), *BattleManagerInstance->GetName());
+		NodeManagerClassToSpawn = ACNF_NodeManager::StaticClass();
+	}
+	NodeManagerInstance = GetWorld()->SpawnActor<ACNF_NodeManager>(NodeManagerClassToSpawn);
+	if (!NodeManagerInstance)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] NodeManager 스폰 실패!"));
+		return;
+	}
 
-		// TEMP/DEBUG: 실제 전투 트리거(방 진입 등)가 아직 없으므로,
-		// 모든 캐릭터의 BeginPlay(DeckComponent 덱 주입 포함)가 끝난 뒤 실행되도록
-		// 한 프레임 이상 지연시켜 강제로 전투를 개시한다.
-		GetWorldTimerManager().SetTimer(
-			DebugStartBattleTimerHandle,
-			this,
-			&ACNF_GameMode::Debug_ForceStartBattle,
-			0.2f,
-			false);
+	// 이벤트(미스테리 룸) 진행 매니저도 레벨당 1회만 스폰
+	UClass* EventManagerClassToSpawn = EventManagerClass.Get();
+	if (!EventManagerClassToSpawn)
+	{
+		EventManagerClassToSpawn = ACNF_EventManager::StaticClass();
+	}
+	EventManagerInstance = GetWorld()->SpawnActor<ACNF_EventManager>(EventManagerClassToSpawn);
+	if (EventManagerInstance)
+	{
+		EventManagerInstance->OnEventFinished.AddDynamic(this, &ACNF_GameMode::HandleEventFinished);
 	}
 	else
 	{
-		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleManager 스폰 실패!"));
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] EventManager 스폰 실패!"));
 	}
+
+	const UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
+	const int32 StartFloor = GI ? GI->CurrentBabelFloor : 1;
+
+	// InitializeRun 내부에서 첫 노드(1층 Combat)를 즉시 확정하고 StartCombatEncounter 로 이어진다.
+	NodeManagerInstance->InitializeRun(StartFloor);
 }
 
 // TODO:: 임시 코드 추후 삭제 예정. 플레이어 카메라 시야 방향(Yaw)에 수직인 축을 따라
@@ -88,16 +103,118 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, int32 Total
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Debug_ForceStartBattle (TEMP)
-// 실제 전투 트리거가 준비되기 전까지, 던전 진입 시 레벨의 모든 캐릭터를
-// BattleManager에 강제로 등록하고 StartBattle()을 호출해 플레이어 턴까지 세팅한다.
-// 실제 트리거(방 진입/몬스터 조우 등)가 구현되면 이 함수와 호출부를 제거할 것.
+// StartCombatEncounter
+// NodeManager 가 Combat/Boss 노드를 확정했을 때 호출된다.
+// 이전 전투의 BattleManager/몬스터를 정리하고 새 BattleID 조우를 준비한 뒤 전투를 개시한다.
 // ─────────────────────────────────────────────────────────────────────────────
-void ACNF_GameMode::Debug_ForceStartBattle()
+void ACNF_GameMode::StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIndex)
+{
+	PendingBattleID = ResolveBattleID(NodeType, InStageIndex);
+
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 전투 노드 개시: NodeType=%d, Stage=%d, BattleID=%s"),
+		(int32)NodeType, InStageIndex, *PendingBattleID.ToString());
+
+	// 새 전투 개시이므로 이전 전투의 종료 처리 플래그를 리셋
+	bBattleFinishedHandled = false;
+
+	// 층마다 반복되는 전투이므로 BattleManager/스폰된 몬스터는 조우마다 새로 초기화한다.
+	ClearPreviousEncounter();
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+
+	// TSubclassOf<->UClass* 양방향 암시적 변환 때문에 삼항연산자로 쓰면 "ambiguous conditional
+	// expression" 컴파일 에러가 나므로, UClass* 로 먼저 명시적으로 뽑아낸 뒤 널 체크한다.
+	UClass* BattleManagerClassToSpawn = BattleManagerClass.Get();
+	if (!BattleManagerClassToSpawn)
+	{
+		BattleManagerClassToSpawn = ACNF_BattleManager::StaticClass();
+	}
+	BattleManagerInstance = GetWorld()->SpawnActor<ACNF_BattleManager>(BattleManagerClassToSpawn, SpawnParams);
+	if (!BattleManagerInstance)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleManager 스폰 실패!"));
+		return;
+	}
+	BattleManagerInstance->OnBattleFinished.AddDynamic(this, &ACNF_GameMode::HandleBattleFinished);
+
+	// Boss 노드 승리 시에만 유물 드랍 대상(엘리트/보스 전투)으로 취급
+	BattleManagerInstance->bIsEliteBattle = (NodeType == ECNF_NodeType::Boss);
+
+	// 캐릭터들의 BeginPlay(DeckComponent 덱 주입 포함)가 끝난 뒤 실행되도록 한 프레임 이상 지연시켜 전투를 개시한다.
+	GetWorldTimerManager().SetTimer(
+		CombatStartTimerHandle,
+		this,
+		&ACNF_GameMode::RegisterCombatantsAndStartBattle,
+		0.2f,
+		false);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ResolveBattleID
+// NodeType/StageIndex 로부터 이번 조우에 쓸 BattleID(BattleDataTable Row)를 결정한다.
+// ─────────────────────────────────────────────────────────────────────────────
+FName ACNF_GameMode::ResolveBattleID(ECNF_NodeType NodeType, int32 InStageIndex) const
+{
+	if (NodeType == ECNF_NodeType::Boss)
+	{
+		if (const FName* Found = BossBattleIDByStage.Find(InStageIndex))
+		{
+			return *Found;
+		}
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] Stage %d 의 Boss BattleID가 설정되지 않아 TestBattleID로 대체"), InStageIndex);
+		return TestBattleID;
+	}
+
+	if (CombatBattleIDPool.IsEmpty())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] CombatBattleIDPool이 비어있어 TestBattleID로 대체"));
+		return TestBattleID;
+	}
+
+	return CombatBattleIDPool[FMath::RandRange(0, CombatBattleIDPool.Num() - 1)];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ClearPreviousEncounter
+// 이전 조우에서 남은 BattleManager/몬스터 잔해를 정리한다. 층마다 반복 전투를 지원하기 위해 필요.
+//
+// Destroy() 를 즉시 호출하지 않고 SetLifeSpan 으로 한 틱 미뤄서 파괴한다: 승리 판정은
+// (플레이어가 마지막 몹을 카드로 처치한 경우) 그 몹 자신의 사망 콜백
+// (AttributeSet::OnOutOfHealth → CharacterBase::HandleDeath → BattleManager::CheckWinCondition
+// → Multicast_OnBattleFinished → GameMode::HandleBattleFinished → NodeManager → 여기)
+// 콜스택 안에서 동기적으로 이어질 수 있다. 그 상태에서 그 몹/BattleManager를 즉시 Destroy() 하면
+// 아직 되감기 중인 자기 자신의 콜스택을 파괴하는 재진입 문제가 생길 수 있어 한 프레임 지연시킨다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::ClearPreviousEncounter()
+{
+	for (const TObjectPtr<ACNF_CharacterBase>& OldMonster : SpawnedMonsters)
+	{
+		if (OldMonster)
+		{
+			OldMonster->SetLifeSpan(0.01f);
+		}
+	}
+	SpawnedMonsters.Empty();
+
+	if (BattleManagerInstance)
+	{
+		BattleManagerInstance->SetLifeSpan(0.01f);
+		BattleManagerInstance = nullptr;
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RegisterCombatantsAndStartBattle
+// 레벨에 존재하는 캐릭터(플레이어)를 먼저 등록하고, TryStartBattleEvent 로 몹을 스폰·등록한 뒤 전투를 개시한다.
+// TryStartBattleEvent 가 실패하면(BattleID 미조회 등) 전투를 시작하지 않는다 - 적 없이 시작되면
+// 플레이어가 턴을 넘기는 즉시 자동 승리 판정이 나버리는 문제를 방지.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 {
 	if (!BattleManagerInstance)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[GameMode] Debug_ForceStartBattle 스킵: BattleManagerInstance가 null"));
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] RegisterCombatantsAndStartBattle 스킵: BattleManagerInstance가 null"));
 		return;
 	}
 
@@ -112,14 +229,160 @@ void ACNF_GameMode::Debug_ForceStartBattle()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] Debug_ForceStartBattle: 캐릭터 %d명 등록 완료 → 몹 조우 스폰 후 전투 개시"),
-		FoundCharacters.Num());
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 참전자 %d명 등록 완료 → 몹 조우 스폰 시도(BattleID=%s)"),
+		FoundCharacters.Num(), *PendingBattleID.ToString());
 
-	if (TryStartBattleEvent(TestBattleID))
+	if (!TryStartBattleEvent(PendingBattleID))
 	{
-		BattleManagerInstance->StartBattle();	
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] RegisterCombatantsAndStartBattle: TryStartBattleEvent(%s) 실패 - 전투를 시작하지 않음"),
+			*PendingBattleID.ToString());
+		return;
 	}
-	
+
+	BattleManagerInstance->StartBattle();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TryStartBattleEvent
+// BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 각 몬스터를 스폰하고
+// BattleManager 에 등록한다. 스폰된 몬스터는 다음 조우 시작 전 정리를 위해 SpawnedMonsters 에 기록된다.
+// ─────────────────────────────────────────────────────────────────────────────
+bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
+{
+	if (!HasAuthority() || !BattleManagerInstance || !BattleDataTable || !MonsterDataTable || !DefaultMonsterClass)
+	{
+		return false;
+	}
+
+	const FCNF_BattleDataRow* BattleRow = BattleDataTable->FindRow<FCNF_BattleDataRow>(
+		BattleID, TEXT("TryStartBattleEvent"));
+	if (!BattleRow)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleDataTable에서 BattleID '%s' 를 찾을 수 없음"), *BattleID.ToString());
+		return false;
+	}
+
+	// 몬스터 배치
+	const int32 TotalMonsterCount = BattleRow->MonsterComposition.Num();
+	int32 SpawnIndex = 0;
+	for (const FName& MonsterID : BattleRow->MonsterComposition)
+	{
+		const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("TryStartBattleEvent"));
+		if (!MonsterRow)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryStartBattleEvent: MonsterID '%s' 를 찾을 수 없음"), *MonsterID.ToString());
+			++SpawnIndex;
+			continue;
+		}
+
+		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex, TotalMonsterCount);
+		++SpawnIndex;
+
+		ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
+			DefaultMonsterClass, SpawnTransform.GetLocation(), SpawnTransform.Rotator());
+		if (!SpawnedMonster)
+		{
+			continue;
+		}
+
+		ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
+		if (!AIController)
+		{
+			AIController = GetWorld()->SpawnActor<ACNF_AIController>();
+			AIController->Possess(SpawnedMonster);
+		}
+
+		SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
+		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
+		SpawnedMonsters.Add(SpawnedMonster);
+	}
+
+	return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StartEventNode
+// EventManagerInstance::EventDataTable 에서 무작위 이벤트를 골라 이벤트방을 시작한다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::StartEventNode()
+{
+	if (!EventManagerInstance || !EventManagerInstance->EventDataTable)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] StartEventNode: EventManagerInstance/EventDataTable 미설정 - 노드를 즉시 통과시킴"));
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+		return;
+	}
+
+	const TArray<FName> RowNames = EventManagerInstance->EventDataTable->GetRowNames();
+	if (RowNames.IsEmpty())
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] StartEventNode: EventDataTable에 행이 없음 - 노드를 즉시 통과시킴"));
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+		return;
+	}
+
+	const FName EventID = RowNames[FMath::RandRange(0, RowNames.Num() - 1)];
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트 시작: %s"), *EventID.ToString());
+	EventManagerInstance->StartEvent(EventID);
+}
+
+void ACNF_GameMode::HandleEventFinished()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트방 종료 통보 수신"));
+	if (NodeManagerInstance)
+	{
+		NodeManagerInstance->NotifyNodeResolved();
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GenerateRoomReward
+// 전투 없이 보상만 생성한다. BattleManager::GenerateBattleReward() 로직(골드/카드3장/포션 Pity)을
+// 그대로 재사용하기 위해 임시 BattleManager 를 하나 스폰해서 위임하고 곧바로 정리한다.
+// 보상방은 전투가 아니므로 유물(엘리트/보스 전용 보상)은 지급하지 않는다.
+// ─────────────────────────────────────────────────────────────────────────────
+FCNF_BattleReward ACNF_GameMode::GenerateRoomReward()
+{
+	UClass* BMClass = BattleManagerClass.Get();
+	if (!BMClass)
+	{
+		BMClass = ACNF_BattleManager::StaticClass();
+	}
+
+	ACNF_BattleManager* TempBattleManager = GetWorld()->SpawnActor<ACNF_BattleManager>(BMClass);
+	if (!TempBattleManager)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] GenerateRoomReward: 임시 BattleManager 스폰 실패"));
+		return FCNF_BattleReward();
+	}
+
+	TArray<AActor*> FoundCharacters;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_CharacterBase::StaticClass(), FoundCharacters);
+	for (AActor* Actor : FoundCharacters)
+	{
+		if (ACNF_CharacterBase* Character = Cast<ACNF_CharacterBase>(Actor))
+		{
+			if (Character->GetTeamID() == 0)
+			{
+				TempBattleManager->RegisterCombatant(Character);
+				break;
+			}
+		}
+	}
+
+	TempBattleManager->bIsEliteBattle = false;
+	const FCNF_BattleReward Reward = TempBattleManager->GenerateBattleReward();
+
+	// ClearPreviousEncounter 와 동일한 이유로 즉시 Destroy 대신 한 틱 지연 파괴
+	TempBattleManager->SetLifeSpan(0.01f);
+
+	return Reward;
 }
 
 void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
@@ -145,90 +408,26 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 
 	if (!bIsPlayerVictory)
 	{
-		// 패배: 세션 리셋 후 로비 복귀
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 로비(%s)로 이동"), *LobbyLevelName.ToString());
+		// 패배: 세션 리셋 후 Hall(스테이징 허브)로 복귀
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 Hall(%s)로 이동"), *HallLevelName.ToString());
 		GI->ResetSession();
-		TransitionToLevel(LobbyLevelName);
+		TransitionToLevel(HallLevelName);
 		return;
 	}
 
-	// 승리: 층 증가
-	GI->CurrentBabelFloor++;
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] 승리: BabelFloor=%d / %d"), GI->CurrentBabelFloor, MaxBabelFloor);
-
-	if (GI->CurrentBabelFloor > MaxBabelFloor)
+	// 승리: 이후 진행(다음 층/노드 전이, 스테이지 클리어 판정)은 NodeManager 가 전담
+	if (NodeManagerInstance)
 	{
-		// 던전 클리어: 진화된 덱 저장 후 세션 리셋
-		FString DeckNameStr = TEXT("Deck");
-		if (GI->DeckList.IsValidIndex(GI->SelectedDeckIndex))
-		{
-			DeckNameStr = GI->DeckList[GI->SelectedDeckIndex].DeckName.ToString();
-		}
-		const FName PresetName = FName(*FString::Printf(TEXT("%s_Clear"), *DeckNameStr));
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 던전 클리어! 덱 저장: %s"), *PresetName.ToString());
-		GI->SaveCurrentDeckAsNewPreset(PresetName);
-		GI->ResetSession();
-		TransitionToLevel(LobbyLevelName);
+		NodeManagerInstance->NotifyNodeResolved();
 	}
-	// 클리어 전: 카드 보상 UI → 다음 층 전이는 블루프린트에서 처리
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] HandleBattleFinished: NodeManagerInstance가 null"));
+	}
 }
 
 void ACNF_GameMode::TransitionToLevel(FName LevelName)
 {
 	// TODO: UMG 화면 페이드아웃 연출 후 OpenLevel 호출
 	UGameplayStatics::OpenLevel(this, LevelName);
-}
-
-bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
-{
-	if (!HasAuthority() || !BattleManagerInstance || !BattleDataTable || !MonsterDataTable || !DefaultMonsterClass)
-	{
-		return false;
-	}
-	
-	
-	// BattleID에서 읽어오기
-	const FCNF_BattleDataRow* BattleRow = BattleDataTable->FindRow<FCNF_BattleDataRow>(
-	BattleID, TEXT("SpawnTestMonsterEncounter"));
-	if (!BattleRow)
-	{
-		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleDataRow에서 BattleID '%s' 를 찾을 수 없음"), *BattleID.ToString());
-		return false;
-	}
-	
-	// 몬스터 배치
-	const int32 TotalMonsterCount = BattleRow->MonsterComposition.Num();
-	int32 SpawnIndex = 0;
-	for (const FName& MonsterID : BattleRow->MonsterComposition)
-	{
-		const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("SpawnTestMonsterEncounter"));
-		if (!MonsterRow)
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[GameMode] SpawnTestMonsterEncounter: MonsterID '%s' 를 찾을 수 없음"), *MonsterID.ToString());
-			++SpawnIndex;
-			continue;
-		}
-
-		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex, TotalMonsterCount);
-		++SpawnIndex;
-
-		ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
-			DefaultMonsterClass, SpawnTransform.GetLocation(), SpawnTransform.Rotator());
-		if (!SpawnedMonster)
-		{
-			continue;
-		}
-
-		ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
-		if (!AIController)
-		{
-			AIController = GetWorld()->SpawnActor<ACNF_AIController>();
-			AIController->Possess(SpawnedMonster);
-		}
-
-		SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
-		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
-	}
-	
-	return true;
 }
