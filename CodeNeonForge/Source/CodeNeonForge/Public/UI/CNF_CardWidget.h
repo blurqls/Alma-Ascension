@@ -52,6 +52,11 @@ public:
 	void UpdateCardUI(UDataTable* CardDataTable);
 
 protected:
+	// 드래그 시 데이터 유지
+	UPROPERTY()
+	UDataTable* CachedCardDataTable = nullptr;
+
+protected:
 	// 카드에 들어갈 텍스트
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* CardNameText;

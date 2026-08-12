@@ -87,10 +87,19 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
 
         // 2. 드래그 중 마우스 커서를 따라다닐 시각적 위젯(Drag Visual) 설정
         // 동일한 WBP_Card 클래스를 하나 더 생성하여 반투명하게 만들거나 그대로 사용합니다.
-        UUserWidget* DragVisualWidget = CreateWidget<UUserWidget>(GetWorld(), GetClass());
+        UCNF_CardWidget* DragVisualWidget = CreateWidget<UCNF_CardWidget>(GetWorld(), GetClass());
         if (DragVisualWidget)
         {
             DragVisualWidget->SetRenderOpacity(0.8f); // 약간 투명하게 설정
+
+            // 원본 카드의 정보를 복제해서 새로 생성된 위젯이 기본값이 아닌 실제 카드 내용을 보여주도록 함
+            DragVisualWidget->CardID = CardID;
+            DragVisualWidget->HandIndex = HandIndex;
+            if (CachedCardDataTable)
+            {
+                DragVisualWidget->UpdateCardUI(CachedCardDataTable);
+            }
+
             DragOperation->DefaultDragVisual = DragVisualWidget;
             DragOperation->Pivot = EDragPivot::MouseDown; // 마우스 클릭 위치 기준 정렬
         }
@@ -117,6 +126,8 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             CardDataTable ? TEXT("OK") : TEXT("null"), *CardID.ToString());
         return;
     }
+
+    CachedCardDataTable = CardDataTable;
 
     // CardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
     const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("UpdateCardUI"));
@@ -148,7 +159,11 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
         // 3. 카드 설명 갱신
         if (DescriptionText)
         {
-            DescriptionText->SetText(Row->Description); // 구조체에 Description(FText)이 있다고 가정
+            const float ArgValue = (Row->CardType == ECNF_CardType::Skill) ? Row->BaseBlock : Row->BaseDamage;
+
+            FFormatNamedArguments Args;
+            Args.Add(TEXT("argv"), FText::AsNumber(ArgValue));
+            DescriptionText->SetText(FText::Format(Row->Description, Args));
         }
         else
         {
