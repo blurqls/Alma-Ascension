@@ -49,7 +49,7 @@ protected:
 
 	// 카메라 고정 각도 및 거리 (에디터/블루프린트에서 조정 가능)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera")
-	FRotator FixedCameraRotation = FRotator(-35.f, 45.f, 0.f);
+	FRotator FixedCameraRotation = FRotator(-15.f, 90.f, 0.f);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Camera")
 	float CameraArmLength = 1000.f;

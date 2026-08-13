@@ -87,7 +87,15 @@ void ACNF_HallCharacter::Move(const FInputActionValue& Value)
 
 	// 카메라가 항상 고정된 각도(2.5D)이므로, 카메라의 Yaw를 기준으로 이동 방향을 계산한다.
 	// (WASD가 캐릭터의 현재 회전이 아니라 화면상의 앞/옆 방향과 일치하도록 함)
-	const FRotator CameraYawRotation(0.f, CameraBoom->GetComponentRotation().Yaw, 0.f);
+	//
+	// 주의: 여기서 CameraBoom->GetComponentRotation()을 쓰면 안 된다. SpringArm의 bInheritYaw=false는
+	// "카메라 소켓 위치"를 계산할 때만 참조되는 내부 값이고, GetComponentRotation() 자체는 일반
+	// SceneComponent 규칙대로 부모(캐릭터)의 현재 Yaw + 상대 Yaw를 그대로 합산해 반환한다.
+	// 즉 캐릭터가 회전할 때마다 이 값도 같이 바뀌어버려서, bOrientRotationToMovement로 인해
+	// "이동 방향 계산 → 캐릭터 회전 → 이동 방향 재계산 → 또 회전"이 반복되는 피드백 루프가 생기고
+	// 캐릭터가 제자리에서 계속 빙글빙글 도는 원인이 된다. 항상 고정인 FixedCameraRotation.Yaw(상수)를
+	// 직접 사용해야 이 피드백 루프 없이 화면 기준 이동이 안정적으로 유지된다.
+	const FRotator CameraYawRotation(0.f, FixedCameraRotation.Yaw, 0.f);
 	const FVector ForwardDirection = FRotationMatrix(CameraYawRotation).GetUnitAxis(EAxis::X);
 	const FVector RightDirection = FRotationMatrix(CameraYawRotation).GetUnitAxis(EAxis::Y);
 
