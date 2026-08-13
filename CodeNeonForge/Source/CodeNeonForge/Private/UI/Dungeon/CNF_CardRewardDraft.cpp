@@ -8,6 +8,8 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/SlateWrapperTypes.h"
 #include "GameFramework/PlayerController.h"
 #include "CodeNeonForge.h"
 
@@ -61,7 +63,19 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 				CardWidget->HandIndex = i;
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
-				CardDraftContainer->AddChild(CardWidget);
+
+				if (UPanelSlot* ChildSlot = CardDraftContainer->AddChild(CardWidget))
+				{
+					if (UHorizontalBoxSlot* HBoxSlot = Cast<UHorizontalBoxSlot>(ChildSlot))
+					{
+						// 정확한 1:1:1 균등 3등분 분할 (각각 1/3 영역의 정중앙에 카드 배치)
+						FSlateChildSize FillSize(ESlateSizeRule::Fill);
+						FillSize.Value = 1.0f;
+						HBoxSlot->SetSize(FillSize);
+						HBoxSlot->SetHorizontalAlignment(HAlign_Center);
+						HBoxSlot->SetVerticalAlignment(VAlign_Center);
+					}
+				}
 			}
 			else if (CreatedWidget)
 			{
