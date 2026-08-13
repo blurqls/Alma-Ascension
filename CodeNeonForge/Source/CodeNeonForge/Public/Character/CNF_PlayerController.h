@@ -48,6 +48,10 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_ConfirmRoomReward(FName ChosenCardID);
 
+	/* 엘리트/보스 전투 승리 후 릴릭 팝업을 확인했을 때 호출*/
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_ConfirmRelicPopup();
+
 	/* 개발자 디버그 치트 위젯 클래스 (WBP_DebugCheatMenu) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")
 	TSubclassOf<UUserWidget> DebugCheatMenuClass;

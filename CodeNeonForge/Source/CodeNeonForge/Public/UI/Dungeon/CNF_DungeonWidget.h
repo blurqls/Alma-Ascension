@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/CNF_BattleManager.h"
 #include "CNF_DungeonWidget.generated.h"
 
 
 class UCanvasPanel;
+class UCNF_RelicPopup;
 class UDragDropOperation;
 class UDataTable;
 class UButton;
@@ -59,6 +61,18 @@ protected:
 	// 카드 드래그 취소/완료 시 호출 → 하이라이트 해제
 	UFUNCTION()
 	void HandleCardDragEnded();
+
+	// 전투 종료 시 호출 엘리트/보스 승리면 릴릭 팝업을 띄우게 하는 쪽입니당
+	UFUNCTION()
+	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
+
+	// 릴릭 팝업 확인 버튼 콜백 후 서버에 노드 진행 재개 요청
+	UFUNCTION()
+	void OnRelicPopupConfirmed();
+
+	// 엘리트/보스 승리 시 띄울 릴릭 팝업 위젯 클래스 (에디터에서 WBP_RelicPopup 지정)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<UCNF_RelicPopup> RelicPopupClass;
 
 	// 매 프레임 커서-적 화면 거리로 드래그 타겟 갱신
 	virtual void NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime) override;

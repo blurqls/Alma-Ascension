@@ -21,6 +21,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Framework/Application/SlateApplication.h"
+#include "UI/CNF_RelicPopup.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -342,6 +343,36 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
     }
 }
 
+void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
+{
+    if (!bIsPlayerVictory || !RewardData.bHasRelicReward) return;
+    if (!RelicPopupClass)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] HandleBattleFinished: RelicPopupClass 미설정 - 에디터에서 WBP_RelicPopup 지정 필요"));
+        return;
+    }
+
+    UCNF_RelicPopup* Popup = CreateWidget<UCNF_RelicPopup>(this, RelicPopupClass);
+    if (!Popup) return;
+
+    Popup->AddToViewport();
+    Popup->ShowRelic(RewardData.RelicReward.RelicID);
+
+    // 확인 버튼 클릭 시 서버에 노드 진행 재개 요청
+    Popup->OnRelicPopupConfirmed.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnRelicPopupConfirmed);
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 릴릭 팝업 표시: %s"), *RewardData.RelicReward.RelicID.ToString());
+}
+
+void UCNF_DungeonWidget::OnRelicPopupConfirmed()
+{
+    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+    {
+        PC->Server_ConfirmRelicPopup();
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 릴릭 팝업 확인 → Server_ConfirmRelicPopup 전송"));
+    }
+}
+
 void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
 {
     bIsCardDragging = true;
@@ -366,13 +397,20 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
 {
     Super::NativeTick(AllottedGeometry, InDeltaTime);
 
+    ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+        UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass()));
+
+    // NativeConstruct 시점엔 BM이 없을 수 있으므로 여기서 지연 구독
+    if (BM)
+    {
+        BM->OnBattleFinished.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
+    }
+
     if (!bIsCardDragging) return;
 
     ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
     if (!PC) return;
 
-    ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-        UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass()));
     if (!BM) return;
 
     // OS 커서 좌표(Slate 절대) → 뷰포트 픽셀 좌표로 변환

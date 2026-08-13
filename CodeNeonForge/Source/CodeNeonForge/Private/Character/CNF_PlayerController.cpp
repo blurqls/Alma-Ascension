@@ -370,3 +370,21 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 		NM->ConfirmRoomReward(ChosenCardID);
 	}
 }
+
+
+// 서버 유물 
+
+bool ACNF_PlayerController::Server_ConfirmRelicPopup_Validate()
+{
+	return GetNodeManager() != nullptr;
+}
+
+void ACNF_PlayerController::Server_ConfirmRelicPopup_Implementation()
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 릴릭 팝업 확인 RPC 수신 → 노드 진행 재개"));
+
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->NotifyNodeResolved();
+	}
+}
