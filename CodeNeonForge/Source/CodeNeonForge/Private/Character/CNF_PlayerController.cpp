@@ -199,17 +199,20 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	EventData.Instigator = PlayerChar;
 
 	bool bActivated = false;
-	if (FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Row->AbilityClass))
+	FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass(Row->AbilityClass);
+	if (!Spec)
+	{
+		// 런 도중 새로 획득한 카드 어빌리티를 즉석에서 안전하게 등록 (Lazy Registration)
+		const FGameplayAbilitySpecHandle NewHandle = ASC->GiveAbility(FGameplayAbilitySpec(Row->AbilityClass, 1, -1, PlayerChar));
+		Spec = ASC->FindAbilitySpecFromHandle(NewHandle);
+	}
+
+	if (Spec)
 	{
 		// 시전 직전에 이 카드의 실제 DataTable 값(BaseDamage, EnergyCost 등)을 어빌리티 인스턴스에 주입합니다.
 		if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
 		{
 			AbilityInstance->SetCardData(*Row);
-		}
-		else
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility_Implementation: 어빌리티 인스턴스를 못 찾아 SetCardData 스킵 (CardID=%s)"),
-				*CardID.ToString());
 		}
 
 		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);

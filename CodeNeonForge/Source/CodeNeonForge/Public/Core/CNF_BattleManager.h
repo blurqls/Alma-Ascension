@@ -57,6 +57,10 @@ struct FCNF_BattleReward
 	UPROPERTY(BlueprintReadOnly)
 	ECNFPotionType PotionReward = ECNFPotionType::None;
 
+	/* 드롭된 물약 DataTable RowName ID (PotionComponent 장착용) */
+	UPROPERTY(BlueprintReadOnly)
+	FName PotionIDReward = NAME_None;
+
 	/* 엘리트/보스 전투 한정 유물 보상 포함 여부. */
 	UPROPERTY(BlueprintReadOnly)
 	bool bHasRelicReward = false;

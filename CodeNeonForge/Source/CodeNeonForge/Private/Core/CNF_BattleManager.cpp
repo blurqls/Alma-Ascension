@@ -135,7 +135,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 		DeckComp->DrawCards(5);
 	}
 
-	// TODO:: 전체 루프 확인용 임시 코드. UI/입력 연동되면 제거.
+	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋
 	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
 		if (!Combatant)
@@ -143,11 +143,34 @@ void ACNF_BattleManager::StartPlayerTurn()
 			continue;
 		}
 
-		if (const UAbilitySystemComponent* CombatantASC = Combatant->GetAbilitySystemComponent())
+		if (UAbilitySystemComponent* CombatantASC = Combatant->GetAbilitySystemComponent())
 		{
+			// 1. 약화(Weak) 지속시간 1턴 차감
+			const float CurWeak = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+			if (CurWeak > 0.0f)
+			{
+				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
+			}
+
+			// 2. 취약(Vulnerable) 지속시간 1턴 차감
+			const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+			if (CurVuln > 0.0f)
+			{
+				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+			}
+
+			// 3. 몬스터(적군) 방어도 0으로 리셋 (플레이어는 상단에서 리셋됨)
+			if (Combatant->GetTeamID() != 0)
+			{
+				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+			}
+
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			const float MaxHealthVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f"), *Combatant->GetName(), CurHealth, MaxHealthVal);
+			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Weak=%.0f, Vuln=%.0f)"),
+				*Combatant->GetName(), CurHealth, MaxHealthVal,
+				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()),
+				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()));
 		}
 	}
 	
@@ -324,6 +347,17 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		Reward.bHasPotionReward = true;
 		// None(0) 제외, HealthPotion(1)~BombPotion(4) 중 무작위
 		Reward.PotionReward = static_cast<ECNFPotionType>(FMath::RandRange(1, 4));
+
+		// PotionID 매핑 (DT_PotionData RowName)
+		switch (Reward.PotionReward)
+		{
+		case ECNFPotionType::HealthPotion: Reward.PotionIDReward = FName("Potion_Heal"); break;
+		case ECNFPotionType::ManaPotion:   Reward.PotionIDReward = FName("Potion_Energy"); break;
+		case ECNFPotionType::PoisonPotion: Reward.PotionIDReward = FName("Potion_Weak"); break;
+		case ECNFPotionType::BombPotion:   Reward.PotionIDReward = FName("Potion_Bomb"); break;
+		default:                           Reward.PotionIDReward = FName("Potion_Heal"); break;
+		}
+
 		// 연속 드롭 방지: 확률 10% 감소 (하한 10%)
 		CurrentPotionDropChance = FMath::Max(10.0f, CurrentPotionDropChance - 10.0f);
 	}
@@ -331,6 +365,7 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	{
 		Reward.bHasPotionReward = false;
 		Reward.PotionReward     = ECNFPotionType::None;
+		Reward.PotionIDReward   = NAME_None;
 		// 미드롭 보정: 확률 10% 증가 (상한 90%)
 		CurrentPotionDropChance = FMath::Min(90.0f, CurrentPotionDropChance + 10.0f);
 	}

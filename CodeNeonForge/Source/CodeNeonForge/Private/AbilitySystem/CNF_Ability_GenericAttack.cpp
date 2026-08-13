@@ -45,7 +45,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		++BM->TurnCardsPlayedCount;
 	}
 
-	// TriggerEventData.Target 우선, 없으면 BM->PendingTargetCharacter
+	// TriggerEventData.Target 우선, 없으면 BM->PendingTargetCharacter, 최종적으로 GetDefaultEnemyTarget
 	ACNF_CharacterBase* TargetChar = nullptr;
 	if (TriggerEventData && TriggerEventData->Target != nullptr)
 	{
@@ -55,6 +55,10 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	if (!TargetChar && BM)
 	{
 		TargetChar = BM->PendingTargetCharacter.Get();
+		if (!TargetChar)
+		{
+			TargetChar = BM->GetDefaultEnemyTarget();
+		}
 	}
 
 	//  시전 애니메이션 재생

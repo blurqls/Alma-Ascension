@@ -4,6 +4,8 @@
 #include "CodeNeonForge.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_GameInstance.h"
+#include "Component/CNF_PotionComponent.h"
+#include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
 ACNF_NodeManager::ACNF_NodeManager()
@@ -244,13 +246,21 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 보상 카드 선택: %s"), *ChosenCardID.ToString());
 		}
 
-		// 포션 보상은 현재 ECNFPotionType(4종 카테고리)과 실제 PotionComponent가 쓰는
-		// PotionDataTable RowName 체계가 서로 다른 데이터라 자동 지급 연결이 안 되어 있음.
-		// TODO: 두 포션 체계를 통합하거나 매핑 테이블을 추가한 뒤 여기서 실제 지급 처리할 것.
-		if (PendingRoomReward.bHasPotionReward)
+		// 포션 보상 자동 지급 연동
+		if (PendingRoomReward.bHasPotionReward && !PendingRoomReward.PotionIDReward.IsNone())
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[NodeManager] 포션 보상 있음(%d) - 자동 지급 미구현"),
-				(int32)PendingRoomReward.PotionReward);
+			if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+			{
+				if (APawn* Pawn = PC->GetPawn())
+				{
+					if (UCNF_PotionComponent* PotionComp = Pawn->FindComponentByClass<UCNF_PotionComponent>())
+					{
+						const bool bEquipped = PotionComp->EquipPotion(PendingRoomReward.PotionIDReward);
+						UE_LOG(LogCNF, Log, TEXT("[NodeManager] 보상 포션 장착 완료: %s (성공=%s)"),
+							*PendingRoomReward.PotionIDReward.ToString(), bEquipped ? TEXT("True") : TEXT("False - 슬롯 꽉 참"));
+					}
+				}
+			}
 		}
 	}
 
