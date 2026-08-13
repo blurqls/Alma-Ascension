@@ -49,21 +49,38 @@ void ACNF_CharacterBase::BeginPlay()
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] BeginPlay: %s (TeamID=%d)"), *GetName(), TeamID);
 
-	// 플레이어 캐릭터(TeamID==0)는 GameInstance 의 마스터 덱 카드 ID 리스트를 읽어와 DeckComponent 에 주입
-	if (TeamID == 0 && DeckComponent)
+	// 플레이어 캐릭터(TeamID==0)는 GameInstance 의 마스터 덱 및 성유물 리스트를 읽어와 각 컴포넌트에 주입
+	if (TeamID == 0)
 	{
 		if (const UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 		{
-			DeckComponent->MasterDeck = GI->MasterDeckCardIDs;
-			UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 덱 주입: %d장"), GI->MasterDeckCardIDs.Num());
+			if (DeckComponent)
+			{
+				DeckComponent->MasterDeck = GI->MasterDeckCardIDs;
+				DeckComponent->InitDeck();
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 덱 주입: %d장 (DrawPile=%d장)"),
+					GI->MasterDeckCardIDs.Num(), DeckComponent->Deck.Num());
+			}
+
+			if (RelicComponent)
+			{
+				RelicComponent->Relics.Empty();
+				for (const FName& RelicID : GI->AcquiredRelicIDs)
+				{
+					if (!RelicID.IsNone())
+					{
+						FCNF_RelicItem Item;
+						Item.RelicID = RelicID;
+						RelicComponent->Relics.Add(Item);
+					}
+				}
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), RelicComponent->Relics.Num());
+			}
 		}
 		else
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] GameInstance 캐스트 실패 - 덱 주입 불가"));
+			UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] GameInstance 캐스트 실패 - 덱/성유물 주입 불가"));
 		}
-
-		DeckComponent->InitDeck();
-		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] InitDeck 완료: DrawPile=%d장"), DeckComponent->Deck.Num());
 	}
 
 	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록

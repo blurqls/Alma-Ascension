@@ -334,6 +334,14 @@ void UCNF_DebugCheatMenu::Cheat_AddCardToDeck(FName CardID)
 	{
 		GI->AddCardToDeck(CardID);
 	}
+	if (ACNF_CharacterBase* PC = GetPlayerCharacter())
+	{
+		if (UCNF_DeckComponent* Deck = PC->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			Deck->AddCardToDeck(CardID);
+			UE_LOG(LogCNF, Log, TEXT("[Debug] 덱에 카드 추가: %s (DeckComp=%d장)"), *CardID.ToString(), Deck->Deck.Num());
+		}
+	}
 }
 
 void UCNF_DebugCheatMenu::Cheat_ExhaustHand()
@@ -448,8 +456,21 @@ void UCNF_DebugCheatMenu::Cheat_FillPotions()
 		CNFPC->PotionSlots[0] = ECNFPotionType::HealthPotion;
 		CNFPC->PotionSlots[1] = ECNFPotionType::ManaPotion;
 		CNFPC->PotionSlots[2] = ECNFPotionType::BombPotion;
-		UE_LOG(LogCNF, Log, TEXT("[Debug] 물약 3슬롯 완충 완료 (Health, Mana, Bomb)"));
 	}
+
+	if (ACNF_CharacterBase* PlayerChar = GetPlayerCharacter())
+	{
+		if (UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>())
+		{
+			PotionComp->PotionSlots[0].PotionID = FName(TEXT("Potion_Heal"));
+			PotionComp->PotionSlots[1].PotionID = FName(TEXT("Potion_Energy"));
+			PotionComp->PotionSlots[2].PotionID = FName(TEXT("Potion_Bomb"));
+			PotionComp->OnPotionEquipped.Broadcast(0, FName(TEXT("Potion_Heal")));
+			PotionComp->OnPotionEquipped.Broadcast(1, FName(TEXT("Potion_Energy")));
+			PotionComp->OnPotionEquipped.Broadcast(2, FName(TEXT("Potion_Bomb")));
+		}
+	}
+	UE_LOG(LogCNF, Log, TEXT("[Debug] 물약 3슬롯 완충 완료 (Health, Energy, Bomb)"));
 }
 
 void UCNF_DebugCheatMenu::Cheat_AddGold(int32 Amount)

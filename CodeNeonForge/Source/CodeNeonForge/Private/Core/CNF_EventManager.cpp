@@ -9,6 +9,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -124,6 +125,18 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 		{
 			GameInstance->AcquiredRelicIDs.AddUnique(Choice.RewardRelicID);
+		}
+
+		if (PlayerChar)
+		{
+			if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+			{
+				FCNF_RelicItem Item;
+				Item.RelicID = Choice.RewardRelicID;
+				RelicComp->Relics.Add(Item);
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 성유물 런타임 주입: %s (총 %d개)"),
+					*Choice.RewardRelicID.ToString(), RelicComp->Relics.Num());
+			}
 		}
 	}
 

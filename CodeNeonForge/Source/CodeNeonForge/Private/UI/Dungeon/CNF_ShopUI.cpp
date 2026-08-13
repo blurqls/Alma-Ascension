@@ -2,6 +2,10 @@
 
 #include "UI/Dungeon/CNF_ShopUI.h"
 #include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_RelicComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Components/TextBlock.h"
@@ -118,6 +122,18 @@ bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 
 	GI->PlayerGold -= Price;
 	GI->AddCardToDeck(CardID);
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+		{
+			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				DeckComp->AddCardToDeck(CardID);
+			}
+		}
+	}
+
 	RefreshGoldUI();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 구매 성공: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
@@ -139,7 +155,21 @@ bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 	}
 
 	GI->PlayerGold -= Price;
-	GI->AcquiredRelicIDs.Add(RelicID);
+	GI->AcquiredRelicIDs.AddUnique(RelicID);
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+		{
+			if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+			{
+				FCNF_RelicItem Item;
+				Item.RelicID = RelicID;
+				RelicComp->Relics.Add(Item);
+			}
+		}
+	}
+
 	RefreshGoldUI();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 성유물 구매 성공: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
