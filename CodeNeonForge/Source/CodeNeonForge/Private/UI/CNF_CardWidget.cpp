@@ -119,6 +119,19 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
         UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnDragDetected: DragOperation 생성 실패 (CardID=%s)"),
             *CardID.ToString());
     }
+
+    // 드래그 시작을 알려 DungeonWidget의 거리 기반 타겟팅을 활성화
+    OnCardDragStarted.Broadcast(this);
+}
+
+void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
+{
+    Super::NativeOnDragCancelled(InDragDropEvent, InOperation);
+
+    UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnDragCancelled: 드래그 취소 (CardID=%s)"), *CardID.ToString());
+
+    // 드래그 종료를 알려 하이라이트 해제 및 타겟 초기화
+    OnCardDragEnded.Broadcast();
 }
 
 void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)

@@ -44,6 +44,19 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	float HealthBarHeightOffset = 100.0f;
 
+	/* 카드 드래그 중 타겟으로 선택됐을 때 메시에 씌울 오버레이 머티리얼.
+	   BP_Monster 디폴트에서 노란색 머티리얼을 지정해야 한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TObjectPtr<UMaterialInterface> HighlightOverlayMaterial;
+
+	/* 메시 오버레이로 하이라이트를 켜거나 끈다. */
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void SetEnemyHighlight(bool bHighlight);
+
+	/* 체력이 0 초과면 true. */
+	UFUNCTION(BlueprintPure, Category = "Character")
+	bool IsAlive() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void PossessedBy(AController* NewController) override;

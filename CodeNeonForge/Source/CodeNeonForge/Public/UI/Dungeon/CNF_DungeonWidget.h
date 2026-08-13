@@ -13,6 +13,7 @@ class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
 class UTextBlock;
+class ACNF_CharacterBase;
 struct FOnAttributeChangeData;
 /**
  *
@@ -51,11 +52,29 @@ protected:
 	UFUNCTION()
 	void HandleCardDroppedInZone(class UCNF_CardWidget* DroppedCard);
 
+	// 카드 드래그 시작 시 호출 → 거리 기반 타겟팅 활성화
+	UFUNCTION()
+	void HandleCardDragStarted(class UCNF_CardWidget* DraggedCard);
+
+	// 카드 드래그 취소/완료 시 호출 → 하이라이트 해제
+	UFUNCTION()
+	void HandleCardDragEnded();
+
+	// 매 프레임 커서-적 화면 거리로 드래그 타겟 갱신
+	virtual void NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime) override;
+
 	// 플레이어 마나(코스트) 어트리뷰트 변경 시 호출되어 CostText를 갱신
 	void HandleManaAttributeChanged(const FOnAttributeChangeData& Data);
 
 	// CostText에 실제로 값을 세팅. 델리게이트가 이미 새 값을 넘겨주므로 재조회 없이 바로 사용.
 	void SetCostText(float ManaValue);
+
+	// 드래그 중 하이라이트된 현재 타겟 적
+	UPROPERTY()
+	TObjectPtr<ACNF_CharacterBase> CurrentDragTarget;
+
+	// 카드 드래그가 진행 중인지 여부
+	bool bIsCardDragging = false;
 
 	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
 	UPROPERTY(meta = (BindWidget))
@@ -97,4 +116,8 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	float RotationStrength = 6.0f;  // 카드 회전 강도 (각도)
+
+	// 드래그 타겟팅 판정 반경 (뷰포트 픽셀). 커서와 적의 화면 거리가 이 값 이하면 타겟으로 인식.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float TargetingRadius = 150.0f;
 };

@@ -19,6 +19,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
+#include "Blueprint/SlateBlueprintLibrary.h"
+#include "Framework/Application/SlateApplication.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -118,6 +120,10 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDat
         // UI 위젯에 실제 카드 데이터 바인딩
         NewCard->CardID = InCardID;
         NewCard->HandIndex = InHandIndex;
+
+        // 드래그 시작/종료 이벤트 구독 (거리 기반 타겟팅 연동)
+        NewCard->OnCardDragStarted.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragStarted);
+        NewCard->OnCardDragEnded.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragEnded);
 
         // 데이터 테이블을 넘겨주어 화면 상의 이름/코스트 텍스트를 즉시 갱신
         NewCard->UpdateCardUI(InCardDataTable);
@@ -269,26 +275,30 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
     // 1. 플레이어 컨트롤러를 통해 서버에 카드 사용 요청
     if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
     {
-        // TODO:: 몬스터를 직접 클릭해서 타겟을 바꾸는 기능은 아직 없음(3D 월드 클릭 처리 별도 작업 필요).
-        // 그때까진 생존한 적 중 체력이 가장 낮은 하나를 기본 타겟으로 자동 지정한다
-        // (적이 1마리뿐이면 자연스럽게 그 몹이 지정됨). 논타겟 카드는 GAS 어빌리티 쪽에서
-        // TargetChar 를 그냥 안 쓰므로 여기서 항상 채워 넘겨도 무방하다.
-        ACNF_CharacterBase* TargetChar = nullptr;
-        if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-            UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+        // 드래그 중 거리 기반 타겟팅으로 잡은 적 우선 사용.
+        // 범위 안에 적이 없었으면 생존 적 중 체력 최저 적으로 자동 폴백.
+        ACNF_CharacterBase* TargetChar = CurrentDragTarget;
+        if (!TargetChar)
         {
-            TargetChar = BM->GetDefaultEnemyTarget();
+            if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+                UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+            {
+                TargetChar = BM->GetDefaultEnemyTarget();
+            }
         }
 
         // 손패 인덱스를 넘겨 실제 Ability 실행 요청
         PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar);
-        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d)"),
-            DroppedCard->HandIndex);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d, Target=%s)"),
+            DroppedCard->HandIndex, TargetChar ? *TargetChar->GetName() : TEXT("None"));
     }
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] HandleCardDroppedInZone: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
     }
+
+    // 드롭 완료 → 하이라이트 해제 및 드래그 상태 초기화
+    HandleCardDragEnded();
 
     // 2. 카드는 여기서 바로 제거하지 않습니다. 사용 가능 여부(마나, 턴, 타겟 등)는 서버
     // (Server_PlayCardAbility_Validate)가 최종 판단하며, 실제로 카드가 소모됐을 때만
@@ -329,5 +339,80 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OnEndTurnButtonClicked: GetOwningPlayer() 캐스트 실패 - 턴 종료 요청 불가"));
+    }
+}
+
+void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
+{
+    bIsCardDragging = true;
+    CurrentDragTarget = nullptr;
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragStarted: 거리 기반 타겟팅 시작"));
+}
+
+void UCNF_DungeonWidget::HandleCardDragEnded()
+{
+    bIsCardDragging = false;
+
+    if (CurrentDragTarget)
+    {
+        CurrentDragTarget->SetEnemyHighlight(false);
+        CurrentDragTarget = nullptr;
+    }
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragEnded: 하이라이트 해제"));
+}
+
+void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime)
+{
+    Super::NativeTick(AllottedGeometry, InDeltaTime);
+
+    if (!bIsCardDragging) return;
+
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    if (!PC) return;
+
+    ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
+        UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass()));
+    if (!BM) return;
+
+    // OS 커서 좌표(Slate 절대) → 뷰포트 픽셀 좌표로 변환
+    FVector2D AbsCursorPos = FSlateApplication::Get().GetCursorPos();
+    FVector2D CursorScreenPos, Dummy;
+    USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
+
+    // 모든 적을 순회하며 화면상 거리가 가장 가까운 적을 타겟으로 선택
+    ACNF_CharacterBase* NewTarget = nullptr;
+    float MinDistSq = TargetingRadius * TargetingRadius;
+
+    for (TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+    {
+        ACNF_CharacterBase* Char = Combatant.Get();
+        if (!Char || Char->GetTeamID() == 0 || !Char->IsAlive()) continue;
+
+        FVector2D EnemyScreenPos;
+        if (!PC->ProjectWorldLocationToScreen(Char->GetActorLocation(), EnemyScreenPos, true)) continue;
+
+        const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
+        if (DistSq < MinDistSq)
+        {
+            MinDistSq = DistSq;
+            NewTarget = Char;
+        }
+    }
+
+    // 타겟이 바뀔 때만 하이라이트 갱신
+    if (NewTarget != CurrentDragTarget)
+    {
+        if (CurrentDragTarget)
+        {
+            CurrentDragTarget->SetEnemyHighlight(false);
+        }
+        CurrentDragTarget = NewTarget;
+        if (CurrentDragTarget)
+        {
+            CurrentDragTarget->SetEnemyHighlight(true);
+        }
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 드래그 타겟 변경: %s"),
+            CurrentDragTarget ? *CurrentDragTarget->GetName() : TEXT("없음"));
     }
 }

@@ -271,3 +271,16 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 		AIController->SelectNextIntent();
 	}
 }
+
+void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
+{
+	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	{
+		MeshComp->SetOverlayMaterial(bHighlight ? HighlightOverlayMaterial.Get() : nullptr);
+	}
+}
+
+bool ACNF_CharacterBase::IsAlive() const
+{
+	return AttributeSet && AttributeSet->GetHealth() > 0.f;
+}
