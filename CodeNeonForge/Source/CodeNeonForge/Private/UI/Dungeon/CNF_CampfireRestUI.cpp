@@ -7,8 +7,25 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
+
+UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/WBP_CardUpgradeModal"));
+	if (UpgradeFinder.Succeeded())
+	{
+		CardUpgradeModalClass = UpgradeFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> FusionFinder(TEXT("/Game/UI/WBP_RelicFusionModal"));
+	if (FusionFinder.Succeeded())
+	{
+		RelicFusionModalClass = FusionFinder.Class;
+	}
+}
 
 void UCNF_CampfireRestUI::NativeConstruct()
 {

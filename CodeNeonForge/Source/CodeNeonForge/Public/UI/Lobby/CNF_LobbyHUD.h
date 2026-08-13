@@ -15,8 +15,10 @@ class CODENEONFORGE_API ACNF_LobbyHUD : public AHUD
 {
 	GENERATED_BODY()
 	
+public:
+	ACNF_LobbyHUD();
+
 protected:
-	
 	virtual void BeginPlay() override;
 
 	UPROPERTY(EditDefaultsOnly, Category = "UI")

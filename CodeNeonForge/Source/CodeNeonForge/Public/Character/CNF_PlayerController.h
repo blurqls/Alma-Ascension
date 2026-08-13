@@ -48,8 +48,24 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_ConfirmRoomReward(FName ChosenCardID);
 
+	/* 개발자 디버그 치트 위젯 클래스 (WBP_DebugCheatMenu) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")
+	TSubclassOf<UUserWidget> DebugCheatMenuClass;
+
+	/* 디버그 메뉴 토글 단축키 (기본값: F12 - 언리얼 F1 와이어프레임 뷰 모드 충돌 방지) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")
+	FKey DebugToggleKey = EKeys::F12;
+
+	/* 디버그 위젯 인스턴스 */
+	UPROPERTY()
+	TObjectPtr<UUserWidget> DebugCheatMenuInstance;
+
+	UFUNCTION(BlueprintCallable, Category = "Debug")
+	void ToggleDebugMenu();
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:

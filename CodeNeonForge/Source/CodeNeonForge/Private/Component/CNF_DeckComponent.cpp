@@ -1,11 +1,19 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Math/UnrealMathUtility.h"
+#include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
 
 UCNF_DeckComponent::UCNF_DeckComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
 }
 
 void UCNF_DeckComponent::BeginPlay()

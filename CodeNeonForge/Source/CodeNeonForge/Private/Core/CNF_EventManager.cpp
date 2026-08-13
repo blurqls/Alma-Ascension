@@ -4,6 +4,7 @@
 #include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
@@ -15,6 +16,18 @@
 ACNF_EventManager::ACNF_EventManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
+
+	static ConstructorHelpers::FClassFinder<UCNF_EventRoomUI> EventRoomFinder(TEXT("/Game/UI/WBP_EventRoomUI"));
+	if (EventRoomFinder.Succeeded())
+	{
+		EventRoomWidgetClass = EventRoomFinder.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> EventDTFinder(TEXT("/Game/Data/DT_EventData"));
+	if (EventDTFinder.Succeeded())
+	{
+		EventDataTable = EventDTFinder.Object;
+	}
 }
 
 void ACNF_EventManager::StartEvent(FName EventID)

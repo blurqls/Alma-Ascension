@@ -22,6 +22,9 @@ class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_ShopUI(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 

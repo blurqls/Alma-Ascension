@@ -22,6 +22,9 @@ class CODENEONFORGE_API UCNF_CampfireRestUI : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 

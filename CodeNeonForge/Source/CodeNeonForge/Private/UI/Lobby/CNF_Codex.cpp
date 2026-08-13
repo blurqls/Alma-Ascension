@@ -11,6 +11,26 @@
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
+
+UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded()) CardDataTable = CardDTFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
+	if (RelicDTFinder.Succeeded()) RelicDataTable = RelicDTFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> MonsterDTFinder(TEXT("/Game/Data/DT_MonsterData"));
+	if (MonsterDTFinder.Succeeded()) MonsterDataTable = MonsterDTFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
+	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> ItemFinder(TEXT("/Game/UI/WBP_CodexItem"));
+	if (ItemFinder.Succeeded()) CodexItemWidgetClass = ItemFinder.Class;
+}
 
 void UCNF_Codex::NativeConstruct()
 {

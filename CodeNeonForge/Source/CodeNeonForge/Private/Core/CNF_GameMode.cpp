@@ -16,6 +16,7 @@
 #include "TimerManager.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Math/RotationMatrix.h"
+#include "UObject/ConstructorHelpers.h"
 
 ACNF_GameMode::ACNF_GameMode()
 {
@@ -23,6 +24,18 @@ ACNF_GameMode::ACNF_GameMode()
 	PlayerControllerClass  = ACNF_PlayerController::StaticClass();
 	BattleManagerInstance  = nullptr;
 	NodeManagerInstance    = nullptr;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> BattleDTFinder(TEXT("/Game/Data/DT_BattleData"));
+	if (BattleDTFinder.Succeeded())
+	{
+		BattleDataTable = BattleDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> MonsterDTFinder(TEXT("/Game/Data/DT_MonsterData"));
+	if (MonsterDTFinder.Succeeded())
+	{
+		MonsterDataTable = MonsterDTFinder.Object;
+	}
 }
 
 void ACNF_GameMode::BeginPlay()

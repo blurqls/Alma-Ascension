@@ -20,6 +20,9 @@ class CODENEONFORGE_API ACNF_DungeonHUD : public AHUD
 {
 	GENERATED_BODY()
 
+public:
+	ACNF_DungeonHUD();
+
 protected:
 	virtual void BeginPlay() override;
 

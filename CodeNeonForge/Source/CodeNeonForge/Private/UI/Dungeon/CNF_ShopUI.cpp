@@ -8,7 +8,36 @@
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_ShopUI::UCNF_ShopUI(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FClassFinder<UUserWidget> ShopItemFinder(TEXT("/Game/UI/WBP_ShopItem"));
+	if (ShopItemFinder.Succeeded())
+	{
+		ShopItemWidgetClass = ShopItemFinder.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
+	if (RelicDTFinder.Succeeded())
+	{
+		RelicDataTable = RelicDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
+	if (PotionDTFinder.Succeeded())
+	{
+		PotionDataTable = PotionDTFinder.Object;
+	}
+}
 
 void UCNF_ShopUI::NativeConstruct()
 {

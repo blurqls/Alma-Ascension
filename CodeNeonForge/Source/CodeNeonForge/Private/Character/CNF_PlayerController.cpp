@@ -13,10 +13,17 @@
 #include "AbilitySystemComponent.h"
 #include "GameplayTagContainer.h"
 #include "Kismet/GameplayStatics.h"
+#include "Blueprint/UserWidget.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
 ACNF_PlayerController::ACNF_PlayerController()
 {
+	static ConstructorHelpers::FClassFinder<UUserWidget> DebugMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
+	if (DebugMenuFinder.Succeeded())
+	{
+		DebugCheatMenuClass = DebugMenuFinder.Class;
+	}
 }
 
 void ACNF_PlayerController::BeginPlay()
@@ -24,14 +31,63 @@ void ACNF_PlayerController::BeginPlay()
 	Super::BeginPlay();
 	PotionSlots.Init(ECNFPotionType::None, 3);
 
-	// 카드 배틀은 전적으로 UI(마우스) 조작이므로 입력 모드를 UI 전용으로 고정
-	FInputModeUIOnly InputMode;
+	// UI(마우스 조작)를 유지하면서도 F12 디버그 메뉴 및 단축키 키보드 입력을 정상 수신하기 위해 GameAndUI 모드로 설정
+	FInputModeGameAndUI InputMode;
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	InputMode.SetHideCursorDuringCapture(false);
 	SetInputMode(InputMode);
 	bShowMouseCursor = true;
 
 	UE_LOG(LogCNF, Log, TEXT("[PlayerController] BeginPlay: %s (IsLocalController=%s)"),
 		*GetName(), IsLocalController() ? TEXT("true") : TEXT("false"));
+}
+
+void ACNF_PlayerController::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	if (InputComponent)
+	{
+		InputComponent->BindKey(DebugToggleKey, IE_Pressed, this, &ACNF_PlayerController::ToggleDebugMenu);
+	}
+}
+
+void ACNF_PlayerController::ToggleDebugMenu()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!DebugCheatMenuInstance)
+	{
+		if (DebugCheatMenuClass)
+		{
+			DebugCheatMenuInstance = CreateWidget<UUserWidget>(this, DebugCheatMenuClass);
+			if (DebugCheatMenuInstance)
+			{
+				DebugCheatMenuInstance->AddToViewport(999);
+				UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 위젯 생성 및 표시 (Z-Order: 999)"));
+			}
+		}
+		else
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] DebugCheatMenuClass가 지정되지 않았습니다!"));
+		}
+	}
+	else
+	{
+		if (DebugCheatMenuInstance->IsVisible())
+		{
+			DebugCheatMenuInstance->SetVisibility(ESlateVisibility::Collapsed);
+			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 숨김"));
+		}
+		else
+		{
+			DebugCheatMenuInstance->SetVisibility(ESlateVisibility::Visible);
+			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 표시"));
+		}
+	}
 }
 
 void ACNF_PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

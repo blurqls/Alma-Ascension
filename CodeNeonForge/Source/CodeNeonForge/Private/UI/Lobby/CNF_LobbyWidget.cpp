@@ -4,6 +4,29 @@
 #include "UI/Lobby/CNF_LobbyWidget.h"
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
+#include "UObject/ConstructorHelpers.h"
+
+UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FClassFinder<UUserWidget> CodexFinder(TEXT("/Game/UI/WBP_Codex"));
+	if (CodexFinder.Succeeded())
+	{
+		CodexUIClass = CodexFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> SettingFinder(TEXT("/Game/UI/WBP_OptionsMenu"));
+	if (SettingFinder.Succeeded())
+	{
+		SettingUIClass = SettingFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CharacterFinder(TEXT("/Game/UI/WBP_CharacterSelect"));
+	if (CharacterFinder.Succeeded())
+	{
+		CharacterUIClass = CharacterFinder.Class;
+	}
+}
 
 void UCNF_LobbyWidget::NativeConstruct()
 {

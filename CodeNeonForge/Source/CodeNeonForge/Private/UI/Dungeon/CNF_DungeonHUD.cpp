@@ -8,9 +8,37 @@
 #include "Core/CNF_NodeManager.h"
 #include "Character/CNF_PlayerController.h"
 #include "Blueprint/UserWidget.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "CodeNeonForge.h"
+
+ACNF_DungeonHUD::ACNF_DungeonHUD()
+{
+	static ConstructorHelpers::FClassFinder<UCNF_DungeonWidget> DungeonWidgetFinder(TEXT("/Game/UI/WBP_DungeonWidget"));
+	if (DungeonWidgetFinder.Succeeded())
+	{
+		DungeonWidgetClass = DungeonWidgetFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_NodeSelectUI> NodeSelectFinder(TEXT("/Game/UI/WBP_NodeSelectUI"));
+	if (NodeSelectFinder.Succeeded())
+	{
+		NodeSelectWidgetClass = NodeSelectFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardRewardDraftFinder(TEXT("/Game/UI/WBP_CardRewardDraft"));
+	if (CardRewardDraftFinder.Succeeded())
+	{
+		CardRewardDraftClass = CardRewardDraftFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_StageClearUI> StageClearFinder(TEXT("/Game/UI/WBP_StageClearUI"));
+	if (StageClearFinder.Succeeded())
+	{
+		StageClearWidgetClass = StageClearFinder.Class;
+	}
+}
 
 void ACNF_DungeonHUD::BeginPlay()
 {

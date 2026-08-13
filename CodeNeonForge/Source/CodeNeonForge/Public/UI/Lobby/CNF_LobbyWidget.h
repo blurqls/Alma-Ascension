@@ -15,6 +15,9 @@ class CODENEONFORGE_API UCNF_LobbyWidget : public UUserWidget
 {
 	GENERATED_BODY()
 	
+public:
+	UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 
