@@ -70,12 +70,26 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UDataTable> PotionDataTable;
 
-	// ─── 서브 항목 위젯 클래스 ────────────────────────────────────────────────────────
+	/* 카드 도감 전시용 위젯 클래스 (WBP_CardWidget) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;
 
+	/* 서브 항목 위젯 클래스 (선택 사항) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UUserWidget> CodexItemWidgetClass;
 
 private:
+	enum class ECodexTab : uint8
+	{
+		Cards,
+		Relics,
+		Monsters,
+		Potions
+	};
+
+	ECodexTab CurrentTab = ECodexTab::Cards;
+	FString CurrentFilterText;
+
 	// ─── 탭 이벤트 핸들러 ──────────────────────────────────────────────────────────
 
 	UFUNCTION()
@@ -98,8 +112,9 @@ private:
 
 	// ─── 내부 갱신 함수 ──────────────────────────────────────────────────────────
 
-	void PopulateCards();
-	void PopulateRelics();
-	void PopulateMonsters();
-	void PopulatePotions();
+	void PopulateCards(const FString& FilterText = TEXT(""));
+	void PopulateRelics(const FString& FilterText = TEXT(""));
+	void PopulateMonsters(const FString& FilterText = TEXT(""));
+	void PopulatePotions(const FString& FilterText = TEXT(""));
+	void RefreshCurrentTab();
 };
