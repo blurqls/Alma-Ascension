@@ -1,6 +1,8 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CampfireRestUI.h"
+#include "UI/Dungeon/CNF_CardUpgradeModal.h"
+#include "UI/Dungeon/CNF_RelicFusionModal.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "AbilitySystemComponent.h"
@@ -144,10 +146,16 @@ void UCNF_CampfireRestUI::ExecuteForgeOption()
 
 	if (CardUpgradeModalClass)
 	{
-		UUserWidget* UpgradeModal = CreateWidget<UUserWidget>(this, CardUpgradeModalClass);
-		if (UpgradeModal)
+		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardUpgradeModalClass);
+		if (UCNF_CardUpgradeModal* UpgradeModal = Cast<UCNF_CardUpgradeModal>(CreatedWidget))
 		{
+			UpgradeModal->OnCardUpgraded.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			UpgradeModal->AddToViewport(15);
+			return;
+		}
+		else if (CreatedWidget)
+		{
+			CreatedWidget->AddToViewport(15);
 			return;
 		}
 	}
@@ -161,14 +169,26 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 
 	if (RelicFusionModalClass)
 	{
-		UUserWidget* FusionModal = CreateWidget<UUserWidget>(this, RelicFusionModalClass);
-		if (FusionModal)
+		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, RelicFusionModalClass);
+		if (UCNF_RelicFusionModal* FusionModal = Cast<UCNF_RelicFusionModal>(CreatedWidget))
 		{
+			FusionModal->OnRelicFusionCompleted.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			FusionModal->AddToViewport(15);
+			return;
+		}
+		else if (CreatedWidget)
+		{
+			CreatedWidget->AddToViewport(15);
 			return;
 		}
 	}
 
+	CompleteAndProceed();
+}
+
+void UCNF_CampfireRestUI::HandleChildModalCompleted(FName ResultID)
+{
+	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 서브 모달 작업 완료 수신(%s) ➔ 휴식터 완료 및 다음 층 진행"), *ResultID.ToString());
 	CompleteAndProceed();
 }
 

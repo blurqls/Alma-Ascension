@@ -119,6 +119,9 @@ private:
 	UFUNCTION()
 	void OnProceedButtonClicked();
 
+	UFUNCTION()
+	void HandleChildModalCompleted(FName ResultID);
+
 	void UpdateRestUI();
 	UCNF_GameInstance* GetCNFGameInstance() const;
 	ACNF_CharacterBase* GetPlayerCharacter() const;

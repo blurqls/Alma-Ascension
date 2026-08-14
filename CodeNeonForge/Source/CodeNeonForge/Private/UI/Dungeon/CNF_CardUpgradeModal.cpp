@@ -2,11 +2,14 @@
 
 #include "UI/Dungeon/CNF_CardUpgradeModal.h"
 #include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "UI/CNF_CardWidget.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
 #include "Components/NamedSlot.h"
+#include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardUpgradeModal::NativeConstruct()
@@ -171,6 +174,26 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	}
 
 	GI->MasterDeckCardIDs[SelectedDeckIndex] = UpgradedCardID;
+
+	APlayerController* PC = GetOwningPlayer();
+	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+	if (PlayerChar)
+	{
+		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			if (DeckComp->MasterDeck.IsValidIndex(SelectedDeckIndex))
+			{
+				DeckComp->MasterDeck[SelectedDeckIndex] = UpgradedCardID;
+			}
+			const int32 FoundIdx = DeckComp->Deck.Find(SelectedCardID);
+			if (FoundIdx != INDEX_NONE)
+			{
+				DeckComp->Deck[FoundIdx] = UpgradedCardID;
+			}
+			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 현재 플레이어 DeckComponent에도 강화 즉시 반영: %s → %s"),
+				*SelectedCardID.ToString(), *UpgradedCardID.ToString());
+		}
+	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정: %s → %s (덱 %d번)"),
 		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), SelectedDeckIndex);

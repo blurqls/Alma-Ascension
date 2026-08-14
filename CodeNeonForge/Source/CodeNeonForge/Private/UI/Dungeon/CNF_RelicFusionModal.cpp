@@ -2,12 +2,15 @@
 
 #include "UI/Dungeon/CNF_RelicFusionModal.h"
 #include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_RelicComponent.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
 #include "Engine/DataTable.h"
+#include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
 void UCNF_RelicFusionModal::NativeConstruct()
@@ -195,6 +198,26 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 		const int32 RandIdx = FMath::RandRange(0, AllRelicRowNames.Num() - 1);
 		SynthesizedResultID = AllRelicRowNames[RandIdx];
 		GI->AcquiredRelicIDs.Add(SynthesizedResultID);
+	}
+
+	APlayerController* PC = GetOwningPlayer();
+	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+	if (PlayerChar)
+	{
+		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			RelicComp->Relics.Empty();
+			for (const FName& RelicID : GI->AcquiredRelicIDs)
+			{
+				if (!RelicID.IsNone())
+				{
+					FCNF_RelicItem Item;
+					Item.RelicID = RelicID;
+					RelicComp->Relics.Add(Item);
+				}
+			}
+			UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 현재 플레이어 RelicComponent 성유물 %d개 재동기화 완료"), RelicComp->Relics.Num());
+		}
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 성유물 합성 연성 완료! 획득: %s"), *SynthesizedResultID.ToString());
