@@ -18,15 +18,16 @@ void UCNF_GameInstance::Init()
 	if (bResumeSavedRun)
 	{
 		// 이전에 "저장 후 Hall 복귀"로 남겨둔 진행 중인 런을 그대로 이어서 시작
-		CurrentBabelFloor = SaveData->SavedBabelFloor;
-		AscensionLevel    = SaveData->SavedAscensionLevel;
-		PlayerGold        = SaveData->SavedGold;
-		MasterDeckCardIDs = SaveData->SavedMasterDeckCardIDs;
-		AcquiredRelicIDs  = SaveData->SavedAcquiredRelicIDs;
-		SelectedDeckIndex = SaveData->SavedSelectedDeckIndex;
+		CurrentBabelFloor  = SaveData->SavedBabelFloor;
+		AscensionLevel     = SaveData->SavedAscensionLevel;
+		PlayerGold         = SaveData->SavedGold;
+		MasterDeckCardIDs  = SaveData->SavedMasterDeckCardIDs;
+		AcquiredRelicIDs   = SaveData->SavedAcquiredRelicIDs;
+		AcquiredPotionIDs  = SaveData->SavedAcquiredPotionIDs;
+		SelectedDeckIndex  = SaveData->SavedSelectedDeckIndex;
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Gold=%d)"),
-			CurrentBabelFloor, PlayerGold);
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Gold=%d, Potions=%d)"),
+			CurrentBabelFloor, PlayerGold, AcquiredPotionIDs.Num());
 	}
 	else
 	{
@@ -36,6 +37,7 @@ void UCNF_GameInstance::Init()
 		PlayerGold        = 100;
 		MasterDeckCardIDs.Empty();
 		AcquiredRelicIDs.Empty();
+		AcquiredPotionIDs.Empty();
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: DeckList=%d개"), DeckList.Num());
@@ -126,6 +128,7 @@ void UCNF_GameInstance::ResetSession()
 	PlayerGold        = 100;
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
+	AcquiredPotionIDs.Empty();
 
 	// 사망 후 스타팅 덱(0번) 재선택 주입
 	if (!DeckList.IsEmpty())
@@ -161,9 +164,9 @@ void UCNF_GameInstance::SaveRunProgress()
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
-		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, SelectedDeckIndex);
+		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex);
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d 저장 완료"), CurrentBabelFloor);
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d 저장 완료 (Potions=%d)"), CurrentBabelFloor, AcquiredPotionIDs.Num());
 	}
 }
 
@@ -194,6 +197,7 @@ void UCNF_GameInstance::ResetAllProgress()
 	PlayerGold        = 100;
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
+	AcquiredPotionIDs.Empty();
 
 	if (!DeckList.IsEmpty())
 	{

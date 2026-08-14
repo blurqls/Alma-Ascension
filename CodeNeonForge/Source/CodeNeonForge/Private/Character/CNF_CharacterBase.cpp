@@ -14,6 +14,7 @@
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "Components/WidgetComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
@@ -76,10 +77,26 @@ void ACNF_CharacterBase::BeginPlay()
 				}
 				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), RelicComponent->Relics.Num());
 			}
+
+			if (PotionComponent)
+			{
+				for (int32 i = 0; i < PotionComponent->PotionSlots.Num(); ++i)
+				{
+					PotionComponent->PotionSlots[i].PotionID = NAME_None;
+				}
+				for (const FName& PotionID : GI->AcquiredPotionIDs)
+				{
+					if (!PotionID.IsNone())
+					{
+						PotionComponent->EquipPotion(PotionID);
+					}
+				}
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 물약 주입: %d개"), GI->AcquiredPotionIDs.Num());
+			}
 		}
 		else
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] GameInstance 캐스트 실패 - 덱/성유물 주입 불가"));
+			UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] GameInstance 캐스트 실패 - 덱/성유물/물약 주입 불가"));
 		}
 	}
 
@@ -187,11 +204,43 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);
 
-	// 래그돌 피직스 전환
-	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	// 1. 머리 위 체력바 즉시 숨김
+	if (HealthBarWidgetComponent)
 	{
-		MeshComp->SetSimulatePhysics(true);
-		MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		HealthBarWidgetComponent->SetVisibility(false);
+	}
+
+	// 2. 캡슐 콜리전 즉시 비활성화 (타겟팅/마우스 피킹 방지)
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	// 3. 몬스터(TeamID != 0) 사망 처리
+	if (TeamID != 0)
+	{
+		// AI 컨트롤러 정지 및 디태치
+		if (AController* Ctrl = GetController())
+		{
+			Ctrl->UnPossess();
+		}
+
+		if (USkeletalMeshComponent* MeshComp = GetMesh())
+		{
+			MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+
+		// 몬스터 액터 0.8초 뒤 월드에서 깔끔하게 자동 소멸
+		SetLifeSpan(0.8f);
+	}
+	else
+	{
+		// 플레이어 사망 시 래그돌 피직스
+		if (USkeletalMeshComponent* MeshComp = GetMesh())
+		{
+			MeshComp->SetSimulatePhysics(true);
+			MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		}
 	}
 
 	// 승패 판정 트리거.

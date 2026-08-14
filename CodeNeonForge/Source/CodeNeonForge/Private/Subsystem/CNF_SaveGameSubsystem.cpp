@@ -57,7 +57,8 @@ void UCNF_SaveGameSubsystem::UpdateHighestRecord(int32 ReachedFloor, int32 Score
 }
 
 void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
-	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs, int32 SelectedDeckIndex)
+	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
+	const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex)
 {
 	if (!CurrentSaveData)
 	{
@@ -72,6 +73,7 @@ void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, 
 		CurrentSaveData->SavedGold             = Gold;
 		CurrentSaveData->SavedMasterDeckCardIDs = MasterDeckCardIDs;
 		CurrentSaveData->SavedAcquiredRelicIDs  = AcquiredRelicIDs;
+		CurrentSaveData->SavedAcquiredPotionIDs = AcquiredPotionIDs;
 		CurrentSaveData->SavedSelectedDeckIndex = SelectedDeckIndex;
 
 		SaveGameToSlot();
@@ -90,6 +92,7 @@ void UCNF_SaveGameSubsystem::ClearRunProgress()
 		CurrentSaveData->bHasSavedRun = false;
 		CurrentSaveData->SavedMasterDeckCardIDs.Empty();
 		CurrentSaveData->SavedAcquiredRelicIDs.Empty();
+		CurrentSaveData->SavedAcquiredPotionIDs.Empty();
 
 		SaveGameToSlot();
 	}

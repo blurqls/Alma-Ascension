@@ -38,7 +38,8 @@ public:
 	/* 진행 중인 런 체크포인트 저장. 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 호출. */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
-		const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs, int32 SelectedDeckIndex);
+		const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
+		const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex);
 
 	/* 진행 중인 런 체크포인트 삭제. 사망(ResetSession) 또는 전체 클리어 시 호출. */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")

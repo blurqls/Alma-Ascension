@@ -169,10 +169,25 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemoveCount: 직접 선택 UI 미구현 - 랜덤 제거로 대체"));
 	}
 
+	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+	ACNF_CharacterBase* PlayerChar = OwningPlayer ? OwningPlayer->GetPawn<ACNF_CharacterBase>() : nullptr;
+	UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+
 	for (int32 i = 0; i < Count && GameInstance->MasterDeckCardIDs.Num() > 0; ++i)
 	{
 		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->MasterDeckCardIDs.Num() - 1);
+		const FName RemovedCardID = GameInstance->MasterDeckCardIDs[RemoveIndex];
 		GameInstance->MasterDeckCardIDs.RemoveAt(RemoveIndex);
+
+		if (DeckComp)
+		{
+			if (DeckComp->MasterDeck.IsValidIndex(RemoveIndex))
+			{
+				DeckComp->MasterDeck.RemoveAt(RemoveIndex);
+			}
+			DeckComp->Deck.RemoveSingle(RemovedCardID);
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영: %s"), *RemovedCardID.ToString());
+		}
 	}
 }
 
@@ -194,10 +209,28 @@ void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) cons
 		UE_LOG(LogCNF, Warning, TEXT("[EventManager] RelicRemoveCount: 직접 선택 UI 미구현 - 랜덤 제거로 대체"));
 	}
 
+	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+	ACNF_CharacterBase* PlayerChar = OwningPlayer ? OwningPlayer->GetPawn<ACNF_CharacterBase>() : nullptr;
+	UCNF_RelicComponent* RelicComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_RelicComponent>() : nullptr;
+
 	for (int32 i = 0; i < Count && GameInstance->AcquiredRelicIDs.Num() > 0; ++i)
 	{
 		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->AcquiredRelicIDs.Num() - 1);
+		const FName RemovedRelicID = GameInstance->AcquiredRelicIDs[RemoveIndex];
 		GameInstance->AcquiredRelicIDs.RemoveAt(RemoveIndex);
+
+		if (RelicComp)
+		{
+			for (int32 r = 0; r < RelicComp->Relics.Num(); ++r)
+			{
+				if (RelicComp->Relics[r].RelicID == RemovedRelicID)
+				{
+					RelicComp->Relics.RemoveAt(r);
+					break;
+				}
+			}
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 성유물 제거 라이브 반영: %s"), *RemovedRelicID.ToString());
+		}
 	}
 }
 

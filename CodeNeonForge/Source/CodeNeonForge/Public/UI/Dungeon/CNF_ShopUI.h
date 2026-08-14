@@ -74,6 +74,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
 	TSubclassOf<UUserWidget> ShopItemWidgetClass;
 
+	/* 카드 제거 모달 위젯 클래스 (WBP_CardRemovalModal) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
+	TSubclassOf<UUserWidget> CardRemovalModalClass;
+
 	// ─── 상점 기본 설정 ──────────────────────────────────────────────────────────────
 
 	/* 카드 제거 서비스 기본 비용 (기본값: 75G) */
@@ -122,6 +126,9 @@ private:
 
 	UFUNCTION()
 	void OnCardRemovalClicked();
+
+	UFUNCTION()
+	void HandleCardRemovalCompleted(FName RemovedCardID);
 
 	UCNF_GameInstance* GetCNFGameInstance() const;
 };

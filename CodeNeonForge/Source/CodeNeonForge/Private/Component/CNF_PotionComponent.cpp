@@ -4,6 +4,10 @@
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameInstance.h"
+#include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 
 UCNF_PotionComponent::UCNF_PotionComponent()
@@ -70,6 +74,24 @@ void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
 {
 	PotionSlots[SlotIndex].PotionID = NAME_None;
 	OnPotionUsed.Broadcast(SlotIndex);
+
+	if (const AActor* OwnerActor = GetOwner())
+	{
+		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		{
+			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			{
+				CNFGI->AcquiredPotionIDs.Empty();
+				for (const FCNF_PotionSlot& Slot : PotionSlots)
+				{
+					if (!Slot.PotionID.IsNone())
+					{
+						CNFGI->AcquiredPotionIDs.Add(Slot.PotionID);
+					}
+				}
+			}
+		}
+	}
 }
 
 
@@ -127,7 +149,16 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 		case ECNF_PotionEffectType::DebuffWeak:
 		{
-			UCNF_AttributeSet* AS = GetTargetAttributeSet(TargetActor);
+			AActor* ActualTarget = TargetActor;
+			if (!ActualTarget && GetWorld())
+			{
+				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				{
+					ActualTarget = BM->GetDefaultEnemyTarget();
+				}
+			}
+
+			UCNF_AttributeSet* AS = GetTargetAttributeSet(ActualTarget);
 			if (AS)
 			{
 				AS->SetWeak(AS->GetWeak() + Row->Value);
@@ -138,7 +169,16 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 		case ECNF_PotionEffectType::BombDamage:
 		{
-			UCNF_AttributeSet* AS = GetTargetAttributeSet(TargetActor);
+			AActor* ActualTarget = TargetActor;
+			if (!ActualTarget && GetWorld())
+			{
+				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				{
+					ActualTarget = BM->GetDefaultEnemyTarget();
+				}
+			}
+
+			UCNF_AttributeSet* AS = GetTargetAttributeSet(ActualTarget);
 			if (AS)
 			{
 				// Block 우선 흡수 후 초과분만 Health 감소
@@ -177,6 +217,25 @@ bool UCNF_PotionComponent::EquipPotion(FName PotionID)
 		{
 			PotionSlots[i].PotionID = PotionID;
 			OnPotionEquipped.Broadcast(i, PotionID);
+
+			if (const AActor* OwnerActor = GetOwner())
+			{
+				if (UGameInstance* GI = OwnerActor->GetGameInstance())
+				{
+					if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+					{
+						CNFGI->AcquiredPotionIDs.Empty();
+						for (const FCNF_PotionSlot& Slot : PotionSlots)
+						{
+							if (!Slot.PotionID.IsNone())
+							{
+								CNFGI->AcquiredPotionIDs.Add(Slot.PotionID);
+							}
+						}
+					}
+				}
+			}
+
 			return true;
 		}
 	}

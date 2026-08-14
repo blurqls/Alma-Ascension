@@ -66,6 +66,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
 	TArray<FName> SavedAcquiredRelicIDs;
 
+	/* 저장 시점의 소지 물약 ID 리스트 (최대 3개). */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	TArray<FName> SavedAcquiredPotionIDs;
+
 	/* 저장 시점의 선택된 덱 인덱스. */
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
 	int32 SavedSelectedDeckIndex = 0;

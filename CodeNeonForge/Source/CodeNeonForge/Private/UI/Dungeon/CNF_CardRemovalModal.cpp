@@ -1,0 +1,225 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_CardRemovalModal.h"
+#include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
+#include "UI/CNF_CardWidget.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Components/ScrollBox.h"
+#include "Components/NamedSlot.h"
+#include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Kismet/GameplayStatics.h"
+#include "CodeNeonForge.h"
+
+UCNF_CardRemovalModal::UCNF_CardRemovalModal(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
+	if (CardWidgetFinder.Succeeded())
+	{
+		CardWidgetClass = CardWidgetFinder.Class;
+	}
+}
+
+void UCNF_CardRemovalModal::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (Btn_ConfirmRemoval)
+	{
+		Btn_ConfirmRemoval->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnConfirmButtonClicked);
+	}
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnBackToGridButtonClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnCancelButtonClicked);
+	}
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed); // 기본 2단계 숨김
+	}
+
+	if (Text_ModalTitle)
+	{
+		Text_ModalTitle->SetText(FText::FromString(TEXT("카드 제거 서비스 (PURGE)")));
+	}
+
+	RefreshDeckList();
+}
+
+void UCNF_CardRemovalModal::RefreshDeckList()
+{
+	if (!ScrollBox_DeckCards)
+	{
+		return;
+	}
+
+	ScrollBox_DeckCards->ClearChildren();
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return;
+	}
+
+	const TArray<FName>& MasterDeck = GI->MasterDeckCardIDs;
+
+	for (int32 i = 0; i < MasterDeck.Num(); ++i)
+	{
+		const FName CardID = MasterDeck[i];
+		if (CardID.IsNone())
+		{
+			continue;
+		}
+
+		if (CardWidgetClass)
+		{
+			UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(CreatedWidget))
+			{
+				CardWidget->CardID = CardID;
+				CardWidget->HandIndex = i; // 덱 슬롯 번호 저장
+				CardWidget->UpdateCardUI(CardDataTable);
+				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
+				ScrollBox_DeckCards->AddChild(CardWidget);
+			}
+			else if (CreatedWidget)
+			{
+				ScrollBox_DeckCards->AddChild(CreatedWidget);
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료"), MasterDeck.Num());
+}
+
+void UCNF_CardRemovalModal::SelectCardForRemoval(int32 DeckIndex, FName InCardID)
+{
+	SelectedDeckIndex = DeckIndex;
+	SelectedCardID = InCardID;
+
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 제거 대상 카드 선택됨: %s (인덱스 %d) ➔ 2단계 확인창 진입"),
+		*SelectedCardID.ToString(), SelectedDeckIndex);
+
+	UpdatePreviewCard();
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UCNF_CardRemovalModal::UpdatePreviewCard()
+{
+	if (!CardWidgetClass || !NamedSlot_SelectedCard)
+	{
+		return;
+	}
+
+	UUserWidget* PreviewWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+	if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(PreviewWidget))
+	{
+		CardWidget->CardID = SelectedCardID;
+		CardWidget->UpdateCardUI(CardDataTable);
+		NamedSlot_SelectedCard->SetContent(CardWidget);
+	}
+}
+
+void UCNF_CardRemovalModal::CancelCardSelection()
+{
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 다시 고르기 ➔ 1단계 덱 목록 복귀"));
+}
+
+void UCNF_CardRemovalModal::ConfirmCardRemoval()
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(SelectedDeckIndex))
+	{
+		return;
+	}
+
+	const FName RemovedID = GI->MasterDeckCardIDs[SelectedDeckIndex];
+
+	// 1. 마스터 덱에서 영구 삭제
+	GI->MasterDeckCardIDs.RemoveAt(SelectedDeckIndex);
+
+	// 2. 현재 살아있는 플레이어의 DeckComponent 에서도 실시간 제거
+	APlayerController* PC = GetOwningPlayer();
+	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+	if (PlayerChar)
+	{
+		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			if (DeckComp->MasterDeck.IsValidIndex(SelectedDeckIndex))
+			{
+				DeckComp->MasterDeck.RemoveAt(SelectedDeckIndex);
+			}
+			DeckComp->Deck.RemoveSingle(RemovedID);
+			UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 현재 플레이어 DeckComponent 에서도 카드 제거 반영: %s"),
+				*RemovedID.ToString());
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 카드 영구 제거 확정: %s (남은 덱=%d장)"),
+		*RemovedID.ToString(), GI->MasterDeckCardIDs.Num());
+
+	OnCardRemoved.Broadcast(RemovedID);
+	ClosePopup();
+}
+
+void UCNF_CardRemovalModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard)
+{
+	if (ClickedCard)
+	{
+		SelectCardForRemoval(ClickedCard->HandIndex, ClickedCard->CardID);
+	}
+}
+
+void UCNF_CardRemovalModal::OnConfirmButtonClicked()
+{
+	ConfirmCardRemoval();
+}
+
+void UCNF_CardRemovalModal::OnBackToGridButtonClicked()
+{
+	CancelCardSelection();
+}
+
+void UCNF_CardRemovalModal::OnCancelButtonClicked()
+{
+	ClosePopup();
+}
+
+UCNF_GameInstance* UCNF_CardRemovalModal::GetCNFGameInstance() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return Cast<UCNF_GameInstance>(GI);
+}

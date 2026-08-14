@@ -70,6 +70,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> AcquiredRelicIDs;
 
+	/* 회차 중 소지한 물약 ID 리스트 (최대 3개). PotionComponent 와 동기화. */
+	UPROPERTY(BlueprintReadWrite, Category = "Session")
+	TArray<FName> AcquiredPotionIDs;
+
 	// 회차 세션
 
 	UFUNCTION(BlueprintCallable, Category = "Deck")

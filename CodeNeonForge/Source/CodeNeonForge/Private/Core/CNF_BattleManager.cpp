@@ -86,14 +86,23 @@ void ACNF_BattleManager::StartBattle()
 
 	if (PlayerCharacter)
 	{
-		// 직전 전투가 플레이어 턴 도중(카드로 마지막 적을 처치) 승리로 끝난 경우 EndPlayerTurn/DiscardHand
-		// 를 거치지 않아 그 전투의 손패가 그대로 남아있을 수 있다. 새 전투 시작 전 방어적으로 비워서
-		// StartPlayerTurn 의 DrawCards(5)가 "이전 손패 + 5장"이 되는 것을 방지한다.
+		// 1. 전투 시작 시 덱 전체 초기화 (MasterDeck에서 새로 셔플, Discard/Exhaust/Hand 초기화)
 		if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			DeckComp->DiscardHand();
+			DeckComp->InitDeck();
 		}
 
+		// 2. 직전 전투의 파워 카드 버프(Strength) 및 전투 상태이상(Weak, Vulnerable, Block) 0 리셋
+		if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
+		{
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 힘/방어도/상태이상 0 초기화 완료"));
+		}
+
+		// 3. 성유물 전투 개시 효과 발동
 		if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
 		{
 			RelicComp->OnBattleStart();
@@ -240,19 +249,31 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 			AI->ExecuteCurrentIntent();
 			AI->SelectNextIntent();
 		}
+
+		// 적 공격 중 플레이어가 사망했는지 중간 점검
+		if (CheckWinCondition())
+		{
+			return;
+		}
 	}
 
-	CheckWinCondition();
+	// 모든 적 행동 종료 후 승패 미정일 때만 정상적으로 다음 라운드 전이
+	if (!CheckWinCondition())
+	{
+		++CurrentRoundNumber;
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 → 다음 라운드 진입: %d"), CurrentRoundNumber);
+		StartPlayerTurn();
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CheckWinCondition
 // ─────────────────────────────────────────────────────────────────────────────
-void ACNF_BattleManager::CheckWinCondition()
+bool ACNF_BattleManager::CheckWinCondition()
 {
 	if (!HasAuthority() || bBattleFinished)
 	{
-		return;
+		return true;
 	}
 
 	int32 AliveAllies  = 0;
@@ -292,22 +313,38 @@ void ACNF_BattleManager::CheckWinCondition()
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 패배 ====="));
 		bBattleFinished = true;
+		bIsPlayerTurn = false;
 		Multicast_OnBattleFinished(false, FCNF_BattleReward{});
-		return;
+		return true;
 	}
 
 	if (AliveEnemies == 0)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 승리 ====="));
 		bBattleFinished = true;
+		bIsPlayerTurn = false;
+
+		// 전투 승리 시 즉시 잔여 버프/방어도 및 손패 정리
+		if (PlayerCharacter)
+		{
+			if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
+			{
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
+			}
+			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				DeckComp->DiscardHand();
+			}
+		}
+
 		Multicast_OnBattleFinished(true, GenerateBattleReward());
-		return;
+		return true;
 	}
 
-	// 승패 미정: 다음 라운드
-	++CurrentRoundNumber;
-	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 다음 라운드 진입: %d"), CurrentRoundNumber);
-	StartPlayerTurn();
+	return false;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

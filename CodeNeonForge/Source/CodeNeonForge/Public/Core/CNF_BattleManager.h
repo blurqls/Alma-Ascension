@@ -154,9 +154,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void ExecuteEnemyIntents();
 
-	/* 승패 판정. 결과에 따라 OnBattleFinished 발송. 미결 시 다음 라운드 진입. */
+	/* 승패 판정. 결과에 따라 OnBattleFinished 발송. 전투 종료 시 true 반환. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
-	void CheckWinCondition();
+	bool CheckWinCondition();
 
 	/* 전투 승리 보상 생성. Gold 난수, 카드 드래프트 3장, 동적 물약 드롭 판정(Pity System). */
 	UFUNCTION(BlueprintCallable, Category = "Battle")

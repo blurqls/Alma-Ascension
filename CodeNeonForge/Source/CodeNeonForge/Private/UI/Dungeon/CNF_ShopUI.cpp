@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_ShopUI.h"
+#include "UI/Dungeon/CNF_CardRemovalModal.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
@@ -22,6 +23,12 @@ UCNF_ShopUI::UCNF_ShopUI(const FObjectInitializer& ObjectInitializer)
 	if (ShopItemFinder.Succeeded())
 	{
 		ShopItemWidgetClass = ShopItemFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> RemovalFinder(TEXT("/Game/UI/WBP_CardRemovalModal"));
+	if (RemovalFinder.Succeeded())
+	{
+		CardRemovalModalClass = RemovalFinder.Class;
 	}
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
@@ -212,12 +219,56 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 
 	if (GI->PlayerGold < CardRemovalCost)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족"));
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족 (소지=%dG, 비용=%dG)"), GI->PlayerGold, CardRemovalCost);
 		return;
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 서비스 요청 (비용: %dG)"), CardRemovalCost);
-	// TODO: 카드 제거 대상 선택 팝업 연결
+	if (GI->MasterDeckCardIDs.Num() <= 0)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 덱에 카드가 없음"));
+		return;
+	}
+
+	// 카드 제거 모달 UI 팝업
+	if (CardRemovalModalClass)
+	{
+		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardRemovalModalClass);
+		if (UCNF_CardRemovalModal* RemovalModal = Cast<UCNF_CardRemovalModal>(CreatedWidget))
+		{
+			RemovalModal->OnCardRemoved.AddDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
+			RemovalModal->AddToViewport(15);
+			return;
+		}
+		else if (CreatedWidget)
+		{
+			CreatedWidget->AddToViewport(15);
+			return;
+		}
+	}
+}
+
+void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
+{
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return;
+	}
+
+	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - CardRemovalCost);
+	RefreshGoldUI();
+
+	if (Btn_CardRemoval)
+	{
+		Btn_CardRemoval->SetIsEnabled(false);
+	}
+	if (Text_CardRemovalCost)
+	{
+		Text_CardRemovalCost->SetText(FText::FromString(TEXT("제거 완료")));
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 서비스 완료: %s 영구 제거 (비용: -%dG, 남은 골드: %dG)"),
+		*RemovedCardID.ToString(), CardRemovalCost, GI->PlayerGold);
 }
 
 UCNF_GameInstance* UCNF_ShopUI::GetCNFGameInstance() const
