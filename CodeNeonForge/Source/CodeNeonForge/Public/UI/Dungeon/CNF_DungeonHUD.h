@@ -11,6 +11,7 @@ class UCNF_DungeonWidget;
 class UCNF_NodeSelectUI;
 class UCNF_CardRewardDraft;
 class UCNF_StageClearUI;
+class UCNF_CombatRewardScreen;
 
 /**
  *
@@ -40,6 +41,13 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UCNF_NodeSelectUI> NodeSelectWidgetInstance;
 
+	// 슬레이 더 스파이어 스타일 전투 승리 보상 화면 클래스, 인스턴스
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UCNF_CombatRewardScreen> CombatRewardScreenClass;
+
+	UPROPERTY()
+	TObjectPtr<UCNF_CombatRewardScreen> CombatRewardScreenInstance;
+
 	// 보상방(카드 드래프트) UI 클래스, 인스턴스. 기존 UCNF_CardRewardDraft(WBP_CardRewardDraft)를 재사용.
 	UPROPERTY(EditDefaultsOnly, Category = "UI")
 	TSubclassOf<UCNF_CardRewardDraft> CardRewardDraftClass;
@@ -64,8 +72,14 @@ private:
 	void HandleRewardReady(FCNF_BattleReward Reward);
 
 	UFUNCTION()
+	void HandleCardDraftRequested(const TArray<FName>& CardOptions);
+
+	UFUNCTION()
 	void HandleCardRewardSelected(FName ChosenCardID);
 
 	UFUNCTION()
 	void HandleCardRewardSkipped();
+
+	UFUNCTION()
+	void HandleCombatRewardProceeded();
 };

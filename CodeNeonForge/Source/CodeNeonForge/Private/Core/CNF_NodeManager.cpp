@@ -224,6 +224,13 @@ void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 	}
 }
 
+void ACNF_NodeManager::PresentRoomReward(const FCNF_BattleReward& InReward)
+{
+	PendingRoomReward = InReward;
+	bAwaitingRewardChoice = true;
+	Multicast_OnRewardReady(InReward);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // ConfirmRoomReward
 // 카드를 덱에 추가하는 것은 UI(UCNF_CardRewardDraft::SelectCard)가 자체적으로 처리하므로

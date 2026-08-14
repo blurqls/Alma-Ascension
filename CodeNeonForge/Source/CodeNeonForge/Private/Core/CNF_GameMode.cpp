@@ -428,18 +428,16 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 		return;
 	}
 
-	// 승리시 이제 만약에 엘리트/보스 전투면 릴릭 팝업을 먼저 띄우는걸로 변경했습니다
-	// 클라쪽에서  Server_ConfirmRelicPopup RPC → NotifyNodeResolved 순으로 진행.
-	// 일반 전투는 유물 없으므로 바로 노드 진행으로 냅둿습니다
-	if (RewardData.bHasRelicReward)
+	// 승리 시 슬레이 더 스파이어 스타일 전투 보상 화면(CombatRewardScreen)으로 보상 데이터 전달
+	if (NodeManagerInstance)
 	{
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 엘리트/보스 승리 → 릴릭 팝업 대기 (RelicID=%s)"),
-			*RewardData.RelicReward.RelicID.ToString());
-		// NotifyNodeResolved는 Server_ConfirmRelicPopup에서 호출됨
-	}
-	else if (NodeManagerInstance)
-	{
-		NodeManagerInstance->NotifyNodeResolved();
+		NodeManagerInstance->PresentRoomReward(RewardData);
+
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 승리 보상 화면(CombatRewardScreen) 호출 완료 (Gold=%d, 카드=%d장, 물약=%s, 유물=%s)"),
+			RewardData.GoldReward,
+			RewardData.CardDraftOptions.Num(),
+			RewardData.bHasPotionReward ? *RewardData.PotionIDReward.ToString() : TEXT("없음"),
+			RewardData.bHasRelicReward ? *RewardData.RelicReward.RelicID.ToString() : TEXT("없음"));
 	}
 	else
 	{

@@ -103,6 +103,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Node")
 	void ConfirmRoomReward(FName ChosenCardID);
 
+	/* 외부(전투 승리 등)에서 보상 데이터를 제시하고 보상 선택 대기 상태로 전환 */
+	UFUNCTION(BlueprintCallable, Category = "Node")
+	void PresentRoomReward(const FCNF_BattleReward& InReward);
+
 	/* 스테이지 클리어 후 "다음 스테이지 진행" 선택. PlayerController RPC 에서 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Node")
 	void ChooseContinueNextStage();

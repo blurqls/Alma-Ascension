@@ -3,6 +3,7 @@
 #include "UI/Dungeon/CNF_DungeonHUD.h"
 #include "UI/Dungeon/CNF_DungeonWidget.h"
 #include "UI/Dungeon/CNF_NodeSelectUI.h"
+#include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_StageClearUI.h"
 #include "Core/CNF_NodeManager.h"
@@ -25,6 +26,16 @@ ACNF_DungeonHUD::ACNF_DungeonHUD()
 	if (NodeSelectFinder.Succeeded())
 	{
 		NodeSelectWidgetClass = NodeSelectFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/WBP_CombatRewardScreen"));
+	if (CombatRewardFinder.Succeeded())
+	{
+		CombatRewardScreenClass = CombatRewardFinder.Class;
+	}
+	else
+	{
+		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
 	}
 
 	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardRewardDraftFinder(TEXT("/Game/UI/WBP_CardRewardDraft"));
@@ -63,10 +74,24 @@ void ACNF_DungeonHUD::BeginPlay()
 		}
 	}
 
+	if (!CombatRewardScreenClass)
+	{
+		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
+	}
+
+	if (CombatRewardScreenClass && !CombatRewardScreenInstance)
+	{
+		CombatRewardScreenInstance = CreateWidget<UCNF_CombatRewardScreen>(GetOwningPlayerController(), CombatRewardScreenClass);
+		if (CombatRewardScreenInstance)
+		{
+			CombatRewardScreenInstance->OnCardDraftRequested.AddDynamic(this, &ACNF_DungeonHUD::HandleCardDraftRequested);
+			CombatRewardScreenInstance->OnCombatRewardProceeded.AddDynamic(this, &ACNF_DungeonHUD::HandleCombatRewardProceeded);
+			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CombatRewardScreenInstance 생성 및 바인딩 완료"));
+		}
+	}
+
 	if (CardRewardDraftClass && !CardRewardDraftInstance)
 	{
-		// 팝업(UCNF_PopupBaseUI) 성격이라 미리 생성만 해두고, 보상이 실제로 준비될 때(HandleRewardReady)
-		// AddToViewport 한다. 선택/스킵 시 위젯 스스로 ClosePopup(RemoveFromParent)하므로 인스턴스는 재사용.
 		CardRewardDraftInstance = CreateWidget<UCNF_CardRewardDraft>(GetOwningPlayerController(), CardRewardDraftClass);
 		if (CardRewardDraftInstance)
 		{
@@ -76,12 +101,8 @@ void ACNF_DungeonHUD::BeginPlay()
 		}
 		else
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 실패 (CreateWidget 실패)"));
+			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 실패"));
 		}
-	}
-	else if (!CardRewardDraftClass)
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftClass 미설정 - BP_DungeonHUD에서 WBP_CardRewardDraft 지정 필요"));
 	}
 
 	if (StageClearWidgetClass && !StageClearWidgetInstance)
@@ -94,13 +115,8 @@ void ACNF_DungeonHUD::BeginPlay()
 			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StageClearWidgetInstance 생성 완료"));
 		}
 	}
-	else if (!StageClearWidgetClass)
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StageClearWidgetClass 미설정 - BP_DungeonHUD에서 WBP_StageClearUI 지정 필요"));
-	}
 
-	// GameMode::BeginPlay 에서 NodeManager 를 스폰하는데, HUD::BeginPlay 와의 실행 순서가
-	// 보장되지 않고(특히 클라이언트의 경우 리플리케이트되기까지 시간이 걸림) 약간 지연 후 바인딩한다.
+	// GameMode::BeginPlay 에서 NodeManager 를 스폰하므로 지연 후 바인딩
 	GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, 0.3f, false);
 }
 
@@ -111,7 +127,6 @@ void ACNF_DungeonHUD::BindToNodeManager()
 
 	if (!NodeManager)
 	{
-		// 아직 스폰/리플리케이트 전이면 조금 더 기다렸다가 재시도
 		GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, 0.3f, false);
 		return;
 	}
@@ -120,10 +135,6 @@ void ACNF_DungeonHUD::BindToNodeManager()
 	{
 		NodeManager->OnNodeOptionsReady.AddDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
 	}
-	else
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] BindToNodeManager: NodeSelectWidgetInstance가 null - NodeSelectWidgetClass 미설정 가능성"));
-	}
 
 	NodeManager->OnRewardReady.AddDynamic(this, &ACNF_DungeonHUD::HandleRewardReady);
 
@@ -131,50 +142,78 @@ void ACNF_DungeonHUD::BindToNodeManager()
 	{
 		NodeManager->OnStageCleared.AddDynamic(StageClearWidgetInstance, &UCNF_StageClearUI::HandleStageCleared);
 	}
-	else
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] BindToNodeManager: StageClearWidgetInstance가 null - StageClearWidgetClass 미설정 가능성"));
-	}
 
 	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] BindToNodeManager 완료: %s"), *NodeManager->GetName());
 }
 
 void ACNF_DungeonHUD::HandleRewardReady(FCNF_BattleReward Reward)
 {
-	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] HandleRewardReady 수신: Gold=%d, 카드후보=%d장, CardRewardDraftInstance=%s"),
-		Reward.GoldReward, Reward.CardDraftOptions.Num(), CardRewardDraftInstance ? TEXT("OK") : TEXT("null"));
+	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] HandleRewardReady 수신: Gold=%d, 카드후보=%d장"),
+		Reward.GoldReward, Reward.CardDraftOptions.Num());
 
-	// 빈 보상(GoldReward=0, CardDraftOptions 비어있음)은 "확정 완료 - UI 닫기" 신호.
-	// CardRewardDraft 는 SelectCard/Skip 시 스스로 ClosePopup 하므로 여기서는 새로 열 때만 처리하면 된다.
-	if (!CardRewardDraftInstance)
+	if (Reward.CardDraftOptions.IsEmpty() && Reward.GoldReward == 0 && !Reward.bHasPotionReward && !Reward.bHasRelicReward)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] HandleRewardReady: CardRewardDraftInstance가 null - BP_DungeonHUD에서 CardRewardDraftClass 지정 필요"));
+		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] HandleRewardReady: 빈 보상 - UI 닫기"));
 		return;
 	}
 
-	if (Reward.CardDraftOptions.IsEmpty())
+	if (!CombatRewardScreenInstance && CombatRewardScreenClass)
 	{
-		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] HandleRewardReady: 빈 보상 - UI 닫기 신호로 처리(또는 카드 후보 0장)"));
-		return;
+		CombatRewardScreenInstance = CreateWidget<UCNF_CombatRewardScreen>(GetOwningPlayerController(), CombatRewardScreenClass);
+		if (CombatRewardScreenInstance)
+		{
+			CombatRewardScreenInstance->OnCardDraftRequested.AddDynamic(this, &ACNF_DungeonHUD::HandleCardDraftRequested);
+			CombatRewardScreenInstance->OnCombatRewardProceeded.AddDynamic(this, &ACNF_DungeonHUD::HandleCombatRewardProceeded);
+		}
 	}
 
-	CardRewardDraftInstance->SetupRewardCards(Reward.CardDraftOptions);
-	CardRewardDraftInstance->AddToViewport(2);
-	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CardRewardDraftInstance AddToViewport 완료"));
+	if (CombatRewardScreenInstance)
+	{
+		CombatRewardScreenInstance->SetupRewards(Reward);
+		CombatRewardScreenInstance->AddToViewport(2);
+		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CombatRewardScreenInstance AddToViewport 완료"));
+	}
+	else if (CardRewardDraftInstance)
+	{
+		CardRewardDraftInstance->SetupRewardCards(Reward.CardDraftOptions);
+		CardRewardDraftInstance->AddToViewport(2);
+	}
+}
+
+void ACNF_DungeonHUD::HandleCardDraftRequested(const TArray<FName>& CardOptions)
+{
+	if (CardRewardDraftInstance)
+	{
+		CardRewardDraftInstance->SetupRewardCards(CardOptions);
+		CardRewardDraftInstance->AddToViewport(3);
+		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CardRewardDraftInstance 팝업 완료"));
+	}
 }
 
 void ACNF_DungeonHUD::HandleCardRewardSelected(FName ChosenCardID)
 {
-	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayerController()))
+	if (CombatRewardScreenInstance)
 	{
-		PC->Server_ConfirmRoomReward(ChosenCardID);
+		CombatRewardScreenInstance->MarkCardRewardClaimed();
+	}
+	else
+	{
+		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayerController()))
+		{
+			PC->Server_ConfirmRoomReward(ChosenCardID);
+		}
 	}
 }
 
 void ACNF_DungeonHUD::HandleCardRewardSkipped()
 {
-	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayerController()))
+	if (CombatRewardScreenInstance)
 	{
-		PC->Server_ConfirmRoomReward(NAME_None);
+		CombatRewardScreenInstance->MarkCardRewardClaimed();
 	}
+}
+
+void ACNF_DungeonHUD::HandleCombatRewardProceeded()
+{
+	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] HandleCombatRewardProceeded: 보상 정리 후 다음 노드로 진행 완료"));
 }
