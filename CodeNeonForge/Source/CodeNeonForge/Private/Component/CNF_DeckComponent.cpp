@@ -2,6 +2,10 @@
 #include "Data/CNF_CardDataRow.h"
 #include "Math/UnrealMathUtility.h"
 #include "Engine/DataTable.h"
+#include "Engine/Texture2D.h"
+#include "Animation/AnimMontage.h"
+#include "Sound/SoundBase.h"
+#include "NiagaraSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
 
@@ -31,6 +35,9 @@ void UCNF_DeckComponent::InitDeck()
 		return;
 	}
 
+	// 전투 진입 시 마스터 덱의 모든 VFX, SFX, 애니메이션, 텍스처를 사전 메모리 로드하여 런타임 끊김(Hitch) 원천 차단
+	PreloadDeckAssets();
+
 	Deck = MasterDeck;
 	DiscardPile.Empty();
 	ExhaustPile.Empty();
@@ -43,8 +50,75 @@ void UCNF_DeckComponent::InitDeck()
 		Deck.Swap(i, j);
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): %d장 셔플됨"),
-		GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"), Deck.Num());
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): %d장 셔플됨 (사전 캐싱 에셋 %d개)"),
+		GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"), Deck.Num(), PreloadedCardAssets.Num());
+}
+
+void UCNF_DeckComponent::PreloadDeckAssets()
+{
+	if (!CardDataTable)
+	{
+		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+	}
+
+	if (!CardDataTable)
+	{
+		return;
+	}
+
+	PreloadedCardAssets.Empty();
+	TSet<FName> UniqueCardIDs(MasterDeck);
+
+	for (const FName& CardID : UniqueCardIDs)
+	{
+		if (CardID.IsNone())
+		{
+			continue;
+		}
+
+		static const FString ContextStr(TEXT("DeckAssetPreload"));
+		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, ContextStr))
+		{
+			// 1. 나이아가라 VFX 사전 로드 (첫 시전 시 셰이더/파이프라인 컴파일 끊김의 주원인)
+			if (!Row->CardVFX.IsNull())
+			{
+				if (UObject* LoadedVFX = Row->CardVFX.LoadSynchronous())
+				{
+					PreloadedCardAssets.Add(LoadedVFX);
+				}
+			}
+
+			// 2. 시전 SFX 사운드 사전 로드
+			if (!Row->CardSFX.IsNull())
+			{
+				if (UObject* LoadedSFX = Row->CardSFX.LoadSynchronous())
+				{
+					PreloadedCardAssets.Add(LoadedSFX);
+				}
+			}
+
+			// 3. 시전 몽타주 애니메이션 사전 로드
+			if (!Row->CastAnimation.IsNull())
+			{
+				if (UObject* LoadedMontage = Row->CastAnimation.LoadSynchronous())
+				{
+					PreloadedCardAssets.Add(LoadedMontage);
+				}
+			}
+
+			// 4. 카드 아이콘 텍스처 사전 로드
+			if (!Row->CardIcon.IsNull())
+			{
+				if (UObject* LoadedIcon = Row->CardIcon.LoadSynchronous())
+				{
+					PreloadedCardAssets.Add(LoadedIcon);
+				}
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 덱 카드 %d종의 이펙트/사운드/애니메이션 에셋 %d개 사전 워밍업(Preload) 완료"),
+		UniqueCardIDs.Num(), PreloadedCardAssets.Num());
 }
 
 // 카드 드로우
@@ -204,6 +278,18 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 	if (!NewCardID.IsNone())
 	{
 		Deck.Add(NewCardID);
+
+		if (CardDataTable)
+		{
+			static const FString ContextStr(TEXT("AddCardAssetPreload"));
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(NewCardID, ContextStr))
+			{
+				if (!Row->CardVFX.IsNull()) if (UObject* O = Row->CardVFX.LoadSynchronous()) PreloadedCardAssets.Add(O);
+				if (!Row->CardSFX.IsNull()) if (UObject* O = Row->CardSFX.LoadSynchronous()) PreloadedCardAssets.Add(O);
+				if (!Row->CastAnimation.IsNull()) if (UObject* O = Row->CastAnimation.LoadSynchronous()) PreloadedCardAssets.Add(O);
+				if (!Row->CardIcon.IsNull()) if (UObject* O = Row->CardIcon.LoadSynchronous()) PreloadedCardAssets.Add(O);
+			}
+		}
 	}
 }
 

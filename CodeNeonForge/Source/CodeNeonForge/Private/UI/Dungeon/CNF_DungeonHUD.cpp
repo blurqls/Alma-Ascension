@@ -21,14 +21,6 @@ ACNF_DungeonHUD::ACNF_DungeonHUD()
 	{
 		DungeonWidgetClass = DungeonWidgetFinder.Class;
 	}
-	else
-	{
-		static ConstructorHelpers::FClassFinder<UCNF_DungeonWidget> DungeonWidgetFinderOld(TEXT("/Game/UI/WBP_DungeonWidget"));
-		if (DungeonWidgetFinderOld.Succeeded())
-		{
-			DungeonWidgetClass = DungeonWidgetFinderOld.Class;
-		}
-	}
 
 	static ConstructorHelpers::FClassFinder<UCNF_NodeSelectUI> NodeSelectFinder(TEXT("/Game/UI/Dungeon/WBP_NodeSelectUI"));
 	if (NodeSelectFinder.Succeeded())
@@ -66,10 +58,6 @@ void ACNF_DungeonHUD::BeginPlay()
 	if (!DungeonWidgetClass)
 	{
 		DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonUI.WBP_DungeonUI_C"));
-		if (!DungeonWidgetClass)
-		{
-			DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DungeonWidget.WBP_DungeonWidget_C"));
-		}
 	}
 
 	if (DungeonWidgetClass && !DungeonWidgetInstance)

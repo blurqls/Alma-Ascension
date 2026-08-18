@@ -32,6 +32,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 protected:
 	// ─── 1단계: 덱 카드 목록 뷰 ───────────────────────────────────────────────────

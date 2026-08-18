@@ -39,6 +39,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
 	TSubclassOf<UUserWidget> CardRewardDraftClass;
 
+	/* 통합 보상 화면 위젯 클래스 (WBP_CombatRewardScreen) */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
+	TSubclassOf<class UCNF_CombatRewardScreen> CombatRewardScreenClass;
+
 	/* 카드 데이터테이블 에셋 (DT_CardData) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
 	TObjectPtr<UDataTable> CardDataTable;
@@ -48,6 +52,9 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	TObjectPtr<UCNF_EventRoomUI> ActiveEventWidget;
+
+	UPROPERTY()
+	TObjectPtr<class UCNF_CombatRewardScreen> ActiveRewardScreen;
 
 	UPROPERTY(BlueprintAssignable, Category = "Event|Delegates")
 	FOnEventFinished OnEventFinished;
@@ -72,6 +79,12 @@ private:
 
 	UFUNCTION()
 	void HandleEventCardRewardSkipped();
+
+	UFUNCTION()
+	void HandleEventCardDraftRequested(const TArray<FName>& CardOptions);
+
+	UFUNCTION()
+	void HandleEventRewardProceeded();
 
 	/* CardRemoveCount/RelicRemoveCount 적용 */
 	void ApplyCardRemoval(int32 Count, bool bPlayerChooses) const;

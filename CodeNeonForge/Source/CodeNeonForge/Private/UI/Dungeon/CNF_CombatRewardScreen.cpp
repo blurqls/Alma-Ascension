@@ -156,6 +156,11 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 	if (CachedReward.bHasRelicReward && !CachedReward.RelicReward.RelicID.IsNone())
 	{
 		FText RelicDisplayName = FText::FromName(CachedReward.RelicReward.RelicID);
+		if (!RelicDataTable)
+		{
+			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		}
+
 		if (RelicDataTable)
 		{
 			if (const FCNF_RelicDataRow* RRow = RelicDataTable->FindRow<FCNF_RelicDataRow>(CachedReward.RelicReward.RelicID, TEXT("")))
@@ -363,6 +368,12 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 	if (!bGoldClaimed && CachedReward.GoldReward > 0)
 	{
 		OnGoldClicked();
+	}
+
+	// 미수령한 성유물이 있으면 자동으로 유저에게 지급 (성유물 유실 방지 UX)
+	if (!bRelicClaimed && CachedReward.bHasRelicReward && !CachedReward.RelicReward.RelicID.IsNone())
+	{
+		OnRelicClicked();
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 계속 진행하기 (PROCEED) 클릭 ➔ 다음 층 전이"));

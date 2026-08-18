@@ -9,16 +9,27 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Data/CNF_PotionDataRow.h"
 #include "Core/CNF_GameInstance.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "UObject/ConstructorHelpers.h"
 
 ACNF_BattleManager::ACNF_BattleManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
 	CurrentBattleState = ECNF_BattleState::None;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded()) CardDataTable = CardDTFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
+	if (RelicDTFinder.Succeeded()) RelicDataTable = RelicDTFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
+	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
 }
 
 void ACNF_BattleManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -416,17 +427,39 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	if (Roll <= CurrentPotionDropChance)
 	{
 		Reward.bHasPotionReward = true;
-		// None(0) 제외, HealthPotion(1)~BombPotion(4) 중 무작위
-		Reward.PotionReward = static_cast<ECNFPotionType>(FMath::RandRange(1, 4));
 
-		// PotionID 매핑 (DT_PotionData RowName)
-		switch (Reward.PotionReward)
+		// DT_PotionData에서 실제 유효한 행(RowName: Potion1, Potion2...)을 무작위 추출
+		if (!PotionDataTable)
 		{
-		case ECNFPotionType::HealthPotion: Reward.PotionIDReward = FName("Potion_Heal"); break;
-		case ECNFPotionType::ManaPotion:   Reward.PotionIDReward = FName("Potion_Energy"); break;
-		case ECNFPotionType::PoisonPotion: Reward.PotionIDReward = FName("Potion_Weak"); break;
-		case ECNFPotionType::BombPotion:   Reward.PotionIDReward = FName("Potion_Bomb"); break;
-		default:                           Reward.PotionIDReward = FName("Potion_Heal"); break;
+			PotionDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_PotionData")));
+		}
+
+		if (PotionDataTable)
+		{
+			TArray<FName> PotionRows = PotionDataTable->GetRowNames();
+			if (PotionRows.Num() > 0)
+			{
+				const int32 RandIdx = FMath::RandRange(0, PotionRows.Num() - 1);
+				Reward.PotionIDReward = PotionRows[RandIdx];
+
+				if (const FCNF_PotionDataRow* PRow = PotionDataTable->FindRow<FCNF_PotionDataRow>(Reward.PotionIDReward, TEXT("")))
+				{
+					switch (PRow->EffectType)
+					{
+					case ECNF_PotionEffectType::Heal:       Reward.PotionReward = ECNFPotionType::HealthPotion; break;
+					case ECNF_PotionEffectType::Energy:     Reward.PotionReward = ECNFPotionType::ManaPotion;   break;
+					case ECNF_PotionEffectType::DebuffWeak: Reward.PotionReward = ECNFPotionType::PoisonPotion; break;
+					case ECNF_PotionEffectType::BombDamage: Reward.PotionReward = ECNFPotionType::BombPotion;   break;
+					default:                                Reward.PotionReward = ECNFPotionType::HealthPotion; break;
+					}
+				}
+			}
+		}
+
+		if (Reward.PotionIDReward.IsNone())
+		{
+			Reward.PotionIDReward = FName("Potion1");
+			Reward.PotionReward = ECNFPotionType::HealthPotion;
 		}
 
 		// 연속 드롭 방지: 확률 10% 감소 (하한 10%)
@@ -442,34 +475,49 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	}
 
 	// 유물 드랍 (엘리트/보스 전투 한정)
-	if (bIsEliteBattle && RelicDataTable && PlayerCharacter)
+	if (bIsEliteBattle && PlayerCharacter)
 	{
-		// 전체 RelicDataTable 행을 후보 풀로 변환
-		TArray<FCNF_RelicItem> CandidatePool;
-		for (const FName& RowName : RelicDataTable->GetRowNames())
+		if (!RelicDataTable)
 		{
-			if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("")))
-			{
-				FCNF_RelicItem Item;
-				Item.RelicID           = RowName;
-				Item.bIsRecipeExclusive = Row->bIsRecipeExclusive;
-				CandidatePool.Add(Item);
-			}
+			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 		}
 
-		if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
+		if (RelicDataTable)
 		{
-			const FCNF_RelicItem Dropped = RelicComp->GrantRandomRelic(CandidatePool);
-			if (!Dropped.RelicID.IsNone())
+			// 현재 보유 중인 성유물 목록 수집
+			TSet<FName> OwnedRelicIDs;
+			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 			{
-				Reward.bHasRelicReward = true;
-				Reward.RelicReward     = Dropped;
-
-				// GameInstance에 영구 저장 (상점 구매 흐름과 동일)
-				if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+				OwnedRelicIDs.Append(GI->AcquiredRelicIDs);
+			}
+			if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
+			{
+				for (const FCNF_RelicItem& Owned : RelicComp->Relics)
 				{
-					GI->AcquiredRelicIDs.AddUnique(Dropped.RelicID);
+					OwnedRelicIDs.Add(Owned.RelicID);
 				}
+			}
+
+			// 미보유 및 레시피 전용이 아닌 성유물 후보 풀 구성
+			TArray<FName> CandidatePool;
+			for (const FName& RowName : RelicDataTable->GetRowNames())
+			{
+				if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("")))
+				{
+					if (!Row->bIsRecipeExclusive && !OwnedRelicIDs.Contains(RowName))
+					{
+						CandidatePool.Add(RowName);
+					}
+				}
+			}
+
+			if (CandidatePool.Num() > 0)
+			{
+				const int32 RandIdx = FMath::RandRange(0, CandidatePool.Num() - 1);
+				Reward.bHasRelicReward = true;
+				Reward.RelicReward.RelicID = CandidatePool[RandIdx];
+				Reward.RelicReward.bIsRecipeExclusive = false;
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 엘리트/보스 성유물 보상 후보 생성: %s"), *Reward.RelicReward.RelicID.ToString());
 			}
 		}
 	}

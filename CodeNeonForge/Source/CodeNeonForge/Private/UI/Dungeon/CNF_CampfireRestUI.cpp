@@ -16,18 +16,10 @@
 UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModa"));
+	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal"));
 	if (UpgradeFinder.Succeeded())
 	{
 		CardUpgradeModalClass = UpgradeFinder.Class;
-	}
-	else
-	{
-		static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinderAlt(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal"));
-		if (UpgradeFinderAlt.Succeeded())
-		{
-			CardUpgradeModalClass = UpgradeFinderAlt.Class;
-		}
 	}
 
 	static ConstructorHelpers::FClassFinder<UUserWidget> FusionFinder(TEXT("/Game/UI/Dungeon/WBP_RelicFusionModal"));
@@ -45,11 +37,7 @@ void UCNF_CampfireRestUI::NativeConstruct()
 
 	if (!CardUpgradeModalClass)
 	{
-		CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModa.WBP_CardUpgradeModa_C"));
-		if (!CardUpgradeModalClass)
-		{
-			CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal.WBP_CardUpgradeModal_C"));
-		}
+		CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal.WBP_CardUpgradeModal_C"));
 	}
 	if (!RelicFusionModalClass)
 	{

@@ -97,6 +97,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	bool RemoveCardFromDeck(int32 DeckIndex);
 
+	/* 전투 진입 시 마스터 덱 카드 에셋(VFX, SFX, 애니메이션, 텍스처)을 메모리에 사전 로드하여 첫 시전 시 끊김(Hitch)을 방지 */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void PreloadDeckAssets();
+
 	// ─── UMG UI 델리게이트 ──────────────────────────────────────────────────
 
 	UPROPERTY(BlueprintAssignable, Category = "Deck|Delegates")
@@ -113,4 +117,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+private:
+	/* 프리로드된 에셋들이 GC에 의해 수집되지 않도록 메모리에 상주시키는 캐시 배열 */
+	UPROPERTY()
+	TArray<TObjectPtr<UObject>> PreloadedCardAssets;
 };

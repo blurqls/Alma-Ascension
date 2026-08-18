@@ -12,6 +12,7 @@
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
+#include "Input/Reply.h"
 #include "CodeNeonForge.h"
 
 UCNF_CardRemovalModal::UCNF_CardRemovalModal(const FObjectInitializer& ObjectInitializer)
@@ -81,6 +82,25 @@ void UCNF_CardRemovalModal::NativeConstruct()
 	}
 
 	RefreshDeckList();
+}
+
+FReply UCNF_CardRemovalModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		// 2단계 (확인 오버레이)가 열려 있는 상태라면 1단계(덱 목록)로 먼저 되돌아감
+		if (ConfirmOverlay && ConfirmOverlay->IsVisible())
+		{
+			CancelCardSelection();
+			return FReply::Handled();
+		}
+
+		// 1단계 상태라면 모달 팝업 자체를 닫음
+		ClosePopup();
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UCNF_CardRemovalModal::RefreshDeckList()
@@ -209,10 +229,7 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 	{
 		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			if (DeckComp->MasterDeck.IsValidIndex(SelectedDeckIndex))
-			{
-				DeckComp->MasterDeck.RemoveAt(SelectedDeckIndex);
-			}
+			DeckComp->MasterDeck.RemoveSingle(RemovedID);
 			DeckComp->Deck.RemoveSingle(RemovedID);
 			UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 현재 플레이어 DeckComponent 에서도 카드 제거 반영: %s"),
 				*RemovedID.ToString());

@@ -3,6 +3,7 @@
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
+#include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
@@ -42,6 +43,16 @@ ACNF_EventManager::ACNF_EventManager()
 	else
 	{
 		CardRewardDraftClass = UCNF_CardRewardDraft::StaticClass();
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen"));
+	if (CombatRewardFinder.Succeeded())
+	{
+		CombatRewardScreenClass = CombatRewardFinder.Class;
+	}
+	else
+	{
+		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
 	}
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> EventDTFinder(TEXT("/Game/Data/DT_EventData"));
@@ -203,108 +214,89 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 		}
 	}
 
-	// 2. 카드 획득 선택지 처리 (bPlayerChoosesCardReward == true 이거나 RewardCardID가 설정된 경우)
-	if (!bPendingModalUI && (Choice.bPlayerChoosesCardReward || !Choice.RewardCardID.IsNone()))
+	// 2. 통합 보상 화면 (WBP_CombatRewardScreen) 구성 및 팝업 (골드, 카드, 유물 보상 항목)
+	const bool bHasPositiveGold = (Choice.GoldDelta > 0);
+	const bool bHasCardReward = (Choice.bPlayerChoosesCardReward || !Choice.RewardCardID.IsNone());
+	const bool bHasRelicReward = (!Choice.RewardRelicID.IsNone());
+	const bool bHasAnyReward = (bHasPositiveGold || bHasCardReward || bHasRelicReward);
+
+	if (!bPendingModalUI && bHasAnyReward)
 	{
-		UClass* DraftClassToSpawn = CardRewardDraftClass.Get();
-		if (!DraftClassToSpawn)
-		{
-			DraftClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
-		}
+		FCNF_BattleReward EventReward;
+		EventReward.GoldReward = bHasPositiveGold ? Choice.GoldDelta : 0;
 
-		UE_LOG(LogCNF, Log, TEXT("[EventManager] DraftClassToSpawn = %s"), DraftClassToSpawn ? *DraftClassToSpawn->GetPathName() : TEXT("Null"));
-
-		if (OwningPlayer && DraftClassToSpawn)
+		if (bHasCardReward)
 		{
-			if (UCNF_CardRewardDraft* DraftModal = CreateWidget<UCNF_CardRewardDraft>(OwningPlayer, DraftClassToSpawn))
+			if (!Choice.RewardCardID.IsNone())
 			{
-				TArray<FName> CardOptions;
-				if (!Choice.RewardCardID.IsNone())
+				EventReward.CardDraftOptions.Add(Choice.RewardCardID);
+			}
+			else
+			{
+				if (!CardDataTable)
 				{
-					CardOptions.Add(Choice.RewardCardID);
+					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 				}
-				else
+
+				if (CardDataTable)
 				{
-					// DT_CardData에서 무작위 3장 후보 추출 (기본 시작 카드 제외)
-					if (!CardDataTable)
-					{
-						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-					}
+					TArray<FName> AllCards = CardDataTable->GetRowNames();
+					AllCards.Remove(FName(TEXT("SLASH")));
+					AllCards.Remove(FName(TEXT("DEFEND")));
 
-					if (CardDataTable)
+					for (int32 i = 0; i < 3 && AllCards.Num() > 0; ++i)
 					{
-						TArray<FName> AllCards = CardDataTable->GetRowNames();
-						AllCards.Remove(FName(TEXT("SLASH")));
-						AllCards.Remove(FName(TEXT("DEFEND")));
-
-						for (int32 i = 0; i < 3 && AllCards.Num() > 0; ++i)
-						{
-							const int32 RandIdx = FMath::RandRange(0, AllCards.Num() - 1);
-							CardOptions.Add(AllCards[RandIdx]);
-							AllCards.RemoveAt(RandIdx);
-						}
+						const int32 RandIdx = FMath::RandRange(0, AllCards.Num() - 1);
+						EventReward.CardDraftOptions.Add(AllCards[RandIdx]);
+						AllCards.RemoveAt(RandIdx);
 					}
 				}
-
-				if (!CardOptions.IsEmpty())
-				{
-					DraftModal->OnCardRewardSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSelected);
-					DraftModal->OnCardRewardSkipped.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSkipped);
-					DraftModal->AddToViewport(100);
-					DraftModal->SetVisibility(ESlateVisibility::Visible);
-					DraftModal->SetupRewardCards(CardOptions);
-					bPendingModalUI = true;
-
-					OwningPlayer->bShowMouseCursor = true;
-					FInputModeUIOnly InputMode;
-					InputMode.SetWidgetToFocus(DraftModal->TakeWidget());
-					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-					OwningPlayer->SetInputMode(InputMode);
-
-					UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 획득 드래프트 모달(WBP_CardRewardDraft) 팝업 띄움 (후보=%d장, Z=100)"), CardOptions.Num());
-				}
 			}
 		}
 
-		if (!bPendingModalUI && !Choice.RewardCardID.IsNone())
+		if (bHasRelicReward)
 		{
-			if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
-			{
-				GameInstance->AddCardToDeck(Choice.RewardCardID);
-			}
-			if (PlayerChar)
-			{
-				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-				{
-					DeckComp->AddCardToDeck(Choice.RewardCardID);
-				}
-			}
-		}
-	}
-
-	if (!Choice.RewardRelicID.IsNone())
-	{
-		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
-		{
-			GameInstance->AcquiredRelicIDs.AddUnique(Choice.RewardRelicID);
+			EventReward.bHasRelicReward = true;
+			EventReward.RelicReward.RelicID = Choice.RewardRelicID;
 		}
 
-		if (PlayerChar)
+		UClass* RewardClassToSpawn = CombatRewardScreenClass.Get();
+		if (!RewardClassToSpawn)
 		{
-			if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+			RewardClassToSpawn = StaticLoadClass(UCNF_CombatRewardScreen::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen.WBP_CombatRewardScreen_C"));
+			if (!RewardClassToSpawn)
 			{
-				FCNF_RelicItem Item;
-				Item.RelicID = Choice.RewardRelicID;
-				RelicComp->Relics.Add(Item);
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 성유물 런타임 주입: %s (총 %d개)"),
-					*Choice.RewardRelicID.ToString(), RelicComp->Relics.Num());
+				RewardClassToSpawn = UCNF_CombatRewardScreen::StaticClass();
+			}
+		}
+
+		if (OwningPlayer && RewardClassToSpawn)
+		{
+			ActiveRewardScreen = CreateWidget<UCNF_CombatRewardScreen>(OwningPlayer, RewardClassToSpawn);
+			if (ActiveRewardScreen)
+			{
+				ActiveRewardScreen->SetupRewards(EventReward);
+				ActiveRewardScreen->OnCombatRewardProceeded.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventRewardProceeded);
+				ActiveRewardScreen->OnCardDraftRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardDraftRequested);
+				ActiveRewardScreen->AddToViewport(100);
+				ActiveRewardScreen->SetVisibility(ESlateVisibility::Visible);
+				bPendingModalUI = true;
+
+				OwningPlayer->bShowMouseCursor = true;
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(ActiveRewardScreen->TakeWidget());
+				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+				OwningPlayer->SetInputMode(InputMode);
+
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 화면(WBP_CombatRewardScreen) 팝업 (Gold=%d, Cards=%d, Relic=%s, Z=100)"),
+					EventReward.GoldReward, EventReward.CardDraftOptions.Num(), *EventReward.RelicReward.RelicID.ToString());
 			}
 		}
 	}
 
 	ApplyRelicRemoval(Choice.RelicRemoveCount, Choice.bPlayerChoosesRelicRemoval);
 
-	// 모달(제거/획득) UI가 떠 있는 동안에는 이벤트 방을 닫지 않고, 모달에서 확정했을 때 EndEvent()를 호출
+	// 모달(제거/보상) UI가 떠 있는 동안에는 이벤트 방을 닫지 않고, 모달에서 확정했을 때 EndEvent()를 호출
 	if (!bPendingModalUI)
 	{
 		EndEvent();
@@ -318,16 +310,58 @@ void ACNF_EventManager::HandleEventCardRemovalCompleted(FName RemovedCardID)
 	EndEvent();
 }
 
+void ACNF_EventManager::HandleEventCardDraftRequested(const TArray<FName>& CardOptions)
+{
+	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+	UClass* DraftClassToSpawn = CardRewardDraftClass.Get();
+	if (!DraftClassToSpawn)
+	{
+		DraftClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
+		if (!DraftClassToSpawn)
+		{
+			DraftClassToSpawn = UCNF_CardRewardDraft::StaticClass();
+		}
+	}
+
+	if (OwningPlayer && DraftClassToSpawn)
+	{
+		if (UCNF_CardRewardDraft* DraftModal = CreateWidget<UCNF_CardRewardDraft>(OwningPlayer, DraftClassToSpawn))
+		{
+			DraftModal->OnCardRewardSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSelected);
+			DraftModal->OnCardRewardSkipped.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSkipped);
+			DraftModal->AddToViewport(101); // 보상 목록 화면보다 위에 배치
+			DraftModal->SetVisibility(ESlateVisibility::Visible);
+			DraftModal->SetupRewardCards(CardOptions);
+
+			OwningPlayer->bShowMouseCursor = true;
+			FInputModeUIOnly InputMode;
+			InputMode.SetWidgetToFocus(DraftModal->TakeWidget());
+			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			OwningPlayer->SetInputMode(InputMode);
+
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 드래프트 창 팝업 (후보=%d장, Z=101)"), CardOptions.Num());
+		}
+	}
+}
+
 void ACNF_EventManager::HandleEventCardRewardSelected(FName ChosenCardID)
 {
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 완료: %s ➔ 이벤트 종료 및 다음 층 진행"),
-		*ChosenCardID.ToString());
-	EndEvent();
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 수령: %s"), *ChosenCardID.ToString());
+	if (ActiveRewardScreen)
+	{
+		ActiveRewardScreen->MarkCardRewardClaimed();
+	}
 }
 
 void ACNF_EventManager::HandleEventCardRewardSkipped()
 {
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 스킵 ➔ 이벤트 종료 및 다음 층 진행"));
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 스킵 (보상 화면으로 복귀)"));
+}
+
+void ACNF_EventManager::HandleEventRewardProceeded()
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 확인 완료 (PROCEED) ➔ 이벤트 종료 및 다음 층 이동"));
+	ActiveRewardScreen = nullptr;
 	EndEvent();
 }
 

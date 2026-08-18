@@ -157,6 +157,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
 	TObjectPtr<UDataTable> RelicDataTable;
 
+	/* 물약 드랍 풀 데이터 테이블. FCNF_PotionDataRow 행 타입 사용. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
+	TObjectPtr<UDataTable> PotionDataTable;
+
 	/* true 이면 엘리트/보스 전투 — 전투 승리 시 유물 1개 드랍. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Battle|Reward")
 	bool bIsEliteBattle = false;

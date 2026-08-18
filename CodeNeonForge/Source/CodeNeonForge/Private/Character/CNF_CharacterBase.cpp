@@ -182,7 +182,8 @@ void ACNF_CharacterBase::InitializeAbilities()
 	}
 
 	int32 RegisteredCount = 0;
-	for (const FName& CardID : DeckComponent->Deck)
+	TSet<FName> UniqueCardIDs(DeckComponent->MasterDeck.Num() > 0 ? DeckComponent->MasterDeck : DeckComponent->Deck);
+	for (const FName& CardID : UniqueCardIDs)
 	{
 		if (const FCNF_CardDataRow* Row = DeckComponent->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("InitializeAbilities")))
 		{
@@ -195,7 +196,7 @@ void ACNF_CharacterBase::InitializeAbilities()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] InitializeAbilities 완료 (%s): %d / %d 어빌리티 등록"),
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] InitializeAbilities 완료 (%s): 고유 %d종 어빌리티 등록 (덱 총 %d장)"),
 		*GetName(), RegisteredCount, DeckComponent->Deck.Num());
 }
 
