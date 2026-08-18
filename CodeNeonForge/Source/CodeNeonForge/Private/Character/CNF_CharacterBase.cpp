@@ -18,6 +18,7 @@
 #include "UI/Battle/CNF_HealthBarWidget.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
+#include "Animation/AnimMontage.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
 	: TeamID(0)
@@ -395,4 +396,40 @@ void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
 bool ACNF_CharacterBase::IsAlive() const
 {
 	return AttributeSet && AttributeSet->GetHealth() > 0.f;
+}
+
+float ACNF_CharacterBase::PlayAttackAnimation()
+{
+	float Duration = 0.6f;
+
+	UAnimMontage* MontageToPlay = DefaultAttackMontage;
+	if (!MontageToPlay)
+	{
+		if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))
+		{
+			if (AIController->MonsterData.AttackMontage.IsValid())
+			{
+				MontageToPlay = AIController->MonsterData.AttackMontage.Get();
+			}
+			else if (!AIController->MonsterData.AttackMontage.IsNull())
+			{
+				MontageToPlay = AIController->MonsterData.AttackMontage.LoadSynchronous();
+			}
+		}
+	}
+
+	if (MontageToPlay)
+	{
+		const float PlayedLength = PlayAnimMontage(MontageToPlay);
+		if (PlayedLength > 0.0f)
+		{
+			Duration = FMath::Max(0.6f, PlayedLength);
+			UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 공격 몽타주 재생: %s (길이: %.2f초)"),
+				*GetName(), *MontageToPlay->GetName(), Duration);
+			return Duration;
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 공격 몽타주 없음 ➔ 기본 0.6초 딜레이 적용"), *GetName());
+	return 0.6f;
 }

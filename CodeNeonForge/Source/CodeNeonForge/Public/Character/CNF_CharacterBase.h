@@ -57,6 +57,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Character")
 	bool IsAlive() const;
 
+	/* 공격 애니메이션 몽타주 재생 (몽타주가 없으면 기본 0.6초 딜레이 반환) */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	float PlayAttackAnimation();
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation")
+	TObjectPtr<class UAnimMontage> DefaultAttackMontage;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void PossessedBy(AController* NewController) override;

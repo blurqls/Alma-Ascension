@@ -256,53 +256,115 @@ void ACNF_BattleManager::EndPlayerTurn()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_BattleManager::ExecuteEnemyIntents()
 {
-	if (!HasAuthority())
+	if (!HasAuthority() || bBattleFinished)
 	{
 		return;
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 적 턴 시작 (플레이어=%d명) ====="), Combatants.Num());
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 적 턴 시작 (순차 진행 준비) ====="));
 
-	// 배열 복사본을 순회한다: 몹의 공격으로 플레이어(또는 다른 몹)가 죽으면 그 사망 처리 콜백이
-	// 동기적으로 Combatants 를 변형시킬 가능성이 있는데(과거 실제로 크래시난 적 있음),
-	// 원본 배열이 아닌 복사본을 순회하면 그 변형과 무관하게 안전하게 끝까지 순회할 수 있다.
-	const TArray<TObjectPtr<ACNF_CharacterBase>> CombatantsSnapshot = Combatants;
-	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : CombatantsSnapshot)
+	GetWorldTimerManager().ClearTimer(EnemyTurnTimerHandle);
+	PendingEnemyActionQueue.Empty();
+
+	// 생존한 적들을 큐에 등록
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
 		if (!Combatant || Combatant->GetTeamID() == 0)
 		{
 			continue;
 		}
 
-		// 몬스터 체력 캡처 후 생존 여부 검증 (죽은 몬스터 행동 방지)
-		if (UAbilitySystemComponent* ASC = Combatant->GetAbilitySystemComponent())
+		if (Combatant->IsAlive())
 		{
-			const float Health = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-			if (Health <= 0.0f)
-			{
-				continue;
-			}
-		}
-
-		// 살아있는 적 몬스터 AI 의도 행동 실행 및 다음 턴 의도 예고 선택
-		if (ACNF_AIController* AI = Cast<ACNF_AIController>(Combatant->GetController()))
-		{
-			AI->ExecuteCurrentIntent();
-			AI->SelectNextIntent();
-		}
-
-		// 적 공격 중 플레이어가 사망했는지 중간 점검
-		if (CheckWinCondition())
-		{
-			return;
+			PendingEnemyActionQueue.Add(Combatant);
 		}
 	}
 
-	// 모든 적 행동 종료 후 승패 미정일 때만 정상적으로 다음 라운드 전이
+	if (PendingEnemyActionQueue.IsEmpty())
+	{
+		// 살아있는 적이 없으면 즉시 종료 검사
+		FinishEnemyTurnAndStartPlayerTurn();
+		return;
+	}
+
+	// 턴 시작 후 0.3초 여유를 두고 첫 번째 몬스터 행동 개시
+	GetWorldTimerManager().SetTimer(
+		EnemyTurnTimerHandle,
+		this,
+		&ACNF_BattleManager::ProcessNextEnemyAction,
+		0.3f,
+		false);
+}
+
+void ACNF_BattleManager::ProcessNextEnemyAction()
+{
+	if (!HasAuthority() || bBattleFinished)
+	{
+		return;
+	}
+
+	if (PendingEnemyActionQueue.IsEmpty())
+	{
+		// 모든 적의 행동이 끝났으므로 0.6초 텀을 두고 플레이어 턴으로 전환
+		GetWorldTimerManager().SetTimer(
+			EnemyTurnTimerHandle,
+			this,
+			&ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn,
+			0.6f,
+			false);
+		return;
+	}
+
+	TWeakObjectPtr<ACNF_CharacterBase> CurrentEnemyPtr = PendingEnemyActionQueue[0];
+	PendingEnemyActionQueue.RemoveAt(0);
+
+	float ActionDuration = 0.6f;
+
+	if (CurrentEnemyPtr.IsValid())
+	{
+		ACNF_CharacterBase* EnemyChar = CurrentEnemyPtr.Get();
+		if (EnemyChar && EnemyChar->IsAlive())
+		{
+			// 1. 공격 애니메이션 재생 (몽타주 없으면 기본 0.6초 반환)
+			ActionDuration = EnemyChar->PlayAttackAnimation();
+
+			// 2. 의도(Intent) 행동 실행 및 다음 턴 의도 예고 갱신
+			if (ACNF_AIController* AI = Cast<ACNF_AIController>(EnemyChar->GetController()))
+			{
+				AI->ExecuteCurrentIntent();
+				AI->SelectNextIntent();
+			}
+
+			// 플레이어가 이번 공격으로 사망했는지 중간 점검
+			if (CheckWinCondition())
+			{
+				GetWorldTimerManager().ClearTimer(EnemyTurnTimerHandle);
+				return;
+			}
+		}
+	}
+
+	// 이번 몬스터의 모션/딜레이(기본 0.6초)가 끝난 후 다음 몬스터 행동 실행
+	GetWorldTimerManager().SetTimer(
+		EnemyTurnTimerHandle,
+		this,
+		&ACNF_BattleManager::ProcessNextEnemyAction,
+		ActionDuration,
+		false);
+}
+
+void ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn()
+{
+	if (!HasAuthority() || bBattleFinished)
+	{
+		return;
+	}
+
+	// 모든 적 행동 종료 후 승패 미정일 때만 다음 라운드 진입
 	if (!CheckWinCondition())
 	{
 		++CurrentRoundNumber;
-		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 → 다음 라운드 진입: %d"), CurrentRoundNumber);
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 ➔ 다음 라운드 진입: %d (플레이어 턴 개시)"), CurrentRoundNumber);
 		StartPlayerTurn();
 	}
 }

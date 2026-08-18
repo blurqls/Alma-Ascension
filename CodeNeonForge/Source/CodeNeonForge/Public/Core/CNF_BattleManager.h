@@ -226,4 +226,16 @@ public:
 
 protected:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/* 적 턴 순차 진행 타이머 및 대기 큐 */
+	FTimerHandle EnemyTurnTimerHandle;
+
+	UPROPERTY()
+	TArray<TWeakObjectPtr<ACNF_CharacterBase>> PendingEnemyActionQueue;
+
+	UFUNCTION()
+	void ProcessNextEnemyAction();
+
+	UFUNCTION()
+	void FinishEnemyTurnAndStartPlayerTurn();
 };

@@ -82,4 +82,8 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	/* 몬스터 애니메이션 블루프린트 소프트 참조 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<UAnimInstance> AnimBlueprint;
+
+	/* 몬스터 공격 애니메이션 몽타주 소프트 참조 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<class UAnimMontage> AttackMontage;
 };
