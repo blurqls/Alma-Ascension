@@ -30,6 +30,7 @@ class CODENEONFORGE_API UCNF_DebugCheatMenu : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 public:
 	// ─── 데이터테이블 에셋 연결 ───────────────────────────────────────────────────

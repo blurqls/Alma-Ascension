@@ -93,6 +93,17 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 	}
 }
 
+FReply UCNF_DebugCheatMenu::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F12)
+	{
+		ClosePopup();
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 void UCNF_DebugCheatMenu::PopulateComboBoxes()
 {
 	if (Combo_MonsterList && MonsterDataTable)

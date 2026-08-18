@@ -60,16 +60,29 @@ void ACNF_PlayerController::ToggleDebugMenu()
 		return;
 	}
 
-	if (!DebugCheatMenuInstance)
+	if (!DebugCheatMenuInstance || !DebugCheatMenuInstance->IsInViewport())
 	{
-		if (DebugCheatMenuClass)
+		if (!DebugCheatMenuInstance)
 		{
-			DebugCheatMenuInstance = CreateWidget<UUserWidget>(this, DebugCheatMenuClass);
-			if (DebugCheatMenuInstance)
+			if (!DebugCheatMenuClass)
+			{
+				DebugCheatMenuClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DebugCheatMenu.WBP_DebugCheatMenu_C"));
+			}
+
+			if (DebugCheatMenuClass)
+			{
+				DebugCheatMenuInstance = CreateWidget<UUserWidget>(this, DebugCheatMenuClass);
+			}
+		}
+
+		if (DebugCheatMenuInstance)
+		{
+			if (!DebugCheatMenuInstance->IsInViewport())
 			{
 				DebugCheatMenuInstance->AddToViewport(999);
-				UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 위젯 생성 및 표시 (Z-Order: 999)"));
 			}
+			DebugCheatMenuInstance->SetVisibility(ESlateVisibility::Visible);
+			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 표시 (Z-Order: 999)"));
 		}
 		else
 		{
@@ -81,7 +94,10 @@ void ACNF_PlayerController::ToggleDebugMenu()
 		if (DebugCheatMenuInstance->IsVisible())
 		{
 			DebugCheatMenuInstance->SetVisibility(ESlateVisibility::Collapsed);
-			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 숨김"));
+			DebugCheatMenuInstance->RemoveFromParent();
+			FInputModeGameAndUI InputMode;
+			SetInputMode(InputMode);
+			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 숨김 및 제거"));
 		}
 		else
 		{
