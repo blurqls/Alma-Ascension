@@ -35,8 +35,16 @@ UCNF_CombatRewardScreen::UCNF_CombatRewardScreen(const FObjectInitializer& Objec
 	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
 	if (CardDTFinder.Succeeded()) CardDataTable = CardDTFinder.Object;
 
-	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinder(TEXT("/Game/UI/WBP_CardRewardDraft"));
-	if (CardDraftFinder.Succeeded()) CardRewardDraftWidgetClass = CardDraftFinder.Class;
+	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
+	if (CardDraftFinder.Succeeded())
+	{
+		CardRewardDraftWidgetClass = CardDraftFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinderOld(TEXT("/Game/UI/WBP_CardRewardDraft"));
+		if (CardDraftFinderOld.Succeeded()) CardRewardDraftWidgetClass = CardDraftFinderOld.Class;
+	}
 }
 
 void UCNF_CombatRewardScreen::NativeConstruct()
