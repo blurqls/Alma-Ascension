@@ -45,6 +45,60 @@ protected:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation) override;
 	virtual void NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	// 드롭존 밖에서 취소되지도, RefreshHandUI로 갱신되지도 않은 채 일정 시간이 지나면(예: 서버가
+	// 카드 사용을 거절한 경우) 카드가 손패에서 영원히 사라져 보이지 않도록 강제로 다시 표시한다.
+	void RestoreVisibilityFailsafe();
+
+	// 드래그 시작 시 켠 위 타이머 핸들
+	FTimerHandle DragVisibilityFailsafeHandle;
+
+public:
+	// 부채꼴 배치가 이 카드가 도달해야 할 목표 위치/회전. DungeonWidget::UpdateCardLayout()이
+	// 매번 호출해 목표만 갱신하고, 실제 이동은 NativeTick의 보간이 담당한다.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void SetLayoutTarget(FVector2D InTranslation, float InRotationAngle);
+
+	// 손패에 처음 등장할 때: 화면 아래(패 더미 위치)에서 목표 자리로 미끄러지듯 등장.
+	// InStaggerDelay 만큼 대기했다가 움직이기 시작해, 여러 장을 순서대로 나오게 만들 수 있다.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void PlayDrawInAnimation(float InStaggerDelay);
+
+	// 드래그 취소 또는 카드 사용 거절로 손패에 복귀할 때. 살짝 어긋난 지점에서 시작해 제자리로
+	// 부드럽게 되돌아가며(settle) 다시 나타나는 연출.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void PlayReturnToHandAnimation();
+
+	// RefreshHandUI가 위젯을 재사용(다른 카드 내용으로 교체)할 때, 이전에 드래그로 숨겨져 있었을
+	// 수도 있는 상태(숨김/타이머/불투명도)를 안전하게 초기화한다.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void ResetDragVisualState();
+
+protected:
+	// --- 부채꼴 배치 보간용 상태 (NativeTick에서 Current를 Target으로 서서히 보간) ---
+	FVector2D CurrentTranslation = FVector2D::ZeroVector;
+	float CurrentRotationAngle = 0.f;
+	float CurrentOpacity = 1.f;
+
+	FVector2D TargetTranslation = FVector2D::ZeroVector;
+	float TargetRotationAngle = 0.f;
+	float TargetOpacity = 1.f;
+
+	// 0보다 크면 아직 등장 대기 중 (이 시간 동안은 스폰 지점에 고정되고 보간을 시작하지 않는다)
+	float RevealDelayRemaining = 0.f;
+
+	// 보간 속도 (클수록 목표에 빨리 도달)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Layout")
+	float LayoutInterpSpeed = 12.0f;
+
+	// 카드 등장 시 시작하는 스폰 지점 (앵커 기준 오프셋, 화면 아래쪽 = 패 더미 위치를 흉내)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Layout")
+	FVector2D DrawInSpawnOffset = FVector2D(0.f, 320.f);
+
+	// 손패 복귀(취소/거절) 시 살짝 어긋나게 시작할 오프셋
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Layout")
+	FVector2D ReturnSettleOffset = FVector2D(0.f, 40.f);
 
 protected:
 	// 호버 애니메이션을 적용할 내부 시각적 루트 컨테이너

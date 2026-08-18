@@ -12,6 +12,8 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CNF_CharacterBase.h"
+#include "TimerManager.h"
+#include "Math/UnrealMathUtility.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -90,10 +92,14 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
 
         // 2. 드래그 중 마우스 커서를 따라다닐 시각적 위젯(Drag Visual) 설정
         // 동일한 WBP_Card 클래스를 하나 더 생성하여 반투명하게 만들거나 그대로 사용합니다.
-        UCNF_CardWidget* DragVisualWidget = CreateWidget<UCNF_CardWidget>(GetWorld(), GetClass());
+        // GetWorld()가 아니라 GetOwningPlayer()로 생성해야 UpdateCardUI 내부에서 쓰는
+        // GetOwningPlayerPawn() 등이 정상적으로 현재 플레이어를 찾아 설명 텍스트(피해량/방어도
+        // 미리보기 수치 등)가 빈 값 없이 제대로 채워진다.
+        UCNF_CardWidget* DragVisualWidget = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), GetClass());
         if (DragVisualWidget)
         {
             DragVisualWidget->SetRenderOpacity(0.8f); // 약간 투명하게 설정
+            DragVisualWidget->SetRenderScale(FVector2D(1.05f, 1.05f)); // 손에서 살짝 들어올려진 느낌
 
             // 원본 카드의 정보를 복제해서 새로 생성된 위젯이 기본값이 아닌 실제 카드 내용을 보여주도록 함
             DragVisualWidget->CardID = CardID;
@@ -101,6 +107,11 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
             if (CachedCardDataTable)
             {
                 DragVisualWidget->UpdateCardUI(CachedCardDataTable);
+            }
+            else
+            {
+                UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnDragDetected: CachedCardDataTable이 null이라 드래그 비주얼에 카드 정보를 채우지 못함 (CardID=%s)"),
+                    *CardID.ToString());
             }
 
             DragOperation->DefaultDragVisual = DragVisualWidget;
@@ -120,6 +131,18 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
             *CardID.ToString());
     }
 
+    // 실제 카드게임처럼 드래그 중엔 손패의 원본 카드 자리가 비어 보이도록 숨긴다.
+    // - 드롭존 밖에 놓아 취소되면 NativeOnDragCancelled 에서 다시 보이게 함.
+    // - 드롭존에 정상적으로 드롭되면 서버 응답 후 카드가 실제로 소모/유지 처리되며
+    //   DeckComponent 이벤트 → RefreshHandUI 흐름으로 이 위젯 자체가 새로 갱신/제거되므로 별도 처리 불필요.
+    // - 다만 서버가 사용을 거절해 아무 델리게이트도 발생하지 않는 경우를 대비해, 일정 시간 후
+    //   자동으로 다시 표시되는 안전장치 타이머를 걸어둔다.
+    SetVisibility(ESlateVisibility::Collapsed);
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(DragVisibilityFailsafeHandle, this, &UCNF_CardWidget::RestoreVisibilityFailsafe, 2.0f, false);
+    }
+
     // 드래그 시작을 알려 DungeonWidget의 거리 기반 타겟팅을 활성화
     OnCardDragStarted.Broadcast(this);
 }
@@ -130,15 +153,115 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
 
     UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnDragCancelled: 드래그 취소 (CardID=%s)"), *CardID.ToString());
 
-    // 드래그 취소 시 원래 스케일과 위치로 복구
-    if (CardVisualRoot)
+    // 드롭존 밖에 놓아 취소된 경우이므로, 숨겼던 원본 카드를 손패로 되돌아가는 애니메이션과 함께 다시 표시한다.
+    if (UWorld* World = GetWorld())
     {
-        CardVisualRoot->SetRenderScale(FVector2D(1.0f, 1.0f));
-        CardVisualRoot->SetRenderTranslation(FVector2D(0.0f, 0.0f));
+        World->GetTimerManager().ClearTimer(DragVisibilityFailsafeHandle);
+    }
+    PlayReturnToHandAnimation();
+
+    // 드래그 종료를 알려 하이라이트 해제 및 (DungeonWidget 쪽) 부채꼴 재배치 트리거
+    OnCardDragEnded.Broadcast();
+}
+
+void UCNF_CardWidget::RestoreVisibilityFailsafe()
+{
+    UE_LOG(LogCNF, Warning, TEXT("[CardWidget] RestoreVisibilityFailsafe: 드롭 후 일정 시간 동안 손패 갱신이 없어 카드 표시를 강제로 복구함 "
+        "(서버가 카드 사용을 거절했을 가능성, CardID=%s, HandIndex=%d)"), *CardID.ToString(), HandIndex);
+
+    // 서버가 카드 사용을 거절한 경우이므로, 취소 때와 동일하게 손패로 되돌아가는 애니메이션을 재생한다.
+    PlayReturnToHandAnimation();
+
+    // 드래그가 완전히 끝났음을 알려 DungeonWidget이 부채꼴을 다시 갱신(이 카드를 포함해 재배치)하도록 한다.
+    OnCardDragEnded.Broadcast();
+}
+
+void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+    Super::NativeTick(MyGeometry, InDeltaTime);
+
+    // 등장 대기(스태거) 중이면 스폰 지점에 고정한 채 대기하고, 보간은 아직 시작하지 않는다.
+    if (RevealDelayRemaining > 0.f)
+    {
+        RevealDelayRemaining -= InDeltaTime;
+        return;
     }
 
-    // 드래그 종료를 알려 하이라이트 해제 및 타겟 초기화
-    OnCardDragEnded.Broadcast();
+    const bool bTranslationDone = CurrentTranslation.Equals(TargetTranslation, 0.1f);
+    const bool bRotationDone = FMath::IsNearlyEqual(CurrentRotationAngle, TargetRotationAngle, 0.1f);
+    const bool bOpacityDone = FMath::IsNearlyEqual(CurrentOpacity, TargetOpacity, 0.01f);
+    if (bTranslationDone && bRotationDone && bOpacityDone)
+    {
+        return; // 이미 목표에 도달했으면 매 프레임 SetRenderXxx 호출을 반복하지 않는다.
+    }
+
+    CurrentTranslation = FMath::Vector2DInterpTo(CurrentTranslation, TargetTranslation, InDeltaTime, LayoutInterpSpeed);
+    CurrentRotationAngle = FMath::FInterpTo(CurrentRotationAngle, TargetRotationAngle, InDeltaTime, LayoutInterpSpeed);
+    CurrentOpacity = FMath::FInterpTo(CurrentOpacity, TargetOpacity, InDeltaTime, LayoutInterpSpeed);
+
+    SetRenderTranslation(CurrentTranslation);
+    SetRenderTransformAngle(CurrentRotationAngle);
+    SetRenderOpacity(CurrentOpacity);
+}
+
+void UCNF_CardWidget::SetLayoutTarget(FVector2D InTranslation, float InRotationAngle)
+{
+    TargetTranslation = InTranslation;
+    TargetRotationAngle = InRotationAngle;
+    TargetOpacity = 1.f;
+}
+
+void UCNF_CardWidget::PlayDrawInAnimation(float InStaggerDelay)
+{
+    RevealDelayRemaining = FMath::Max(0.f, InStaggerDelay);
+
+    // 목표 위치는 아직 모른다(DungeonWidget::UpdateCardLayout이 이 직후 SetLayoutTarget으로 알려줌).
+    // 그때까지는 스폰 지점에 그대로 고정되도록 Target도 스폰 지점과 동일하게 맞춰둔다.
+    CurrentTranslation = DrawInSpawnOffset;
+    CurrentRotationAngle = 0.f;
+    CurrentOpacity = 0.f;
+    TargetTranslation = CurrentTranslation;
+    TargetRotationAngle = CurrentRotationAngle;
+    TargetOpacity = 0.f;
+
+    SetRenderTranslation(CurrentTranslation);
+    SetRenderTransformAngle(CurrentRotationAngle);
+    SetRenderOpacity(CurrentOpacity);
+}
+
+void UCNF_CardWidget::PlayReturnToHandAnimation()
+{
+    // 현재 목표(TargetTranslation/Angle)는 드래그 시작 전 마지막 손패 자리 그대로 남아있다.
+    // 거기서 살짝 어긋난 지점 + 반투명 상태에서 시작해, 그 자리로 부드럽게 되돌아가며 서서히
+    // 선명해지는 모션을 만든다.
+    CurrentTranslation = TargetTranslation + ReturnSettleOffset;
+    CurrentRotationAngle = TargetRotationAngle;
+    CurrentOpacity = 0.4f;
+    RevealDelayRemaining = 0.f;
+    TargetOpacity = 1.f;
+
+    SetRenderTranslation(CurrentTranslation);
+    SetRenderTransformAngle(CurrentRotationAngle);
+    SetRenderOpacity(CurrentOpacity);
+
+    SetVisibility(ESlateVisibility::Visible);
+}
+
+void UCNF_CardWidget::ResetDragVisualState()
+{
+    // RefreshHandUI가 이 위젯을 다른 카드 내용으로 재사용할 때, 혹시 드래그로 숨겨진/투명한
+    // 상태였다면 안전하게 초기화한다(정상적으로 복구됐어도 중복 호출은 무해함).
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(DragVisibilityFailsafeHandle);
+    }
+
+    RevealDelayRemaining = 0.f;
+    CurrentOpacity = 1.f;
+    TargetOpacity = 1.f;
+
+    SetVisibility(ESlateVisibility::Visible);
+    SetRenderOpacity(1.f);
 }
 
 void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)

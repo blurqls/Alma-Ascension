@@ -103,7 +103,7 @@ void UCNF_DungeonWidget::NativeConstruct()
 }
 
 
-void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDataTable* InCardDataTable)
+void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDataTable* InCardDataTable, int32 InStaggerOrder)
 {
     if (!CardWidgetClass || !CardHandCanvas)
     {
@@ -114,15 +114,17 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDat
         return;
     }
 
-    // UCNF_CardWidget으로 캐스팅하여 데이터 주입
-    UCNF_CardWidget* NewCard = CreateWidget<UCNF_CardWidget>(GetWorld(), CardWidgetClass);
+    // UCNF_CardWidget으로 캐스팅하여 데이터 주입. GetWorld()가 아니라 GetOwningPlayer()로 생성해야
+    // UpdateCardUI 내부의 GetOwningPlayerPawn()이 정상적으로 현재 플레이어를 찾아 설명 텍스트
+    // (피해량/방어도 미리보기 수치 등)가 제대로 채워진다.
+    UCNF_CardWidget* NewCard = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), CardWidgetClass);
     if (NewCard)
     {
         // UI 위젯에 실제 카드 데이터 바인딩
         NewCard->CardID = InCardID;
         NewCard->HandIndex = InHandIndex;
 
-        // 드래그 시작/종료 이벤트 구독 (거리 기반 타겟팅 연동)
+        // 드래그 시작/종료 이벤트 구독 (거리 기반 타겟팅 및 부채꼴 재배치 연동)
         NewCard->OnCardDragStarted.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragStarted);
         NewCard->OnCardDragEnded.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragEnded);
 
@@ -146,8 +148,13 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDat
                 *InCardID.ToString());
         }
 
+        // 패 더미 위치에서 목표 자리로 미끄러지듯 등장 (여러 장이면 InStaggerOrder만큼 순서대로 지연)
+        NewCard->PlayDrawInAnimation(InStaggerOrder * CardDrawStaggerDelay);
+
+        ActiveCardWidgets.Add(NewCard);
+
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] DrawCardFromDeck 완료: CardID=%s, HandIndex=%d, 현재 카드 위젯 수=%d"),
-            *InCardID.ToString(), InHandIndex, CardHandCanvas->GetChildrenCount());
+            *InCardID.ToString(), InHandIndex, ActiveCardWidgets.Num());
     }
     else
     {
@@ -166,54 +173,86 @@ void UCNF_DungeonWidget::RefreshHandUI()
         return;
     }
 
-    // 1. 캔버스에 남아있는 기존 카드 위젯들을 모두 지웁니다 (중복 방지)
-    CardHandCanvas->ClearChildren();
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+    UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
 
-    // 2. 현재 덱 컴포넌트의 손패(Hand)를 읽어와 카드를 다시 그립니다.
-    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
-    {
-        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
-        {
-            if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-            {
-                UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI: Hand %d장 재생성 시작"), DeckComp->Hand.Num());
-
-                // 손패 개수만큼 카드 재생성
-                for (int32 i = 0; i < DeckComp->Hand.Num(); ++i)
-                {
-                    DrawCardFromDeck(DeckComp->Hand[i], i, DeckComp->CardDataTable);
-                }
-
-                // 덱/묘지 잔여 장수 텍스트 갱신
-                if (DeckCountText)
-                {
-                    DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("남은 덱수 : %d"), DeckComp->Deck.Num())));
-                }
-                if (DiscardCountText)
-                {
-                    DiscardCountText->SetText(FText::FromString(FString::Printf(TEXT("현재 묘지 수 : %d"), DeckComp->DiscardPile.Num())));
-                }
-            }
-            else
-            {
-                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: DeckComponent를 찾지 못함 (%s)"),
-                    *PlayerChar->GetName());
-            }
-        }
-        else
-        {
-            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: PlayerController->GetPawn() 캐스트 실패"));
-        }
-    }
-    else
+    if (!PC)
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: GetOwningPlayer() 캐스트 실패 (ACNF_PlayerController 아님)"));
+        return;
+    }
+    if (!PlayerChar)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: PlayerController->GetPawn() 캐스트 실패"));
+        return;
+    }
+    if (!DeckComp)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] RefreshHandUI: DeckComponent를 찾지 못함 (%s)"), *PlayerChar->GetName());
+        return;
     }
 
-    // 3. 부채꼴 정렬 갱신
+    const TArray<FName>& NewHand = DeckComp->Hand;
+    const int32 OldCount = ActiveCardWidgets.Num();
+    const int32 NewCount = NewHand.Num();
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI: 기존 %d장 → 새 %d장"), OldCount, NewCount);
+
+    // 1. 겹치는 슬롯(0 ~ min-1)은 위젯을 파괴/재생성하지 않고 그대로 재사용한다. 카드 내용만
+    // 갱신하고 위치는 아래 UpdateCardLayout()이 매 프레임 부드럽게 옮겨준다. 이렇게 해야 카드
+    // 한 장을 사용했을 때 손패 전체가 다시 "등장" 애니메이션을 타지 않고, 뒤쪽 카드들이 한 칸씩
+    // 자연스럽게 당겨오는 것처럼 보인다.
+    const int32 ReuseCount = FMath::Min(OldCount, NewCount);
+    for (int32 i = 0; i < ReuseCount; ++i)
+    {
+        UCNF_CardWidget* CardWidget = ActiveCardWidgets[i];
+        if (!CardWidget)
+        {
+            continue;
+        }
+
+        CardWidget->CardID = NewHand[i];
+        CardWidget->HandIndex = i;
+        CardWidget->UpdateCardUI(DeckComp->CardDataTable);
+
+        // 이 슬롯이 드래그로 숨겨져 있던 위젯을 재사용하는 경우를 대비해 숨김/투명 상태를 초기화한다.
+        CardWidget->ResetDragVisualState();
+    }
+
+    // 2. 손패가 늘었으면(카드를 새로 뽑음) 늘어난 만큼만 새로 생성해 순서대로 슬라이드-인시킨다.
+    for (int32 i = OldCount; i < NewCount; ++i)
+    {
+        DrawCardFromDeck(NewHand[i], i, DeckComp->CardDataTable, i - OldCount);
+    }
+
+    // 3. 손패가 줄었으면(카드 사용/버림) 남는 뒤쪽 위젯들만 제거한다.
+    for (int32 i = OldCount - 1; i >= NewCount; --i)
+    {
+        if (ActiveCardWidgets.IsValidIndex(i))
+        {
+            if (UCNF_CardWidget* Extra = ActiveCardWidgets[i])
+            {
+                Extra->RemoveFromParent();
+            }
+            ActiveCardWidgets.RemoveAt(i);
+        }
+    }
+
+    // 덱/묘지 잔여 장수 텍스트 갱신
+    if (DeckCountText)
+    {
+        DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("남은 덱수 : %d"), DeckComp->Deck.Num())));
+    }
+    if (DiscardCountText)
+    {
+        DiscardCountText->SetText(FText::FromString(FString::Printf(TEXT("현재 묘지 수 : %d"), DeckComp->DiscardPile.Num())));
+    }
+
+    // 4. 부채꼴 정렬 갱신 (각 카드가 새 목표 위치로 부드럽게 이동을 시작)
     UpdateCardLayout();
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI 완료: 카드 위젯 %d개"), CardHandCanvas->GetChildrenCount());
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI 완료: 카드 위젯 %d개"), ActiveCardWidgets.Num());
 }
 
 void UCNF_DungeonWidget::UpdateCardLayout()
@@ -224,38 +263,49 @@ void UCNF_DungeonWidget::UpdateCardLayout()
         return;
     }
 
-    int32 TotalCards = CardHandCanvas->GetChildrenCount();
+    // 드래그 중이라 숨겨진(Collapsed) 카드는 부채꼴 배치 계산에서 제외한다. 이렇게 하면 카드를
+    // 드래그로 들어올렸을 때 나머지 카드들이 자동으로 그 빈자리를 메우며 서로 모이는 것처럼
+    // 보이고, 드래그가 취소/거절되어 다시 보이면 다시 자리를 벌리며 받아들이는 것처럼 보인다.
+    TArray<UCNF_CardWidget*> VisibleCards;
+    VisibleCards.Reserve(ActiveCardWidgets.Num());
+    for (const TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
+    {
+        if (CardWidget && CardWidget->GetVisibility() != ESlateVisibility::Collapsed)
+        {
+            VisibleCards.Add(CardWidget);
+        }
+    }
+
+    const int32 TotalCards = VisibleCards.Num();
     if (TotalCards == 0)
     {
-        UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] UpdateCardLayout: 카드가 0장이라 배치 스킵"));
+        UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] UpdateCardLayout: 표시할 카드가 0장이라 배치 스킵"));
         return;
     }
 
     UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] UpdateCardLayout: %d장 부채꼴 배치 갱신"), TotalCards);
 
     // 중앙 인덱스 계산 (5장일 경우 2.0)
-    float CenterIndex = (TotalCards - 1) / 2.0f;
+    const float CenterIndex = (TotalCards - 1) / 2.0f;
 
     for (int32 i = 0; i < TotalCards; ++i)
     {
-        UWidget* CardWidget = CardHandCanvas->GetChildAt(i);
-        if (!CardWidget) continue;
+        UCNF_CardWidget* CardWidget = VisibleCards[i];
 
         // 중앙을 기준으로 한 상대적 위치 (-2, -1, 0, 1, 2)
-        float Offset = i - CenterIndex;
+        const float Offset = i - CenterIndex;
 
         // X 위치: 오프셋 * 간격
-        float TargetX = Offset * CardSpacing;
-        
-        // Y 위치: Offset의 제곱에 비례하여 아래로 내려감 (부채꼴의 곡선 형태)
-        float TargetY = FMath::Abs(Offset) * FMath::Abs(Offset) * CurveStrength; 
-        
-        // 회전 각도
-        float TargetAngle = Offset * RotationStrength;
+        const float TargetX = Offset * CardSpacing;
 
-        // 트랜스폼 적용
-        CardWidget->SetRenderTranslation(FVector2D(TargetX, TargetY));
-        CardWidget->SetRenderTransformAngle(TargetAngle);
+        // Y 위치: Offset의 제곱에 비례하여 아래로 내려감 (부채꼴의 곡선 형태)
+        const float TargetY = FMath::Abs(Offset) * FMath::Abs(Offset) * CurveStrength;
+
+        // 회전 각도
+        const float TargetAngle = Offset * RotationStrength;
+
+        // 목표만 갱신 - 실제 이동은 카드 위젯의 NativeTick 보간이 매 프레임 처리한다.
+        CardWidget->SetLayoutTarget(FVector2D(TargetX, TargetY), TargetAngle);
     }
 }
 
@@ -365,6 +415,9 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
     bIsCardDragging = true;
     CurrentDragTarget = nullptr;
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragStarted: 거리 기반 타겟팅 시작"));
+
+    // 드래그로 카드 한 장이 숨겨졌으므로, 남은 카드들이 빈자리를 메우며 모이도록 부채꼴을 재계산한다.
+    UpdateCardLayout();
 }
 
 void UCNF_DungeonWidget::HandleCardDragEnded()
@@ -378,6 +431,9 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
     }
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragEnded: 하이라이트 해제"));
+
+    // 드래그가 끝났으므로(취소/거절로 복귀했든, 드롭되어 여전히 숨겨져 있든) 부채꼴을 다시 갱신한다.
+    UpdateCardLayout();
 }
 
 void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime)

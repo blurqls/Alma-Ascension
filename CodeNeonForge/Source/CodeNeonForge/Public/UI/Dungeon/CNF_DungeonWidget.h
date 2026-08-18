@@ -14,6 +14,7 @@ class UDragDropOperation;
 class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
+class UCNF_CardWidget;
 class UTextBlock;
 class ACNF_CharacterBase;
 struct FOnAttributeChangeData;
@@ -30,9 +31,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
 	void UpdateCardLayout();
 
-	// 덱에서 새 카드를 1장 뽑아서 핸드에 추가하는 함수
+	// 덱에서 새 카드를 1장 뽑아서 핸드에 추가하는 함수. InStaggerOrder는 이번에 한꺼번에 새로
+	// 추가되는 카드들 중 몇 번째인지(0부터) - 슬라이드-인 등장 애니메이션의 지연 시간 계산에 쓰인다.
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
-	void DrawCardFromDeck(FName InCardID, int32 InHandIndex,UDataTable* InCardDataTable);
+	void DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDataTable* InCardDataTable, int32 InStaggerOrder = 0);
 
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
 	void RefreshHandUI();
@@ -138,4 +140,15 @@ protected:
 	// 드래그 타겟팅 판정 반경 (뷰포트 픽셀). 커서와 적의 화면 거리가 이 값 이하면 타겟으로 인식.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	float TargetingRadius = 150.0f;
+
+	// 카드가 여러 장 한꺼번에 등장할 때 각 장 사이에 줄 지연 시간(초). 값이 클수록 한 장씩 나오는
+	// 느낌이 뚜렷해진다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float CardDrawStaggerDelay = 0.12f;
+
+	// 현재 손패 순서(DeckComponent::Hand)에 대응하는 카드 위젯들. RefreshHandUI가 매번 전부
+	// 파괴/재생성하지 않고 이 배열을 기준으로 재사용/추가/제거를 판단해, 카드 한 장을 사용해도
+	// 나머지 카드들이 새로 등장 애니메이션을 타지 않고 자연스럽게 자리를 당겨 채우도록 한다.
+	UPROPERTY()
+	TArray<TObjectPtr<UCNF_CardWidget>> ActiveCardWidgets;
 };
