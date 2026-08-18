@@ -12,6 +12,8 @@ class UPanelWidget;
 class UDataTable;
 class UCNF_GameInstance;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosed);
+
 /**
  * 던전 상점(Shop) UI C++ 베이스 클래스
  * CNF_PopupBaseUI를 상속받아 ESC 닫기를 지원하며,
@@ -24,6 +26,9 @@ class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI
 
 public:
 	UCNF_ShopUI(const FObjectInitializer& ObjectInitializer);
+
+	UPROPERTY(BlueprintAssignable, Category = "Shop|Delegates")
+	FOnShopClosed OnShopClosed;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -74,6 +79,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
 	TSubclassOf<UUserWidget> ShopItemWidgetClass;
 
+	/* 카드 위젯 클래스 (WBP_CardWidget) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
+	TSubclassOf<UUserWidget> CardWidgetClass;
+
 	/* 카드 제거 모달 위젯 클래스 (WBP_CardRemovalModal) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
 	TSubclassOf<UUserWidget> CardRemovalModalClass;
@@ -112,6 +121,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	bool TryPurchaseRelic(FName RelicID, int32 Price);
 
+	/* 물약 구매 처리 */
+	UFUNCTION(BlueprintCallable, Category = "Shop")
+	bool TryPurchasePotion(FName PotionID, int32 Price);
+
 	/* 골드 UI 텍스트 갱신 */
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	void RefreshGoldUI();
@@ -130,5 +143,24 @@ private:
 	UFUNCTION()
 	void HandleCardRemovalCompleted(FName RemovedCardID);
 
+	UFUNCTION()
+	void HandleShopCardClicked(class UCNF_CardWidget* ClickedCard);
+
+	UFUNCTION()
+	void OnShopCardButtonClicked();
+
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+private:
+	struct FCNF_ShopCardEntry
+	{
+		FName CardID = NAME_None;
+		int32 Price = 0;
+		TWeakObjectPtr<class UCNF_CardWidget> CardWidget;
+		TWeakObjectPtr<UButton> BuyButton;
+		TWeakObjectPtr<UTextBlock> PriceText;
+		bool bSoldOut = false;
+	};
+
+	TArray<FCNF_ShopCardEntry> ActiveCardEntries;
 };

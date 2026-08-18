@@ -10,6 +10,7 @@
 #include "Components/ScrollBox.h"
 #include "Components/NamedSlot.h"
 #include "Kismet/GameplayStatics.h"
+#include "Input/Reply.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardUpgradeModal::NativeConstruct()
@@ -35,6 +36,25 @@ void UCNF_CardUpgradeModal::NativeConstruct()
 	}
 
 	RefreshDeckList();
+}
+
+FReply UCNF_CardUpgradeModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		// 2단계 (확인 오버레이)가 열려 있는 상태라면 1단계(덱 목록)로 먼저 되돌아감
+		if (ConfirmOverlay && ConfirmOverlay->IsVisible())
+		{
+			CancelCardSelection();
+			return FReply::Handled();
+		}
+
+		// 1단계 상태라면 모달 팝업 자체를 닫음
+		ClosePopup();
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UCNF_CardUpgradeModal::RefreshDeckList()
@@ -86,6 +106,7 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 				CardWidget->CardID = CardID;
 				CardWidget->HandIndex = i; // 덱 슬롯 번호
 				CardWidget->UpdateCardUI(CardDataTable);
+				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
 				ScrollBox_DeckCards->AddChild(CardWidget);
 				++UpgradeableCardCount;
 			}
@@ -98,6 +119,18 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 미강화 카드 %d / %d장 전시 완료"), UpgradeableCardCount, MasterDeck.Num());
+}
+
+void UCNF_CardUpgradeModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCardWidget)
+{
+	if (!ClickedCardWidget)
+	{
+		return;
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 클릭 수신: %s (DeckIndex=%d)"),
+		*ClickedCardWidget->CardID.ToString(), ClickedCardWidget->HandIndex);
+	SelectCardForUpgrade(ClickedCardWidget->HandIndex, ClickedCardWidget->CardID);
 }
 
 void UCNF_CardUpgradeModal::SelectCardForUpgrade(int32 DeckIndex, FName InCardID)

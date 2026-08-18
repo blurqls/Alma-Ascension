@@ -130,6 +130,13 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
 
     UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnDragCancelled: 드래그 취소 (CardID=%s)"), *CardID.ToString());
 
+    // 드래그 취소 시 원래 스케일과 위치로 복구
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetRenderScale(FVector2D(1.0f, 1.0f));
+        CardVisualRoot->SetRenderTranslation(FVector2D(0.0f, 0.0f));
+    }
+
     // 드래그 종료를 알려 하이라이트 해제 및 타겟 초기화
     OnCardDragEnded.Broadcast();
 }
@@ -198,13 +205,18 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 4. 카드 이미지 갱신 (구조체에 이미지가 있다면)
-        /*
-        if (CardImage && Row->CardIcon)
+        // 4. 카드 일러스트 이미지 갱신
+        if (CardImage)
         {
-            CardImage->SetBrushFromTexture(Row->CardIcon);
+            if (!Row->CardIcon.IsNull())
+            {
+                if (UTexture2D* IconTex = Row->CardIcon.LoadSynchronous())
+                {
+                    CardImage->SetBrushFromTexture(IconTex);
+                    CardImage->SetVisibility(ESlateVisibility::Visible);
+                }
+            }
         }
-        */
 
         UE_LOG(LogCNF, Log, TEXT("[CardWidget] UpdateCardUI 완료: CardID=%s, Name=%s, Cost=%d"),
             *CardID.ToString(), *Row->CardName.ToString(), Row->EnergyCost);

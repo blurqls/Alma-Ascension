@@ -45,9 +45,17 @@ protected:
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UImage> Image_SoldOut;
 
-	/* 성유물/물약 아이콘 이미지 */
+	/* 성유물/물약/카드 아이콘 이미지 */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UImage> ItemImage;
+
+	/* 상품 이름 텍스트 (예: "슬래시", "강철 유물", "체력 물약") */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_ItemName;
+
+	/* 상품 설명 텍스트 (예: "적에게 8 대미지", "전투 시작 시 방어도 +5") */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_Description;
 
 public:
 	// ─── 데이터 프로퍼티 ───────────────────────────────────────────────────────
@@ -67,13 +75,13 @@ public:
 	// ─── 초기화 및 구매 인터페이스 ─────────────────────────────────────────────
 
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	void SetupCardItem(FName InCardID, int32 InPrice, UCNF_ShopUI* InParentShop);
+	void SetupCardItem(FName InCardID, int32 InPrice, UTexture2D* InIcon, FText InName, FText InDesc, UCNF_ShopUI* InParentShop);
 
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	void SetupRelicItem(FName InRelicID, int32 InPrice, UTexture2D* InIcon, UCNF_ShopUI* InParentShop);
+	void SetupRelicItem(FName InRelicID, int32 InPrice, UTexture2D* InIcon, FText InName, FText InDesc, UCNF_ShopUI* InParentShop);
 
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	void SetupPotionItem(FName InPotionID, int32 InPrice, UTexture2D* InIcon, UCNF_ShopUI* InParentShop);
+	void SetupPotionItem(FName InPotionID, int32 InPrice, UTexture2D* InIcon, FText InName, FText InDesc, UCNF_ShopUI* InParentShop);
 
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	void SetSoldOut(bool bSoldOut);

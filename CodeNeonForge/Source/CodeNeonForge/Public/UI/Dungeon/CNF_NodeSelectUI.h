@@ -38,10 +38,16 @@ protected:
 	FText CombatLabel = FText::FromString(TEXT("전투"));
 
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText RewardLabel = FText::FromString(TEXT("보상"));
+	FText EventLabel = FText::FromString(TEXT("이벤트"));
 
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText EventLabel = FText::FromString(TEXT("이벤트"));
+	FText ShopLabel = FText::FromString(TEXT("상점"));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
+	FText CampfireLabel = FText::FromString(TEXT("모닥불 (휴식터)"));
+
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
+	FText RewardLabel = FText::FromString(TEXT("보상"));
 
 private:
 	UFUNCTION()

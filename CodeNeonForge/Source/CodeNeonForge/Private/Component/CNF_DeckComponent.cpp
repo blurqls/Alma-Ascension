@@ -158,9 +158,14 @@ void UCNF_DeckComponent::DiscardHand()
 			}
 		}
 
-		// bEthereal 카드는 턴 종료 시 손패에 유지
+		// bEthereal(휘발성) 카드는 턴 종료 시 미사용 시 소멸(Exhaust) 덱으로 이동
 		if (bEthereal)
 		{
+			Hand.RemoveAt(i);
+			ExhaustPile.Add(CardID);
+			OnCardExhausted.Broadcast(CardID);
+			bAnyDiscarded = true;
+			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
 			continue;
 		}
 
@@ -169,14 +174,14 @@ void UCNF_DeckComponent::DiscardHand()
 		bAnyDiscarded = true;
 	}
 
-	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려진 게 있을 때 한 번만 알립니다.
+	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려지거나 소멸된 게 있을 때 한 번만 알립니다.
 	if (bAnyDiscarded)
 	{
 		OnCardDiscarded.Broadcast(NAME_None);
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DiscardHand: %d장 → DiscardPile (Ethereal 유지=%d장)"),
-		HandSizeBefore - Hand.Num(), Hand.Num());
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DiscardHand: %d장 정리 완료 (남은 손패=%d장, 소멸덱=%d장)"),
+		HandSizeBefore - Hand.Num(), Hand.Num(), ExhaustPile.Num());
 }
 
 // Exhaust 카드 추가

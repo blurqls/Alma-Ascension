@@ -23,10 +23,18 @@ UCNF_CardRemovalModal::UCNF_CardRemovalModal(const FObjectInitializer& ObjectIni
 		CardDataTable = CardDTFinder.Object;
 	}
 
-	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
-	if (CardWidgetFinder.Succeeded())
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardFinder(TEXT("/Game/UI/WBP_Card"));
+	if (CardFinder.Succeeded())
 	{
-		CardWidgetClass = CardWidgetFinder.Class;
+		CardWidgetClass = CardFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
+		if (CardWidgetFinder.Succeeded())
+		{
+			CardWidgetClass = CardWidgetFinder.Class;
+		}
 	}
 }
 
@@ -34,17 +42,32 @@ void UCNF_CardRemovalModal::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	SetVisibility(ESlateVisibility::Visible);
+
+	if (!CardDataTable)
+	{
+		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+	}
+	if (!CardWidgetClass)
+	{
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
+		if (!CardWidgetClass)
+		{
+			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
+		}
+	}
+
 	if (Btn_ConfirmRemoval)
 	{
-		Btn_ConfirmRemoval->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnConfirmButtonClicked);
+		Btn_ConfirmRemoval->OnClicked.AddUniqueDynamic(this, &UCNF_CardRemovalModal::OnConfirmButtonClicked);
 	}
 	if (Btn_BackToGrid)
 	{
-		Btn_BackToGrid->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnBackToGridButtonClicked);
+		Btn_BackToGrid->OnClicked.AddUniqueDynamic(this, &UCNF_CardRemovalModal::OnBackToGridButtonClicked);
 	}
 	if (Btn_Cancel)
 	{
-		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_CardRemovalModal::OnCancelButtonClicked);
+		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_CardRemovalModal::OnCancelButtonClicked);
 	}
 
 	if (ConfirmOverlay)
@@ -62,8 +85,14 @@ void UCNF_CardRemovalModal::NativeConstruct()
 
 void UCNF_CardRemovalModal::RefreshDeckList()
 {
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] RefreshDeckList 시작 (ScrollBox=%s, ConfirmOverlay=%s, CardWidgetClass=%s)"),
+		ScrollBox_DeckCards ? TEXT("OK") : TEXT("Null"),
+		ConfirmOverlay ? TEXT("OK") : TEXT("Null"),
+		CardWidgetClass ? *CardWidgetClass->GetName() : TEXT("Null"));
+
 	if (!ScrollBox_DeckCards)
 	{
+		UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] ScrollBox_DeckCards 바인딩 누락 - WBP_CardRemovalModal 확인 필요"));
 		return;
 	}
 
@@ -79,6 +108,7 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
+		UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] GameInstance가 null"));
 		return;
 	}
 
@@ -110,7 +140,8 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료"), MasterDeck.Num());
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료 (ScrollBox 자식 수=%d)"),
+		MasterDeck.Num(), ScrollBox_DeckCards->GetChildrenCount());
 }
 
 void UCNF_CardRemovalModal::SelectCardForRemoval(int32 DeckIndex, FName InCardID)

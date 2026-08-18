@@ -4,6 +4,7 @@
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
 #include "Component/CNF_PotionComponent.h"
@@ -300,6 +301,12 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
 		GI->AcquiredRelicIDs.AddUnique(RelicID);
+
+		// 아카식 도감(Codex) 성유물 자동 해금
+		if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+		{
+			SaveSub->UnlockCodexItem(RelicID, FName(TEXT("Relic")));
+		}
 	}
 
 	APlayerController* PC = GetOwningPlayer();

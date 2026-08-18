@@ -16,19 +16,27 @@
 
 ACNF_DungeonHUD::ACNF_DungeonHUD()
 {
-	static ConstructorHelpers::FClassFinder<UCNF_DungeonWidget> DungeonWidgetFinder(TEXT("/Game/UI/WBP_DungeonWidget"));
+	static ConstructorHelpers::FClassFinder<UCNF_DungeonWidget> DungeonWidgetFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonUI"));
 	if (DungeonWidgetFinder.Succeeded())
 	{
 		DungeonWidgetClass = DungeonWidgetFinder.Class;
 	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UCNF_DungeonWidget> DungeonWidgetFinderOld(TEXT("/Game/UI/WBP_DungeonWidget"));
+		if (DungeonWidgetFinderOld.Succeeded())
+		{
+			DungeonWidgetClass = DungeonWidgetFinderOld.Class;
+		}
+	}
 
-	static ConstructorHelpers::FClassFinder<UCNF_NodeSelectUI> NodeSelectFinder(TEXT("/Game/UI/WBP_NodeSelectUI"));
+	static ConstructorHelpers::FClassFinder<UCNF_NodeSelectUI> NodeSelectFinder(TEXT("/Game/UI/Dungeon/WBP_NodeSelectUI"));
 	if (NodeSelectFinder.Succeeded())
 	{
 		NodeSelectWidgetClass = NodeSelectFinder.Class;
 	}
 
-	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/WBP_CombatRewardScreen"));
+	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen"));
 	if (CombatRewardFinder.Succeeded())
 	{
 		CombatRewardScreenClass = CombatRewardFinder.Class;
@@ -38,13 +46,13 @@ ACNF_DungeonHUD::ACNF_DungeonHUD()
 		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
 	}
 
-	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardRewardDraftFinder(TEXT("/Game/UI/WBP_CardRewardDraft"));
+	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardRewardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
 	if (CardRewardDraftFinder.Succeeded())
 	{
 		CardRewardDraftClass = CardRewardDraftFinder.Class;
 	}
 
-	static ConstructorHelpers::FClassFinder<UCNF_StageClearUI> StageClearFinder(TEXT("/Game/UI/WBP_StageClearUI"));
+	static ConstructorHelpers::FClassFinder<UCNF_StageClearUI> StageClearFinder(TEXT("/Game/UI/Dungeon/WBP_StageClearUI"));
 	if (StageClearFinder.Succeeded())
 	{
 		StageClearWidgetClass = StageClearFinder.Class;
@@ -55,6 +63,15 @@ void ACNF_DungeonHUD::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (!DungeonWidgetClass)
+	{
+		DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonUI.WBP_DungeonUI_C"));
+		if (!DungeonWidgetClass)
+		{
+			DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DungeonWidget.WBP_DungeonWidget_C"));
+		}
+	}
+
 	if (DungeonWidgetClass && !DungeonWidgetInstance)
 	{
 		DungeonWidgetInstance = CreateWidget<UCNF_DungeonWidget>(GetOwningPlayerController(), DungeonWidgetClass);
@@ -64,19 +81,28 @@ void ACNF_DungeonHUD::BeginPlay()
 		}
 	}
 
+	if (!NodeSelectWidgetClass)
+	{
+		NodeSelectWidgetClass = StaticLoadClass(UCNF_NodeSelectUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_NodeSelectUI.WBP_NodeSelectUI_C"));
+	}
+
 	if (NodeSelectWidgetClass && !NodeSelectWidgetInstance)
 	{
 		NodeSelectWidgetInstance = CreateWidget<UCNF_NodeSelectUI>(GetOwningPlayerController(), NodeSelectWidgetClass);
 		if (NodeSelectWidgetInstance)
 		{
-			NodeSelectWidgetInstance->AddToViewport(1);
+			NodeSelectWidgetInstance->AddToViewport(50);
 			NodeSelectWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 
 	if (!CombatRewardScreenClass)
 	{
-		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
+		CombatRewardScreenClass = StaticLoadClass(UCNF_CombatRewardScreen::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen.WBP_CombatRewardScreen_C"));
+		if (!CombatRewardScreenClass)
+		{
+			CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
+		}
 	}
 
 	if (CombatRewardScreenClass && !CombatRewardScreenInstance)
@@ -88,6 +114,11 @@ void ACNF_DungeonHUD::BeginPlay()
 			CombatRewardScreenInstance->OnCombatRewardProceeded.AddDynamic(this, &ACNF_DungeonHUD::HandleCombatRewardProceeded);
 			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CombatRewardScreenInstance 생성 및 바인딩 완료"));
 		}
+	}
+
+	if (!CardRewardDraftClass)
+	{
+		CardRewardDraftClass = StaticLoadClass(UCNF_CardRewardDraft::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
 	}
 
 	if (CardRewardDraftClass && !CardRewardDraftInstance)
@@ -103,6 +134,11 @@ void ACNF_DungeonHUD::BeginPlay()
 		{
 			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 실패"));
 		}
+	}
+
+	if (!StageClearWidgetClass)
+	{
+		StageClearWidgetClass = StaticLoadClass(UCNF_StageClearUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_StageClearUI.WBP_StageClearUI_C"));
 	}
 
 	if (StageClearWidgetClass && !StageClearWidgetInstance)
@@ -131,16 +167,34 @@ void ACNF_DungeonHUD::BindToNodeManager()
 		return;
 	}
 
-	if (NodeSelectWidgetInstance)
+	if (!NodeSelectWidgetInstance && NodeSelectWidgetClass)
 	{
-		NodeManager->OnNodeOptionsReady.AddDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
+		NodeSelectWidgetInstance = CreateWidget<UCNF_NodeSelectUI>(GetOwningPlayerController(), NodeSelectWidgetClass);
+		if (NodeSelectWidgetInstance)
+		{
+			NodeSelectWidgetInstance->AddToViewport(50);
+			NodeSelectWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 
-	NodeManager->OnRewardReady.AddDynamic(this, &ACNF_DungeonHUD::HandleRewardReady);
+	if (NodeSelectWidgetInstance)
+	{
+		NodeManager->OnNodeOptionsReady.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
+		NodeManager->OnNodeOptionsReady.AddUniqueDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
+		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] NodeSelectWidgetInstance와 NodeManager->OnNodeOptionsReady 바인딩 완료"));
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[DungeonHUD] NodeSelectWidgetInstance가 null이라 바인딩 실패!"));
+	}
+
+	NodeManager->OnRewardReady.RemoveDynamic(this, &ACNF_DungeonHUD::HandleRewardReady);
+	NodeManager->OnRewardReady.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleRewardReady);
 
 	if (StageClearWidgetInstance)
 	{
-		NodeManager->OnStageCleared.AddDynamic(StageClearWidgetInstance, &UCNF_StageClearUI::HandleStageCleared);
+		NodeManager->OnStageCleared.RemoveDynamic(StageClearWidgetInstance, &UCNF_StageClearUI::HandleStageCleared);
+		NodeManager->OnStageCleared.AddUniqueDynamic(StageClearWidgetInstance, &UCNF_StageClearUI::HandleStageCleared);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] BindToNodeManager 완료: %s"), *NodeManager->GetName());

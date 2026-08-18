@@ -73,10 +73,12 @@ void UCNF_DamageExecution::Execute_Implementation(
 	ExecutionParams.AttemptCalculateCapturedAttributeMagnitude(C.BlockDef, EvalParams, TargetBlock);
 
 	// 대미지 연산 수식
-	// CalculatedDamage = (BaseDamage + Strength) × (Weak>0 ? 0.75 : 1.0) × (Vulnerable>0 ? 1.5 : 1.0)
-	const float WeakMult       = (Weak       > 0.f) ? 0.75f : 1.0f;
-	const float VulnerableMult = (Vulnerable > 0.f) ? 1.5f  : 1.0f;
-	const float CalculatedDamage = (BaseDamage + Strength) * WeakMult * VulnerableMult;
+	// EffectivePower = max(0, BaseDamage + Strength) (음수 힘으로 인한 방어도 역증가 방어)
+	// CalculatedDamage = EffectivePower × (Weak>0 ? 0.75 : 1.0) × (Vulnerable>0 ? 1.5 : 1.0)
+	const float EffectivePower   = FMath::Max(0.f, BaseDamage + Strength);
+	const float WeakMult         = (Weak       > 0.f) ? 0.75f : 1.0f;
+	const float VulnerableMult   = (Vulnerable > 0.f) ? 1.5f  : 1.0f;
+	const float CalculatedDamage = FMath::Max(0.f, EffectivePower * WeakMult * VulnerableMult);
 
 	// FinalHealthDamage = max(0, CalculatedDamage - Block)
 	const float FinalHealthDamage = FMath::Max(0.f, CalculatedDamage - TargetBlock);

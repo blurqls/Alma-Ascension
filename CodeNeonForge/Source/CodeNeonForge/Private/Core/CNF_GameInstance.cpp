@@ -116,6 +116,12 @@ void UCNF_GameInstance::AddCardToDeck(FName CardID)
 	if (!CardID.IsNone())
 	{
 		MasterDeckCardIDs.Add(CardID);
+
+		// 아카식 도감(Codex) 자동 해금 연동
+		if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
+		{
+			SaveSub->UnlockCodexItem(CardID, FName(TEXT("Card")));
+		}
 	}
 }
 

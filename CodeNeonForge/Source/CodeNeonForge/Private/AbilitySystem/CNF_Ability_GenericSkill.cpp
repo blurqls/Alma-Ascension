@@ -68,12 +68,12 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 		}
 	}
 
-	// 방어도 연산: BaseBlock + Dexterity(민첩)
+	// 방어도 연산: max(0, BaseBlock + Dexterity) (음수 민첩으로 인한 방어도 역감소 방어)
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (ASC)
 	{
 		const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
-		const float GainedBlock = CurrentCardData.BaseBlock + Dexterity;
+		const float GainedBlock = FMath::Max(0.f, CurrentCardData.BaseBlock + Dexterity);
 
 		if (GenericBlockEffectClass)
 		{

@@ -29,6 +29,7 @@ class CODENEONFORGE_API UCNF_CardUpgradeModal : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 protected:
 	// ─── 1단계: 덱 카드 목록 뷰 ───────────────────────────────────────────────────
@@ -116,6 +117,9 @@ public:
 	void ConfirmCardUpgrade();
 
 private:
+	UFUNCTION()
+	void HandleCardWidgetClicked(UCNF_CardWidget* ClickedCardWidget);
+
 	UFUNCTION()
 	void OnConfirmButtonClicked();
 

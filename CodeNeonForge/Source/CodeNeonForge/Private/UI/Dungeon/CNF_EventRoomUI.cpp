@@ -2,6 +2,7 @@
 
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "UI/Dungeon/CNF_EventChoiceButton.h"
+#include "CodeNeonForge.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -28,11 +29,21 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		}
 	}
 
+	if (!ChoiceButtonClass)
+	{
+		ChoiceButtonClass = StaticLoadClass(UCNF_EventChoiceButton::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_EventChoiceButton.WBP_EventChoiceButton_C"));
+		if (!ChoiceButtonClass)
+		{
+			ChoiceButtonClass = UCNF_EventChoiceButton::StaticClass();
+		}
+	}
+
 	if (!ButtonBox || !ChoiceButtonClass)
 	{
 		return;
 	}
 
+	ButtonBox->SetIsEnabled(true);
 	ButtonBox->ClearChildren();
 
 	for (int32 i = 0; i < EventRow.Choices.Num(); ++i)
@@ -46,7 +57,7 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		NewChoiceButton->ChoiceIndex = i;
 		NewChoiceButton->SetChoiceText(EventRow.Choices[i].ChoiceName);
 		NewChoiceButton->SetChoiceDescription(EventRow.Choices[i].ChoiceDescription);
-		NewChoiceButton->OnEventChoicePicked.AddDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
+		NewChoiceButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 
 		if (UVerticalBoxSlot* NewSlot = ButtonBox->AddChildToVerticalBox(NewChoiceButton))
 		{
@@ -59,5 +70,10 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 {
+	UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 선택지 버튼 클릭 수신: ChoiceIndex=%d"), ChoiceIndex);
+	if (ButtonBox)
+	{
+		ButtonBox->SetIsEnabled(false);
+	}
 	OnEventChoiceSelected.Broadcast(ChoiceIndex);
 }

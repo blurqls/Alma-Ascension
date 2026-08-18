@@ -12,11 +12,13 @@
 UENUM(BlueprintType)
 enum class ECNF_NodeType : uint8
 {
-	None	UMETA(DisplayName = "None"),
-	Combat	UMETA(DisplayName = "Combat"),
-	Reward	UMETA(DisplayName = "Reward"),
-	Event	UMETA(DisplayName = "Event"),
-	Boss	UMETA(DisplayName = "Boss"),
+	None		UMETA(DisplayName = "None"),
+	Combat		UMETA(DisplayName = "Combat"),
+	Event		UMETA(DisplayName = "Event"),
+	Shop		UMETA(DisplayName = "Shop"),
+	Campfire	UMETA(DisplayName = "Campfire"),
+	Boss		UMETA(DisplayName = "Boss"),
+	Reward		UMETA(Hidden, DisplayName = "Reward"), // Deprecated
 };
 
 /**

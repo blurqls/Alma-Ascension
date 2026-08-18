@@ -9,6 +9,11 @@
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
@@ -18,6 +23,11 @@ void UCNF_RelicFusionModal::NativeConstruct()
 	Super::NativeConstruct();
 
 	SelectedRelicIDs.Init(NAME_None, 3);
+
+	if (!RelicDataTable)
+	{
+		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+	}
 
 	if (Btn_Slot_1)
 	{
@@ -57,11 +67,17 @@ void UCNF_RelicFusionModal::RefreshOwnedRelics()
 	}
 
 	ScrollBox_OwnedRelics->ClearChildren();
+	ActiveRelicEntries.Empty();
 
 	UCNF_GameInstance* GI = GetCNFGameInstance();
-	if (!GI || !RelicDataTable)
+	if (!GI)
 	{
 		return;
+	}
+
+	if (!RelicDataTable)
+	{
+		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 	}
 
 	// 현재 슬롯에 등록되지 않은 소지 성유물만 리스트에 전시
@@ -81,17 +97,87 @@ void UCNF_RelicFusionModal::RefreshOwnedRelics()
 			continue;
 		}
 
-		if (RelicItemWidgetClass)
+		const FCNF_RelicDataRow* Row = RelicDataTable ? RelicDataTable->FindRow<FCNF_RelicDataRow>(RelicID, TEXT("RelicFusion")) : nullptr;
+
+		USizeBox* RowSizeBox = NewObject<USizeBox>(this);
+		RowSizeBox->SetMinDesiredHeight(52.f);
+
+		UButton* ItemButton = NewObject<UButton>(this);
+		FButtonStyle BtnStyle = ItemButton->GetStyle();
+		BtnStyle.Normal.TintColor = FSlateColor(FLinearColor(0.08f, 0.12f, 0.22f, 0.95f));
+		BtnStyle.Hovered.TintColor = FSlateColor(FLinearColor(0.18f, 0.28f, 0.48f, 1.0f));
+		BtnStyle.Pressed.TintColor = FSlateColor(FLinearColor(0.04f, 0.08f, 0.16f, 1.0f));
+		ItemButton->SetStyle(BtnStyle);
+
+		UHorizontalBox* HBox = NewObject<UHorizontalBox>(this);
+
+		UImage* IconImage = NewObject<UImage>(this);
+		if (Row && !Row->RelicIcon.IsNull())
 		{
-			UUserWidget* RelicWidget = CreateWidget<UUserWidget>(this, RelicItemWidgetClass);
-			if (RelicWidget)
+			if (UTexture2D* Tex = Row->RelicIcon.LoadSynchronous())
 			{
-				ScrollBox_OwnedRelics->AddChild(RelicWidget);
+				IconImage->SetBrushFromTexture(Tex);
 			}
 		}
+		if (UHorizontalBoxSlot* IconSlot = HBox->AddChildToHorizontalBox(IconImage))
+		{
+			IconSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			IconSlot->SetPadding(FMargin(12.f, 6.f));
+			IconSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		UVerticalBox* VBox = NewObject<UVerticalBox>(this);
+		UTextBlock* NameText = NewObject<UTextBlock>(this);
+		NameText->SetText(Row ? Row->RelicName : FText::FromName(RelicID));
+		FSlateFontInfo NameFont = NameText->GetFont();
+		NameFont.Size = 15;
+		NameText->SetFont(NameFont);
+		NameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.2f, 0.85f, 1.0f, 1.0f))); // 사이버 네온 시안
+
+		UTextBlock* DescText = NewObject<UTextBlock>(this);
+		DescText->SetText(Row ? Row->Description : FText::GetEmpty());
+		DescText->SetAutoWrapText(true);
+		FSlateFontInfo DescFont = DescText->GetFont();
+		DescFont.Size = 11;
+		DescText->SetFont(DescFont);
+		DescText->SetColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.8f, 0.8f, 0.85f)));
+
+		VBox->AddChildToVerticalBox(NameText);
+		VBox->AddChildToVerticalBox(DescText);
+
+		if (UHorizontalBoxSlot* TextSlot = HBox->AddChildToHorizontalBox(VBox))
+		{
+			TextSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			TextSlot->SetPadding(FMargin(6.f, 4.f));
+			TextSlot->SetVerticalAlignment(VAlign_Center);
+		}
+
+		ItemButton->AddChild(HBox);
+		RowSizeBox->AddChild(ItemButton);
+
+		ItemButton->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::HandleRelicItemClicked);
+
+		FCNF_RelicFusionEntry Entry;
+		Entry.ItemButton = ItemButton;
+		Entry.RelicID = RelicID;
+		ActiveRelicEntries.Add(Entry);
+
+		ScrollBox_OwnedRelics->AddChild(RowSizeBox);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 소지 성유물 %d개 갱신 완료"), AvailableRelics.Num());
+}
+
+void UCNF_RelicFusionModal::HandleRelicItemClicked()
+{
+	for (const FCNF_RelicFusionEntry& Entry : ActiveRelicEntries)
+	{
+		if (Entry.ItemButton && Entry.ItemButton->IsHovered())
+		{
+			AddRelicToSlot(Entry.RelicID);
+			break;
+		}
+	}
 }
 
 bool UCNF_RelicFusionModal::AddRelicToSlot(FName InRelicID)

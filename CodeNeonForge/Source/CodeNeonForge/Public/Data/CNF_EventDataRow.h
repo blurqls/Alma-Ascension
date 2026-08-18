@@ -40,9 +40,13 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	float HealthDelta = 0.f;
 
-	/* 획득하는 카드 ID (없으면 None, 있으면 무조건 획득) */
+	/* 획득하는 카드 ID (없으면 None, bPlayerChoosesCardReward=true면 무작위 3장 중 선택) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	FName RewardCardID;
+
+	/* true: 3장의 무작위 카드 후보 중 1장 선택(드래프트 모달 팝업), false: RewardCardID 고정 획득 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
+	bool bPlayerChoosesCardReward = false;
 
 	/* 덱에서 제거할 카드 매수 (0이면 제거 없음) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")

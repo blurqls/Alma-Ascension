@@ -87,6 +87,10 @@ protected:
 	UPROPERTY()
 	TObjectPtr<ACNF_CharacterBase> CurrentDragTarget;
 
+	// 캐싱된 BattleManager
+	UPROPERTY()
+	TWeakObjectPtr<ACNF_BattleManager> CachedBattleManager;
+
 	// 카드 드래그가 진행 중인지 여부
 	bool bIsCardDragging = false;
 

@@ -16,6 +16,8 @@
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
 	: TeamID(0)
@@ -75,7 +77,9 @@ void ACNF_CharacterBase::BeginPlay()
 						RelicComponent->Relics.Add(Item);
 					}
 				}
-				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), RelicComponent->Relics.Num());
+				RelicComponent->OnRelicBattleStartBonus.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleStartBonus);
+				RelicComponent->OnRelicBattleEndHeal.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleEndHeal);
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), GI->AcquiredRelicIDs.Num());
 			}
 
 			if (PotionComponent)
@@ -284,6 +288,51 @@ void ACNF_CharacterBase::UpdateHealthBarWidget()
 	}
 }
 
+void ACNF_CharacterBase::HandleRelicBattleStartBonus(FCNF_RelicBattleBonus TotalBonus)
+{
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+
+	if (TotalBonus.BonusStrength > 0.0f)
+	{
+		const float CurStr = AbilitySystemComponent->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + TotalBonus.BonusStrength);
+	}
+
+	if (TotalBonus.BonusBlock > 0.0f)
+	{
+		const float CurBlock = AbilitySystemComponent->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurBlock + TotalBonus.BonusBlock);
+	}
+
+	if (TotalBonus.BonusMana > 0.0f)
+	{
+		const float CurMana = AbilitySystemComponent->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), CurMana + TotalBonus.BonusMana);
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 성유물 전투 시작 보너스 적용: 힘+%.0f, 방어도+%.0f, 마나+%.0f"),
+		TotalBonus.BonusStrength, TotalBonus.BonusBlock, TotalBonus.BonusMana);
+}
+
+void ACNF_CharacterBase::HandleRelicBattleEndHeal(float TotalHeal)
+{
+	if (!AbilitySystemComponent || TotalHeal <= 0.0f)
+	{
+		return;
+	}
+
+	const float CurHP = AbilitySystemComponent->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+	const float MaxHP = AbilitySystemComponent->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+	const float NewHP = FMath::Min(CurHP + TotalHeal, MaxHP);
+
+	AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 성유물 전투 승리 체력 회복 적용: +%.0f HP (현재 HP: %.0f / %.0f)"),
+		TotalHeal, NewHP, MaxHP);
+}
+
 void ACNF_CharacterBase::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -302,12 +351,25 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), MonsterRow.MaxHealth);
 	}
 
-	// TODO:: 비동기 방식으로 변경하기. 현재는 동기 로드(LoadSynchronous)로 임시 처리.
+	// 비동기 스트리밍 에셋 로딩 적용 (히치/프레임드랍 방지)
 	if (USkeletalMeshComponent* MeshComp = GetMesh())
 	{
-		if (USkeletalMesh* LoadedMesh = MonsterRow.MonsterMesh.LoadSynchronous())
+		if (MonsterRow.MonsterMesh.IsValid())
 		{
-			MeshComp->SetSkeletalMesh(LoadedMesh);
+			MeshComp->SetSkeletalMesh(MonsterRow.MonsterMesh.Get());
+		}
+		else if (!MonsterRow.MonsterMesh.IsNull())
+		{
+			UAssetManager::GetStreamableManager().RequestAsyncLoad(
+				MonsterRow.MonsterMesh.ToSoftObjectPath(),
+				FStreamableDelegate::CreateWeakLambda(this, [this, MeshComp, SoftMesh = MonsterRow.MonsterMesh]()
+				{
+					if (MeshComp && SoftMesh.IsValid())
+					{
+						MeshComp->SetSkeletalMesh(SoftMesh.Get());
+					}
+				})
+			);
 		}
 	}
 

@@ -15,6 +15,18 @@ class UCNF_GameInstance;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRelicFusionCompleted, FName, SynthesizedRelicID);
 
+USTRUCT()
+struct FCNF_RelicFusionEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TObjectPtr<UButton> ItemButton = nullptr;
+
+	UPROPERTY()
+	FName RelicID = NAME_None;
+};
+
 /**
  * 휴식터에서 소지한 성유물 3개를 바쳐 상위 등급 성유물 1개로 합성 연성하는 성유물 연금술 모달 UI
  */
@@ -108,6 +120,12 @@ public:
 	void ExecuteRelicFusion();
 
 private:
+	UPROPERTY()
+	TArray<FCNF_RelicFusionEntry> ActiveRelicEntries;
+
+	UFUNCTION()
+	void HandleRelicItemClicked();
+
 	UFUNCTION()
 	void OnSlot1Clicked();
 

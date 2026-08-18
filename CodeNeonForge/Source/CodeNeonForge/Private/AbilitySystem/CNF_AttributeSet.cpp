@@ -137,7 +137,10 @@ float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbility
 	{
 		return BaseDamage;
 	}
-	return BaseDamage + ASC->GetNumericAttribute(GetStrengthAttribute());
+	const float Strength = ASC->GetNumericAttribute(GetStrengthAttribute());
+	const float Weak = ASC->GetNumericAttribute(GetWeakAttribute());
+	const float WeakMult = (Weak > 0.f) ? 0.75f : 1.0f;
+	return FMath::Max(0.f, (BaseDamage + Strength) * WeakMult);
 }
 
 float UCNF_AttributeSet::CalculatePreviewBlock(float BaseBlock, const UAbilitySystemComponent* ASC)
@@ -146,5 +149,6 @@ float UCNF_AttributeSet::CalculatePreviewBlock(float BaseBlock, const UAbilitySy
 	{
 		return BaseBlock;
 	}
-	return BaseBlock + ASC->GetNumericAttribute(GetDexterityAttribute());
+	const float Dexterity = ASC->GetNumericAttribute(GetDexterityAttribute());
+	return FMath::Max(0.f, BaseBlock + Dexterity);
 }

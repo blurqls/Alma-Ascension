@@ -16,13 +16,21 @@
 UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/WBP_CardUpgradeModal"));
+	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModa"));
 	if (UpgradeFinder.Succeeded())
 	{
 		CardUpgradeModalClass = UpgradeFinder.Class;
 	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinderAlt(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal"));
+		if (UpgradeFinderAlt.Succeeded())
+		{
+			CardUpgradeModalClass = UpgradeFinderAlt.Class;
+		}
+	}
 
-	static ConstructorHelpers::FClassFinder<UUserWidget> FusionFinder(TEXT("/Game/UI/WBP_RelicFusionModal"));
+	static ConstructorHelpers::FClassFinder<UUserWidget> FusionFinder(TEXT("/Game/UI/Dungeon/WBP_RelicFusionModal"));
 	if (FusionFinder.Succeeded())
 	{
 		RelicFusionModalClass = FusionFinder.Class;
@@ -33,21 +41,40 @@ void UCNF_CampfireRestUI::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	SetVisibility(ESlateVisibility::Visible);
+
+	if (!CardUpgradeModalClass)
+	{
+		CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModa.WBP_CardUpgradeModa_C"));
+		if (!CardUpgradeModalClass)
+		{
+			CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal.WBP_CardUpgradeModal_C"));
+		}
+	}
+	if (!RelicFusionModalClass)
+	{
+		RelicFusionModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_RelicFusionModal.WBP_RelicFusionModal_C"));
+	}
+
 	if (Btn_Rest)
 	{
-		Btn_Rest->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
+		Btn_Rest->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
+		Btn_Rest->OnClicked.AddUniqueDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
 	}
 	if (Btn_Forge)
 	{
-		Btn_Forge->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnForgeButtonClicked);
+		Btn_Forge->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnForgeButtonClicked);
+		Btn_Forge->OnClicked.AddUniqueDynamic(this, &UCNF_CampfireRestUI::OnForgeButtonClicked);
 	}
 	if (Btn_Fusion)
 	{
-		Btn_Fusion->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnFusionButtonClicked);
+		Btn_Fusion->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnFusionButtonClicked);
+		Btn_Fusion->OnClicked.AddUniqueDynamic(this, &UCNF_CampfireRestUI::OnFusionButtonClicked);
 	}
 	if (Btn_Proceed)
 	{
-		Btn_Proceed->OnClicked.AddDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
+		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
+		Btn_Proceed->OnClicked.AddUniqueDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
 	}
 
 	UpdateRestUI();

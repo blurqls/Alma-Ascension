@@ -7,6 +7,7 @@
 #include "Core/CNF_NodeManager.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_PotionComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Data/CNF_CardDataRow.h"
@@ -222,11 +223,16 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		bActivated = ASC->TryActivateAbilityByClass(Row->AbilityClass);
 	}
 
-	// 어빌리티가 실제로 활성화된 경우에만 손패에서 제거
+	// 어빌리티가 실제로 활성화된 경우에만 손패에서 제거 및 유물 통보
 	if (bActivated)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 활성화 성공: %s"), *CardID.ToString());
 		Deck->OnCardPlayed(HandIndex);
+
+		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			RelicComp->OnCardPlayed(Row->CardType == ECNF_CardType::Attack);
+		}
 	}
 	else
 	{

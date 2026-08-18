@@ -1,17 +1,18 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "Core/CNF_GameMode.h"
 #include "CodeNeonForge.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_NodeManager.h"
 #include "Core/CNF_EventManager.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_EventDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
 #include "Character/CNF_AIController.h"
 #include "Data/CNF_BattleDataRow.h"
 #include "Data/CNF_MonsterDataRow.h"
+#include "UI/Dungeon/CNF_ShopUI.h"
+#include "UI/Dungeon/CNF_CampfireRestUI.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Camera/PlayerCameraManager.h"
@@ -35,6 +36,18 @@ ACNF_GameMode::ACNF_GameMode()
 	if (MonsterDTFinder.Succeeded())
 	{
 		MonsterDataTable = MonsterDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> ShopFinder(TEXT("/Game/UI/Dungeon/WBP_ShopUI"));
+	if (ShopFinder.Succeeded())
+	{
+		ShopWidgetClass = ShopFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CampfireFinder(TEXT("/Game/UI/Dungeon/WBP_CampfireRestUI"));
+	if (CampfireFinder.Succeeded())
+	{
+		CampfireWidgetClass = CampfireFinder.Class;
 	}
 }
 
@@ -308,6 +321,12 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 		SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
 		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
 		SpawnedMonsters.Add(SpawnedMonster);
+
+		// 아카식 도감(Codex) 몬스터 자동 해금
+		if (UCNF_SaveGameSubsystem* SaveSub = GetGameInstance()->GetSubsystem<UCNF_SaveGameSubsystem>())
+		{
+			SaveSub->UnlockCodexItem(MonsterID, FName(TEXT("Monster")));
+		}
 	}
 
 	return true;
@@ -347,7 +366,109 @@ void ACNF_GameMode::StartEventNode()
 
 void ACNF_GameMode::HandleEventFinished()
 {
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트방 종료 통보 수신"));
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트방 종료 통보 수신 ➔ 다음 층 전이"));
+	if (NodeManagerInstance)
+	{
+		NodeManagerInstance->NotifyNodeResolved();
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StartShopNode / HandleShopFinished
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::StartShopNode()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 상점 노드 시작"));
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+		return;
+	}
+
+	UClass* ClassToSpawn = ShopWidgetClass.Get();
+	if (!ClassToSpawn)
+	{
+		ClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_ShopUI.WBP_ShopUI_C"));
+		if (!ClassToSpawn)
+		{
+			ClassToSpawn = UCNF_ShopUI::StaticClass();
+		}
+	}
+
+	if (UCNF_ShopUI* ShopWidget = CreateWidget<UCNF_ShopUI>(PC, ClassToSpawn))
+	{
+		ShopWidget->OnShopClosed.AddUniqueDynamic(this, &ACNF_GameMode::HandleShopFinished);
+		ShopWidget->AddToViewport(10);
+		ShopWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] ShopWidget 생성 실패 - 노드를 즉시 통과시킴"));
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+	}
+}
+
+void ACNF_GameMode::HandleShopFinished()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 상점 종료 통보 수신 ➔ 다음 층 전이"));
+	if (NodeManagerInstance)
+	{
+		NodeManagerInstance->NotifyNodeResolved();
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StartCampfireNode / HandleCampfireFinished
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::StartCampfireNode()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 모닥불(휴식터) 노드 시작"));
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+		return;
+	}
+
+	UClass* ClassToSpawn = CampfireWidgetClass.Get();
+	if (!ClassToSpawn)
+	{
+		ClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CampfireRestUI.WBP_CampfireRestUI_C"));
+		if (!ClassToSpawn)
+		{
+			ClassToSpawn = UCNF_CampfireRestUI::StaticClass();
+		}
+	}
+
+	if (UCNF_CampfireRestUI* CampfireWidget = CreateWidget<UCNF_CampfireRestUI>(PC, ClassToSpawn))
+	{
+		CampfireWidget->OnCampfireCompleted.AddUniqueDynamic(this, &ACNF_GameMode::HandleCampfireFinished);
+		CampfireWidget->AddToViewport(10);
+		CampfireWidget->SetVisibility(ESlateVisibility::Visible);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] CampfireWidget 생성 실패 - 노드를 즉시 통과시킴"));
+		if (NodeManagerInstance)
+		{
+			NodeManagerInstance->NotifyNodeResolved();
+		}
+	}
+}
+
+void ACNF_GameMode::HandleCampfireFinished()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 모닥불(휴식터) 종료 통보 수신 ➔ 다음 층 전이"));
 	if (NodeManagerInstance)
 	{
 		NodeManagerInstance->NotifyNodeResolved();

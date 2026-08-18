@@ -20,6 +20,7 @@ void ACNF_NodeManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 	DOREPLIFETIME(ACNF_NodeManager, StageIndex);
 	DOREPLIFETIME(ACNF_NodeManager, FloorInStage);
+	DOREPLIFETIME(ACNF_NodeManager, bShopAppearedInStage);
 	DOREPLIFETIME(ACNF_NodeManager, CurrentNodeOptions);
 	DOREPLIFETIME(ACNF_NodeManager, PendingRoomReward);
 }
@@ -63,6 +64,7 @@ void ACNF_NodeManager::InitializeRun(int32 InAbsoluteFloor)
 
 	StageIndex   = (AbsoluteFloor - 1) / FloorsPerStage + 1;
 	FloorInStage = (AbsoluteFloor - 1) % FloorsPerStage + 1;
+	bShopAppearedInStage = false;
 
 	UE_LOG(LogCNF, Log, TEXT("[NodeManager] InitializeRun: AbsoluteFloor=%d → Stage=%d, Floor=%d/%d"),
 		AbsoluteFloor, StageIndex, FloorInStage, FloorsPerStage);
@@ -80,6 +82,7 @@ void ACNF_NodeManager::AdvanceToFloor(int32 InFloorInStage)
 
 	if (FloorInStage <= 1)
 	{
+		bShopAppearedInStage = false; // 새 스테이지 시작 시 상점 피티 리셋
 		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 고정 Combat 노드"), StageIndex, FloorInStage);
 		ResolveNode(ECNF_NodeType::Combat);
 	}
@@ -100,13 +103,41 @@ void ACNF_NodeManager::AdvanceToFloor(int32 InFloorInStage)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GenerateNodeOptions
-// Combat/Reward/Event 가중치(CombatNodeChance/RewardNodeChance/EventNodeChance)로 3개를 독립적으로 뽑는다.
+// Combat(50%)/Event(25%)/Campfire(15%)/Shop(10%) 가중치 기반 무작위 3택 분기 생성
+// 5~6층 상점 확정 피티 시스템 & 9층 보스 직전 정비(모닥불/상점/전투) 보장
 // ─────────────────────────────────────────────────────────────────────────────
-TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions() const
+TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions()
 {
-	const ECNF_NodeType Candidates[3] = { ECNF_NodeType::Combat, ECNF_NodeType::Reward, ECNF_NodeType::Event };
-	const float Weights[3] = { FMath::Max(0.f, CombatNodeChance), FMath::Max(0.f, RewardNodeChance), FMath::Max(0.f, EventNodeChance) };
-	const float TotalWeight = Weights[0] + Weights[1] + Weights[2];
+	// 9층: 보스 직전 정비 갈림길 (모닥불 / 상점 / 전투 3택 확정 제공)
+	if (FloorInStage == FloorsPerStage - 1)
+	{
+		TArray<FCNF_NodeOption> PrepOptions;
+		PrepOptions.Reserve(3);
+
+		FCNF_NodeOption Opt0; Opt0.OptionIndex = 0; Opt0.NodeType = ECNF_NodeType::Campfire;
+		FCNF_NodeOption Opt1; Opt1.OptionIndex = 1; Opt1.NodeType = ECNF_NodeType::Shop;
+		FCNF_NodeOption Opt2; Opt2.OptionIndex = 2; Opt2.NodeType = ECNF_NodeType::Combat;
+
+		PrepOptions.Add(Opt0);
+		PrepOptions.Add(Opt1);
+		PrepOptions.Add(Opt2);
+
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 보스 직전 9층 정비 갈림길 (모닥불/상점/전투) 제시"), StageIndex, FloorInStage);
+		return PrepOptions;
+	}
+
+	// 2~8층 일반 분기 (Combat, Event, Campfire, Shop)
+	const ECNF_NodeType Candidates[4] = { ECNF_NodeType::Combat, ECNF_NodeType::Event, ECNF_NodeType::Campfire, ECNF_NodeType::Shop };
+	
+	// 이미 이번 스테이지에서 상점을 만났다면 상점 가중치를 낮춤
+	const float EffectiveShopChance = bShopAppearedInStage ? (ShopNodeChance * 0.3f) : ShopNodeChance;
+	const float Weights[4] = {
+		FMath::Max(0.f, CombatNodeChance),
+		FMath::Max(0.f, EventNodeChance),
+		FMath::Max(0.f, CampfireNodeChance),
+		FMath::Max(0.f, EffectiveShopChance)
+	};
+	const float TotalWeight = Weights[0] + Weights[1] + Weights[2] + Weights[3];
 
 	auto PickWeighted = [&]() -> ECNF_NodeType
 	{
@@ -115,7 +146,7 @@ TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions() const
 			return ECNF_NodeType::Combat;
 		}
 		float Roll = FMath::FRandRange(0.f, TotalWeight);
-		for (int32 i = 0; i < 3; ++i)
+		for (int32 i = 0; i < 4; ++i)
 		{
 			if (Roll < Weights[i])
 			{
@@ -123,7 +154,7 @@ TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions() const
 			}
 			Roll -= Weights[i];
 		}
-		return Candidates[2];
+		return Candidates[0];
 	};
 
 	TArray<FCNF_NodeOption> Options;
@@ -136,6 +167,28 @@ TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions() const
 		Options.Add(Option);
 	}
 
+	// 5~6층 상점 피티 (Pity System): 5층 이상인데 아직 상점이 한 번도 등장하지 않았다면 1개 슬롯에 상점 강제 주입
+	if (FloorInStage >= 5 && !bShopAppearedInStage)
+	{
+		bool bHasShop = Options.ContainsByPredicate([](const FCNF_NodeOption& Opt) { return Opt.NodeType == ECNF_NodeType::Shop; });
+		if (!bHasShop)
+		{
+			const int32 PityIdx = FMath::RandRange(0, 2);
+			Options[PityIdx].NodeType = ECNF_NodeType::Shop;
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 상점 피티 발동! 슬롯[%d]에 상점 강제 배치"), StageIndex, FloorInStage, PityIdx);
+		}
+	}
+
+	// 상점 등장 여부 플래그 갱신
+	for (const FCNF_NodeOption& Opt : Options)
+	{
+		if (Opt.NodeType == ECNF_NodeType::Shop)
+		{
+			bShopAppearedInStage = true;
+			break;
+		}
+	}
+
 	// 3개가 전부 동일 타입이면 무의미한 선택지이므로 1개를 다른 타입으로 강제 교체해 다양성 보장
 	const bool bAllSame = Options[0].NodeType == Options[1].NodeType && Options[1].NodeType == Options[2].NodeType;
 	if (bAllSame)
@@ -144,7 +197,7 @@ TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions() const
 		ECNF_NodeType NewType;
 		do
 		{
-			NewType = Candidates[FMath::RandRange(0, 2)];
+			NewType = Candidates[FMath::RandRange(0, 3)];
 		} while (NewType == Options[FlipIndex].NodeType);
 		Options[FlipIndex].NodeType = NewType;
 	}
@@ -199,14 +252,19 @@ void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 		}
 		break;
 
-	case ECNF_NodeType::Reward:
+	case ECNF_NodeType::Shop:
 		if (ACNF_GameMode* GM = GetCNFGameMode())
 		{
-			PendingRoomReward = GM->GenerateRoomReward();
-			bAwaitingRewardChoice = true;
-			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 보상방 노드, Gold=%d, 카드후보=%d장"),
-				StageIndex, FloorInStage, PendingRoomReward.GoldReward, PendingRoomReward.CardDraftOptions.Num());
-			Multicast_OnRewardReady(PendingRoomReward);
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 상점 노드 시작"), StageIndex, FloorInStage);
+			GM->StartShopNode();
+		}
+		break;
+
+	case ECNF_NodeType::Campfire:
+		if (ACNF_GameMode* GM = GetCNFGameMode())
+		{
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 모닥불(휴식터) 노드 시작"), StageIndex, FloorInStage);
+			GM->StartCampfireNode();
 		}
 		break;
 
@@ -215,6 +273,17 @@ void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 		{
 			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 이벤트방 노드 시작"), StageIndex, FloorInStage);
 			GM->StartEventNode();
+		}
+		break;
+
+	case ECNF_NodeType::Reward:
+		if (ACNF_GameMode* GM = GetCNFGameMode())
+		{
+			PendingRoomReward = GM->GenerateRoomReward();
+			bAwaitingRewardChoice = true;
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 보상방 노드, Gold=%d, 카드후보=%d장"),
+				StageIndex, FloorInStage, PendingRoomReward.GoldReward, PendingRoomReward.CardDraftOptions.Num());
+			Multicast_OnRewardReady(PendingRoomReward);
 		}
 		break;
 
@@ -246,8 +315,7 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
-		GI->PlayerGold += PendingRoomReward.GoldReward;
-
+		// 골드는 WBP_CombatRewardScreen의 OnGoldClicked / OnProceedClicked 에서 이미 단일 지급 완료됨.
 		if (!ChosenCardID.IsNone())
 		{
 			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 보상 카드 선택: %s"), *ChosenCardID.ToString());

@@ -67,6 +67,12 @@ protected:
 	UFUNCTION()
 	void HandleDeath(AActor* DeadActor);
 
+	UFUNCTION()
+	void HandleRelicBattleStartBonus(FCNF_RelicBattleBonus TotalBonus);
+
+	UFUNCTION()
+	void HandleRelicBattleEndHeal(float TotalHeal);
+
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
 	void UpdateHealthBarWidget();
 

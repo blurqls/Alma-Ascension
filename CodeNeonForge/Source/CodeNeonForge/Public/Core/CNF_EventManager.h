@@ -31,6 +31,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Event")
 	TSubclassOf<UCNF_EventRoomUI> EventRoomWidgetClass;
 
+	/* 카드 직접 제거 모달 위젯 클래스 (WBP_CardRemovalModal) */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
+	TSubclassOf<UUserWidget> CardRemovalModalClass;
+
+	/* 카드 획득 드래프트 모달 위젯 클래스 (WBP_CardRewardDraft) */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
+	TSubclassOf<UUserWidget> CardRewardDraftClass;
+
+	/* 카드 데이터테이블 에셋 (DT_CardData) */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
+	TObjectPtr<UDataTable> CardDataTable;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	FCNF_EventDataRow CurrentEventRow;
 
@@ -47,11 +59,21 @@ public:
 	void EndEvent();
 
 private:
+	bool bChoiceHandled = false;
+
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);
 
-	/* CardRemoveCount/RelicRemoveCount 적용. bPlayerChoosesXXX 플래그는 현재 직접 선택 UI가
-	   없어 랜덤 제거로 대체하고 경고 로그를 남긴다 (TODO: 선택형 제거 UI). */
+	UFUNCTION()
+	void HandleEventCardRemovalCompleted(FName RemovedCardID);
+
+	UFUNCTION()
+	void HandleEventCardRewardSelected(FName ChosenCardID);
+
+	UFUNCTION()
+	void HandleEventCardRewardSkipped();
+
+	/* CardRemoveCount/RelicRemoveCount 적용 */
 	void ApplyCardRemoval(int32 Count, bool bPlayerChooses) const;
 	void ApplyRelicRemoval(int32 Count, bool bPlayerChooses) const;
 };

@@ -59,7 +59,8 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 			const float Strength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			const float TotalDamage = (CurrentIntent.Value + Strength) * WeakMult * VulnerableMult;
+			const float EffectiveStrength = FMath::Max(0.0f, CurrentIntent.Value + Strength);
+			const float TotalDamage = FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult);
 			const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
 			const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);

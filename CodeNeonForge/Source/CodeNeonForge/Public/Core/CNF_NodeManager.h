@@ -42,17 +42,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
 	int32 FloorsPerStage = 10;
 
-	/* 2~9층 선택지 가중치(비율로 정규화되어 사용됨) — Combat. */
+	/* 2~8층 선택지 가중치 — Combat. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
-	float CombatNodeChance = 0.5f;
+	float CombatNodeChance = 0.50f;
 
-	/* 2~9층 선택지 가중치 — Reward. */
+	/* 2~8층 선택지 가중치 — Event(이벤트방). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
-	float RewardNodeChance = 0.3f;
+	float EventNodeChance = 0.25f;
 
-	/* 2~9층 선택지 가중치 — Event(이벤트방). */
+	/* 2~8층 선택지 가중치 — Campfire(모닥불/휴식터). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
-	float EventNodeChance = 0.2f;
+	float CampfireNodeChance = 0.15f;
+
+	/* 2~8층 선택지 가중치 — Shop(상점). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
+	float ShopNodeChance = 0.10f;
 
 	/* 현재 스테이지 (1~StageCount). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
@@ -61,6 +65,10 @@ public:
 	/* 현재 스테이지 내 층수 (1~FloorsPerStage). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
 	int32 FloorInStage = 1;
+
+	/* 이번 스테이지에서 상점이 최소 1회 등장했는지 여부 (피티 계산용). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
+	bool bShopAppearedInStage = false;
 
 	/* 2~9층 진입 시 생성된 3개 선택지. 그 외 층에서는 비어있음. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
@@ -161,8 +169,8 @@ private:
 	/* FloorInStage 로 진입 시 노드 타입을 확정(1층/10층) 하거나 3택을 생성해 제시한다. */
 	void AdvanceToFloor(int32 InFloorInStage);
 
-	/* 2~9층용 3개 선택지 랜덤 생성. 3개가 전부 동일 타입이면 1개를 반전시켜 다양성을 보장. */
-	TArray<FCNF_NodeOption> GenerateNodeOptions() const;
+	/* 2~8층용 3개 선택지 랜덤 생성 및 9층 정비 갈림길 생성. 다양성과 상점 피티를 보장. */
+	TArray<FCNF_NodeOption> GenerateNodeOptions();
 
 	/* 현재 노드 처리가 끝났을 때 호출. 층을 증가시키고 다음 진행을 결정한다. */
 	void OnNodeCompleted();

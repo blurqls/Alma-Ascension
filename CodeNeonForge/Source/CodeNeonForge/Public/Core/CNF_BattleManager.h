@@ -70,10 +70,25 @@ struct FCNF_BattleReward
 	FCNF_RelicItem RelicReward;
 };
 
+// ─── 전투 상태 머신 (FSM) ──────────────────────────────────────────────────
+
+UENUM(BlueprintType)
+enum class ECNF_BattleState : uint8
+{
+	None            UMETA(DisplayName = "None"),
+	Initializing    UMETA(DisplayName = "Initializing"),
+	PlayerTurn      UMETA(DisplayName = "Player Turn"),
+	EnemyTurn       UMETA(DisplayName = "Enemy Turn"),
+	Victory         UMETA(DisplayName = "Victory"),
+	Defeat          UMETA(DisplayName = "Defeat"),
+	Finished        UMETA(DisplayName = "Finished")
+};
+
 // ─── UI 연동 델리게이트 ──────────────────────────────────────────────────────
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTurnChanged,    bool, bIsPlayerTurn,   int32,            CurrentRound);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnBattleFinished, bool, bIsPlayerVictory, FCNF_BattleReward, RewardData);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBattleStateChanged, ECNF_BattleState, NewState);
 
 UCLASS(Blueprintable)
 class CODENEONFORGE_API ACNF_BattleManager : public AInfo
@@ -83,7 +98,25 @@ class CODENEONFORGE_API ACNF_BattleManager : public AInfo
 public:
 	ACNF_BattleManager();
 
-	// ─── 전투 상태 ───────────────────────────────────────────────────────────
+	// ─── 전투 상태 머신 (FSM) ─────────────────────────────────────────────────
+
+	/* 단일 진실 공급원(Single Source of Truth) 전투 상태 */
+	UPROPERTY(ReplicatedUsing = OnRep_BattleState, BlueprintReadOnly, Category = "Battle|FSM")
+	ECNF_BattleState CurrentBattleState = ECNF_BattleState::None;
+
+	UFUNCTION()
+	void OnRep_BattleState();
+
+	UFUNCTION(BlueprintCallable, Category = "Battle|FSM")
+	void SetBattleState(ECNF_BattleState NewState);
+
+	UFUNCTION(BlueprintPure, Category = "Battle|FSM")
+	bool IsPlayerTurn() const { return CurrentBattleState == ECNF_BattleState::PlayerTurn; }
+
+	UFUNCTION(BlueprintPure, Category = "Battle|FSM")
+	bool IsBattleFinished() const { return CurrentBattleState == ECNF_BattleState::Victory || CurrentBattleState == ECNF_BattleState::Defeat || CurrentBattleState == ECNF_BattleState::Finished; }
+
+	// ─── 하위 호환성 불리언 플래그 ────────────────────────────────────────────
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	bool bIsPlayerTurn = false;
@@ -183,6 +216,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Battle|Delegates")
 	FOnBattleFinished OnBattleFinished;
+
+	UPROPERTY(BlueprintAssignable, Category = "Battle|Delegates")
+	FOnBattleStateChanged OnBattleStateChanged;
 
 protected:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;

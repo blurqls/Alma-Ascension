@@ -18,17 +18,46 @@ ACNF_BattleManager::ACNF_BattleManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = true;
+	CurrentBattleState = ECNF_BattleState::None;
 }
 
 void ACNF_BattleManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
+	DOREPLIFETIME(ACNF_BattleManager, CurrentBattleState);
 	DOREPLIFETIME(ACNF_BattleManager, bIsPlayerTurn);
 	DOREPLIFETIME(ACNF_BattleManager, bBattleFinished);
 	DOREPLIFETIME(ACNF_BattleManager, CurrentRoundNumber);
 	DOREPLIFETIME(ACNF_BattleManager, Combatants);
 	DOREPLIFETIME(ACNF_BattleManager, PlayerCharacter);
+}
+
+void ACNF_BattleManager::SetBattleState(ECNF_BattleState NewState)
+{
+	if (CurrentBattleState == NewState)
+	{
+		return;
+	}
+
+	const ECNF_BattleState OldState = CurrentBattleState;
+	CurrentBattleState = NewState;
+
+	// 하위 호환성 불리언 플래그 실시간 동기화
+	bIsPlayerTurn = (CurrentBattleState == ECNF_BattleState::PlayerTurn);
+	bBattleFinished = (CurrentBattleState == ECNF_BattleState::Victory || CurrentBattleState == ECNF_BattleState::Defeat || CurrentBattleState == ECNF_BattleState::Finished);
+
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] FSM 상태 전이: %d ➔ %d (bIsPlayerTurn=%s, bBattleFinished=%s)"),
+		(int32)OldState, (int32)NewState, bIsPlayerTurn ? TEXT("True") : TEXT("False"), bBattleFinished ? TEXT("True") : TEXT("False"));
+
+	OnBattleStateChanged.Broadcast(CurrentBattleState);
+}
+
+void ACNF_BattleManager::OnRep_BattleState()
+{
+	bIsPlayerTurn = (CurrentBattleState == ECNF_BattleState::PlayerTurn);
+	bBattleFinished = (CurrentBattleState == ECNF_BattleState::Victory || CurrentBattleState == ECNF_BattleState::Defeat || CurrentBattleState == ECNF_BattleState::Finished);
+	OnBattleStateChanged.Broadcast(CurrentBattleState);
 }
 
 void ACNF_BattleManager::Multicast_OnTurnChanged_Implementation(bool bInIsPlayerTurn, int32 InCurrentRound)
@@ -82,6 +111,7 @@ void ACNF_BattleManager::StartBattle()
 		UE_LOG(LogCNF, Warning, TEXT("[BattleManager] StartBattle: Combatants가 비어있음 - RegisterCombatant가 호출됐는지 확인"));
 	}
 
+	SetBattleState(ECNF_BattleState::Initializing);
 	CurrentRoundNumber = 1;
 
 	if (PlayerCharacter)
@@ -127,7 +157,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 플레이어 턴 시작 (라운드 %d) ====="), CurrentRoundNumber);
 
-	bIsPlayerTurn = true;
+	SetBattleState(ECNF_BattleState::PlayerTurn);
 	TurnCardsPlayedCount  = 0;
 	PendingTargetCharacter = nullptr;
 	Multicast_OnTurnChanged(true, CurrentRoundNumber);
@@ -198,7 +228,7 @@ void ACNF_BattleManager::EndPlayerTurn()
 	UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 플레이어 턴 종료 (라운드 %d, 사용카드=%d장) ====="),
 		CurrentRoundNumber, TurnCardsPlayedCount);
 
-	bIsPlayerTurn = false;
+	SetBattleState(ECNF_BattleState::EnemyTurn);
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 	{
@@ -312,8 +342,7 @@ bool ACNF_BattleManager::CheckWinCondition()
 	if (AliveAllies == 0)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 패배 ====="));
-		bBattleFinished = true;
-		bIsPlayerTurn = false;
+		SetBattleState(ECNF_BattleState::Defeat);
 		Multicast_OnBattleFinished(false, FCNF_BattleReward{});
 		return true;
 	}
@@ -321,12 +350,17 @@ bool ACNF_BattleManager::CheckWinCondition()
 	if (AliveEnemies == 0)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 승리 ====="));
-		bBattleFinished = true;
-		bIsPlayerTurn = false;
+		SetBattleState(ECNF_BattleState::Victory);
 
 		// 전투 승리 시 즉시 잔여 버프/방어도 및 손패 정리
 		if (PlayerCharacter)
 		{
+			// 전투 승리 유물 효과 발동 (예: 체력 회복 등)
+			if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
+			{
+				RelicComp->OnBattleEnd();
+			}
+
 			if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 			{
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);

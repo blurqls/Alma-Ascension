@@ -1,8 +1,8 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "Core/CNF_EventManager.h"
 #include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
+#include "UI/Dungeon/CNF_CardRemovalModal.h"
+#include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
@@ -18,10 +18,30 @@ ACNF_EventManager::ACNF_EventManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	static ConstructorHelpers::FClassFinder<UCNF_EventRoomUI> EventRoomFinder(TEXT("/Game/UI/WBP_EventRoomUI"));
+	static ConstructorHelpers::FClassFinder<UCNF_EventRoomUI> EventRoomFinder(TEXT("/Game/UI/Dungeon/WBP_EventRoomUI"));
 	if (EventRoomFinder.Succeeded())
 	{
 		EventRoomWidgetClass = EventRoomFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardRemovalFinder(TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal"));
+	if (CardRemovalFinder.Succeeded())
+	{
+		CardRemovalModalClass = CardRemovalFinder.Class;
+	}
+	else
+	{
+		CardRemovalModalClass = UCNF_CardRemovalModal::StaticClass();
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardRewardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
+	if (CardRewardDraftFinder.Succeeded())
+	{
+		CardRewardDraftClass = CardRewardDraftFinder.Class;
+	}
+	else
+	{
+		CardRewardDraftClass = UCNF_CardRewardDraft::StaticClass();
 	}
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> EventDTFinder(TEXT("/Game/Data/DT_EventData"));
@@ -29,10 +49,28 @@ ACNF_EventManager::ACNF_EventManager()
 	{
 		EventDataTable = EventDTFinder.Object;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
 }
 
 void ACNF_EventManager::StartEvent(FName EventID)
 {
+	bChoiceHandled = false;
+
+	if (!EventDataTable)
+	{
+		EventDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_EventData")));
+	}
+
+	if (!EventRoomWidgetClass)
+	{
+		EventRoomWidgetClass = StaticLoadClass(UCNF_EventRoomUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_EventRoomUI.WBP_EventRoomUI_C"));
+	}
+
 	if (!EventDataTable || !EventRoomWidgetClass)
 	{
 		return;
@@ -46,11 +84,16 @@ void ACNF_EventManager::StartEvent(FName EventID)
 
 	CurrentEventRow = *Row;
 
-	// TODO:: Widget 적용을 위한 임시 코드 -> 올바른 PlayerController로 교체하기
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
 	if (!OwningPlayer)
 	{
 		return;
+	}
+
+	if (ActiveEventWidget)
+	{
+		ActiveEventWidget->RemoveFromParent();
+		ActiveEventWidget = nullptr;
 	}
 
 	ActiveEventWidget = CreateWidget<UCNF_EventRoomUI>(OwningPlayer, EventRoomWidgetClass);
@@ -59,19 +102,31 @@ void ACNF_EventManager::StartEvent(FName EventID)
 		return;
 	}
 
-	ActiveEventWidget->OnEventChoiceSelected.AddDynamic(this, &ACNF_EventManager::HandleChoiceSelected);
+	ActiveEventWidget->OnEventChoiceSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleChoiceSelected);
 	ActiveEventWidget->InitializeEvent(CurrentEventRow);
 	ActiveEventWidget->AddToViewport(0);
 }
 
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 {
+	if (bChoiceHandled)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] 이미 선택지가 처리 중이거나 완료됨 - 중복 요청 차단 (ChoiceIndex=%d)"), ChoiceIndex);
+		return;
+	}
+
 	if (!CurrentEventRow.Choices.IsValidIndex(ChoiceIndex))
 	{
 		return;
 	}
 
+	bChoiceHandled = true;
+
 	const FCNF_EventChoice& Choice = CurrentEventRow.Choices[ChoiceIndex];
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 선택지 실행: [%s] (CardRemoveCount=%d, bPlayerChooses=%s, bPlayerReward=%s)"),
+		*Choice.ChoiceName.ToString(), Choice.CardRemoveCount,
+		Choice.bPlayerChoosesCardRemoval ? TEXT("True") : TEXT("False"),
+		Choice.bPlayerChoosesCardReward ? TEXT("True") : TEXT("False"));
 
 	if (Choice.GoldDelta != 0)
 	{
@@ -99,26 +154,133 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + Choice.HealthDelta, 0.f, MaxHP));
 	}
 
-	if (!Choice.RewardCardID.IsNone())
-	{
-		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
-		{
-			GameInstance->AddCardToDeck(Choice.RewardCardID);
-		}
+	bool bPendingModalUI = false;
 
-		// GameInstance::MasterDeckCardIDs 는 "다음에 캐릭터가 스폰될 때 주입될 마스터 목록"일 뿐이라
-		// 이미 스폰되어 이번 런을 진행 중인 캐릭터의 DeckComponent 에는 자동으로 반영되지 않는다.
-		// 지금 뽑고 있는 덱에도 즉시 반영되도록 살아있는 캐릭터에 직접 추가한다.
-		if (PlayerChar)
+	// 1. 카드 제거 선택지 처리
+	if (Choice.CardRemoveCount > 0)
+	{
+		if (Choice.bPlayerChoosesCardRemoval)
 		{
-			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+			if (!ModalClassToSpawn)
 			{
-				DeckComp->AddCardToDeck(Choice.RewardCardID);
+				ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
 			}
+
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] ModalClassToSpawn = %s"), ModalClassToSpawn ? *ModalClassToSpawn->GetPathName() : TEXT("Null"));
+
+			if (OwningPlayer && ModalClassToSpawn)
+			{
+				if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
+				{
+					Modal->OnCardRemoved.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRemovalCompleted);
+					Modal->AddToViewport(100);
+					Modal->SetVisibility(ESlateVisibility::Visible);
+					bPendingModalUI = true;
+
+					OwningPlayer->bShowMouseCursor = true;
+					FInputModeUIOnly InputMode;
+					InputMode.SetWidgetToFocus(Modal->TakeWidget());
+					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+					OwningPlayer->SetInputMode(InputMode);
+
+					UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 제거 모달(%s) 팝업 띄움 (Z=100)"), *ModalClassToSpawn->GetName());
+				}
+				else
+				{
+					UE_LOG(LogCNF, Error, TEXT("[EventManager] CardRemovalModal CreateWidget 실패!"));
+				}
+			}
+
+			if (!bPendingModalUI)
+			{
+				ApplyCardRemoval(Choice.CardRemoveCount, false);
+			}
+		}
+		else
+		{
+			ApplyCardRemoval(Choice.CardRemoveCount, false);
 		}
 	}
 
-	ApplyCardRemoval(Choice.CardRemoveCount, Choice.bPlayerChoosesCardRemoval);
+	// 2. 카드 획득 선택지 처리 (bPlayerChoosesCardReward == true 이거나 RewardCardID가 설정된 경우)
+	if (!bPendingModalUI && (Choice.bPlayerChoosesCardReward || !Choice.RewardCardID.IsNone()))
+	{
+		UClass* DraftClassToSpawn = CardRewardDraftClass.Get();
+		if (!DraftClassToSpawn)
+		{
+			DraftClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[EventManager] DraftClassToSpawn = %s"), DraftClassToSpawn ? *DraftClassToSpawn->GetPathName() : TEXT("Null"));
+
+		if (OwningPlayer && DraftClassToSpawn)
+		{
+			if (UCNF_CardRewardDraft* DraftModal = CreateWidget<UCNF_CardRewardDraft>(OwningPlayer, DraftClassToSpawn))
+			{
+				TArray<FName> CardOptions;
+				if (!Choice.RewardCardID.IsNone())
+				{
+					CardOptions.Add(Choice.RewardCardID);
+				}
+				else
+				{
+					// DT_CardData에서 무작위 3장 후보 추출 (기본 시작 카드 제외)
+					if (!CardDataTable)
+					{
+						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					}
+
+					if (CardDataTable)
+					{
+						TArray<FName> AllCards = CardDataTable->GetRowNames();
+						AllCards.Remove(FName(TEXT("SLASH")));
+						AllCards.Remove(FName(TEXT("DEFEND")));
+
+						for (int32 i = 0; i < 3 && AllCards.Num() > 0; ++i)
+						{
+							const int32 RandIdx = FMath::RandRange(0, AllCards.Num() - 1);
+							CardOptions.Add(AllCards[RandIdx]);
+							AllCards.RemoveAt(RandIdx);
+						}
+					}
+				}
+
+				if (!CardOptions.IsEmpty())
+				{
+					DraftModal->OnCardRewardSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSelected);
+					DraftModal->OnCardRewardSkipped.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSkipped);
+					DraftModal->AddToViewport(100);
+					DraftModal->SetVisibility(ESlateVisibility::Visible);
+					DraftModal->SetupRewardCards(CardOptions);
+					bPendingModalUI = true;
+
+					OwningPlayer->bShowMouseCursor = true;
+					FInputModeUIOnly InputMode;
+					InputMode.SetWidgetToFocus(DraftModal->TakeWidget());
+					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+					OwningPlayer->SetInputMode(InputMode);
+
+					UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 획득 드래프트 모달(WBP_CardRewardDraft) 팝업 띄움 (후보=%d장, Z=100)"), CardOptions.Num());
+				}
+			}
+		}
+
+		if (!bPendingModalUI && !Choice.RewardCardID.IsNone())
+		{
+			if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
+			{
+				GameInstance->AddCardToDeck(Choice.RewardCardID);
+			}
+			if (PlayerChar)
+			{
+				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+				{
+					DeckComp->AddCardToDeck(Choice.RewardCardID);
+				}
+			}
+		}
+	}
 
 	if (!Choice.RewardRelicID.IsNone())
 	{
@@ -142,7 +304,30 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 
 	ApplyRelicRemoval(Choice.RelicRemoveCount, Choice.bPlayerChoosesRelicRemoval);
 
-	// TODO:: 결과화면이 있는 경우 결과화면 UI처리
+	// 모달(제거/획득) UI가 떠 있는 동안에는 이벤트 방을 닫지 않고, 모달에서 확정했을 때 EndEvent()를 호출
+	if (!bPendingModalUI)
+	{
+		EndEvent();
+	}
+}
+
+void ACNF_EventManager::HandleEventCardRemovalCompleted(FName RemovedCardID)
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 완료 수신: %s ➔ 이벤트 종료 및 다음 층 진행"),
+		*RemovedCardID.ToString());
+	EndEvent();
+}
+
+void ACNF_EventManager::HandleEventCardRewardSelected(FName ChosenCardID)
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 완료: %s ➔ 이벤트 종료 및 다음 층 진행"),
+		*ChosenCardID.ToString());
+	EndEvent();
+}
+
+void ACNF_EventManager::HandleEventCardRewardSkipped()
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 스킵 ➔ 이벤트 종료 및 다음 층 진행"));
 	EndEvent();
 }
 
@@ -181,10 +366,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 
 		if (DeckComp)
 		{
-			if (DeckComp->MasterDeck.IsValidIndex(RemoveIndex))
-			{
-				DeckComp->MasterDeck.RemoveAt(RemoveIndex);
-			}
+			DeckComp->MasterDeck.RemoveSingle(RemovedCardID);
 			DeckComp->Deck.RemoveSingle(RemovedCardID);
 			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영: %s"), *RemovedCardID.ToString());
 		}

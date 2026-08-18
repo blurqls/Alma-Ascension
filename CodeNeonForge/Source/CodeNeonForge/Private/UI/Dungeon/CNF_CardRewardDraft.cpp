@@ -8,8 +8,10 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
+#include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SlateWrapperTypes.h"
+#include "Blueprint/WidgetTree.h"
 #include "GameFramework/PlayerController.h"
 #include "CodeNeonForge.h"
 
@@ -17,12 +19,46 @@ void UCNF_CardRewardDraft::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	SetVisibility(ESlateVisibility::Visible);
+
+	if (!CardDraftContainer && WidgetTree)
+	{
+		WidgetTree->ForEachWidget([this](UWidget* ChildWidget) {
+			if (!CardDraftContainer)
+			{
+				if (UHorizontalBox* HBox = Cast<UHorizontalBox>(ChildWidget))
+				{
+					CardDraftContainer = HBox;
+				}
+				else if (UPanelWidget* Panel = Cast<UPanelWidget>(ChildWidget))
+				{
+					// 루트 캔버스 제외
+					if (Panel != WidgetTree->RootWidget)
+					{
+						CardDraftContainer = Panel;
+					}
+				}
+			}
+		});
+	}
+
+	if (!CardDataTable)
+	{
+		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+	}
+	if (!CardWidgetClass)
+	{
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
+		if (!CardWidgetClass)
+		{
+			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
+		}
+	}
+
 	if (Btn_Skip)
 	{
-		// AddToViewport/RemoveFromParent 를 반복하며 위젯을 재사용하면 NativeConstruct 가 매번 다시 호출되어
-		// 중복 바인딩될 수 있으므로, 먼저 해제한 뒤 다시 바인딩한다(미바인딩 상태에서 RemoveDynamic 은 안전한 no-op).
 		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
-		Btn_Skip->OnClicked.AddDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
+		Btn_Skip->OnClicked.AddUniqueDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
 	}
 
 	if (Text_Title)
@@ -33,13 +69,41 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 {
+	if (!CardDraftContainer && WidgetTree)
+	{
+		TArray<UWidget*> AllWidgets;
+		WidgetTree->GetAllWidgets(AllWidgets);
+		for (UWidget* W : AllWidgets)
+		{
+			if (UHorizontalBox* HBox = Cast<UHorizontalBox>(W))
+			{
+				CardDraftContainer = HBox;
+				UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] HorizontalBox 자동 탐색 매칭 성공: %s"), *HBox->GetName());
+				break;
+			}
+		}
+	}
+
 	if (!CardDraftContainer)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardDraftContainer가 null"));
+		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardDraftContainer가 null - WBP_CardRewardDraft 디자이너에서 HorizontalBox에 [변수 여부] 및 이름(CardDraftContainer) 확인 필요"));
 		return;
 	}
 
 	CardDraftContainer->ClearChildren();
+
+	if (!CardDataTable)
+	{
+		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+	}
+	if (!CardWidgetClass)
+	{
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
+		if (!CardWidgetClass)
+		{
+			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
+		}
+	}
 
 	if (!CardWidgetClass)
 	{

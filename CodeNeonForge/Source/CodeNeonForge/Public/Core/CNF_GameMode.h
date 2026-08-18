@@ -65,12 +65,25 @@ public:
 	/* NodeManager 가 Event 노드를 확정했을 때 호출. EventDataTable에서 무작위 이벤트를 골라 EventManager 로 시작시킨다. */
 	void StartEventNode();
 
+	/* NodeManager 가 Shop 노드를 확정했을 때 호출. WBP_ShopUI 를 생성해 화면에 띄운다. */
+	void StartShopNode();
+
+	/* NodeManager 가 Campfire 노드를 확정했을 때 호출. WBP_CampfireRestUI 를 생성해 화면에 띄운다. */
+	void StartCampfireNode();
+
 	/* NodeManager 가 Reward 노드를 확정했을 때 호출. 전투 없이 BattleManager::GenerateBattleReward() 로직을 재사용해 보상을 생성한다. */
 	FCNF_BattleReward GenerateRoomReward();
 
 	/* BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 스폰 + BattleManager 에 등록한다. 실패 시 false. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	bool TryStartBattleEvent(FName BattleID);
+
+	// ─── 상점 & 모닥불 위젯 클래스 ───────────────────────────────────────────────
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dungeon|UI")
+	TSubclassOf<UUserWidget> ShopWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dungeon|UI")
+	TSubclassOf<UUserWidget> CampfireWidgetClass;
 
 	// ─── 전투 조우 데이터 ───────────────────────────────────────────────────────
 
@@ -119,6 +132,12 @@ private:
 	/* EventManagerInstance::OnEventFinished 구독 콜백. 이벤트방 종료를 NodeManager 에 전달한다. */
 	UFUNCTION()
 	void HandleEventFinished();
+
+	UFUNCTION()
+	void HandleShopFinished();
+
+	UFUNCTION()
+	void HandleCampfireFinished();
 
 	/* 전투 종료 중복 처리 방지 플래그. 새 전투 개시(StartCombatEncounter) 시 리셋됨. */
 	bool bBattleFinishedHandled = false;
