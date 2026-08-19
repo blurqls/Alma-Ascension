@@ -13,12 +13,14 @@ void UCNF_HallWidget::NativeConstruct()
 
 	if (Btn_DungeonStart)
 	{
-		Btn_DungeonStart->OnClicked.AddDynamic(this, &UCNF_HallWidget::OnDungeonStartClicked);
+		Btn_DungeonStart->OnClicked.RemoveDynamic(this, &UCNF_HallWidget::OnDungeonStartClicked);
+		Btn_DungeonStart->OnClicked.AddUniqueDynamic(this, &UCNF_HallWidget::OnDungeonStartClicked);
 	}
 
 	if (Btn_ResetSave)
 	{
-		Btn_ResetSave->OnClicked.AddDynamic(this, &UCNF_HallWidget::OnResetSaveClicked);
+		Btn_ResetSave->OnClicked.RemoveDynamic(this, &UCNF_HallWidget::OnResetSaveClicked);
+		Btn_ResetSave->OnClicked.AddUniqueDynamic(this, &UCNF_HallWidget::OnResetSaveClicked);
 	}
 }
 

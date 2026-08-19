@@ -50,7 +50,7 @@ void ACNF_NPCBase::BeginPlay()
 void ACNF_NPCBase::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	if (OtherActor && OtherActor != this)
+	if (OtherActor && OtherActor != this && OtherActor->IsA<APawn>())
 	{
 		bPlayerInRange = true;
 		if (PromptWidgetComponent)
@@ -64,7 +64,7 @@ void ACNF_NPCBase::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* O
 void ACNF_NPCBase::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	if (OtherActor && OtherActor != this)
+	if (OtherActor && OtherActor != this && OtherActor->IsA<APawn>())
 	{
 		bPlayerInRange = false;
 		if (PromptWidgetComponent)
@@ -95,7 +95,8 @@ void ACNF_NPCBase::Interact(APlayerController* InteractingPC)
 		ActiveDialogueWidget = CreateWidget<UCNF_DialogueWidget>(InteractingPC, DialogueWidgetClass);
 		if (ActiveDialogueWidget)
 		{
-			ActiveDialogueWidget->OnDialogueCompleted.AddDynamic(this, &ACNF_NPCBase::HandleDialogueEnded);
+			ActiveDialogueWidget->OnDialogueCompleted.RemoveDynamic(this, &ACNF_NPCBase::HandleDialogueEnded);
+			ActiveDialogueWidget->OnDialogueCompleted.AddUniqueDynamic(this, &ACNF_NPCBase::HandleDialogueEnded);
 			ActiveDialogueWidget->AddToViewport(500);
 			ActiveDialogueWidget->StartDialogue(DefaultDialogueID);
 			UE_LOG(LogCNF, Log, TEXT("[NPC] %s 와의 대화 개시 (DialogueID=%s)"), *NPCName.ToString(), *DefaultDialogueID.ToString());

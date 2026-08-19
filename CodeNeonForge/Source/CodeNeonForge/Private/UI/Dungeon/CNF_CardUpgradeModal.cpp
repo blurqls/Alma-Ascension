@@ -19,15 +19,18 @@ void UCNF_CardUpgradeModal::NativeConstruct()
 
 	if (Btn_ConfirmUpgrade)
 	{
-		Btn_ConfirmUpgrade->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
+		Btn_ConfirmUpgrade->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
+		Btn_ConfirmUpgrade->OnClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
 	}
 	if (Btn_BackToGrid)
 	{
-		Btn_BackToGrid->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnBackToGridButtonClicked);
+		Btn_BackToGrid->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnBackToGridButtonClicked);
+		Btn_BackToGrid->OnClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::OnBackToGridButtonClicked);
 	}
 	if (Btn_Cancel)
 	{
-		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_CardUpgradeModal::OnCancelButtonClicked);
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnCancelButtonClicked);
+		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::OnCancelButtonClicked);
 	}
 
 	if (ConfirmOverlay)

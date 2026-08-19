@@ -48,7 +48,7 @@ void UCNF_EnemyTooltipWidget::InitializeFromEnemy(ACNF_CharacterBase* Enemy)
 		FString IntentStr;
 		switch (AI->CurrentIntent.IntentType)
 		{
-			case ECNF_EnemyIntentType::Attack: IntentStr = FString::Printf(TEXT("공격: %.0f"), AI->CurrentIntent.Value); break;
+			case ECNF_EnemyIntentType::Attack: IntentStr = FString::Printf(TEXT("공격: %.0f"), AI->GetPreviewIntentDamage()); break;
 			case ECNF_EnemyIntentType::Defend: IntentStr = FString::Printf(TEXT("방어: %.0f"), AI->CurrentIntent.Value); break;
 			case ECNF_EnemyIntentType::Buff:   IntentStr = FString::Printf(TEXT("버프: %.0f"), AI->CurrentIntent.Value); break;
 			case ECNF_EnemyIntentType::Debuff: IntentStr = FString::Printf(TEXT("디버프: %.0f"), AI->CurrentIntent.Value); break;

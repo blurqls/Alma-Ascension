@@ -35,27 +35,32 @@ void UCNF_LobbyWidget::NativeConstruct()
 	// 각 버튼이 유효한지 확인 후 클릭 이벤트 델리게이트 바인딩
 	if (Btn_GameStart)
 	{
-		Btn_GameStart->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
+		Btn_GameStart->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
+		Btn_GameStart->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
 	}
     
 	if (Btn_Codex)
 	{
-		Btn_Codex->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
+		Btn_Codex->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
+		Btn_Codex->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
 	}
     
 	if (Btn_Character)
 	{
-		Btn_Character->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
+		Btn_Character->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
+		Btn_Character->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
 	}
     
 	if (Btn_Setting)
 	{
-		Btn_Setting->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
+		Btn_Setting->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
+		Btn_Setting->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
 	}
     
 	if (Btn_Exit)
 	{
-		Btn_Exit->OnClicked.AddDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
+		Btn_Exit->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
+		Btn_Exit->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
 	}
 }
 

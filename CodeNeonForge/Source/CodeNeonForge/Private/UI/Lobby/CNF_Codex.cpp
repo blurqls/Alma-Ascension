@@ -48,27 +48,33 @@ void UCNF_Codex::NativeConstruct()
 
 	if (Btn_TabCards)
 	{
-		Btn_TabCards->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabCardsClicked);
+		Btn_TabCards->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabCardsClicked);
+		Btn_TabCards->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabCardsClicked);
 	}
 	if (Btn_TabRelics)
 	{
-		Btn_TabRelics->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
+		Btn_TabRelics->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
+		Btn_TabRelics->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
 	}
 	if (Btn_TabMonsters)
 	{
-		Btn_TabMonsters->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
+		Btn_TabMonsters->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
+		Btn_TabMonsters->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
 	}
 	if (Btn_TabPotions)
 	{
-		Btn_TabPotions->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
+		Btn_TabPotions->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
+		Btn_TabPotions->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
 	}
 	if (Btn_Close)
 	{
-		Btn_Close->OnClicked.AddDynamic(this, &UCNF_Codex::OnCloseClicked);
+		Btn_Close->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnCloseClicked);
+		Btn_Close->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnCloseClicked);
 	}
 	if (SearchTextBox)
 	{
-		SearchTextBox->OnTextChanged.AddDynamic(this, &UCNF_Codex::OnSearchTextChanged);
+		SearchTextBox->OnTextChanged.RemoveDynamic(this, &UCNF_Codex::OnSearchTextChanged);
+		SearchTextBox->OnTextChanged.AddUniqueDynamic(this, &UCNF_Codex::OnSearchTextChanged);
 	}
 
 	CurrentTab = ECodexTab::Cards;

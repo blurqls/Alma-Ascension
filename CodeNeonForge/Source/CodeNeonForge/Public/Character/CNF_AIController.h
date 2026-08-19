@@ -37,6 +37,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "AI")
 	void ExecuteCurrentIntent();
 
+	/* 몬스터의 현재 의도 공격 대미지를 실시간 연산 (약화, 힘, 플레이어 취약 반영) */
+	UFUNCTION(BlueprintCallable, Category = "AI")
+	float GetPreviewIntentDamage() const;
+
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 };

@@ -44,7 +44,8 @@ void UCNF_StageClearUI::AddChoiceButton(int32 Index, const FText& Label)
 	Button->ChoiceIndex = Index;
 	Button->SetChoiceText(Label);
 	Button->SetChoiceDescription(FText::GetEmpty());
-	Button->OnEventChoicePicked.AddDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
+	Button->OnEventChoicePicked.RemoveDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
+	Button->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
 
 	if (UVerticalBoxSlot* NewSlot = ButtonBox->AddChildToVerticalBox(Button))
 	{

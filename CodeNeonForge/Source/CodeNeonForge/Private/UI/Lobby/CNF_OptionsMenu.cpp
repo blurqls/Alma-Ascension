@@ -42,35 +42,43 @@ void UCNF_OptionsMenu::NativeConstruct()
 	// ─── 3. C++ 이벤트 바인딩 ──────────────────────────────────────────────────
 	if (Slider_Master)
 	{
-		Slider_Master->OnValueChanged.AddDynamic(this, &UCNF_OptionsMenu::OnMasterVolumeChanged);
+		Slider_Master->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnMasterVolumeChanged);
+		Slider_Master->OnValueChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnMasterVolumeChanged);
 	}
 	if (Slider_BGM)
 	{
-		Slider_BGM->OnValueChanged.AddDynamic(this, &UCNF_OptionsMenu::OnBGMVolumeChanged);
+		Slider_BGM->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnBGMVolumeChanged);
+		Slider_BGM->OnValueChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnBGMVolumeChanged);
 	}
 	if (Slider_SFX)
 	{
-		Slider_SFX->OnValueChanged.AddDynamic(this, &UCNF_OptionsMenu::OnSFXVolumeChanged);
+		Slider_SFX->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnSFXVolumeChanged);
+		Slider_SFX->OnValueChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnSFXVolumeChanged);
 	}
 	if (CheckBox_FastMode)
 	{
-		CheckBox_FastMode->OnCheckStateChanged.AddDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
+		CheckBox_FastMode->OnCheckStateChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
+		CheckBox_FastMode->OnCheckStateChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
 	}
 	if (ComboBox_Resolution)
 	{
-		ComboBox_Resolution->OnSelectionChanged.AddDynamic(this, &UCNF_OptionsMenu::OnResolutionSelected);
+		ComboBox_Resolution->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnResolutionSelected);
+		ComboBox_Resolution->OnSelectionChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnResolutionSelected);
 	}
 	if (ComboBox_WindowMode)
 	{
-		ComboBox_WindowMode->OnSelectionChanged.AddDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
+		ComboBox_WindowMode->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
+		ComboBox_WindowMode->OnSelectionChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
 	}
 	if (Btn_Apply)
 	{
-		Btn_Apply->OnClicked.AddDynamic(this, &UCNF_OptionsMenu::OnApplyButtonClicked);
+		Btn_Apply->OnClicked.RemoveDynamic(this, &UCNF_OptionsMenu::OnApplyButtonClicked);
+		Btn_Apply->OnClicked.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnApplyButtonClicked);
 	}
 	if (Btn_Close)
 	{
-		Btn_Close->OnClicked.AddDynamic(this, &UCNF_OptionsMenu::OnCloseButtonClicked);
+		Btn_Close->OnClicked.RemoveDynamic(this, &UCNF_OptionsMenu::OnCloseButtonClicked);
+		Btn_Close->OnClicked.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnCloseButtonClicked);
 	}
 }
 

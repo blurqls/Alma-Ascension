@@ -60,7 +60,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 			const float Strength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
 			const float EffectiveStrength = FMath::Max(0.0f, CurrentIntent.Value + Strength);
-			const float TotalDamage = FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult);
+			const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult));
 			const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
 			const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
@@ -106,4 +106,38 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	default:
 		break;
 	}
+}
+
+float ACNF_AIController::GetPreviewIntentDamage() const
+{
+	if (CurrentIntent.IntentType != ECNF_EnemyIntentType::Attack)
+	{
+		return CurrentIntent.Value;
+	}
+
+	const APawn* ControlledPawn = GetPawn();
+	const ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(ControlledPawn);
+	if (!SelfChar)
+	{
+		return CurrentIntent.Value;
+	}
+
+	const UWorld* World = GetWorld();
+	const ACNF_BattleManager* BM = World ? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())) : nullptr;
+	const ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
+
+	const UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();
+	const UAbilitySystemComponent* TargetASC = PlayerTarget ? PlayerTarget->GetAbilitySystemComponent() : nullptr;
+
+	const float SelfWeak = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()) : 0.0f;
+	const float TargetVulnerable = TargetASC ? TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()) : 0.0f;
+
+	const float WeakMult = (SelfWeak > 0.0f) ? 0.75f : 1.0f;
+	const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
+
+	const float Strength = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
+	const float EffectiveStrength = FMath::Max(0.0f, CurrentIntent.Value + Strength);
+	const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult));
+
+	return TotalDamage;
 }

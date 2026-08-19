@@ -31,24 +31,29 @@ void UCNF_RelicFusionModal::NativeConstruct()
 
 	if (Btn_Slot_1)
 	{
-		Btn_Slot_1->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot1Clicked);
+		Btn_Slot_1->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot1Clicked);
+		Btn_Slot_1->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::OnSlot1Clicked);
 	}
 	if (Btn_Slot_2)
 	{
-		Btn_Slot_2->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot2Clicked);
+		Btn_Slot_2->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot2Clicked);
+		Btn_Slot_2->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::OnSlot2Clicked);
 	}
 	if (Btn_Slot_3)
 	{
-		Btn_Slot_3->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSlot3Clicked);
+		Btn_Slot_3->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot3Clicked);
+		Btn_Slot_3->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::OnSlot3Clicked);
 	}
 	if (Btn_Synthesize)
 	{
-		Btn_Synthesize->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnSynthesizeButtonClicked);
+		Btn_Synthesize->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSynthesizeButtonClicked);
+		Btn_Synthesize->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::OnSynthesizeButtonClicked);
 		Btn_Synthesize->SetIsEnabled(false); // 재료 3개 채워지기 전 비활성화
 	}
 	if (Btn_Cancel)
 	{
-		Btn_Cancel->OnClicked.AddDynamic(this, &UCNF_RelicFusionModal::OnCancelButtonClicked);
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnCancelButtonClicked);
+		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_RelicFusionModal::OnCancelButtonClicked);
 	}
 	if (Text_ModalTitle)
 	{
