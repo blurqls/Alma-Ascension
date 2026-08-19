@@ -81,4 +81,7 @@ private:
 	void HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard);
 
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+	/* 중복 클릭(광클) 방어 플래그 */
+	bool bIsProcessingSelection = false;
 };

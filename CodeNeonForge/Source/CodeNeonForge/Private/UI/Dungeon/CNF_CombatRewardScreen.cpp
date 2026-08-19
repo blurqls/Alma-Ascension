@@ -71,10 +71,11 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 {
 	CachedReward = InReward;
-	bGoldClaimed   = false;
-	bPotionClaimed = false;
-	bRelicClaimed  = false;
-	bCardClaimed   = false;
+	bGoldClaimed    = false;
+	bPotionClaimed  = false;
+	bRelicClaimed   = false;
+	bCardClaimed    = false;
+	bProceedClicked = false;
 
 	if (!RewardListContainer)
 	{
@@ -372,6 +373,12 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 
 void UCNF_CombatRewardScreen::OnProceedClicked()
 {
+	if (bProceedClicked)
+	{
+		return;
+	}
+	bProceedClicked = true;
+
 	// 미수령한 골드가 있으면 자동으로 유저에게 지급 (골드 유실 방지 UX)
 	if (!bGoldClaimed && CachedReward.GoldReward > 0)
 	{

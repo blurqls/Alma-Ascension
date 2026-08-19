@@ -133,14 +133,16 @@ void ACNF_BattleManager::StartBattle()
 			DeckComp->InitDeck();
 		}
 
-		// 2. 직전 전투의 파워 카드 버프(Strength) 및 전투 상태이상(Weak, Vulnerable, Block) 0 리셋
+		// 2. 직전 전투의 파워 카드 버프(Strength) 및 턴 지속 버프, 상태이상 0 리셋
+		PlayerCharacter->ClearTurnBuffs();
+
 		if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 		{
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
-			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 힘/방어도/상태이상 0 초기화 완료"));
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 힘/방어도/턴버프 0 초기화 완료"));
 		}
 
 		// 3. 성유물 전투 개시 효과 발동
@@ -173,16 +175,80 @@ void ACNF_BattleManager::StartPlayerTurn()
 	PendingTargetCharacter = nullptr;
 	Multicast_OnTurnChanged(true, CurrentRoundNumber);
 
+	int32 ExtraDrawCount = 0;
+
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
-		// 마나 3으로 완충, 방어도 0 리셋
+		// 기본 마나 3 완충, 방어도 0 리셋
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 3.0f);
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+
+		// 🌟 턴 지속형 파워 버프 일괄 자동 발동 (악마화, 금속화, 기계학습 등)
+		for (const FCNF_TurnTriggerBuff& Buff : PlayerCharacter->ActiveTurnBuffs)
+		{
+			switch (Buff.EffectType)
+			{
+			case ECNF_TurnBuffEffect::AddStrength:
+			{
+				const float CurStrength = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStrength + Buff.Value);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: 힘 +%.0f (현재 총 힘: %.0f, Source=%s)"),
+					Buff.Value, CurStrength + Buff.Value, *Buff.BuffSourceID.ToString());
+				break;
+			}
+			case ECNF_TurnBuffEffect::AddDexterity:
+			{
+				const float CurDex = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetDexterityAttribute(), CurDex + Buff.Value);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: 민첩 +%.0f"), Buff.Value);
+				break;
+			}
+			case ECNF_TurnBuffEffect::AddBlock:
+			{
+				const float CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurBlock + Buff.Value);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: 방어도 +%.0f (금속화)"), Buff.Value);
+				break;
+			}
+			case ECNF_TurnBuffEffect::AddMana:
+			{
+				const float CurMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), CurMana + Buff.Value);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: 추가 마나 +%.0f"), Buff.Value);
+				break;
+			}
+			case ECNF_TurnBuffEffect::DrawExtraCards:
+			{
+				ExtraDrawCount += FMath::RoundToInt(Buff.Value);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: 추가 드로우 +%d장"), FMath::RoundToInt(Buff.Value));
+				break;
+			}
+			case ECNF_TurnBuffEffect::DamageAllEnemies:
+			{
+				for (const TObjectPtr<ACNF_CharacterBase>& TargetEnemy : Combatants)
+				{
+					if (TargetEnemy && TargetEnemy->GetTeamID() != 0 && TargetEnemy->IsAlive())
+					{
+						if (UAbilitySystemComponent* TargetASC = TargetEnemy->GetAbilitySystemComponent())
+						{
+							const float TargetHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, TargetHealth - Buff.Value));
+							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: %s 전체 피해 %.0f"), *TargetEnemy->GetName(), Buff.Value);
+						}
+					}
+				}
+				break;
+			}
+			default:
+				break;
+			}
+		}
 	}
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 	{
-		DeckComp->DrawCards(5);
+		const int32 TotalDraw = 5 + ExtraDrawCount;
+		DeckComp->DrawCards(TotalDraw);
 	}
 
 	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋
@@ -209,16 +275,11 @@ void ACNF_BattleManager::StartPlayerTurn()
 				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
 			}
 
-			// 3. 몬스터(적군) 방어도 0으로 리셋 (플레이어는 상단에서 리셋됨)
-			if (Combatant->GetTeamID() != 0)
-			{
-				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
-			}
-
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			const float MaxHealthVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Weak=%.0f, Vuln=%.0f)"),
-				*Combatant->GetName(), CurHealth, MaxHealthVal,
+			const float CurBlockVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Block=%.0f, Weak=%.0f, Vuln=%.0f)"),
+				*Combatant->GetName(), CurHealth, MaxHealthVal, CurBlockVal,
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()),
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()));
 		}
@@ -266,7 +327,7 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 	GetWorldTimerManager().ClearTimer(EnemyTurnTimerHandle);
 	PendingEnemyActionQueue.Empty();
 
-	// 생존한 적들을 큐에 등록
+	// 생존한 적들을 큐에 등록하고 직전 턴 방어도(Block) 0 리셋 (슬더스 표준 규칙)
 	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
 		if (!Combatant || Combatant->GetTeamID() == 0)
@@ -276,6 +337,12 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 
 		if (Combatant->IsAlive())
 		{
+			// 적 턴 시작 시 방어도 0 리셋
+			if (UAbilitySystemComponent* EnemyASC = Combatant->GetAbilitySystemComponent())
+			{
+				EnemyASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+			}
+
 			PendingEnemyActionQueue.Add(Combatant);
 		}
 	}
@@ -428,6 +495,8 @@ bool ACNF_BattleManager::CheckWinCondition()
 		// 전투 승리 시 즉시 잔여 버프/방어도 및 손패 정리
 		if (PlayerCharacter)
 		{
+			PlayerCharacter->ClearTurnBuffs();
+
 			// 전투 승리 유물 효과 발동 (예: 체력 회복 등)
 			if (UCNF_RelicComponent* RelicComp = PlayerCharacter->FindComponentByClass<UCNF_RelicComponent>())
 			{

@@ -116,6 +116,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card")
 	void UpdateCardUI(UDataTable* CardDataTable);
 
+	/* 강화 미리보기(제련 화면 등) 모드 여부. true일 때만 변경된 수치를 초록색으로 하이라이트 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Upgrade")
+	bool bIsUpgradePreview = false;
+
+	/* 강화 미리보기 모드 설정 (true: 초록색 하이라이트, false: 일반 기본 흰색 텍스트) */
+	UFUNCTION(BlueprintCallable, Category = "Card|Upgrade")
+	void SetUpgradePreviewMode(bool bInPreview);
+
 protected:
 	// 드래그 시 데이터 유지
 	UPROPERTY()

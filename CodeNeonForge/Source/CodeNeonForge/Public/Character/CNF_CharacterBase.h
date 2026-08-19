@@ -6,6 +6,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "Data/CNF_MonsterDataRow.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_CharacterBase.generated.h"
 
 class UAbilitySystemComponent;
@@ -63,6 +64,20 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<class UAnimMontage> DefaultAttackMontage;
+
+	// ─── 턴 지속형 파워 버프 시스템 (악마화, 금속화, 기계학습 등) ──────────────
+
+	/* 턴마다 지속적으로 발동할 활성 파워 버프 목록 */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat|Buffs")
+	TArray<FCNF_TurnTriggerBuff> ActiveTurnBuffs;
+
+	/* 턴 지속형 파워 버프 등록 (동일 버프 중첩 시 수치 합산) */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Buffs")
+	void AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value, FName SourceCardID);
+
+	/* 모든 활성 턴 파워 버프 초기화 (전투 종료/시작 시) */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Buffs")
+	void ClearTurnBuffs();
 
 protected:
 	virtual void BeginPlay() override;

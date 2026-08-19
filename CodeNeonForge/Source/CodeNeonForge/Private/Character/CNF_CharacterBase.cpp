@@ -433,3 +433,39 @@ float ACNF_CharacterBase::PlayAttackAnimation()
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 공격 몽타주 없음 ➔ 기본 0.6초 딜레이 적용"), *GetName());
 	return 0.6f;
 }
+
+void ACNF_CharacterBase::AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value, FName SourceCardID)
+{
+	if (EffectType == ECNF_TurnBuffEffect::None || Value <= 0.0f)
+	{
+		return;
+	}
+
+	// 동일 출처의 동일 버프 효과가 이미 등록되어 있다면 수치를 누적(중첩)
+	for (FCNF_TurnTriggerBuff& ExistingBuff : ActiveTurnBuffs)
+	{
+		if (ExistingBuff.EffectType == EffectType && ExistingBuff.BuffSourceID == SourceCardID)
+		{
+			ExistingBuff.Value += Value;
+			UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 기존 턴 버프 중첩: Type=%d, Source=%s ➔ 총 수치=%.1f"),
+				*GetName(), (int32)EffectType, *SourceCardID.ToString(), ExistingBuff.Value);
+			return;
+		}
+	}
+
+	// 새 턴 버프 추가
+	FCNF_TurnTriggerBuff NewBuff;
+	NewBuff.EffectType = EffectType;
+	NewBuff.Value = Value;
+	NewBuff.BuffSourceID = SourceCardID;
+	ActiveTurnBuffs.Add(NewBuff);
+
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 새 턴 지속 버프 등록: Type=%d, Value=%.1f, Source=%s (총 활성 버프: %d개)"),
+		*GetName(), (int32)EffectType, Value, *SourceCardID.ToString(), ActiveTurnBuffs.Num());
+}
+
+void ACNF_CharacterBase::ClearTurnBuffs()
+{
+	ActiveTurnBuffs.Empty();
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프 초기화 완료"), *GetName());
+}

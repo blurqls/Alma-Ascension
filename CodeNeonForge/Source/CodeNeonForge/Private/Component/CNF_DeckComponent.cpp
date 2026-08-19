@@ -60,7 +60,11 @@ void UCNF_DeckComponent::InitDeck()
 					TSet<FName> UniqueCardIDs(MasterDeck);
 					for (const FName& CardID : UniqueCardIDs)
 					{
-						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("InitDeckAbilities")))
+						FName BaseCardID;
+						bool bIsUpgraded = false;
+						FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+
+						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("InitDeckAbilities")))
 						{
 							if (Row->AbilityClass)
 							{
@@ -136,8 +140,12 @@ void UCNF_DeckComponent::PreloadDeckAssets()
 			continue;
 		}
 
+		FName BaseCardID;
+		bool bIsUpgraded = false;
+		FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+
 		static const FString ContextStr(TEXT("DeckAssetPreload"));
-		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, ContextStr))
+		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, ContextStr))
 		{
 			// 1. 나이아가라 VFX 사전 로드 (첫 시전 시 셰이더/파이프라인 컴파일 끊김의 주원인)
 			if (!Row->CardVFX.IsNull())
@@ -369,7 +377,11 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 
 					if (CardDataTable)
 					{
-						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(NewCardID, TEXT("AddCardAbilityDynamic")))
+						FName BaseCardID;
+						bool bIsUpgraded = false;
+						FCNF_CardDataRow::ParseCardID(NewCardID, BaseCardID, bIsUpgraded);
+
+						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("AddCardAbilityDynamic")))
 						{
 							if (Row->AbilityClass)
 							{
@@ -399,8 +411,12 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 
 		if (CardDataTable)
 		{
+			FName BaseCardID;
+			bool bIsUpgraded = false;
+			FCNF_CardDataRow::ParseCardID(NewCardID, BaseCardID, bIsUpgraded);
+
 			static const FString ContextStr(TEXT("AddCardAssetPreload"));
-			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(NewCardID, ContextStr))
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, ContextStr))
 			{
 				if (!Row->CardVFX.IsNull()) if (UObject* O = Row->CardVFX.LoadSynchronous()) PreloadedCardAssets.Add(O);
 				if (!Row->CardSFX.IsNull()) if (UObject* O = Row->CardSFX.LoadSynchronous()) PreloadedCardAssets.Add(O);
@@ -440,6 +456,63 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 
 	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 제거 완료: %s (MasterDeck 남은 수: %d장)"),
 		*RemovedCardID.ToString(), MasterDeck.Num());
+	return true;
+}
+
+// 덱에서 카드 강화(+) 업그레이드
+bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
+{
+	if (!MasterDeck.IsValidIndex(DeckIndex))
+	{
+		return false;
+	}
+
+	const FName CurrentCardID = MasterDeck[DeckIndex];
+	FName BaseCardID;
+	bool bIsAlreadyUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CurrentCardID, BaseCardID, bIsAlreadyUpgraded);
+
+	if (bIsAlreadyUpgraded)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DeckComponent] 이미 강화된 카드입니다: %s"), *CurrentCardID.ToString());
+		return false;
+	}
+
+	const FName UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(BaseCardID);
+	MasterDeck[DeckIndex] = UpgradedCardID;
+
+	// 현재 인게임 덱(Deck)에도 교체 반영
+	for (int32 i = 0; i < Deck.Num(); ++i)
+	{
+		if (Deck[i] == CurrentCardID)
+		{
+			Deck[i] = UpgradedCardID;
+			break;
+		}
+	}
+
+	// GameInstance 동기화
+	if (AActor* OwnerActor = GetOwner())
+	{
+		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		{
+			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			{
+				if (CNFGI->MasterDeckCardIDs.IsValidIndex(DeckIndex))
+				{
+					CNFGI->MasterDeckCardIDs[DeckIndex] = UpgradedCardID;
+				}
+				else
+				{
+					CNFGI->MasterDeckCardIDs.RemoveSingle(CurrentCardID);
+					CNFGI->MasterDeckCardIDs.Add(UpgradedCardID);
+				}
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 강화 성공: %s ➔ %s (DeckIndex=%d)"),
+		*CurrentCardID.ToString(), *UpgradedCardID.ToString(), DeckIndex);
 	return true;
 }
 

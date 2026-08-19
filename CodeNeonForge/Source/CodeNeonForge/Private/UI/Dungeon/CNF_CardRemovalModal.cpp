@@ -217,10 +217,18 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 		return;
 	}
 
-	const FName RemovedID = GI->MasterDeckCardIDs[SelectedDeckIndex];
+	if (Btn_ConfirmRemoval)
+	{
+		Btn_ConfirmRemoval->SetIsEnabled(false);
+	}
+
+	const int32 TargetIndex = SelectedDeckIndex;
+	SelectedDeckIndex = INDEX_NONE;
+
+	const FName RemovedID = GI->MasterDeckCardIDs[TargetIndex];
 
 	// 1. 마스터 덱에서 영구 삭제
-	GI->MasterDeckCardIDs.RemoveAt(SelectedDeckIndex);
+	GI->MasterDeckCardIDs.RemoveAt(TargetIndex);
 
 	// 2. 현재 살아있는 플레이어의 DeckComponent 에서도 실시간 제거
 	APlayerController* PC = GetOwningPlayer();

@@ -150,7 +150,11 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	}
 
 	const FName CardID = Deck->Hand[HandIndex];
-	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("Server_PlayCardAbility_Validate"));
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+
+	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("Server_PlayCardAbility_Validate"));
 	if (!Row || !Row->AbilityClass)
 	{
 		return false;
@@ -181,7 +185,7 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	}
 
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	const float EnergyCost  = static_cast<float>(Row->EnergyCost);
+	const float EnergyCost  = static_cast<float>(Row->GetEffectiveEnergyCost(bIsUpgraded));
 	return CurrentMana >= EnergyCost;
 }
 
@@ -204,7 +208,11 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	}
 
 	const FName CardID = Deck->Hand[HandIndex];
-	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("Server_PlayCardAbility_Impl"));
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+
+	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("Server_PlayCardAbility_Impl"));
 	if (!Row || !Row->AbilityClass)
 	{
 		return;
@@ -226,10 +234,15 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	if (Spec)
 	{
-		// 시전 직전에 이 카드의 실제 DataTable 값(BaseDamage, EnergyCost 등)을 어빌리티 인스턴스에 주입합니다.
+		// 시전 직전에 이 카드의 강화 상태가 반영된 Effective 값을 어빌리티 인스턴스에 주입
 		if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
 		{
-			AbilityInstance->SetCardData(*Row);
+			FCNF_CardDataRow EffectiveRow = *Row;
+			EffectiveRow.BaseDamage = Row->GetEffectiveDamage(bIsUpgraded);
+			EffectiveRow.BaseBlock = Row->GetEffectiveBlock(bIsUpgraded);
+			EffectiveRow.EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
+			EffectiveRow.TurnBuffValue = Row->GetEffectiveTurnBuffValue(bIsUpgraded);
+			AbilityInstance->SetCardData(EffectiveRow);
 		}
 
 		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);

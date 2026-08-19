@@ -134,4 +134,7 @@ private:
 	void OnProceedClicked();
 
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+	/* 중복 진행 클릭 방어 플래그 */
+	bool bProceedClicked = false;
 };

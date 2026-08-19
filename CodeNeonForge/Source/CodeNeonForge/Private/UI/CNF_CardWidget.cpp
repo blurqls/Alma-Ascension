@@ -264,6 +264,15 @@ void UCNF_CardWidget::ResetDragVisualState()
     SetRenderOpacity(1.f);
 }
 
+void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)
+{
+    bIsUpgradePreview = bInPreview;
+    if (CachedCardDataTable)
+    {
+        UpdateCardUI(CachedCardDataTable);
+    }
+}
+
 void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 {
     if (!CardDataTable || CardID.IsNone())
@@ -275,15 +284,27 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 
     CachedCardDataTable = CardDataTable;
 
-    // CardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
-    const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("UpdateCardUI"));
+    FName BaseCardID;
+    bool bIsUpgraded = false;
+    FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+
+    // BaseCardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
+    const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("UpdateCardUI"));
 
     if (Row)
     {
-        // 1. 카드 이름 텍스트 갱신
+        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", 강화 미리보기 모드일 때만 초록색 강조)
         if (CardNameText)
         {
-            CardNameText->SetText(Row->CardName); // 구조체에 CardName이 있다고 가정
+            CardNameText->SetText(Row->GetEffectiveCardName(bIsUpgraded));
+            if (bIsUpgradePreview && bIsUpgraded)
+            {
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
+            }
+            else
+            {
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor::White)); // 평소에는 깔끔한 기본 흰색
+            }
         }
         else
         {
@@ -291,10 +312,19 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 2. 에너지 코스트 갱신
+        // 2. 에너지 코스트 갱신 (강화 시 코스트 감소 반영, 미리보기 시 초록색)
         if (EnergyCostText)
         {
-            EnergyCostText->SetText(FText::AsNumber(Row->EnergyCost));
+            const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
+            EnergyCostText->SetText(FText::AsNumber(EffectiveCost));
+            if (bIsUpgradePreview && bIsUpgraded && Row->UpgradeCostBonus < 0)
+            {
+                EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f)));
+            }
+            else
+            {
+                EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+            }
         }
         else
         {
@@ -302,7 +332,7 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 3. 카드 설명 갱신
+        // 3. 카드 설명 갱신 (강화 데미지/방어도/턴버프 계산 반영)
         if (DescriptionText)
         {
             UAbilitySystemComponent* OwnerASC = nullptr;
@@ -318,20 +348,29 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             if (Row->CardType == ECNF_CardType::Power)
             {
                 // 파워 카드는 플레이어의 현재 힘/약화 등에 영향을 받지 않는 '고정 버프 수치' 그대로 표시
-                ArgValue = (Row->BaseDamage > 0.0f) ? Row->BaseDamage : Row->BaseBlock;
+                const float EffectiveBuff = Row->GetEffectiveTurnBuffValue(bIsUpgraded);
+                if (EffectiveBuff > 0.0f)
+                {
+                    ArgValue = EffectiveBuff;
+                }
+                else
+                {
+                    ArgValue = (Row->BaseDamage > 0.0f) ? Row->GetEffectiveDamage(bIsUpgraded) : Row->GetEffectiveBlock(bIsUpgraded);
+                }
             }
             else if (Row->CardType == ECNF_CardType::Skill)
             {
-                ArgValue = UCNF_AttributeSet::CalculatePreviewBlock(Row->BaseBlock, OwnerASC);
+                ArgValue = UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC);
             }
             else
             {
-                ArgValue = UCNF_AttributeSet::CalculatePreviewDamage(Row->BaseDamage, OwnerASC);
+                ArgValue = UCNF_AttributeSet::CalculatePreviewDamage(Row->GetEffectiveDamage(bIsUpgraded), OwnerASC);
             }
 
             FFormatNamedArguments Args;
             Args.Add(TEXT("argv"), FText::AsNumber(ArgValue));
-            DescriptionText->SetText(FText::Format(Row->Description, Args));
+            const FText DescTemplate = (bIsUpgraded && !Row->UpgradedDescription.IsEmpty()) ? Row->UpgradedDescription : Row->Description;
+            DescriptionText->SetText(FText::Format(DescTemplate, Args));
         }
         else
         {

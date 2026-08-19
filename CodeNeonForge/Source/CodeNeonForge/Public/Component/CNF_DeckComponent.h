@@ -97,6 +97,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	bool RemoveCardFromDeck(int32 DeckIndex);
 
+	/** MasterDeck[DeckIndex] 의 카드를 강화(+) 버전으로 업그레이드. */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	bool UpgradeCardInDeck(int32 DeckIndex);
+
 	/* 전투 진입 시 마스터 덱 카드 에셋(VFX, SFX, 애니메이션, 텍스처)을 메모리에 사전 로드하여 첫 시전 시 끊김(Hitch)을 방지 */
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void PreloadDeckAssets();

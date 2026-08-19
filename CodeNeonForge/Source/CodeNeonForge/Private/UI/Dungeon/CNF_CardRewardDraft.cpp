@@ -90,6 +90,7 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 		return;
 	}
 
+	bIsProcessingSelection = false;
 	CardDraftContainer->ClearChildren();
 
 	if (!CardDataTable)
@@ -153,10 +154,11 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 
 void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 {
-	if (ChosenCardID.IsNone())
+	if (ChosenCardID.IsNone() || bIsProcessingSelection)
 	{
 		return;
 	}
+	bIsProcessingSelection = true;
 
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
@@ -203,6 +205,12 @@ void UCNF_CardRewardDraft::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard)
 
 void UCNF_CardRewardDraft::OnSkipButtonClicked()
 {
+	if (bIsProcessingSelection)
+	{
+		return;
+	}
+	bIsProcessingSelection = true;
+
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 카드 보상 건너뛰기(SKIP)"));
 	OnCardRewardSkipped.Broadcast();
 	ClosePopup();
