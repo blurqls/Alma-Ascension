@@ -5,10 +5,12 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/CNF_BattleManager.h"
+#include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
 #include "CNF_DungeonWidget.generated.h"
 
 
 class UCanvasPanel;
+class UOverlay;
 class UCNF_RelicPopup;
 class UDragDropOperation;
 class UDataTable;
@@ -44,6 +46,8 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 protected:
 
@@ -66,6 +70,10 @@ protected:
 	// 카드 드래그 취소/완료 시 호출 → 하이라이트 해제
 	UFUNCTION()
 	void HandleCardDragEnded();
+
+	// 카드 클릭 시 호출 → 적 툴팁 숨김
+	UFUNCTION()
+	void HandleCardClicked(class UCNF_CardWidget* ClickedCard);
 
 	// 카드 호버 시작/종료 시 호출 → 주변 카드를 밀어내거나 제자리로 되돌리도록 부채꼴 재계산
 	UFUNCTION()
@@ -116,6 +124,22 @@ protected:
 	// 드래그 중 하이라이트된 현재 타겟 적
 	UPROPERTY()
 	TObjectPtr<ACNF_CharacterBase> CurrentDragTarget;
+
+	// 클릭으로 툴팁이 열려 있는 적 (약한 참조 - 적이 죽어도 안전)
+	TWeakObjectPtr<ACNF_CharacterBase> CurrentHoverTarget;
+
+	// 적 정보 툴팁 위젯 인스턴스 (NativeConstruct에서 생성)
+	UPROPERTY()
+	TObjectPtr<UCNF_EnemyTooltipWidget> EnemyTooltipWidget;
+
+	// 에디터에서 WBP_EnemyTooltip 블루프린트 클래스를 지정
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<UCNF_EnemyTooltipWidget> EnemyTooltipWidgetClass;
+
+	// WBP_DungeonWidget에 같은 이름으로 Overlay 위젯을 배치하면 툴팁이 그 안에 붙는다.
+	// 이 슬롯의 위치/크기가 곧 툴팁이 표시될 위치가 된다.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UOverlay> EnemyTooltipAnchor;
 
 	// 캐싱된 BattleManager
 	UPROPERTY()

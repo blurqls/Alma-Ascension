@@ -25,6 +25,8 @@
 #include "UI/Lobby/CNF_OptionsMenu.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
+#include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
+#include "Components/Overlay.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -116,12 +118,48 @@ void UCNF_DungeonWidget::NativeConstruct()
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: Btn_Settings 바인딩 완료"));
     }
 
+    // 5. 적 정보 툴팁 위젯 생성
+    // EnemyTooltipAnchor(WBP에 배치된 Overlay)가 있으면 그 자식으로, 없으면 뷰포트에 폴백
+    if (EnemyTooltipWidgetClass)
+    {
+        EnemyTooltipWidget = CreateWidget<UCNF_EnemyTooltipWidget>(GetOwningPlayer(), EnemyTooltipWidgetClass);
+        if (EnemyTooltipWidget)
+        {
+            if (EnemyTooltipAnchor)
+            {
+                EnemyTooltipAnchor->AddChild(EnemyTooltipWidget);
+            }
+            else
+            {
+                EnemyTooltipWidget->AddToViewport(50);
+            }
+            EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
+
     RefreshHandUI();
     RefreshGoldAndFloorText();
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 완료"));
 }
 
+
+void UCNF_DungeonWidget::NativeDestruct()
+{
+    // 앵커 자식이면 부모 소멸 시 자동 정리됨. 폴백으로 뷰포트에 올라간 경우만 명시적 제거.
+    if (EnemyTooltipWidget && !EnemyTooltipAnchor && EnemyTooltipWidget->IsInViewport())
+    {
+        EnemyTooltipWidget->RemoveFromParent();
+    }
+    if (CurrentHoverTarget.IsValid())
+    {
+        CurrentHoverTarget->SetEnemyHighlight(false);
+    }
+    CurrentHoverTarget = nullptr;
+    EnemyTooltipWidget = nullptr;
+
+    Super::NativeDestruct();
+}
 
 void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDataTable* InCardDataTable, int32 InStaggerOrder)
 {
@@ -143,6 +181,9 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
         // UI 위젯에 실제 카드 데이터 바인딩
         NewCard->CardID = InCardID;
         NewCard->HandIndex = InHandIndex;
+
+        // 카드 클릭 시 적 툴팁 닫기
+        NewCard->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardClicked);
 
         // 드래그 시작/종료 이벤트 구독 (거리 기반 타겟팅 및 부채꼴 재배치 연동)
         NewCard->OnCardDragStarted.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragStarted);
@@ -440,6 +481,17 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: 턴 종료 버튼 클릭"));
 
+    // 턴 종료 시 적 툴팁을 닫는다
+    if (CurrentHoverTarget.IsValid())
+    {
+        CurrentHoverTarget->SetEnemyHighlight(false);
+        CurrentHoverTarget = nullptr;
+    }
+    if (EnemyTooltipWidget)
+    {
+        EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+    }
+
     if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
     {
         // 서버에 턴 종료 요청 (유효성 검사는 Server_EndPlayerTurn_Validate에서 처리됨)
@@ -526,6 +578,18 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
 {
     bIsCardDragging = true;
     CurrentDragTarget = nullptr;
+
+    // 드래그 중에는 클릭 툴팁을 닫는다
+    if (CurrentHoverTarget.IsValid())
+    {
+        CurrentHoverTarget->SetEnemyHighlight(false);
+        CurrentHoverTarget = nullptr;
+    }
+    if (EnemyTooltipWidget)
+    {
+        EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+    }
+
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragStarted: 거리 기반 타겟팅 시작"));
 
     // 드래그로 카드 한 장이 숨겨졌으므로, 남은 카드들이 빈자리를 메우며 모이도록 부채꼴을 재계산한다.
@@ -546,6 +610,20 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
 
     // 드래그가 끝났으므로(취소/거절로 복귀했든, 드롭되어 여전히 숨겨져 있든) 부채꼴을 다시 갱신한다.
     UpdateCardLayout();
+}
+
+void UCNF_DungeonWidget::HandleCardClicked(UCNF_CardWidget* ClickedCard)
+{
+    // 카드를 클릭하면 적 툴팁을 닫는다
+    if (CurrentHoverTarget.IsValid())
+    {
+        CurrentHoverTarget->SetEnemyHighlight(false);
+        CurrentHoverTarget = nullptr;
+    }
+    if (EnemyTooltipWidget)
+    {
+        EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+    }
 }
 
 void UCNF_DungeonWidget::HandleCardHoverStarted(UCNF_CardWidget* HoveredCard)
@@ -588,6 +666,13 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
             CachedBattleManager = BM;
             BM->OnBattleFinished.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
         }
+    }
+
+    // 툴팁이 열려 있는 적의 HP/의도를 매 프레임 갱신 (전투 중 변하므로)
+    if (CurrentHoverTarget.IsValid() && EnemyTooltipWidget &&
+        EnemyTooltipWidget->GetVisibility() != ESlateVisibility::Collapsed)
+    {
+        EnemyTooltipWidget->InitializeFromEnemy(CurrentHoverTarget.Get());
     }
 
     if (!bIsCardDragging) return;
@@ -638,4 +723,90 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 드래그 타겟 변경: %s"),
             CurrentDragTarget ? *CurrentDragTarget->GetName() : TEXT("없음"));
     }
+}
+
+FReply UCNF_DungeonWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+    // 드래그 중에는 클릭 툴팁 로직을 건너뜀
+    if (bIsCardDragging)
+    {
+        return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+    }
+
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    ACNF_BattleManager* BM = CachedBattleManager.Get();
+    if (!PC || !BM)
+    {
+        return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+    }
+
+    // OS 커서 좌표 → 뷰포트 픽셀 좌표
+    FVector2D AbsCursorPos = FSlateApplication::Get().GetCursorPos();
+    FVector2D CursorScreenPos, Dummy;
+    USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
+
+    // 클릭 지점에서 가장 가까운 적을 탐색 (TargetingRadius 픽셀 이내)
+    ACNF_CharacterBase* ClickedEnemy = nullptr;
+    float MinDistSq = TargetingRadius * TargetingRadius;
+
+    for (TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+    {
+        ACNF_CharacterBase* Char = Combatant.Get();
+        if (!Char || Char->GetTeamID() == 0 || !Char->IsAlive()) continue;
+
+        FVector2D EnemyScreenPos;
+        if (!PC->ProjectWorldLocationToScreen(Char->GetActorLocation(), EnemyScreenPos, true)) continue;
+
+        const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
+        if (DistSq < MinDistSq)
+        {
+            MinDistSq = DistSq;
+            ClickedEnemy = Char;
+        }
+    }
+
+    if (ClickedEnemy)
+    {
+        // 같은 적을 다시 클릭하면 토글(닫기)
+        if (CurrentHoverTarget.Get() == ClickedEnemy)
+        {
+            ClickedEnemy->SetEnemyHighlight(false);
+            CurrentHoverTarget = nullptr;
+            if (EnemyTooltipWidget)
+            {
+                EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+            }
+        }
+        else
+        {
+            // 이전 타겟 하이라이트 해제
+            if (CurrentHoverTarget.IsValid())
+            {
+                CurrentHoverTarget->SetEnemyHighlight(false);
+            }
+
+            CurrentHoverTarget = ClickedEnemy;
+            ClickedEnemy->SetEnemyHighlight(true);
+
+            if (EnemyTooltipWidget)
+            {
+                EnemyTooltipWidget->InitializeFromEnemy(ClickedEnemy);
+                EnemyTooltipWidget->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+            }
+        }
+        return FReply::Handled();
+    }
+
+    // 빈 곳 클릭 → 툴팁 닫기
+    if (CurrentHoverTarget.IsValid())
+    {
+        CurrentHoverTarget->SetEnemyHighlight(false);
+        CurrentHoverTarget = nullptr;
+        if (EnemyTooltipWidget)
+        {
+            EnemyTooltipWidget->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
+
+    return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
