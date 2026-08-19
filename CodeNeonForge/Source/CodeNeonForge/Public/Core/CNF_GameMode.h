@@ -15,6 +15,7 @@ class ACNF_NodeManager;
 class ACNF_EventManager;
 class ACNF_CharacterBase;
 class UDataTable;
+class ACameraActor;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_GameMode : public AGameModeBase
@@ -111,16 +112,41 @@ public:
 	TMap<int32, FName> BossBattleIDByStage;
 
 	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
-	// 플레이어 카메라 시야 방향(Yaw)에 수직인 축을 따라 몹을 나열하는 배치.
+	// 플레이어 정면 방향(Actor Forward) 축을 따라 몹을 한 줄로 세우는 배치(좌우 스프레드 없음).
 
+	/* 플레이어와 가장 앞(가까운) 몹 사이의 거리. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
-	float MonsterSpawnDistance = 1500.0f;
+	float MonsterSpawnDistance = 450.0f;
 
+	/* 몹이 여럿일 때, 앞 몹과 다음 몹 사이에 정면 방향으로 추가되는 거리(깊이 방향 간격). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
-	float MonsterSpawnSpacing = 1000.0f;
+	float MonsterSpawnSpacing = 280.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnHeight = 100.0f;
+
+	// ─── 전투 카메라 ─────────────────────────────────────────────────────────────
+	// 전투 시작 시 플레이어-몹 중심선을 옆에서 낮게 올려다보는 구도(로우앵글 사이드뷰)로 전환한다.
+
+	/* 전투 카메라가 플레이어-몹 중심선에서 옆으로 떨어지는 거리. 부호를 바꾸면 반대쪽에서 비춘다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraSideOffset = 800.0f;
+
+	/* 전투 카메라의 지면 기준 높이. 로우앵글 연출을 위해 낮게 설정. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraHeight = 60.0f;
+
+	/* 카메라가 바라보는 지점(전투 참여자 전원의 중심)의 지면 기준 높이. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraLookAtHeight = 120.0f;
+
+	/* 전투 카메라 전환 시 화면이 검게 덮이는(Fade Out) 데 걸리는 시간(초). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraFadeOutTime = 0.3f;
+
+	/* 카메라가 전환된 뒤(화면이 가려진 상태에서) 검은 화면이 걷히는(Fade In) 데 걸리는 시간(초). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraFadeInTime = 0.3f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -157,10 +183,24 @@ private:
 	/* 이전 조우의 BattleManager/스폰된 몬스터를 정리한다. */
 	void ClearPreviousEncounter();
 
-	/* 플레이어 카메라 시야 방향에 수직인 라인 위에 몹 스폰 위치/회전을 계산. */
-	FTransform GetMonsterSpawnTransform(int32 SpawnIndex, int32 TotalMonsterCount) const;
+	/* 플레이어 정면 방향 축 위에 몹을 한 줄로 세우는 스폰 위치/회전을 계산. */
+	FTransform GetMonsterSpawnTransform(int32 SpawnIndex) const;
 
 	/* TryStartBattleEvent 로 스폰된 몬스터 목록. 다음 조우 시작 전 정리 대상. */
 	UPROPERTY()
 	TArray<TObjectPtr<ACNF_CharacterBase>> SpawnedMonsters;
+
+	/* 전투 카메라로 쓰이는 CameraActor. 조우마다 재생성하지 않고 위치만 갱신해 재사용한다. */
+	UPROPERTY()
+	TObjectPtr<ACameraActor> BattleCameraActor;
+
+	/* 카메라 전환의 페이드아웃→전환→페이드인 시퀀스 진행용 타이머. */
+	FTimerHandle BattleCameraFadeTimerHandle;
+
+	/* 플레이어-몹 배치를 기준으로 로우앵글 사이드뷰 카메라를 배치하고, 화면을 페이드아웃한 뒤
+	   (가려진 사이에) 뷰 타겟을 전환하고 다시 페이드인한다. */
+	void ActivateBattleCamera();
+
+	/* 화면을 페이드아웃한 뒤(가려진 사이에) 플레이어 시점으로 뷰 타겟을 되돌리고 다시 페이드인한다. */
+	void DeactivateBattleCamera();
 };

@@ -15,6 +15,8 @@
 #include "UI/Dungeon/CNF_CampfireRestUI.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Math/RotationMatrix.h"
 #include "UObject/ConstructorHelpers.h"
@@ -95,34 +97,32 @@ void ACNF_GameMode::BeginPlay()
 	NodeManagerInstance->InitializeRun(StartFloor);
 }
 
-// TODO:: 임시 코드 추후 삭제 예정. 플레이어 카메라 시야 방향(Yaw)에 수직인 축을 따라
-// 몹을 나열하는 스폰 위치/회전을 계산한다. 몹은 카메라를 바라보도록 회전시킨다.
-FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, int32 TotalMonsterCount) const
+FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 {
-	FVector CameraLocation = FVector::ZeroVector;
-	FRotator CameraRotation = FRotator::ZeroRotator;
+	FVector PlayerLocation = FVector::ZeroVector;
+	FVector ForwardVector = FVector::ForwardVector;
 
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	if (BattleManagerInstance && BattleManagerInstance->PlayerCharacter)
 	{
-		if (PC->PlayerCameraManager)
-		{
-			CameraLocation = PC->PlayerCameraManager->GetCameraLocation();
-			CameraRotation = PC->PlayerCameraManager->GetCameraRotation();
-		}
+		PlayerLocation = BattleManagerInstance->PlayerCharacter->GetActorLocation();
+		ForwardVector = BattleManagerInstance->PlayerCharacter->GetActorForwardVector();
 	}
 
-	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 카메라 위/아래 각도에 밀려나지 않도록).
-	const FRotator FlatCameraRotation(0.0f, CameraRotation.Yaw, 0.0f);
-	const FVector ForwardVector = FlatCameraRotation.Vector();
-	const FVector RightVector   = FRotationMatrix(FlatCameraRotation).GetUnitAxis(EAxis::Y);
+	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 캐릭터 위/아래 각도에 밀려나지 않도록).
+	ForwardVector.Z = 0.0f;
+	if (ForwardVector.IsNearlyZero())
+	{
+		ForwardVector = FVector::ForwardVector;
+	}
+	ForwardVector.Normalize();
 
-	const FVector FormationCenter = CameraLocation + ForwardVector * MonsterSpawnDistance;
-	const float OffsetFromCenter = (SpawnIndex - (TotalMonsterCount - 1) * 0.5f) * MonsterSpawnSpacing;
+	// 가장 앞(SpawnIndex 0)은 MonsterSpawnDistance, 그 뒤로는 MonsterSpawnSpacing씩 더 멀어진다.
+	const float DistanceFromPlayer = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
 
-	FVector SpawnLocation = FormationCenter + RightVector * OffsetFromCenter;
+	FVector SpawnLocation = PlayerLocation + ForwardVector * DistanceFromPlayer;
 	SpawnLocation.Z = MonsterSpawnHeight;
 
-	// 몹이 플레이어를 향하도록, 카메라 시야의 반대 방향을 바라보게 회전.
+	// 몹이 플레이어를 향하도록, 플레이어 정면의 반대 방향을 바라보게 회전.
 	const FRotator SpawnRotation = (-ForwardVector).Rotation();
 
 	return FTransform(SpawnRotation, SpawnLocation);
@@ -265,7 +265,141 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 		return;
 	}
 
+	ActivateBattleCamera();
+
 	BattleManagerInstance->StartBattle();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ActivateBattleCamera
+// 
+// 배틀 화면 (사이드뷰) 로 카메라를 전환하는 함수
+// 
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::ActivateBattleCamera()
+{
+	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter || SpawnedMonsters.IsEmpty())
+	{
+		return;
+	}
+
+	const ACNF_CharacterBase* Player = BattleManagerInstance->PlayerCharacter;
+	const FVector PlayerLocation = Player->GetActorLocation();
+
+	FVector MonsterCenter = FVector::ZeroVector;
+	int32 ValidMonsterCount = 0;
+	for (const TObjectPtr<ACNF_CharacterBase>& Monster : SpawnedMonsters)
+	{
+		if (Monster)
+		{
+			MonsterCenter += Monster->GetActorLocation();
+			++ValidMonsterCount;
+		}
+	}
+	if (ValidMonsterCount == 0)
+	{
+		return;
+	}
+	MonsterCenter /= ValidMonsterCount;
+
+	// GetMonsterSpawnTransform이 몹을 나열할 때 쓴 축과 동일한 축(플레이어 Forward)을 그대로
+	// 재사용한다 - 몹 배치와 전투 카메라가 항상 같은 배틀 라인을 기준으로 삼는다.
+	FVector BattleAxis = Player->GetActorForwardVector();
+	BattleAxis.Z = 0.0f;
+	if (BattleAxis.IsNearlyZero())
+	{
+		BattleAxis = FVector::ForwardVector;
+	}
+	BattleAxis.Normalize();
+
+	// 배틀 라인(플레이어→몹)에 수직인 축을 구해 카메라를 그 옆으로 밀어낸다.
+	const FRotator BattleAxisRotation(0.0f, BattleAxis.Rotation().Yaw, 0.0f);
+	const FVector RightAxis = FRotationMatrix(BattleAxisRotation).GetUnitAxis(EAxis::Y);
+
+	const FVector FrameCenter = (PlayerLocation + MonsterCenter) * 0.5f;
+	const FVector LookAtTarget(FrameCenter.X, FrameCenter.Y, BattleCameraLookAtHeight);
+
+	FVector CameraLocation = FrameCenter + RightAxis * BattleCameraSideOffset;
+	CameraLocation.Z = BattleCameraHeight;
+
+	const FRotator CameraRotation = (LookAtTarget - CameraLocation).Rotation();
+
+	if (!BattleCameraActor)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.Owner = this;
+		BattleCameraActor = GetWorld()->SpawnActor<ACameraActor>(CameraLocation, CameraRotation, SpawnParams);
+	}
+
+	if (!BattleCameraActor)
+	{
+		return;
+	}
+
+	BattleCameraActor->SetActorLocationAndRotation(CameraLocation, CameraRotation);
+	
+	if (UCameraComponent* CameraComp = BattleCameraActor->GetCameraComponent())
+	{
+		CameraComp->bConstrainAspectRatio = false;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		return;
+	}
+
+	// 카메라 전환: 화면을 검게 페이드아웃 → (가려진 사이) 뷰 타겟 전환 → 다시 페이드인.
+	if (PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, BattleCameraFadeOutTime, FLinearColor::Black, false, true);
+	}
+
+	TWeakObjectPtr<ACameraActor> WeakCameraActor(BattleCameraActor);
+	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, WeakCameraActor]()
+	{
+		APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
+		if (!InnerPC || !WeakCameraActor.IsValid())
+		{
+			return;
+		}
+
+		InnerPC->SetViewTarget(WeakCameraActor.Get());
+
+		if (InnerPC->PlayerCameraManager)
+		{
+			InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
+		}
+	}, BattleCameraFadeOutTime, false);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// DeactivateBattleCamera
+// 
+// 전투 종료 후에 다시 Player Camera로 되돌린다.
+// 
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::DeactivateBattleCamera()
+{
+	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter)
+	{
+		return;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		return;
+	}
+
+	TWeakObjectPtr<ACNF_CharacterBase> WeakPlayerCharacter(BattleManagerInstance->PlayerCharacter);
+	APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!InnerPC || !WeakPlayerCharacter.IsValid())
+	{
+		return;
+	}
+
+	InnerPC->SetViewTarget(WeakPlayerCharacter.Get());
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -289,7 +423,6 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 	}
 
 	// 몬스터 배치
-	const int32 TotalMonsterCount = BattleRow->MonsterComposition.Num();
 	int32 SpawnIndex = 0;
 	for (const FName& MonsterID : BattleRow->MonsterComposition)
 	{
@@ -301,7 +434,7 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 			continue;
 		}
 
-		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex, TotalMonsterCount);
+		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex);
 		++SpawnIndex;
 
 		ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
@@ -526,6 +659,8 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 		return;
 	}
 	bBattleFinishedHandled = true;
+
+	DeactivateBattleCamera();
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] 전투 종료: %s (Gold=%d, 카드후보=%d장, 물약=%s)"),
 		bIsPlayerVictory ? TEXT("승리") : TEXT("패배"),
