@@ -1,5 +1,8 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "AbilitySystemComponent.h"
 #include "Math/UnrealMathUtility.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
@@ -28,6 +31,63 @@ void UCNF_DeckComponent::BeginPlay()
 
 void UCNF_DeckComponent::InitDeck()
 {
+	// 플레이어 캐릭터인 경우 항상 GameInstance의 최신 MasterDeckCardIDs와 동기화
+	if (AActor* OwnerActor = GetOwner())
+	{
+		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		{
+			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			{
+				if (CNFGI->MasterDeckCardIDs.Num() > 0)
+				{
+					MasterDeck = CNFGI->MasterDeckCardIDs;
+				}
+			}
+		}
+
+		// 마스터 덱에 포함된 모든 카드의 GameplayAbility가 ASC에 등록되어 있는지 검증 및 누락분 등록
+		if (ACNF_CharacterBase* Char = Cast<ACNF_CharacterBase>(OwnerActor))
+		{
+			if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
+			{
+				if (!CardDataTable)
+				{
+					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+				}
+
+				if (CardDataTable)
+				{
+					TSet<FName> UniqueCardIDs(MasterDeck);
+					for (const FName& CardID : UniqueCardIDs)
+					{
+						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("InitDeckAbilities")))
+						{
+							if (Row->AbilityClass)
+							{
+								bool bHasAbility = false;
+								for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+								{
+									if (Spec.Ability && Spec.Ability->GetClass() == Row->AbilityClass)
+									{
+										bHasAbility = true;
+										break;
+									}
+								}
+
+								if (!bHasAbility)
+								{
+									FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, Char);
+									ASC->GiveAbility(AbilitySpec);
+									UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck: 새 카드 어빌리티 자동 등록: %s"), *CardID.ToString());
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	if (MasterDeck.IsEmpty())
 	{
 		UE_LOG(LogCNF, Verbose, TEXT("[DeckComponent] InitDeck 스킵: MasterDeck이 비어있음 (%s)"),
@@ -50,7 +110,7 @@ void UCNF_DeckComponent::InitDeck()
 		Deck.Swap(i, j);
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): %d장 셔플됨 (사전 캐싱 에셋 %d개)"),
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): 총 %d장 (고유 카드 어빌리티 검증 완료, 사전 캐싱 에셋 %d개)"),
 		GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"), Deck.Num(), PreloadedCardAssets.Num());
 }
 
@@ -277,7 +337,65 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 {
 	if (!NewCardID.IsNone())
 	{
+		// 1. 마스터 덱 및 현재 덱 모두에 추가 (중복 카드도 개수만큼 정상 누적)
+		MasterDeck.Add(NewCardID);
 		Deck.Add(NewCardID);
+
+		// 2. GameInstance 마스터 덱 리스트와 동기화
+		if (AActor* OwnerActor = GetOwner())
+		{
+			if (UGameInstance* GI = OwnerActor->GetGameInstance())
+			{
+				if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+				{
+					// GameInstance에 아직 반영 안 된 경우 추가
+					// (CNFGI->AddCardToDeck에서 이미 추가했을 수 있으므로 마스터 덱 크기 일치 유지)
+					if (CNFGI->MasterDeckCardIDs.Num() < MasterDeck.Num())
+					{
+						CNFGI->AddCardToDeck(NewCardID);
+					}
+				}
+			}
+
+			// 3. 새로 획득한 카드의 어빌리티를 플레이어의 AbilitySystemComponent에 즉시 등록
+			if (ACNF_CharacterBase* Char = Cast<ACNF_CharacterBase>(OwnerActor))
+			{
+				if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
+				{
+					if (!CardDataTable)
+					{
+						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					}
+
+					if (CardDataTable)
+					{
+						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(NewCardID, TEXT("AddCardAbilityDynamic")))
+						{
+							if (Row->AbilityClass)
+							{
+								bool bHasAbility = false;
+								for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+								{
+									if (Spec.Ability && Spec.Ability->GetClass() == Row->AbilityClass)
+									{
+										bHasAbility = true;
+										break;
+									}
+								}
+
+								if (!bHasAbility)
+								{
+									FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, Char);
+									ASC->GiveAbility(AbilitySpec);
+									UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 새 카드 어빌리티 즉시 등록 완료: %s (%s)"),
+										*NewCardID.ToString(), *Row->AbilityClass->GetName());
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 
 		if (CardDataTable)
 		{
@@ -290,6 +408,9 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 				if (!Row->CardIcon.IsNull()) if (UObject* O = Row->CardIcon.LoadSynchronous()) PreloadedCardAssets.Add(O);
 			}
 		}
+
+		UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 추가 완료: %s (MasterDeck 총 %d장, DrawPile %d장)"),
+			*NewCardID.ToString(), MasterDeck.Num(), Deck.Num());
 	}
 }
 
@@ -301,7 +422,24 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 		return false;
 	}
 
+	const FName RemovedCardID = Deck[DeckIndex];
 	Deck.RemoveAt(DeckIndex);
+	MasterDeck.RemoveSingle(RemovedCardID);
+
+	// GameInstance 동기화
+	if (AActor* OwnerActor = GetOwner())
+	{
+		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		{
+			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			{
+				CNFGI->MasterDeckCardIDs.RemoveSingle(RemovedCardID);
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 제거 완료: %s (MasterDeck 남은 수: %d장)"),
+		*RemovedCardID.ToString(), MasterDeck.Num());
 	return true;
 }
 

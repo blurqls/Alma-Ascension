@@ -2,6 +2,7 @@
 
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "CodeNeonForge.h"
 
 const FString UCNF_SaveGameSubsystem::SaveSlotName = TEXT("CodeNeonForgeSaveSlot");
 const int32 UCNF_SaveGameSubsystem::UserIndex = 0;
@@ -135,4 +136,56 @@ void UCNF_SaveGameSubsystem::UnlockCodexItem(FName ItemID, FName ItemCategory)
 
 		SaveGameToSlot();
 	}
+}
+
+int32 UCNF_SaveGameSubsystem::GetNPCAffinity(FName NPCID) const
+{
+	if (NPCID.IsNone())
+	{
+		return 0;
+	}
+
+	if (!CurrentSaveData)
+	{
+		const_cast<UCNF_SaveGameSubsystem*>(this)->LoadGameFromSlot();
+	}
+
+	if (CurrentSaveData)
+	{
+		if (const int32* Found = CurrentSaveData->NPCAffinityMap.Find(NPCID))
+		{
+			return *Found;
+		}
+	}
+
+	return 0;
+}
+
+void UCNF_SaveGameSubsystem::AddNPCAffinity(FName NPCID, int32 Amount)
+{
+	if (NPCID.IsNone() || Amount <= 0)
+	{
+		return;
+	}
+
+	if (!CurrentSaveData)
+	{
+		LoadGameFromSlot();
+	}
+
+	if (CurrentSaveData)
+	{
+		int32& Points = CurrentSaveData->NPCAffinityMap.FindOrAdd(NPCID);
+		Points += Amount;
+		SaveGameToSlot();
+		UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] NPC '%s' 호감도 +%d (총 %d pt, Lv.%d)"),
+			*NPCID.ToString(), Amount, Points, GetNPCAffinityLevel(NPCID));
+	}
+}
+
+int32 UCNF_SaveGameSubsystem::GetNPCAffinityLevel(FName NPCID) const
+{
+	const int32 Points = GetNPCAffinity(NPCID);
+	// 100포인트마다 1레벨 상승 (1~5레벨 클램프)
+	return FMath::Clamp(1 + (Points / 100), 1, 5);
 }

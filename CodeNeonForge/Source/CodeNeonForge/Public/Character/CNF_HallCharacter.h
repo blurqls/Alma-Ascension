@@ -36,6 +36,7 @@ protected:
 	void Move(const FInputActionValue& Value);
 	void StartJump(const FInputActionValue& Value);
 	void StopJump(const FInputActionValue& Value);
+	void Interact();
 
 protected:
 	// ---------------------------------------------------
@@ -65,4 +66,11 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
 	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	/* 상호작용 기본 키 (기본값: F) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Input")
+	FKey DefaultInteractKey = EKeys::F;
 };

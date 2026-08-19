@@ -18,6 +18,7 @@ class CODENEONFORGE_API UCNF_PopupBaseUI : public UUserWidget
 protected:
 	// UI가 화면에 추가(AddToViewport)될 때 호출됩니다.
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	// 위젯에 포커스가 있을 때 키보드 입력을 감지합니다.
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;

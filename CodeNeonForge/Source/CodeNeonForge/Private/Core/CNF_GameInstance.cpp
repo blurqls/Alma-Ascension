@@ -2,6 +2,8 @@
 
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Data/CNF_MonsterDataRow.h"
+#include "Animation/AnimMontage.h"
 #include "CodeNeonForge.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,6 +53,9 @@ void UCNF_GameInstance::Init()
 		// 새 회차인 경우에만 기본 0번 스타팅 덱 선택 주입 (저장된 런은 MasterDeckCardIDs 를 그대로 유지)
 		SelectDeck(0);
 	}
+
+	// 씬 전환/전투 돌입 시 프레임 드랍(Hitch)을 방지하기 위해 공용 핵심 에셋을 백그라운드 사전 워밍업
+	PreloadCommonGameAssets();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -209,4 +214,59 @@ void UCNF_GameInstance::ResetAllProgress()
 	{
 		SelectDeck(0);
 	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PreloadCommonGameAssets
+// ─────────────────────────────────────────────────────────────────────────────
+void UCNF_GameInstance::PreloadCommonGameAssets()
+{
+	PreloadedPermanentAssets.Empty();
+
+	// 1. 핵심 데이터테이블 사전 로드
+	const TCHAR* DataTablePaths[] = {
+		TEXT("/Game/Data/DT_CardData"),
+		TEXT("/Game/Data/DT_RelicData"),
+		TEXT("/Game/Data/DT_MonsterData"),
+		TEXT("/Game/Data/DT_PotionData"),
+		TEXT("/Game/Data/DT_BattleData"),
+		TEXT("/Game/Data/DT_EventData"),
+		TEXT("/Game/Data/DT_DialogueData")
+	};
+
+	for (const TCHAR* Path : DataTablePaths)
+	{
+		if (UObject* LoadedObj = StaticLoadObject(UDataTable::StaticClass(), nullptr, Path))
+		{
+			PreloadedPermanentAssets.Add(LoadedObj);
+		}
+	}
+
+	// 2. 몬스터 메쉬 및 공격 몽타주 사전 워밍업 (런 중 스폰 렉 방지)
+	if (UDataTable* MonsterDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_MonsterData"))))
+	{
+		for (const FName& RowName : MonsterDT->GetRowNames())
+		{
+			if (const FCNF_MonsterDataRow* Row = MonsterDT->FindRow<FCNF_MonsterDataRow>(RowName, TEXT("Preload")))
+			{
+				if (!Row->MonsterMesh.IsNull())
+				{
+					if (UObject* LoadedMesh = Row->MonsterMesh.LoadSynchronous())
+					{
+						PreloadedPermanentAssets.Add(LoadedMesh);
+					}
+				}
+				if (!Row->AttackMontage.IsNull())
+				{
+					if (UObject* LoadedMontage = Row->AttackMontage.LoadSynchronous())
+					{
+						PreloadedPermanentAssets.Add(LoadedMontage);
+					}
+				}
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 공용 핵심 에셋 %d개 사전 워밍업(Preload) 완료 - 레벨 전환/전투 렉 방지"),
+		PreloadedPermanentAssets.Num());
 }

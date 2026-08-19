@@ -2,6 +2,7 @@
 
 
 #include "Character/CNF_HallCharacter.h"
+#include "Character/CNF_NPCBase.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -10,6 +11,8 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputMappingContext.h"
 #include "InputAction.h"
+#include "Kismet/GameplayStatics.h"
+#include "CodeNeonForge.h"
 
 ACNF_HallCharacter::ACNF_HallCharacter()
 {
@@ -78,6 +81,49 @@ void ACNF_HallCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 			EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Started, this, &ACNF_HallCharacter::StartJump);
 			EnhancedInputComponent->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACNF_HallCharacter::StopJump);
 		}
+
+		if (InteractAction)
+		{
+			EnhancedInputComponent->BindAction(InteractAction, ETriggerEvent::Started, this, &ACNF_HallCharacter::Interact);
+		}
+	}
+
+	// 기본 F키 다이렉트 바인딩 (IA 미할당 시에도 즉시 작동하도록 지원)
+	PlayerInputComponent->BindKey(DefaultInteractKey, IE_Pressed, this, &ACNF_HallCharacter::Interact);
+}
+
+void ACNF_HallCharacter::Interact()
+{
+	TArray<AActor*> AllNPCs;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_NPCBase::StaticClass(), AllNPCs);
+
+	ACNF_NPCBase* ClosestNPC = nullptr;
+	float MinDistSq = 400.0f * 400.0f; // 최대 상호작용 감지 반경: 400 유닛
+
+	for (AActor* Actor : AllNPCs)
+	{
+		if (ACNF_NPCBase* NPC = Cast<ACNF_NPCBase>(Actor))
+		{
+			const float DistSq = FVector::DistSquared(GetActorLocation(), NPC->GetActorLocation());
+			if (DistSq < MinDistSq)
+			{
+				MinDistSq = DistSq;
+				ClosestNPC = NPC;
+			}
+		}
+	}
+
+	if (ClosestNPC)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			UE_LOG(LogCNF, Log, TEXT("[HallCharacter] NPC 상호작용 실행: %s"), *ClosestNPC->GetName());
+			ClosestNPC->Interact(PC);
+		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Verbose, TEXT("[HallCharacter] 상호작용 가능한 NPC가 근처에 없습니다."));
 	}
 }
 

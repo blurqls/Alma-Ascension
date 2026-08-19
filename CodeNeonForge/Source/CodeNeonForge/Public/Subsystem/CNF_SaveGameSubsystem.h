@@ -35,6 +35,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void UnlockCodexItem(FName ItemID, FName ItemCategory);
 
+	/* NPC 누적 호감도 포인트 조회 */
+	UFUNCTION(BlueprintPure, Category = "SaveGame|Affinity")
+	int32 GetNPCAffinity(FName NPCID) const;
+
+	/* NPC 호감도 포인트 증가 및 디스크 자동 저장 */
+	UFUNCTION(BlueprintCallable, Category = "SaveGame|Affinity")
+	void AddNPCAffinity(FName NPCID, int32 Amount);
+
+	/* NPC 호감도 레벨 계산 (100포인트당 1레벨, 기본 1레벨) */
+	UFUNCTION(BlueprintPure, Category = "SaveGame|Affinity")
+	int32 GetNPCAffinityLevel(FName NPCID) const;
+
 	/* 진행 중인 런 체크포인트 저장. 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 호출. */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,

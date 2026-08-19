@@ -108,4 +108,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Session")
 	void ResetAllProgress();
 
+	/* 던전/마을 진입 시 프레임 드랍(Hitch)을 방지하기 위해 핵심 데이터테이블 및 에셋을 사전 로드 */
+	UFUNCTION(BlueprintCallable, Category = "Asset")
+	void PreloadCommonGameAssets();
+
+private:
+	/* GameInstance 수명 동안 메모리에 상주시켜 레벨 로딩 렉을 방지하는 사전 로드 에셋 캐시 */
+	UPROPERTY()
+	TArray<TObjectPtr<UObject>> PreloadedPermanentAssets;
 };

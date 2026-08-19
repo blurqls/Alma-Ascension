@@ -39,6 +39,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "SaveData")
 	TArray<FName> UnlockedMonsterIDs;
 
+	/* NPC 고유 ID별 누적 호감도 포인트 (NPCID -> AffinityPoints) */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Affinity")
+	TMap<FName, int32> NPCAffinityMap;
+
 	// ─── 진행 중인 런 체크포인트 ────────────────────────────────────────────────
 	// 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 기록되고, 사망/전체 클리어 시 초기화된다.
 

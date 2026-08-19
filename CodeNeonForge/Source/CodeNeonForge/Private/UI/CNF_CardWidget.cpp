@@ -314,9 +314,20 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 }
             }
 
-            const float ArgValue = (Row->CardType == ECNF_CardType::Skill)
-                ? UCNF_AttributeSet::CalculatePreviewBlock(Row->BaseBlock, OwnerASC)
-                : UCNF_AttributeSet::CalculatePreviewDamage(Row->BaseDamage, OwnerASC);
+            float ArgValue = 0.0f;
+            if (Row->CardType == ECNF_CardType::Power)
+            {
+                // 파워 카드는 플레이어의 현재 힘/약화 등에 영향을 받지 않는 '고정 버프 수치' 그대로 표시
+                ArgValue = (Row->BaseDamage > 0.0f) ? Row->BaseDamage : Row->BaseBlock;
+            }
+            else if (Row->CardType == ECNF_CardType::Skill)
+            {
+                ArgValue = UCNF_AttributeSet::CalculatePreviewBlock(Row->BaseBlock, OwnerASC);
+            }
+            else
+            {
+                ArgValue = UCNF_AttributeSet::CalculatePreviewDamage(Row->BaseDamage, OwnerASC);
+            }
 
             FFormatNamedArguments Args;
             Args.Add(TEXT("argv"), FText::AsNumber(ArgValue));
