@@ -7,6 +7,7 @@
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Engine/DataTable.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
@@ -23,17 +24,26 @@ void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPoi
     UE_LOG(LogCNF, Verbose, TEXT("[CardWidget] NativeOnMouseEnter: CardID=%s, HandIndex=%d"),
         *CardID.ToString(), HandIndex);
 
-    // 마우스를 올렸을 때 카드가 살짝 커지고 위로 올라오는 효과
+    // 목표만 설정 - 실제 확대/들어올림은 NativeTick의 보간이 부드럽게 처리한다.
     if (CardVisualRoot)
     {
-        CardVisualRoot->SetRenderScale(FVector2D(1.1f, 1.1f));
-        CardVisualRoot->SetRenderTranslation(FVector2D(0.0f, -20.0f));
+        VisualRootTargetScale = HoverScale;
+        VisualRootTargetTranslation = HoverLiftOffset;
+
+        // 카드가 커지면서 옆 카드에 가려지지 않도록 그리기 순서를 앞으로 당긴다.
+        if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+        {
+            CanvasSlot->SetZOrder(100);
+        }
     }
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnMouseEnter: CardVisualRoot가 null - BindWidget 실패 가능성 (CardID=%s)"),
             *CardID.ToString());
     }
+
+    // 주변 카드가 자리를 비켜주도록 DungeonWidget에 호버 시작을 알린다.
+    OnCardHoverStarted.Broadcast(this);
 }
 
 void UCNF_CardWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
@@ -43,17 +53,25 @@ void UCNF_CardWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
     UE_LOG(LogCNF, Verbose, TEXT("[CardWidget] NativeOnMouseLeave: CardID=%s, HandIndex=%d"),
         *CardID.ToString(), HandIndex);
 
-    // 마우스가 벗어나면 원래 상태로 복구
+    // 목표만 원래대로 되돌림 - 실제 축소/복귀는 NativeTick의 보간이 부드럽게 처리한다.
     if (CardVisualRoot)
     {
-        CardVisualRoot->SetRenderScale(FVector2D(1.0f, 1.0f));
-        CardVisualRoot->SetRenderTranslation(FVector2D(0.0f, 0.0f));
+        VisualRootTargetScale = FVector2D(1.f, 1.f);
+        VisualRootTargetTranslation = FVector2D::ZeroVector;
+
+        if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+        {
+            CanvasSlot->SetZOrder(0);
+        }
     }
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnMouseLeave: CardVisualRoot가 null - BindWidget 실패 가능성 (CardID=%s)"),
             *CardID.ToString());
     }
+
+    // 주변 카드가 제자리로 돌아오도록 DungeonWidget에 호버 종료를 알린다.
+    OnCardHoverEnded.Broadcast(this);
 }
 
 FReply UCNF_CardWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -180,6 +198,21 @@ void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
 
+    // 호버 확대/들어올림 보간 (CardVisualRoot 전용). 부채꼴 배치 보간(아래)과는 독립적으로 항상 처리한다.
+    if (CardVisualRoot)
+    {
+        const bool bScaleDone = VisualRootCurrentScale.Equals(VisualRootTargetScale, 0.001f);
+        const bool bLiftDone = VisualRootCurrentTranslation.Equals(VisualRootTargetTranslation, 0.1f);
+        if (!bScaleDone || !bLiftDone)
+        {
+            VisualRootCurrentScale = FMath::Vector2DInterpTo(VisualRootCurrentScale, VisualRootTargetScale, InDeltaTime, HoverInterpSpeed);
+            VisualRootCurrentTranslation = FMath::Vector2DInterpTo(VisualRootCurrentTranslation, VisualRootTargetTranslation, InDeltaTime, HoverInterpSpeed);
+
+            CardVisualRoot->SetRenderScale(VisualRootCurrentScale);
+            CardVisualRoot->SetRenderTranslation(VisualRootCurrentTranslation);
+        }
+    }
+
     // 등장 대기(스태거) 중이면 스폰 지점에 고정한 채 대기하고, 보간은 아직 시작하지 않는다.
     if (RevealDelayRemaining > 0.f)
     {
@@ -229,6 +262,25 @@ void UCNF_CardWidget::PlayDrawInAnimation(float InStaggerDelay)
     SetRenderOpacity(CurrentOpacity);
 }
 
+void UCNF_CardWidget::ResetHoverVisualState()
+{
+    VisualRootCurrentScale = FVector2D(1.f, 1.f);
+    VisualRootTargetScale = FVector2D(1.f, 1.f);
+    VisualRootCurrentTranslation = FVector2D::ZeroVector;
+    VisualRootTargetTranslation = FVector2D::ZeroVector;
+
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetRenderScale(VisualRootCurrentScale);
+        CardVisualRoot->SetRenderTranslation(VisualRootCurrentTranslation);
+    }
+
+    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+    {
+        CanvasSlot->SetZOrder(0);
+    }
+}
+
 void UCNF_CardWidget::PlayReturnToHandAnimation()
 {
     // 현재 목표(TargetTranslation/Angle)는 드래그 시작 전 마지막 손패 자리 그대로 남아있다.
@@ -245,6 +297,10 @@ void UCNF_CardWidget::PlayReturnToHandAnimation()
     SetRenderOpacity(CurrentOpacity);
 
     SetVisibility(ESlateVisibility::Visible);
+
+    // 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 호버 확대/들어올림 상태가 남아있을 수 있다.
+    // 손패로 복귀하는 시점엔 항상 평상시 상태로 되돌린다.
+    ResetHoverVisualState();
 }
 
 void UCNF_CardWidget::ResetDragVisualState()
@@ -262,6 +318,9 @@ void UCNF_CardWidget::ResetDragVisualState()
 
     SetVisibility(ESlateVisibility::Visible);
     SetRenderOpacity(1.f);
+
+    // 다른 카드 내용으로 재사용되는 슬롯이므로 호버 확대/들어올림 상태도 평상시로 되돌린다.
+    ResetHoverVisualState();
 }
 
 void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)

@@ -67,6 +67,13 @@ protected:
 	UFUNCTION()
 	void HandleCardDragEnded();
 
+	// 카드 호버 시작/종료 시 호출 → 주변 카드를 밀어내거나 제자리로 되돌리도록 부채꼴 재계산
+	UFUNCTION()
+	void HandleCardHoverStarted(class UCNF_CardWidget* HoveredCard);
+
+	UFUNCTION()
+	void HandleCardHoverEnded(class UCNF_CardWidget* HoveredCard);
+
 	// 전투 종료 시 호출 엘리트/보스 승리면 릴릭 팝업을 띄우게 하는 쪽입니당
 	UFUNCTION()
 	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
@@ -116,6 +123,14 @@ protected:
 
 	// 카드 드래그가 진행 중인지 여부
 	bool bIsCardDragging = false;
+
+	// 현재 마우스 호버 중인 카드 (없으면 nullptr). 부채꼴 재계산 시 주변 카드를 밀어낼 기준으로 사용.
+	UPROPERTY()
+	TObjectPtr<UCNF_CardWidget> CurrentHoveredCard;
+
+	// 호버 중인 카드의 바로 옆 칸이 밀려나는 거리(픽셀). 더 먼 카드일수록 거리에 반비례해 약하게 밀린다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float HoverNeighborPushDistance = 45.0f;
 
 	// 화면 하단에 위치할 카드가 담기는 컨테이너 (UMG 디자이너에서 동일한 이름으로 생성 필수)
 	UPROPERTY(meta = (BindWidget))

@@ -148,6 +148,10 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
         NewCard->OnCardDragStarted.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragStarted);
         NewCard->OnCardDragEnded.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardDragEnded);
 
+        // 호버 시작/종료 이벤트 구독 (주변 카드 밀어내기 재배치 연동)
+        NewCard->OnCardHoverStarted.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardHoverStarted);
+        NewCard->OnCardHoverEnded.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardHoverEnded);
+
         // 데이터 테이블을 넘겨주어 화면 상의 이름/코스트 텍스트를 즉시 갱신
         NewCard->UpdateCardUI(InCardDataTable);
 
@@ -262,11 +266,11 @@ void UCNF_DungeonWidget::RefreshHandUI()
     // 덱 잔여 장수 / 다음 셔플 시 덱으로 돌아올 장수 텍스트 갱신
     if (DeckCountText)
     {
-        DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("남은 덱수 : %d"), DeckComp->Deck.Num())));
+        DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("%d"), DeckComp->Deck.Num())));
     }
     if (DeckReturnCountText)
     {
-        DeckReturnCountText->SetText(FText::FromString(FString::Printf(TEXT("덱으로 돌아올 카드 : %d"), DeckComp->DiscardPile.Num())));
+        DeckReturnCountText->SetText(FText::FromString(FString::Printf(TEXT("%d"), DeckComp->DiscardPile.Num())));
     }
 
     // 4. 부채꼴 정렬 갱신 (각 카드가 새 목표 위치로 부드럽게 이동을 시작)
@@ -308,6 +312,11 @@ void UCNF_DungeonWidget::UpdateCardLayout()
     // 중앙 인덱스 계산 (5장일 경우 2.0)
     const float CenterIndex = (TotalCards - 1) / 2.0f;
 
+    // 현재 호버 중인 카드가 있으면 그 인덱스를 찾아둔다. 다른 카드들은 이 인덱스에서 멀어지는
+    // 방향으로 살짝 밀려나 "자리를 비켜주는" 것처럼 보이고, 호버 중인 카드 본인은 부채꼴상
+    // 위치는 그대로 두고(CardVisualRoot의 자체 확대/들어올림만으로 강조) 밀어내지 않는다.
+    const int32 HoveredIndex = (CurrentHoveredCard) ? VisibleCards.IndexOfByKey(CurrentHoveredCard.Get()) : INDEX_NONE;
+
     for (int32 i = 0; i < TotalCards; ++i)
     {
         UCNF_CardWidget* CardWidget = VisibleCards[i];
@@ -316,13 +325,22 @@ void UCNF_DungeonWidget::UpdateCardLayout()
         const float Offset = i - CenterIndex;
 
         // X 위치: 오프셋 * 간격
-        const float TargetX = Offset * CardSpacing;
+        float TargetX = Offset * CardSpacing;
 
         // Y 위치: Offset의 제곱에 비례하여 아래로 내려감 (부채꼴의 곡선 형태)
         const float TargetY = FMath::Abs(Offset) * FMath::Abs(Offset) * CurveStrength;
 
         // 회전 각도
         const float TargetAngle = Offset * RotationStrength;
+
+        // 호버 중인 카드의 주변 카드를 밀어낸다. 바로 옆 칸이 가장 크게 밀리고, 멀어질수록
+        // 거리에 반비례해 약해진다 (즉시 옆 카드 1칸: 100%, 2칸: 50%, 3칸: 33%...).
+        if (HoveredIndex != INDEX_NONE && i != HoveredIndex)
+        {
+            const int32 DistanceFromHovered = i - HoveredIndex;
+            const float PushDirection = FMath::Sign((float)DistanceFromHovered);
+            TargetX += PushDirection * (HoverNeighborPushDistance / FMath::Abs((float)DistanceFromHovered));
+        }
 
         // 목표만 갱신 - 실제 이동은 카드 위젯의 NativeTick 보간이 매 프레임 처리한다.
         CardWidget->SetLayoutTarget(FVector2D(TargetX, TargetY), TargetAngle);
@@ -393,7 +411,7 @@ void UCNF_DungeonWidget::SetCostText(float ManaValue)
 {
     if (CostText)
     {
-        CostText->SetText(FText::FromString(FString::Printf(TEXT("남은 코스트 : %d"), FMath::RoundToInt(ManaValue))));
+        CostText->SetText(FText::FromString(FString::Printf(TEXT("%d"), FMath::RoundToInt(ManaValue))));
     }
 }
 
@@ -413,7 +431,7 @@ void UCNF_DungeonWidget::SetHealthText()
 {
     if (HealthText)
     {
-        HealthText->SetText(FText::FromString(FString::Printf(TEXT("HP %d / %d"),
+        HealthText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"),
             FMath::RoundToInt(CachedCurrentHealth), FMath::RoundToInt(CachedMaxHealth))));
     }
 }
@@ -481,7 +499,7 @@ void UCNF_DungeonWidget::RefreshGoldAndFloorText()
             if (GI->PlayerGold != LastDisplayedGold)
             {
                 LastDisplayedGold = GI->PlayerGold;
-                GoldText->SetText(FText::FromString(FString::Printf(TEXT("골드 : %d"), LastDisplayedGold)));
+                GoldText->SetText(FText::FromString(FString::Printf(TEXT("%d"), LastDisplayedGold)));
             }
         }
     }
@@ -496,7 +514,7 @@ void UCNF_DungeonWidget::RefreshGoldAndFloorText()
                 {
                     LastDisplayedStageIndex = NodeManager->StageIndex;
                     LastDisplayedFloorInStage = NodeManager->FloorInStage;
-                    FloorText->SetText(FText::FromString(FString::Printf(TEXT("스테이지 %d - %d층"),
+                    FloorText->SetText(FText::FromString(FString::Printf(TEXT("%d - %d"),
                         LastDisplayedStageIndex, LastDisplayedFloorInStage)));
                 }
             }
@@ -527,6 +545,30 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragEnded: 하이라이트 해제"));
 
     // 드래그가 끝났으므로(취소/거절로 복귀했든, 드롭되어 여전히 숨겨져 있든) 부채꼴을 다시 갱신한다.
+    UpdateCardLayout();
+}
+
+void UCNF_DungeonWidget::HandleCardHoverStarted(UCNF_CardWidget* HoveredCard)
+{
+    CurrentHoveredCard = HoveredCard;
+    UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] HandleCardHoverStarted: 주변 카드 밀어내기 시작"));
+
+    // 주변 카드가 자리를 비켜주도록 부채꼴을 재계산한다.
+    UpdateCardLayout();
+}
+
+void UCNF_DungeonWidget::HandleCardHoverEnded(UCNF_CardWidget* HoveredCard)
+{
+    // 이미 다른 카드로 호버가 넘어간 뒤 도착한 낡은 종료 이벤트라면 무시한다(이번 호버 상태를 덮어쓰지 않도록).
+    if (CurrentHoveredCard != HoveredCard)
+    {
+        return;
+    }
+
+    CurrentHoveredCard = nullptr;
+    UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] HandleCardHoverEnded: 주변 카드 제자리로 복귀"));
+
+    // 주변 카드가 제자리로 돌아오도록 부채꼴을 재계산한다.
     UpdateCardLayout();
 }
 

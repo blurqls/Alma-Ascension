@@ -23,6 +23,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardWidgetClicked, UCNF_CardWidge
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDragStarted, UCNF_CardWidget*, DraggedCard);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardDragEnded);
 
+/* 마우스 호버 시작/종료 시 브로드캐스트. DungeonWidget이 구독해 주변 카드를 밀어내는 재배치를 트리거한다. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardHoverStarted, UCNF_CardWidget*, HoveredCard);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardHoverEnded, UCNF_CardWidget*, HoveredCard);
+
 UCLASS()
 class CODENEONFORGE_API UCNF_CardWidget : public UUserWidget
 {
@@ -37,6 +41,12 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Card")
 	FOnCardDragEnded OnCardDragEnded;
+
+	UPROPERTY(BlueprintAssignable, Category = "Card")
+	FOnCardHoverStarted OnCardHoverStarted;
+
+	UPROPERTY(BlueprintAssignable, Category = "Card")
+	FOnCardHoverEnded OnCardHoverEnded;
 
 protected:
 	// 마우스 호버 및 클릭 이벤트 오버라이드
@@ -75,6 +85,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
 	void ResetDragVisualState();
 
+private:
+	// 호버 확대/들어올림/그리기 순서를 즉시(보간 없이) 평상시 상태로 되돌린다.
+	// 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 손패 복귀/재사용 시점에 안전하게 호출한다.
+	void ResetHoverVisualState();
+
 protected:
 	// --- 부채꼴 배치 보간용 상태 (NativeTick에서 Current를 Target으로 서서히 보간) ---
 	FVector2D CurrentTranslation = FVector2D::ZeroVector;
@@ -99,6 +114,24 @@ protected:
 	// 손패 복귀(취소/거절) 시 살짝 어긋나게 시작할 오프셋
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Layout")
 	FVector2D ReturnSettleOffset = FVector2D(0.f, 40.f);
+
+	// --- 호버 시 CardVisualRoot 확대/들어올림 보간용 상태 (NativeTick에서 별도로 보간) ---
+	FVector2D VisualRootCurrentScale = FVector2D(1.f, 1.f);
+	FVector2D VisualRootTargetScale = FVector2D(1.f, 1.f);
+	FVector2D VisualRootCurrentTranslation = FVector2D::ZeroVector;
+	FVector2D VisualRootTargetTranslation = FVector2D::ZeroVector;
+
+	// 호버 보간 속도 (클수록 목표에 빨리 도달)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Hover")
+	float HoverInterpSpeed = 14.0f;
+
+	// 호버 시 CardVisualRoot 확대 배율
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Hover")
+	FVector2D HoverScale = FVector2D(1.15f, 1.15f);
+
+	// 호버 시 CardVisualRoot가 위로 들어올려지는 오프셋
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Hover")
+	FVector2D HoverLiftOffset = FVector2D(0.f, -30.f);
 
 protected:
 	// 호버 애니메이션을 적용할 내부 시각적 루트 컨테이너
