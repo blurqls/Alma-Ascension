@@ -67,6 +67,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Debug")
 	void ToggleDebugMenu();
 
+	// 현재 레벨의 NodeManager 참조. DungeonWidget 등 UI에서 현재 스테이지/층수 표시에 사용.
+	class ACNF_NodeManager* GetNodeManager() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
@@ -74,5 +77,4 @@ protected:
 
 private:
 	ACNF_BattleManager* GetBattleManager() const;
-	class ACNF_NodeManager* GetNodeManager() const;
 };

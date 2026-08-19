@@ -22,6 +22,9 @@
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UI/CNF_RelicPopup.h"
+#include "UI/Lobby/CNF_OptionsMenu.h"
+#include "Core/CNF_GameInstance.h"
+#include "Core/CNF_NodeManager.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonWidget::NativeConstruct()
@@ -58,10 +61,19 @@ void UCNF_DungeonWidget::NativeConstruct()
                 ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
                     .AddUObject(this, &UCNF_DungeonWidget::HandleManaAttributeChanged);
                 SetCostText(ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute()));
+
+                // 체력/최대체력 변경 시 HealthText를 갱신하도록 연결
+                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
+                    .AddUObject(this, &UCNF_DungeonWidget::HandleHealthAttributeChanged);
+                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
+                    .AddUObject(this, &UCNF_DungeonWidget::HandleMaxHealthAttributeChanged);
+                CachedCurrentHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+                CachedMaxHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+                SetHealthText();
             }
             else
             {
-                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: AbilitySystemComponent를 찾지 못해 마나 UI 바인딩 스킵 (%s)"),
+                UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: AbilitySystemComponent를 찾지 못해 마나/체력 UI 바인딩 스킵 (%s)"),
                     *PlayerChar->GetName());
             }
         }
@@ -97,7 +109,15 @@ void UCNF_DungeonWidget::NativeConstruct()
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: CardDropZone이 null - BindWidget 실패 가능성"));
     }
 
+    // 4. 설정(옵션) 버튼 바인딩
+    if (Btn_Settings)
+    {
+        Btn_Settings->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnSettingsButtonClicked);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: Btn_Settings 바인딩 완료"));
+    }
+
     RefreshHandUI();
+    RefreshGoldAndFloorText();
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 완료"));
 }
@@ -239,14 +259,14 @@ void UCNF_DungeonWidget::RefreshHandUI()
         }
     }
 
-    // 덱/묘지 잔여 장수 텍스트 갱신
+    // 덱 잔여 장수 / 다음 셔플 시 덱으로 돌아올 장수 텍스트 갱신
     if (DeckCountText)
     {
         DeckCountText->SetText(FText::FromString(FString::Printf(TEXT("남은 덱수 : %d"), DeckComp->Deck.Num())));
     }
-    if (DiscardCountText)
+    if (DeckReturnCountText)
     {
-        DiscardCountText->SetText(FText::FromString(FString::Printf(TEXT("현재 묘지 수 : %d"), DeckComp->DiscardPile.Num())));
+        DeckReturnCountText->SetText(FText::FromString(FString::Printf(TEXT("덱으로 돌아올 카드 : %d"), DeckComp->DiscardPile.Num())));
     }
 
     // 4. 부채꼴 정렬 갱신 (각 카드가 새 목표 위치로 부드럽게 이동을 시작)
@@ -377,6 +397,27 @@ void UCNF_DungeonWidget::SetCostText(float ManaValue)
     }
 }
 
+void UCNF_DungeonWidget::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data)
+{
+    CachedCurrentHealth = Data.NewValue;
+    SetHealthText();
+}
+
+void UCNF_DungeonWidget::HandleMaxHealthAttributeChanged(const FOnAttributeChangeData& Data)
+{
+    CachedMaxHealth = Data.NewValue;
+    SetHealthText();
+}
+
+void UCNF_DungeonWidget::SetHealthText()
+{
+    if (HealthText)
+    {
+        HealthText->SetText(FText::FromString(FString::Printf(TEXT("HP %d / %d"),
+            FMath::RoundToInt(CachedCurrentHealth), FMath::RoundToInt(CachedMaxHealth))));
+    }
+}
+
 void UCNF_DungeonWidget::OnEndTurnButtonClicked()
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: 턴 종료 버튼 클릭"));
@@ -410,6 +451,59 @@ void UCNF_DungeonWidget::OnRelicPopupConfirmed()
     }
 }
 
+void UCNF_DungeonWidget::OnSettingsButtonClicked()
+{
+    if (!OptionsMenuClass)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OnSettingsButtonClicked: OptionsMenuClass 미설정 - 에디터에서 WBP_OptionsMenu 지정 필요"));
+        return;
+    }
+
+    if (UCNF_OptionsMenu* OptionsMenu = CreateWidget<UCNF_OptionsMenu>(GetOwningPlayer(), OptionsMenuClass))
+    {
+        // 다른 던전 UI(카드, 팝업)보다 위에 오도록 높은 ZOrder로 추가. 닫기(ESC/Btn_Close)는
+        // UCNF_PopupBaseUI/UCNF_OptionsMenu 자체가 처리하므로 여기선 띄우기만 하면 된다.
+        OptionsMenu->AddToViewport(100);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 설정(옵션) 메뉴 오픈"));
+    }
+    else
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OnSettingsButtonClicked: OptionsMenu 위젯 생성 실패"));
+    }
+}
+
+void UCNF_DungeonWidget::RefreshGoldAndFloorText()
+{
+    if (GoldText)
+    {
+        if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+        {
+            if (GI->PlayerGold != LastDisplayedGold)
+            {
+                LastDisplayedGold = GI->PlayerGold;
+                GoldText->SetText(FText::FromString(FString::Printf(TEXT("골드 : %d"), LastDisplayedGold)));
+            }
+        }
+    }
+
+    if (FloorText)
+    {
+        if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+        {
+            if (ACNF_NodeManager* NodeManager = PC->GetNodeManager())
+            {
+                if (NodeManager->StageIndex != LastDisplayedStageIndex || NodeManager->FloorInStage != LastDisplayedFloorInStage)
+                {
+                    LastDisplayedStageIndex = NodeManager->StageIndex;
+                    LastDisplayedFloorInStage = NodeManager->FloorInStage;
+                    FloorText->SetText(FText::FromString(FString::Printf(TEXT("스테이지 %d - %d층"),
+                        LastDisplayedStageIndex, LastDisplayedFloorInStage)));
+                }
+            }
+        }
+    }
+}
+
 void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
 {
     bIsCardDragging = true;
@@ -439,6 +533,10 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
 void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime)
 {
     Super::NativeTick(AllottedGeometry, InDeltaTime);
+
+    // 골드/현재 층수는 전투 중이 아닐 때(보상/상점/이벤트 노드 등)도 바뀔 수 있으므로 매 프레임 확인한다.
+    // 내부적으로 값이 실제로 바뀌었을 때만 SetText 하므로 매 프레임 호출해도 비용이 크지 않다.
+    RefreshGoldAndFloorText();
 
     if (!CachedBattleManager.IsValid())
     {

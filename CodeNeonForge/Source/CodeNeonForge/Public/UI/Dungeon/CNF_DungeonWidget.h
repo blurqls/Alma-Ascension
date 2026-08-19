@@ -15,8 +15,11 @@ class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
 class UCNF_CardWidget;
+class UCNF_OptionsMenu;
 class UTextBlock;
 class ACNF_CharacterBase;
+class ACNF_NodeManager;
+class UCNF_GameInstance;
 struct FOnAttributeChangeData;
 /**
  *
@@ -72,6 +75,13 @@ protected:
 	UFUNCTION()
 	void OnRelicPopupConfirmed();
 
+	// 설정(옵션) 버튼 클릭 시 WBP_OptionsMenu 팝업을 띄운다.
+	UFUNCTION()
+	void OnSettingsButtonClicked();
+
+	// 골드/현재 층수 텍스트 갱신. 값이 실제로 바뀌었을 때만 SetText 한다(NativeTick에서 매 프레임 호출돼도 무해).
+	void RefreshGoldAndFloorText();
+
 	// 엘리트/보스 승리 시 띄울 릴릭 팝업 위젯 클래스 (에디터에서 WBP_RelicPopup 지정)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	TSubclassOf<UCNF_RelicPopup> RelicPopupClass;
@@ -84,6 +94,17 @@ protected:
 
 	// CostText에 실제로 값을 세팅. 델리게이트가 이미 새 값을 넘겨주므로 재조회 없이 바로 사용.
 	void SetCostText(float ManaValue);
+
+	// 플레이어 체력/최대체력 어트리뷰트 변경 시 호출되어 HealthText를 갱신
+	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
+	void HandleMaxHealthAttributeChanged(const FOnAttributeChangeData& Data);
+
+	// HealthText에 "현재/최대" 체력을 세팅. Current/MaxHealth 중 하나만 바뀌어도 나머지는
+	// CachedMaxHealth/CachedCurrentHealth 캐시값을 그대로 써서 항상 최신 조합을 표시한다.
+	void SetHealthText();
+
+	float CachedCurrentHealth = 0.f;
+	float CachedMaxHealth = 0.f;
 
 	// 드래그 중 하이라이트된 현재 타겟 적
 	UPROPERTY()
@@ -108,16 +129,44 @@ protected:
 	// 원하는 위치/크기로 배치하고 이름을 동일하게 맞출 것.
 	UPROPERTY(meta = (BindWidget))
 	UCNF_CardDropZone* CardDropZone;
-
+	
+	
+	// 덱에 남은 카드 숫자 텍스트
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* DeckCountText;
 
+	// 묘지에 쌓여 다음 덱 소진 시 덱으로 다시 셔플되어 돌아올 카드 수를 표시.
 	UPROPERTY(meta = (BindWidgetOptional))
-	UTextBlock* DiscardCountText;
+	UTextBlock* DeckReturnCountText;
 
 	// 남은 마나(코스트)를 표시할 텍스트. UMG 디자이너에서 이름을 "CostText"로 맞춰서 배치.
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* CostText;
+
+	// 플레이어 현재/최대 체력을 표시할 텍스트 (예: "HP 45 / 80").
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* HealthText;
+
+	// GameInstance::PlayerGold 를 표시할 텍스트.
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* GoldText;
+
+	// NodeManager::StageIndex/FloorInStage 로 계산한 현재 층수를 표시할 텍스트.
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* FloorText;
+
+	// 설정(옵션) 메뉴를 여는 버튼.
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_Settings;
+
+	// 설정(옵션) 팝업 UI 클래스 (에디터에서 WBP_OptionsMenu 지정)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<UCNF_OptionsMenu> OptionsMenuClass;
+
+	// RefreshGoldAndFloorText 에서 값이 실제로 바뀐 경우에만 SetText 하기 위한 마지막 표시값 캐시.
+	int32 LastDisplayedGold = -1;
+	int32 LastDisplayedStageIndex = -1;
+	int32 LastDisplayedFloorInStage = -1;
 
 	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
