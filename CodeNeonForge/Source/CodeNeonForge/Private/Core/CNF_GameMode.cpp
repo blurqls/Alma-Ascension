@@ -265,9 +265,15 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 		return;
 	}
 
-	ActivateBattleCamera();
-
-	BattleManagerInstance->StartBattle();
+	// 카메라 페이드아웃→전환→페이드인이 전부 끝난 뒤에 StartBattle()을 호출한다 - 그래야 카드
+	// 드로우 연출/배틀 HUD 활성화가 카메라 연출과 겹치지 않고 그 다음 순서로 진행된다.
+	ActivateBattleCamera([this]()
+	{
+		if (BattleManagerInstance)
+		{
+			BattleManagerInstance->StartBattle();
+		}
+	});
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -276,10 +282,14 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 // 배틀 화면 (사이드뷰) 로 카메라를 전환하는 함수
 // 
 // ─────────────────────────────────────────────────────────────────────────────
-void ACNF_GameMode::ActivateBattleCamera()
+void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 {
 	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter || SpawnedMonsters.IsEmpty())
 	{
+		if (OnComplete)
+		{
+			OnComplete();
+		}
 		return;
 	}
 
@@ -298,6 +308,10 @@ void ACNF_GameMode::ActivateBattleCamera()
 	}
 	if (ValidMonsterCount == 0)
 	{
+		if (OnComplete)
+		{
+			OnComplete();
+		}
 		return;
 	}
 	MonsterCenter /= ValidMonsterCount;
@@ -333,11 +347,15 @@ void ACNF_GameMode::ActivateBattleCamera()
 
 	if (!BattleCameraActor)
 	{
+		if (OnComplete)
+		{
+			OnComplete();
+		}
 		return;
 	}
 
 	BattleCameraActor->SetActorLocationAndRotation(CameraLocation, CameraRotation);
-	
+
 	if (UCameraComponent* CameraComp = BattleCameraActor->GetCameraComponent())
 	{
 		CameraComp->bConstrainAspectRatio = false;
@@ -346,6 +364,10 @@ void ACNF_GameMode::ActivateBattleCamera()
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
 	if (!PC)
 	{
+		if (OnComplete)
+		{
+			OnComplete();
+		}
 		return;
 	}
 
@@ -356,19 +378,26 @@ void ACNF_GameMode::ActivateBattleCamera()
 	}
 
 	TWeakObjectPtr<ACameraActor> WeakCameraActor(BattleCameraActor);
-	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, WeakCameraActor]()
+	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, WeakCameraActor, OnComplete]()
 	{
 		APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
-		if (!InnerPC || !WeakCameraActor.IsValid())
+		if (InnerPC && WeakCameraActor.IsValid())
 		{
-			return;
+			InnerPC->SetViewTarget(WeakCameraActor.Get());
+
+			if (InnerPC->PlayerCameraManager)
+			{
+				InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
+			}
 		}
 
-		InnerPC->SetViewTarget(WeakCameraActor.Get());
-
-		if (InnerPC->PlayerCameraManager)
+		// 페이드인까지 완전히 끝난 뒤에 후속 처리(카드 드로우/배틀 HUD 등)를 실행한다.
+		// SetTimer(TFunction&&) 오버로드는 rvalue를 요구하는데, 캡처된 OnComplete는(비-mutable
+		// 람다 내부라) const라서 그대로 못 넘긴다. 별도 지역 복사본을 만들어 MoveTemp로 넘긴다.
+		if (OnComplete)
 		{
-			InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
+			TFunction<void()> OnCompleteCopy = OnComplete;
+			GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, MoveTemp(OnCompleteCopy), BattleCameraFadeInTime, false);
 		}
 	}, BattleCameraFadeOutTime, false);
 }
@@ -392,14 +421,7 @@ void ACNF_GameMode::DeactivateBattleCamera()
 		return;
 	}
 
-	TWeakObjectPtr<ACNF_CharacterBase> WeakPlayerCharacter(BattleManagerInstance->PlayerCharacter);
-	APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
-	if (!InnerPC || !WeakPlayerCharacter.IsValid())
-	{
-		return;
-	}
-
-	InnerPC->SetViewTarget(WeakPlayerCharacter.Get());
+	PC->SetViewTarget(BattleManagerInstance->PlayerCharacter);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
