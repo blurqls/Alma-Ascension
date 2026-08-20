@@ -80,8 +80,8 @@ protected:
 		bool bTargetAll,
 		class ACNF_CharacterBase*& OutPrimaryTarget) const;
 
-	/* 대상에게 실질 대미지 적용 (GE 또는 C++ 공식 연산) */
-	void ApplyDamageToTarget(
+	/* 대상에게 실질 대미지 적용 및 막히지 않은 실제 체력 피해량 반환 (GE 또는 C++ 공식 연산) */
+	float ApplyDamageToTarget(
 		class ACNF_CharacterBase* TargetChar,
 		float InDamage,
 		TSubclassOf<UGameplayEffect> DamageEffectClass = nullptr);

@@ -259,16 +259,29 @@ TArray<ACNF_CharacterBase*> UCNF_Ability_CardBase::ResolveTargetEnemies(
 	return Targets;
 }
 
-void UCNF_Ability_CardBase::ApplyDamageToTarget(
+float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	ACNF_CharacterBase* TargetChar,
 	float InDamage,
 	TSubclassOf<UGameplayEffect> DamageEffectClass)
 {
-	if (!TargetChar || !TargetChar->IsAlive()) return;
+	if (!TargetChar || !TargetChar->IsAlive()) return 0.0f;
 
 	UAbilitySystemComponent* SourceASC = GetCasterASC();
 	UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
-	if (!SourceASC || !TargetASC) return;
+	if (!SourceASC || !TargetASC) return 0.0f;
+
+	// C++ 대미지 연산 (막히지 않고 적 체력에 직접 들어가는 실제 피해 계산)
+	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+	const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+	const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+	const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
+	const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
+
+	const float EffectiveBase = FMath::Max(0.0f, InDamage + Strength);
+	const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveBase * WeakMult * VulnMult));
+	const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+
+	const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
 
 	if (DamageEffectClass)
 	{
@@ -282,24 +295,13 @@ void UCNF_Ability_CardBase::ApplyDamageToTarget(
 	}
 	else
 	{
-		// C++ Fallback 대미지 공식
-		const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-		const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
-		const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-		const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
-		const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
-
-		const float EffectiveBase = FMath::Max(0.0f, InDamage + Strength);
-		const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveBase * WeakMult * VulnMult));
-		const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-
-		const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
 		const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
-
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 		const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
 	}
+
+	return FinalDamage;
 }
 
 void UCNF_Ability_CardBase::ApplyBlockToSelf(
@@ -421,6 +423,59 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 	else if (PrimaryTarget)
 	{
 		ApplyDebuffsToTarget(PrimaryTarget, EffectiveWeak, EffectiveVuln, CurrentCardData.bApplyMark, EffectiveReduceStr);
+	}
+
+	// 5. 데이터 주도형 페널티/상태이상/저주 카드 주입 (부상, 어지러움, 슬라임 등)
+	if (CurrentCardData.InjectCardCount > 0 && !CurrentCardData.InjectCardID.IsNone())
+	{
+		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			UAbilitySystemComponent* CasterASC = GetCasterASC();
+			ACNF_CharacterBase* CasterChar = GetCasterCharacter();
+
+			for (int32 i = 0; i < CurrentCardData.InjectCardCount; ++i)
+			{
+				if (DeckComp->Hand.Num() < DeckComp->MaxHandSize)
+				{
+					DeckComp->Hand.Add(CurrentCardData.InjectCardID);
+				}
+				else
+				{
+					DeckComp->DiscardPile.Add(CurrentCardData.InjectCardID);
+				}
+
+				// 생성된 카드의 GAS 어빌리티 동적 등록 검증
+				if (CasterASC && DeckComp->CardDataTable)
+				{
+					FName CardBaseID;
+					bool bUpgraded = false;
+					FCNF_CardDataRow::ParseCardID(CurrentCardData.InjectCardID, CardBaseID, bUpgraded);
+					if (const FCNF_CardDataRow* Row = DeckComp->CardDataTable->FindRow<FCNF_CardDataRow>(CardBaseID, TEXT("InjectCardAbility")))
+					{
+						if (Row->AbilityClass)
+						{
+							bool bHasAbility = false;
+							for (const FGameplayAbilitySpec& Spec : CasterASC->GetActivatableAbilities())
+							{
+								if (Spec.Ability && Spec.Ability->GetClass() == Row->AbilityClass)
+								{
+									bHasAbility = true;
+									break;
+								}
+							}
+							if (!bHasAbility)
+							{
+								FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, CasterChar);
+								CasterASC->GiveAbility(AbilitySpec);
+							}
+						}
+					}
+				}
+			}
+			DeckComp->OnCardDrawn.Broadcast(NAME_None); // UI 손패 갱신
+			UE_LOG(LogCNF, Log, TEXT("[CardBase] 데이터 주도형 상태이상/저주 카드 주입 완료: %s x %d장"),
+				*CurrentCardData.InjectCardID.ToString(), CurrentCardData.InjectCardCount);
+		}
 	}
 }
 

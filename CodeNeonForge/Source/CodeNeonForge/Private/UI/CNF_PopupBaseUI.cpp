@@ -14,7 +14,10 @@ void UCNF_PopupBaseUI::NativeConstruct()
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
 		FInputModeUIOnly InputMode;
-		InputMode.SetWidgetToFocus(this->TakeWidget()); // 포커스를 이 위젯으로 고정
+		if (TSharedPtr<SWidget> CachedWidget = GetCachedWidget())
+		{
+			InputMode.SetWidgetToFocus(CachedWidget.ToSharedRef());
+		}
 		PC->SetInputMode(InputMode);
 		PC->bShowMouseCursor = true;
 	}
@@ -48,9 +51,12 @@ FReply UCNF_PopupBaseUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 
 void UCNF_PopupBaseUI::ClosePopup()
 {
-	RemoveFromParent();
+	if (IsInViewport() || GetParent() != nullptr)
+	{
+		RemoveFromParent();
+	}
 	
-	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
 		FInputModeGameAndUI InputMode;
 		PC->SetInputMode(InputMode);

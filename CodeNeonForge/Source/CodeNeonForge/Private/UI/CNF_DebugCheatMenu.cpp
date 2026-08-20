@@ -29,60 +29,64 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	#define BIND_CHEAT_BTN(Btn, Func) if (Btn) { Btn->OnClicked.RemoveAll(this); Btn->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Func); }
+
 	// ─── 탭 1: 전투 조작 바인딩 ───
-	if (Btn_KillAllEnemies) Btn_KillAllEnemies->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_KillAllEnemies);
-	if (Btn_FullHeal) Btn_FullHeal->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_FullHeal);
-	if (Btn_SetHP1) Btn_SetHP1->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_SetHP1);
-	if (Btn_AddMana3) Btn_AddMana3->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddMana3Clicked);
-	if (Btn_DrawCards5) Btn_DrawCards5->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnDrawCards5Clicked);
-	if (Btn_DiscardHand) Btn_DiscardHand->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_DiscardHand);
+	BIND_CHEAT_BTN(Btn_KillAllEnemies, Cheat_KillAllEnemies);
+	BIND_CHEAT_BTN(Btn_FullHeal, Cheat_FullHeal);
+	BIND_CHEAT_BTN(Btn_SetHP1, Cheat_SetHP1);
+	BIND_CHEAT_BTN(Btn_AddMana3, OnAddMana3Clicked);
+	BIND_CHEAT_BTN(Btn_DrawCards5, OnDrawCards5Clicked);
+	BIND_CHEAT_BTN(Btn_DiscardHand, Cheat_DiscardHand);
 
 	// 상태이상
-	if (Btn_ApplyVulnerable) Btn_ApplyVulnerable->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnApplyVulnerableClicked);
-	if (Btn_ApplyWeak) Btn_ApplyWeak->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnApplyWeakClicked);
-	if (Btn_AddStrength10) Btn_AddStrength10->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddStrength10Clicked);
-	if (Btn_AddDexterity10) Btn_AddDexterity10->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddDexterity10Clicked);
-	if (Btn_AddBlock50) Btn_AddBlock50->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddBlock50Clicked);
-	if (Btn_CleanseAll) Btn_CleanseAll->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_CleanseAll);
+	BIND_CHEAT_BTN(Btn_ApplyVulnerable, OnApplyVulnerableClicked);
+	BIND_CHEAT_BTN(Btn_ApplyWeak, OnApplyWeakClicked);
+	BIND_CHEAT_BTN(Btn_AddStrength10, OnAddStrength10Clicked);
+	BIND_CHEAT_BTN(Btn_AddDexterity10, OnAddDexterity10Clicked);
+	BIND_CHEAT_BTN(Btn_AddBlock50, OnAddBlock50Clicked);
+	BIND_CHEAT_BTN(Btn_CleanseAll, Cheat_CleanseAll);
 
 	// ─── 탭 2: 몬스터 스폰 바인딩 ───
-	if (Btn_SpawnMonster) Btn_SpawnMonster->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSpawnMonsterClicked);
-	if (Btn_SpawnDummy) Btn_SpawnDummy->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_SpawnTrainingDummy);
-	if (Btn_ClearAllMonsters) Btn_ClearAllMonsters->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_ClearAllMonsters);
+	BIND_CHEAT_BTN(Btn_SpawnMonster, OnSpawnMonsterClicked);
+	BIND_CHEAT_BTN(Btn_SpawnDummy, Cheat_SpawnTrainingDummy);
+	BIND_CHEAT_BTN(Btn_ClearAllMonsters, Cheat_ClearAllMonsters);
 
 	// ─── 탭 3: 카드 & 덱 조작 바인딩 ───
-	if (Btn_AddCardToHand) Btn_AddCardToHand->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddCardToHandClicked);
-	if (Btn_AddCardToDeck) Btn_AddCardToDeck->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddCardToDeckClicked);
-	if (Btn_ExhaustHand) Btn_ExhaustHand->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnExhaustHandClicked);
-	if (Btn_RecycleExhaust) Btn_RecycleExhaust->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnRecycleExhaustClicked);
-	if (Btn_ShuffleDiscard) Btn_ShuffleDiscard->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnShuffleDiscardClicked);
-	if (Btn_LoadStarterDeck) Btn_LoadStarterDeck->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_LoadStarterDeck);
-	if (Btn_LoadMarkBurstDeck) Btn_LoadMarkBurstDeck->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Cheat_LoadMarkBurstDeck);
+	BIND_CHEAT_BTN(Btn_AddCardToHand, OnAddCardToHandClicked);
+	BIND_CHEAT_BTN(Btn_AddCardToDeck, OnAddCardToDeckClicked);
+	BIND_CHEAT_BTN(Btn_ExhaustHand, OnExhaustHandClicked);
+	BIND_CHEAT_BTN(Btn_RecycleExhaust, OnRecycleExhaustClicked);
+	BIND_CHEAT_BTN(Btn_ShuffleDiscard, OnShuffleDiscardClicked);
+	BIND_CHEAT_BTN(Btn_LoadStarterDeck, Cheat_LoadStarterDeck);
+	BIND_CHEAT_BTN(Btn_LoadMarkBurstDeck, Cheat_LoadMarkBurstDeck);
 
 	// ─── 탭 4: 성유물, 물약, 재화 바인딩 ───
-	if (Btn_AddRelic) Btn_AddRelic->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddRelicClicked);
-	if (Btn_ClearAllRelics) Btn_ClearAllRelics->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnClearAllRelicsClicked);
-	if (Btn_FillPotions) Btn_FillPotions->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnFillPotionsClicked);
-	if (Btn_AddGold1000) Btn_AddGold1000->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnAddGold1000Clicked);
-	if (Btn_ResetGold) Btn_ResetGold->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnResetGoldClicked);
+	BIND_CHEAT_BTN(Btn_AddRelic, OnAddRelicClicked);
+	BIND_CHEAT_BTN(Btn_ClearAllRelics, OnClearAllRelicsClicked);
+	BIND_CHEAT_BTN(Btn_FillPotions, OnFillPotionsClicked);
+	BIND_CHEAT_BTN(Btn_AddGold1000, OnAddGold1000Clicked);
+	BIND_CHEAT_BTN(Btn_ResetGold, OnResetGoldClicked);
 
 	// ─── 탭 5: 노드 텔레포트 & 세이브 바인딩 ───
-	if (Btn_ForceCombatNode) Btn_ForceCombatNode->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnForceCombatNodeClicked);
-	if (Btn_ForceBossNode) Btn_ForceBossNode->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnForceBossNodeClicked);
-	if (Btn_ForceRewardNode) Btn_ForceRewardNode->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnForceRewardNodeClicked);
-	if (Btn_ForceEventNode) Btn_ForceEventNode->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnForceEventNodeClicked);
-	if (Btn_ClearCurrentStage) Btn_ClearCurrentStage->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnClearCurrentStageClicked);
-	if (Btn_SaveGame) Btn_SaveGame->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSaveGameClicked);
-	if (Btn_LoadGame) Btn_LoadGame->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnLoadGameClicked);
-	if (Btn_ApplySessionData) Btn_ApplySessionData->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnApplySessionDataClicked);
+	BIND_CHEAT_BTN(Btn_ForceCombatNode, OnForceCombatNodeClicked);
+	BIND_CHEAT_BTN(Btn_ForceBossNode, OnForceBossNodeClicked);
+	BIND_CHEAT_BTN(Btn_ForceRewardNode, OnForceRewardNodeClicked);
+	BIND_CHEAT_BTN(Btn_ForceEventNode, OnForceEventNodeClicked);
+	BIND_CHEAT_BTN(Btn_ClearCurrentStage, OnClearCurrentStageClicked);
+	BIND_CHEAT_BTN(Btn_SaveGame, OnSaveGameClicked);
+	BIND_CHEAT_BTN(Btn_LoadGame, OnLoadGameClicked);
+	BIND_CHEAT_BTN(Btn_ApplySessionData, OnApplySessionDataClicked);
 
 	// ─── 탭 6: 배속 바인딩 ───
-	if (Btn_Speed05x) Btn_Speed05x->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSpeed05xClicked);
-	if (Btn_Speed10x) Btn_Speed10x->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSpeed10xClicked);
-	if (Btn_Speed20x) Btn_Speed20x->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSpeed20xClicked);
-	if (Btn_Speed30x) Btn_Speed30x->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::OnSpeed30xClicked);
+	BIND_CHEAT_BTN(Btn_Speed05x, OnSpeed05xClicked);
+	BIND_CHEAT_BTN(Btn_Speed10x, OnSpeed10xClicked);
+	BIND_CHEAT_BTN(Btn_Speed20x, OnSpeed20xClicked);
+	BIND_CHEAT_BTN(Btn_Speed30x, OnSpeed30xClicked);
 
-	if (Btn_Close) Btn_Close->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::ClosePopup);
+	BIND_CHEAT_BTN(Btn_Close, ClosePopup);
+
+	#undef BIND_CHEAT_BTN
 
 	PopulateComboBoxes();
 

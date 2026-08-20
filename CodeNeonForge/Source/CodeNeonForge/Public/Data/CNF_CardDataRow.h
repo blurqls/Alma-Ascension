@@ -33,17 +33,23 @@ enum class ECNF_CardRarity : uint8
 	Rare		UMETA(DisplayName = "Rare")
 };
 
-// 턴 시작/종료 지속형 파워 버프 종류
+// 턴 시작/종료 지속형 파워 버프 및 특수 장막 종류
 UENUM(BlueprintType)
 enum class ECNF_TurnBuffEffect : uint8
 {
-	None             UMETA(DisplayName = "없음 (즉시 발동형 파워)"),
-	AddStrength      UMETA(DisplayName = "매 턴 힘 증가 (악마화 등)"),
-	AddDexterity     UMETA(DisplayName = "매 턴 민첩 증가"),
-	AddBlock         UMETA(DisplayName = "매 턴 방어도 획득 (금속화 등)"),
-	AddMana          UMETA(DisplayName = "매 턴 추가 마나"),
-	DrawExtraCards   UMETA(DisplayName = "매 턴 추가 드로우 (기계학습 등)"),
-	DamageAllEnemies UMETA(DisplayName = "매 턴 적 전체 피해 (유독가스 등)")
+	None               UMETA(DisplayName = "없음"),
+	ImmediateStrength  UMETA(DisplayName = "즉시 영구 힘 증가 (발화 등)"),
+	ImmediateDexterity UMETA(DisplayName = "즉시 영구 민첩 증가 (발놀림 등)"),
+	AddStrength        UMETA(DisplayName = "매 턴 시작 시 힘 증가 (악마화 등)"),
+	AddDexterity       UMETA(DisplayName = "매 턴 시작 시 민첩 증가"),
+	AddBlock           UMETA(DisplayName = "매 턴 종료 시 방어도 획득 (금속화 등)"),
+	AddMana            UMETA(DisplayName = "매 턴 시작 시 추가 마나"),
+	DrawExtraCards     UMETA(DisplayName = "매 턴 시작 시 추가 드로우 (기계학습 등)"),
+	DamageAllEnemies   UMETA(DisplayName = "매 턴 시작 시 적 전체 피해 (유독가스 등)"),
+	FlameBarrier       UMETA(DisplayName = "화염 장막 (피격 시 공격자에게 4(6) 반사 대미지)"),
+	TempStrength       UMETA(DisplayName = "이번 턴 한정 임시 힘 (턴 종료 시 원래대로 회수)"),
+	Barricade          UMETA(DisplayName = "바리케이드 (턴 시작 시 방어도 초기화 방지 및 영구 유지)"),
+	FeelNoPain         UMETA(DisplayName = "무감각 (카드가 소멸할 때마다 방어도 +3(+4) 획득)")
 };
 
 // 특수 대미지 스케일링 규칙 종류 (완타, 몸통 박치기, 힘 배수 등)
@@ -64,6 +70,23 @@ enum class ECNF_CostModifierType : uint8
 	None                    UMETA(DisplayName = "고정 코스트 (기본)"),
 	ReduceOnPlayerDamaged   UMETA(DisplayName = "전투 중 체력 피격 횟수당 코스트 감소 (피에는 피 등)"),
 	ReduceOnCardsPlayedTurn UMETA(DisplayName = "이번 턴 사용한 카드 수당 코스트 감소")
+};
+
+// 특수 카드 콤보 연계 역할 종류 (드롭킥, 뒤꿈치 걸기, 표식 피니셔, 무장 강화, 돌진, 약점 포착, 아수라장, 악마의 피 등)
+UENUM(BlueprintType)
+enum class ECNF_ComboRole : uint8
+{
+	None            UMETA(DisplayName = "없음 (일반 카드)"),
+	Dropkick        UMETA(DisplayName = "드롭킥 (취약 적 연계: +1 마나, +1 드로우)"),
+	HeelHook        UMETA(DisplayName = "뒤꿈치 걸기 (약화 적 연계: +1 마나, +1 드로우)"),
+	MarkFinisher    UMETA(DisplayName = "표식 피니셔 (표식 적 공격 시 대미지 2배 폭발 및 소모)"),
+	MarkDetonation  UMETA(DisplayName = "표식 폭파 (표식 적 전체 폭파 대미지 및 표식 소모)"),
+	Armaments       UMETA(DisplayName = "무장 강화 (손패 1장/전체 이번 전투 중 임시 강화)"),
+	PowerThrough    UMETA(DisplayName = "돌진 (높은 방어도 획득 + 손패에 부상 카드 2장 추가 패널티)"),
+	SpotWeakness    UMETA(DisplayName = "약점 포착 (적 공격 의도 시 이번 턴 한정 힘 +3(+4) 임시 획득)"),
+	Havoc           UMETA(DisplayName = "아수라장 (덱 맨 위 카드를 비용 없이 무료 시전 후 소멸)"),
+	FiendFire       UMETA(DisplayName = "악마의 피 (손패의 모든 카드를 소멸시키고 소멸한 카드 1장당 7(+3) 대미지 다단 타격)"),
+	Reaper          UMETA(DisplayName = "사신의 낫 (모든 적 타격 및 막히지 않은 실제 체력 피해만큼 HP 회복)")
 };
 
 /**
@@ -147,9 +170,17 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	float ReduceTargetStrength = 0.f;
 
-	/* 콤보 역할 (Starter: 표식/방어도, Finisher: 콤보 폭발) */
+	/* 시전 시 플레이어 손패/덱에 생성하여 주입할 페널티/상태이상/저주 카드 ID (예: C_91_Wound, C_92_Dazed) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
-	FName ComboRole;
+	FName InjectCardID;
+
+	/* 시전 시 주입할 페널티/상태이상/저주 카드 개수 (0이면 미생성) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	int32 InjectCardCount = 0;
+
+	/* 특수 콤보 연계 역할 (None: 없음, Dropkick: 취약연계, HeelHook: 약화연계, MarkFinisher: 표식2배, MarkDetonation: 표식폭발) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	ECNF_ComboRole ComboRole = ECNF_ComboRole::None;
 
 	/* 턴 지속형 파워 버프 종류 (None이면 일반/즉시 발동형 파워) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Power")
@@ -202,6 +233,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	/* 휘발성 여부 (True 시 턴 종료 시 미시전 상태이면 소멸) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Flags")
 	bool bEthereal = false;
+
+	/* 시전 불가 여부 (True 또는 EnergyCost < 0 인 상태이상/저주 카드: 마나와 무관하게 사용 불가 및 X 표시) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Flags")
+	bool bUnplayable = false;
 
 	// ─── 3. 단일 행 카드 강화 보너스 (In-Place Upgrade Bonuses) ─────────────
 
@@ -343,6 +378,12 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 			Cost = FMath::Max(0, Cost - Discount);
 		}
 		return Cost;
+	}
+
+	/* 시전 불가 여부 체크 (bUnplayable 플래그가 true이거나 최종 코스트가 0 미만(-1)인 카드) */
+	bool IsUnplayable(bool bIsUpgraded = false) const
+	{
+		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded) < 0;
 	}
 
 	/* 강화 상태를 반영한 최종 카드 드로우 장수 계산 */

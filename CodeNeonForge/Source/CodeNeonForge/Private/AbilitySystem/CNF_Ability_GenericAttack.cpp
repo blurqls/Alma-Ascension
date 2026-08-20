@@ -35,17 +35,68 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	ACNF_CharacterBase* PrimaryTarget = nullptr;
 	TArray<ACNF_CharacterBase*> TargetList = ResolveTargetEnemies(TriggerEventData, CurrentCardData.bTargetAllEnemies, PrimaryTarget);
 
-	// ─── 1. 공격 실행 (단일 / 광역 / 랜덤 다단 타격) ──────────────────────────
-	if (CurrentCardData.bTargetAllEnemies)
+	const bool bIsFiendFire = (CurrentCardData.ComboRole == ECNF_ComboRole::FiendFire);
+	const bool bIsReaper = (CurrentCardData.ComboRole == ECNF_ComboRole::Reaper);
+
+	// ─── 1. 공격 실행 (단일 / 광역 / 랜덤 다단 타격 / 악마의 피 / 사신의 낫) ───
+	if (bIsFiendFire)
 	{
-		for (ACNF_CharacterBase* Enemy : TargetList)
+		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			const int32 HandCountToExhaust = DeckComp->Hand.Num();
+
+			for (int32 i = DeckComp->Hand.Num() - 1; i >= 0; --i)
+			{
+				const FName CardToExhaust = DeckComp->Hand[i];
+				DeckComp->Hand.RemoveAt(i);
+				DeckComp->ExhaustPile.Add(CardToExhaust);
+				DeckComp->HandleCardExhaustedEffects(CardToExhaust);
+			}
+			DeckComp->OnCardDrawn.Broadcast(NAME_None); // UI 손패 갱신
+
+			// 소멸시킨 카드 개수만큼 타겟 연타 공격
+			for (int32 HitIdx = 0; HitIdx < HandCountToExhaust; ++HitIdx)
+			{
+				if (!PrimaryTarget || !PrimaryTarget->IsAlive()) break;
+
+				PlayCardEffects(PrimaryTarget->GetActorLocation());
+				const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed);
+				ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
+			}
+
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 악마의 피(FiendFire) 시전: %d장 손패 카드 소멸 ➔ %d회 연타 성공"),
+				HandCountToExhaust, HandCountToExhaust);
+		}
+	}
+	else if (CurrentCardData.bTargetAllEnemies || bIsReaper)
+	{
+		float TotalUnblockedDmgHealed = 0.0f;
+		TArray<ACNF_CharacterBase*> EnemiesToHit = TargetList;
+		if (bIsReaper && EnemiesToHit.Num() == 0)
+		{
+			EnemiesToHit = GetAliveEnemies();
+		}
+
+		for (ACNF_CharacterBase* Enemy : EnemiesToHit)
 		{
 			if (Enemy && Enemy->IsAlive())
 			{
 				PlayCardEffects(Enemy->GetActorLocation());
 				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed);
-				ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
+				const float UnblockedDmg = ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
+				TotalUnblockedDmgHealed += UnblockedDmg;
 			}
+		}
+
+		// 🌟 사신의 낫 (Reaper): 방어도에 막히지 않고 적 체력에 들어간 피해만큼 시전자 체력 회복
+		if (bIsReaper && TotalUnblockedDmgHealed > 0.0f && SourceASC)
+		{
+			const float CurHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			const float MaxHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			const float NewHP = FMath::Min(MaxHP, CurHP + TotalUnblockedDmgHealed);
+			SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 사신의 낫(Reaper) 흡혈: 적 전체 %.1f 실제 체력 피해 흡수 ➔ HP 회복 (%.1f / %.1f)"),
+				TotalUnblockedDmgHealed, NewHP, MaxHP);
 		}
 	}
 	else
@@ -77,11 +128,9 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	if (PrimaryTarget && PrimaryTarget->GetAbilitySystemComponent())
 	{
 		UAbilitySystemComponent* TargetASC = PrimaryTarget->GetAbilitySystemComponent();
-		static const FName DropkickName = TEXT("Dropkick");
-		static const FName HeelHookName = TEXT("HeelHook");
 
-		const bool bIsDropkick = (CurrentCardData.ComboRole == DropkickName || CurrentCardData.CardID.ToString().Contains(TEXT("Dropkick")));
-		const bool bIsHeelHook = (CurrentCardData.ComboRole == HeelHookName || CurrentCardData.CardID.ToString().Contains(TEXT("HeelHook")));
+		const bool bIsDropkick = (CurrentCardData.ComboRole == ECNF_ComboRole::Dropkick);
+		const bool bIsHeelHook = (CurrentCardData.ComboRole == ECNF_ComboRole::HeelHook);
 
 		if (bIsDropkick && TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()) > 0.0f)
 		{
@@ -114,8 +163,7 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 	float BaseDmg = CurrentCardData.GetEffectiveDamage(UpgradeLevel);
 
 	// 1. 표식 소비 피니셔 (MarkFinisher): 표식 소지 시 2배 대미지 및 표식 소모
-	static const FName MarkFinisherName = TEXT("MarkFinisher");
-	if (CurrentCardData.ComboRole == MarkFinisherName)
+	if (CurrentCardData.ComboRole == ECNF_ComboRole::MarkFinisher)
 	{
 		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
 		UAbilitySystemComponent* TargetASC = TargetChar ? TargetChar->GetAbilitySystemComponent() : nullptr;
@@ -166,19 +214,6 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 		break;
 	}
 	default:
-		// 레거시 ComboRole 호환 지원
-		static const FName ShieldFinisherName = TEXT("ShieldFinisher");
-		static const FName ChainFinisherName  = TEXT("ChainFinisher");
-
-		if (CurrentCardData.ComboRole == ShieldFinisherName)
-		{
-			const float CurrentBlock = SourceASC ? SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute()) : 0.0f;
-			BaseDmg = FMath::Max(BaseDmg, CurrentBlock * 2.0f);
-		}
-		else if (CurrentCardData.ComboRole == ChainFinisherName)
-		{
-			BaseDmg += (static_cast<float>(TurnCardsPlayed) * 4.0f);
-		}
 		break;
 	}
 

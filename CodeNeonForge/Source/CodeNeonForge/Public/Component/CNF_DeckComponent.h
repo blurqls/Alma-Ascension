@@ -85,6 +85,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void ExhaustCard(int32 HandIndex);
 
+	/* 카드 소멸(Exhaust) 공통 처리 및 턴 버프(무감각 등) 연계 트리거 일원화 */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void HandleCardExhaustedEffects(FName ExhaustedCardID);
+
 	/* DiscardPile 을 Fisher-Yates 셔플하여 Deck 으로 재구성. */
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void ShuffleDiscardPileIntoDeck();

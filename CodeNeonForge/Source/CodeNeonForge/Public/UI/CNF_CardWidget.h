@@ -158,9 +158,15 @@ public:
 	void SetUpgradePreviewMode(bool bInPreview);
 
 protected:
-	// 드래그 시 데이터 유지
+	// 드래그 시 데이터 유지 및 실시간 수치 갱신용 캐시
 	UPROPERTY()
 	UDataTable* CachedCardDataTable = nullptr;
+
+	float LastCachedBlock = -1.0f;
+	float LastCachedStrength = -1.0f;
+	float LastCachedMana = -1.0f;
+	int32 LastCachedTurnCards = -1;
+	int32 LastCachedTimesDamaged = -1;
 
 protected:
 	// 카드에 들어갈 텍스트

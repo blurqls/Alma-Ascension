@@ -3,6 +3,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
 #include "Math/UnrealMathUtility.h"
 #include "Engine/DataTable.h"
 #include "Engine/Texture2D.h"
@@ -262,7 +263,7 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 	if (bShouldExhaust)
 	{
 		ExhaustPile.Add(PlayedCardID);
-		OnCardExhausted.Broadcast(PlayedCardID);
+		HandleCardExhaustedEffects(PlayedCardID);
 		UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 소멸: %s → ExhaustPile"), *PlayedCardID.ToString());
 	}
 	else
@@ -305,7 +306,7 @@ void UCNF_DeckComponent::DiscardHand()
 		{
 			Hand.RemoveAt(i);
 			ExhaustPile.Add(CardID);
-			OnCardExhausted.Broadcast(CardID);
+			HandleCardExhaustedEffects(CardID);
 			bAnyDiscarded = true;
 			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
 			continue;
@@ -337,7 +338,32 @@ void UCNF_DeckComponent::ExhaustCard(int32 HandIndex)
 	const FName CardID = Hand[HandIndex];
 	Hand.RemoveAt(HandIndex);
 	ExhaustPile.Add(CardID);
-	OnCardExhausted.Broadcast(CardID);
+	HandleCardExhaustedEffects(CardID);
+}
+
+// 🌟 소멸 연계 처리 중앙 제어 메서드 (무감각 버프 방어도 획득 및 델리게이트 알림)
+void UCNF_DeckComponent::HandleCardExhaustedEffects(FName ExhaustedCardID)
+{
+	OnCardExhausted.Broadcast(ExhaustedCardID);
+
+	if (ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner()))
+	{
+		for (const FCNF_TurnTriggerBuff& Buff : OwnerChar->ActiveTurnBuffs)
+		{
+			if (Buff.EffectType == ECNF_TurnBuffEffect::FeelNoPain && Buff.Value > 0.0f)
+			{
+				if (UAbilitySystemComponent* ASC = OwnerChar->GetAbilitySystemComponent())
+				{
+					const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+					const float CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+					const float GainedBlock = FMath::Max(0.0f, Buff.Value + Dexterity);
+					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurBlock + GainedBlock);
+					UE_LOG(LogCNF, Log, TEXT("[FeelNoPain] 무감각 발동: 카드 소멸(%s) ➔ 방어도 +%.1f 획득 (현재 방어도: %.1f)"),
+						*ExhaustedCardID.ToString(), GainedBlock, CurBlock + GainedBlock);
+				}
+			}
+		}
+	}
 }
 
 // 덱에 카드 추가

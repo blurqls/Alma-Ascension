@@ -179,9 +179,47 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
-		// 기본 마나 3 완충, 방어도 0 리셋
+		// 기본 마나 3 완충
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 3.0f);
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+
+		// 바리케이드 (Barricade) 영구 방어도 유지 여부 확인
+		bool bHasBarricade = false;
+		for (const FCNF_TurnTriggerBuff& Buff : PlayerCharacter->ActiveTurnBuffs)
+		{
+			if (Buff.EffectType == ECNF_TurnBuffEffect::Barricade)
+			{
+				bHasBarricade = true;
+				break;
+			}
+		}
+
+		if (!bHasBarricade)
+		{
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+		}
+		else
+		{
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 바리케이드(Barricade) 발동: 턴 시작 시 방어도 초기화 스킵 및 영구 유지 (현재 방어도: %.0f)"),
+				ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute()));
+		}
+
+		// 지난 턴에 사용했던 1턴 한정 장막(화염 장막 등) 제거 및 임시 힘(TempStrength) 회수
+		for (int32 i = PlayerCharacter->ActiveTurnBuffs.Num() - 1; i >= 0; --i)
+		{
+			const FCNF_TurnTriggerBuff& Buff = PlayerCharacter->ActiveTurnBuffs[i];
+			if (Buff.EffectType == ECNF_TurnBuffEffect::FlameBarrier)
+			{
+				PlayerCharacter->ActiveTurnBuffs.RemoveAt(i);
+			}
+			else if (Buff.EffectType == ECNF_TurnBuffEffect::TempStrength)
+			{
+				const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+				const float RestoredStr = FMath::Max(0.0f, CurStr - Buff.Value);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), RestoredStr);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 이번 턴 한정 임시 힘 회수: -%.1f (현재 힘: %.1f)"), Buff.Value, RestoredStr);
+				PlayerCharacter->ActiveTurnBuffs.RemoveAt(i);
+			}
+		}
 
 		// 🌟 턴 지속형 파워 버프 일괄 자동 발동 (악마화, 금속화, 기계학습 등)
 		for (const FCNF_TurnTriggerBuff& Buff : PlayerCharacter->ActiveTurnBuffs)

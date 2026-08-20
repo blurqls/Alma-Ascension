@@ -184,9 +184,16 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 		}
 	}
 
+	if (Row->IsUnplayable(bIsUpgraded))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 시전 불가 카드 (%s): bUnplayable=%s, Cost=%d"),
+			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded));
+		return false;
+	}
+
+	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	const float EnergyCost  = static_cast<float>(Row->GetEffectiveEnergyCost(bIsUpgraded));
-	return CurrentMana >= EnergyCost;
+	return CurrentMana >= static_cast<float>(EnergyCost);
 }
 
 void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar)
@@ -234,10 +241,11 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	if (Spec)
 	{
-		// 시전 직전에 이 카드의 강화 상태가 반영된 Effective 값을 어빌리티 인스턴스에 주입
+		// 시전 직전에 이 카드의 강화 상태가 반영된 Effective 값과 런타임 CardID(강화 구분자 포함)를 어빌리티 인스턴스에 주입
 		if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
 		{
 			FCNF_CardDataRow EffectiveRow = *Row;
+			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 포함) 원본 보존
 			EffectiveRow.BaseDamage = Row->GetEffectiveDamage(bIsUpgraded);
 			EffectiveRow.BaseBlock = Row->GetEffectiveBlock(bIsUpgraded);
 			EffectiveRow.EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
@@ -245,18 +253,21 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 			AbilityInstance->SetCardData(EffectiveRow);
 		}
 
+		// 카드를 시전하기 직전 손패에서 제거하여 어빌리티 실행 중 자기자신 카드 참조 오류 차단
+		Deck->OnCardPlayed(HandIndex);
+
 		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
 	}
 	else
 	{
+		Deck->OnCardPlayed(HandIndex);
 		bActivated = ASC->TryActivateAbilityByClass(Row->AbilityClass);
 	}
 
-	// 어빌리티가 실제로 활성화된 경우에만 손패에서 제거 및 유물 통보
+	// 어빌리티가 실제로 활성화된 경우 유물 통보
 	if (bActivated)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 활성화 성공: %s"), *CardID.ToString());
-		Deck->OnCardPlayed(HandIndex);
 
 		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
 		{

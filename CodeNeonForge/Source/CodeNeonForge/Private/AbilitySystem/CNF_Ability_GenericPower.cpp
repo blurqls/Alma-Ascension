@@ -31,27 +31,46 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 		PlayCardEffects(AvatarChar->GetActorLocation());
 	}
 
-	UAbilitySystemComponent* ASC = GetCasterASC();
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
 
-	// 1. 턴 지속형 파워 버프인 경우 (TurnBuffEffect != None) -> 캐릭터의 ActiveTurnBuffs에 등록
-	if (CurrentCardData.TurnBuffEffect != ECNF_TurnBuffEffect::None && AvatarChar)
+	UAbilitySystemComponent* ASC = GetCasterASC();
+	const float BuffVal = CurrentCardData.GetEffectiveTurnBuffValue(bIsUpgraded);
+
+	switch (CurrentCardData.TurnBuffEffect)
 	{
-		const float PowerValue = (CurrentCardData.TurnBuffValue > 0.0f) ? CurrentCardData.TurnBuffValue : CurrentCardData.BaseDamage;
-		AvatarChar->AddTurnBuff(CurrentCardData.TurnBuffEffect, PowerValue, CurrentCardData.CardID);
-		UE_LOG(LogCNF, Log, TEXT("[GenericPower] 턴 지속 파워 등록: EffectType=%d, Value=%.1f, CardID=%s"),
-			(int32)CurrentCardData.TurnBuffEffect, PowerValue, *CurrentCardData.CardID.ToString());
-	}
-	// 2. 즉시 발동형 파워인 경우 (예: 발화 등) -> 즉시 영구 힘 가산
-	else if (ASC)
+	case ECNF_TurnBuffEffect::ImmediateStrength:
 	{
-		const float BuffVal = (CurrentCardData.BaseDamage > 0.0f) ? CurrentCardData.BaseDamage : CurrentCardData.TurnBuffValue;
-		if (BuffVal > 0.0f)
+		if (ASC)
 		{
-			const float CurrentStrength = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurrentStrength + BuffVal);
-			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 즉시 파워 발동: 영구 힘 +%.1f (현재 총 힘: %.1f)"),
-				BuffVal, CurrentStrength + BuffVal);
+			const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + BuffVal);
+			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 즉시 영구 힘 증가 (발화): +%.1f (현재 총 힘: %.1f)"), BuffVal, CurStr + BuffVal);
 		}
+		break;
+	}
+	case ECNF_TurnBuffEffect::ImmediateDexterity:
+	{
+		if (ASC)
+		{
+			const float CurDex = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetDexterityAttribute(), CurDex + BuffVal);
+			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 즉시 영구 민첩 증가 (발놀림): +%.1f (현재 총 민첩: %.1f)"), BuffVal, CurDex + BuffVal);
+		}
+		break;
+	}
+	default:
+	{
+		// 매 턴 지속 발동형 파워 버프 (악마화, 금속화, 기계학습 등)는 캐릭터의 ActiveTurnBuffs에 등록
+		if (CurrentCardData.TurnBuffEffect != ECNF_TurnBuffEffect::None && AvatarChar)
+		{
+			AvatarChar->AddTurnBuff(CurrentCardData.TurnBuffEffect, BuffVal, CurrentCardData.CardID);
+			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 매 턴 지속 파워 등록: EffectType=%d, Value=%.1f, CardID=%s"),
+				(int32)CurrentCardData.TurnBuffEffect, BuffVal, *CurrentCardData.CardID.ToString());
+		}
+		break;
+	}
 	}
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);

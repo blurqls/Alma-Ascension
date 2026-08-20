@@ -101,6 +101,23 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
 {
     Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);
 
+    // 시전 불가 카드 (Cost < 0인 상태이상/저주 카드: 부상, 어지러움 등)는 드래그 시전 차단
+    if (CachedCardDataTable && !CardID.IsNone())
+    {
+        FName BaseCardID;
+        bool bIsUpgraded = false;
+        FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+        if (const FCNF_CardDataRow* Row = CachedCardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("DragCheck")))
+        {
+            if (Row->IsUnplayable(bIsUpgraded))
+            {
+                UE_LOG(LogCNF, Log, TEXT("[CardWidget] 시전 불가 카드 드래그 차단: CardID=%s"), *CardID.ToString());
+                OutOperation = nullptr;
+                return;
+            }
+        }
+    }
+
     UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnDragDetected: 드래그 감지 (CardID=%s, HandIndex=%d)"),
         *CardID.ToString(), HandIndex);
 
@@ -200,6 +217,60 @@ void UCNF_CardWidget::RestoreVisibilityFailsafe()
 void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
+
+    // ─── 전투 중 방어도, 마나, 힘, 피격 횟수, 카드 시전 횟수 변동 시 실시간(Real-Time) 툴팁/코스트 자동 갱신 ───
+    if (!CardID.IsNone())
+    {
+        if (!CachedCardDataTable)
+        {
+            CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+        }
+
+        if (CachedCardDataTable)
+        {
+            float CurBlock = 0.0f;
+            float CurStrength = 0.0f;
+            float CurMana = 0.0f;
+            int32 CurTurnCards = 0;
+            int32 CurTimesDamaged = 0;
+
+            if (APawn* OwningPawn = GetOwningPlayerPawn())
+            {
+                if (ACNF_CharacterBase* OwningChar = Cast<ACNF_CharacterBase>(OwningPawn))
+                {
+                    CurTimesDamaged = OwningChar->GetTimesDamagedThisCombat();
+                    if (UAbilitySystemComponent* ASC = OwningChar->GetAbilitySystemComponent())
+                    {
+                        CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+                        CurStrength = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+                        CurMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+                    }
+                }
+            }
+            if (UWorld* World = GetWorld())
+            {
+                if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+                {
+                    CurTurnCards = BM->TurnCardsPlayedCount;
+                }
+            }
+
+            if (!FMath::IsNearlyEqual(CurBlock, LastCachedBlock, 0.01f) ||
+                !FMath::IsNearlyEqual(CurStrength, LastCachedStrength, 0.01f) ||
+                !FMath::IsNearlyEqual(CurMana, LastCachedMana, 0.01f) ||
+                CurTurnCards != LastCachedTurnCards ||
+                CurTimesDamaged != LastCachedTimesDamaged)
+            {
+                LastCachedBlock = CurBlock;
+                LastCachedStrength = CurStrength;
+                LastCachedMana = CurMana;
+                LastCachedTurnCards = CurTurnCards;
+                LastCachedTimesDamaged = CurTimesDamaged;
+
+                UpdateCardUI(CachedCardDataTable);
+            }
+        }
+    }
 
     // 호버 확대/들어올림 보간 (CardVisualRoot 전용). 부채꼴 배치 보간(아래)과는 독립적으로 항상 처리한다.
     if (CardVisualRoot)
@@ -398,14 +469,22 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
             const int32 BaseCost = Row->GetEffectiveEnergyCost(bIsUpgraded, 0, 0);
 
-            EnergyCostText->SetText(FText::AsNumber(EffectiveCost));
-            if (EffectiveCost < BaseCost || (bIsUpgradePreview && bIsUpgraded && Row->UpgradeCostBonus < 0))
+            if (Row->IsUnplayable(bIsUpgraded))
             {
-                EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f)));
+                EnergyCostText->SetText(FText::FromString(TEXT("X")));
+                EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.25f, 0.25f, 1.0f))); // 빨간색 X 표시
             }
             else
             {
-                EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+                EnergyCostText->SetText(FText::AsNumber(EffectiveCost));
+                if (EffectiveCost < BaseCost || (bIsUpgradePreview && bIsUpgraded && Row->UpgradeCostBonus < 0))
+                {
+                    EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f)));
+                }
+                else
+                {
+                    EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+                }
             }
         }
         else

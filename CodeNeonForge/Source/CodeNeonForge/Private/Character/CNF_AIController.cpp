@@ -5,7 +5,9 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Core/CNF_BattleManager.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
+#include "CodeNeonForge.h"
 
 ACNF_AIController::ACNF_AIController()
 {
@@ -70,6 +72,22 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
+
+			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용
+			if (PlayerTarget)
+			{
+				for (const FCNF_TurnTriggerBuff& Buff : PlayerTarget->ActiveTurnBuffs)
+				{
+					if (Buff.EffectType == ECNF_TurnBuffEffect::FlameBarrier && Buff.Value > 0.0f)
+					{
+						const float CurEnemyHP = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+						const float NewEnemyHP = FMath::Max(0.0f, CurEnemyHP - Buff.Value);
+						SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewEnemyHP);
+						UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사: 몬스터(%s)에 %.1f 반사 피해 적용! (남은 HP: %.1f)"),
+							*SelfChar->GetName(), Buff.Value, NewEnemyHP);
+					}
+				}
+			}
 		}
 		break;
 	}
