@@ -9,6 +9,8 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
+#include "Data/CNF_CardDataRow.h"
+#include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
@@ -108,17 +110,36 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 		));
 	}
 
-	// 4. 카드 제련 버튼 조건 검사 (마스터 덱에 미강화 카드가 1장도 없으면 제련 비활성화)
+	// 4. 카드 제련 버튼 조건 검사 (마스터 덱에 미강화 카드가 있거나 무한 강화 가능 카드가 있으면 제련 활성화)
 	if (Btn_Forge && GI)
 	{
 		bool bHasUpgradeableCard = false;
+		static UDataTable* CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 		for (const FName& CardID : GI->MasterDeckCardIDs)
 		{
-			const FString CardIDStr = CardID.ToString();
-			if (!CardID.IsNone() && !CardIDStr.EndsWith(TEXT("_Plus")) && !CardIDStr.EndsWith(TEXT("+")))
+			if (CardID.IsNone()) continue;
+
+			FName BaseCardID;
+			bool bIsUpgraded = false;
+			int32 UpgradeLevel = 0;
+			FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
+
+			if (!bIsUpgraded)
 			{
 				bHasUpgradeableCard = true;
 				break;
+			}
+
+			if (CardDT)
+			{
+				if (const FCNF_CardDataRow* Row = CardDT->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("CampfireCheck")))
+				{
+					if (Row->bAllowInfiniteUpgrade)
+					{
+						bHasUpgradeableCard = true;
+						break;
+					}
+				}
 			}
 		}
 		Btn_Forge->SetIsEnabled(bHasUpgradeableCard);

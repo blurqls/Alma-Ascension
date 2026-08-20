@@ -182,10 +182,18 @@ void UCNF_ShopUI::GenerateShopStock()
 
 		TArray<FName> RowNames = CardDataTable->GetRowNames();
 
-		// 시작 기본 타격/수비 카드는 상점 판매에서 제외
-		RowNames.RemoveAll([](const FName& RowName) {
-			const FString Str = RowName.ToString().ToUpper();
-			return Str.Contains(TEXT("STARTER")) || Str.Contains(TEXT("STRIKE")) || Str.Contains(TEXT("DEFEND"));
+		// Basic 등급 및 상태이상/저주 카드는 상점 판매 목록에서 제외
+		RowNames.RemoveAll([this](const FName& RowName) {
+			if (const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("ShopCardFilter")))
+			{
+				if (CardRow->CardRarity == ECNF_CardRarity::Basic ||
+					CardRow->CardType == ECNF_CardType::Status ||
+					CardRow->CardType == ECNF_CardType::Curse)
+				{
+					return true;
+				}
+			}
+			return false;
 		});
 
 		// Fisher-Yates 셔플

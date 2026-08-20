@@ -94,11 +94,26 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 			continue;
 		}
 
-		// ⭐️ 이미 강화된 카드(_Plus 또는 +)는 목록에서 제외
-		const FString CardIDStr = CardID.ToString();
-		if (CardIDStr.EndsWith(TEXT("_Plus")) || CardIDStr.EndsWith(TEXT("+")))
+		// ⭐️ 이미 강화된 카드(_Plus 또는 +)는 기본적으로 제외하나, 무한 강화(bAllowInfiniteUpgrade) 카드는 허용
+		FName BaseCardID;
+		bool bIsUpgraded = false;
+		int32 UpgradeLevel = 0;
+		FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
+
+		if (bIsUpgraded)
 		{
-			continue;
+			bool bCanInfinite = false;
+			if (CardDataTable)
+			{
+				if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("ModalUpgradeCheck")))
+				{
+					bCanInfinite = Row->bAllowInfiniteUpgrade;
+				}
+			}
+			if (!bCanInfinite)
+			{
+				continue;
+			}
 		}
 
 		if (CardWidgetClass)
@@ -141,11 +156,10 @@ void UCNF_CardUpgradeModal::SelectCardForUpgrade(int32 DeckIndex, FName InCardID
 	SelectedDeckIndex = DeckIndex;
 	SelectedCardID = InCardID;
 
-	const FString OrigStr = SelectedCardID.ToString();
-	UpgradedCardID = FName(*(OrigStr + TEXT("_Plus")));
+	UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(SelectedCardID);
 
-	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 선택됨: %s (인덱스 %d) ➔ 2단계 미리보기 진입"),
-		*SelectedCardID.ToString(), SelectedDeckIndex);
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 선택됨: %s (인덱스 %d) ➔ 다음 강화 ID: %s"),
+		*SelectedCardID.ToString(), SelectedDeckIndex, *UpgradedCardID.ToString());
 
 	UpdatePreviewCards();
 

@@ -46,6 +46,26 @@ enum class ECNF_TurnBuffEffect : uint8
 	DamageAllEnemies UMETA(DisplayName = "매 턴 적 전체 피해 (유독가스 등)")
 };
 
+// 특수 대미지 스케일링 규칙 종류 (완타, 몸통 박치기, 힘 배수 등)
+UENUM(BlueprintType)
+enum class ECNF_DamageScalingType : uint8
+{
+	None                   UMETA(DisplayName = "기본 대미지 (Base + STR)"),
+	CurrentBlock           UMETA(DisplayName = "현재 방어도 비례 (몸통 박치기 등)"),
+	DeckKeywordCount       UMETA(DisplayName = "덱 내 키워드 카드 장수 비례 (완타 등)"),
+	StrengthMultiplier     UMETA(DisplayName = "힘 스탯 N배 증폭 (대검 일격 등)"),
+	TurnCardsPlayed        UMETA(DisplayName = "이번 턴 카드 사용 횟수 비례 (연쇄격 등)")
+};
+
+// 동적 코스트 변동 규칙 종류 (피에는 피, 콤보 연계 등)
+UENUM(BlueprintType)
+enum class ECNF_CostModifierType : uint8
+{
+	None                    UMETA(DisplayName = "고정 코스트 (기본)"),
+	ReduceOnPlayerDamaged   UMETA(DisplayName = "전투 중 체력 피격 횟수당 코스트 감소 (피에는 피 등)"),
+	ReduceOnCardsPlayedTurn UMETA(DisplayName = "이번 턴 사용한 카드 수당 코스트 감소")
+};
+
 /**
  * 턴마다 발동하는 파워 버프 상태 구조체
  */
@@ -103,6 +123,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	float BaseDamage = 0.f;
 
+	/* 기본 타격 횟수 (1이면 단발, 2연타는 2, 3연타는 3) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	int32 HitCount = 1;
+
 	/* 기본 방어도 획득 수치 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	float BaseBlock = 0.f;
@@ -119,6 +143,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	bool bApplyMark = false;
 
+	/* 시전 시 대상 적의 힘(Strength) 영구 감소 수치 (0이면 미감소, 무장 해제 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	float ReduceTargetStrength = 0.f;
+
 	/* 콤보 역할 (Starter: 표식/방어도, Finisher: 콤보 폭발) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	FName ComboRole;
@@ -130,6 +158,42 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	/* 매 턴 적용할 파워 수치 (0이면 BaseDamage 또는 BaseBlock 수치 사용) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Power")
 	float TurnBuffValue = 0.f;
+
+	/* 특수 대미지 스케일링 공식 종류 (None: 일반, CurrentBlock: 방어도비례, DeckKeywordCount: 완타 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Scaling")
+	ECNF_DamageScalingType ScalingType = ECNF_DamageScalingType::None;
+
+	/* 스케일링 승수/계수 (예: 방어도 1.0배, 키워드 장당 2.0딜, 힘 3.0배) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Scaling")
+	float ScaleMultiplier = 1.0f;
+
+	/* 스케일링 대상 검색 키워드 (예: "Strike", "Defend" 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Scaling")
+	FString ScaleKeyword = TEXT("");
+
+	/* 시전 시 추가로 뽑을 카드 수 (0이면 드로우 없음) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	int32 DrawCardCount = 0;
+
+	/* 시전 시 즉시 획득할 에너지/마나 수치 (0이면 획득 없음) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	int32 GainEnergy = 0;
+
+	/* 시전 시 모든 생존 적을 대상으로 일괄 공격/디버프 적용 여부 (광역기) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	bool bTargetAllEnemies = false;
+
+	/* 다단 타격 시 매 타격마다 무작위 생존 적을 타겟팅할지 여부 (부메랑 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	bool bRandomEnemyTarget = false;
+
+	/* 특수 코스트 변동 규칙 종류 (None: 고정, ReduceOnPlayerDamaged: 피격 시 할인 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|CostModifier")
+	ECNF_CostModifierType CostModifierType = ECNF_CostModifierType::None;
+
+	/* 코스트 1 감소에 필요한 조건 수치 (기본 1: 피격 1회당 -1 마나 할인) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|CostModifier")
+	int32 CostModifierValue = 1;
 
 	/* 카드 소멸 여부 (True 시 시전 후 소멸 덱으로 이동) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats|Flags")
@@ -145,9 +209,25 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
 	float UpgradeDamageBonus = 0.f;
 
+	/* 강화 시 타격 횟수 증가 보너스 (예: 1 -> 3연타 카드가 4연타로 증가) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	int32 UpgradeHitCountBonus = 0;
+
 	/* 강화 시 방어도 증가 보너스 (예: 3 -> 5 기본방어도가 8로 증가) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
 	float UpgradeBlockBonus = 0.f;
+
+	/* 강화 시 스케일링 계수 증가치 (예: 완타 장당 +2딜 -> +3딜) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	float UpgradeScaleMultiplierBonus = 0.f;
+
+	/* 강화 시 드로우 장수 증가 보너스 (예: 1 -> 1장 드로우가 2장 드로우로 증가) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	int32 UpgradeDrawBonus = 0;
+
+	/* 강화 시 마나/에너지 획득 증가 보너스 (예: 1 -> 2에너지가 3에너지로 증가) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	int32 UpgradeGainEnergyBonus = 0;
 
 	/* 강화 시 약화(Weak) 부여 턴 수 증가 보너스 (예: 1 -> 약화 2턴이 3턴으로 증가) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
@@ -156,6 +236,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	/* 강화 시 취약(Vulnerable) 부여 턴 수 증가 보너스 (예: 1 -> 취약 2턴이 3턴으로 증가) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
 	float UpgradeVulnerableBonus = 0.f;
+
+	/* 강화 시 대상 적의 힘 감소 증가 보너스 (예: 2 -> 3으로 증가) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	float UpgradeReduceTargetStrengthBonus = 0.f;
 
 	/* 강화 시 코스트 변화 보너스 (예: -1 -> 2코스트 카드가 1코스트로 감소) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
@@ -168,6 +252,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	/* 강화 시 설명 오버라이드 (비어있으면 기본 Description에 강화 수치가 자동 반영됨) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
 	FText UpgradedDescription;
+
+	/* 횟수 제한 없는 무한 강화 허용 여부 (True 시 이미 강화되어 있어도 모닥불에서 계속 강화 가능 - 타오르는 일격) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Upgrade Bonus")
+	bool bAllowInfiniteUpgrade = false;
 
 	// ─── 4. 시각 및 음향 리소스 에셋 (Visual & Audio Assets) ─────────────────
 
@@ -199,10 +287,21 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 
 	// ─── 6. 헬퍼 계산 및 ID 파싱 함수 (Helper Methods) ───────────────────────
 
-	/* 강화 상태를 반영한 최종 데미지 계산 */
+	/* 강화 상태/레벨을 반영한 최종 데미지 계산 (무한 강화 시 레벨 비례 누적) */
+	float GetEffectiveDamage(int32 UpgradeLevel) const
+	{
+		return BaseDamage + (UpgradeLevel > 0 ? (static_cast<float>(UpgradeLevel) * UpgradeDamageBonus) : 0.0f);
+	}
+
 	float GetEffectiveDamage(bool bIsUpgraded) const
 	{
-		return BaseDamage + (bIsUpgraded ? UpgradeDamageBonus : 0.0f);
+		return GetEffectiveDamage(bIsUpgraded ? 1 : 0);
+	}
+
+	/* 강화 상태를 반영한 최종 타격 횟수 계산 (최소 1회 보장) */
+	int32 GetEffectiveHitCount(bool bIsUpgraded) const
+	{
+		return FMath::Max(1, HitCount + (bIsUpgraded ? UpgradeHitCountBonus : 0));
 	}
 
 	/* 강화 상태를 반영한 최종 방어도 계산 */
@@ -223,10 +322,39 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return ApplyVulnerable + (bIsUpgraded ? UpgradeVulnerableBonus : 0.0f);
 	}
 
-	/* 강화 상태를 반영한 최종 코스트 계산 (최소 0코스트 안전 보장) */
-	int32 GetEffectiveEnergyCost(bool bIsUpgraded) const
+	/* 강화 상태를 반영한 최종 대상 힘 감소 수치 계산 */
+	float GetEffectiveReduceTargetStrength(bool bIsUpgraded) const
 	{
-		return FMath::Max(0, EnergyCost + (bIsUpgraded ? UpgradeCostBonus : 0));
+		return ReduceTargetStrength + (bIsUpgraded ? UpgradeReduceTargetStrengthBonus : 0.0f);
+	}
+
+	/* 강화 및 동적 할인(피격 시 할인 등)을 반영한 최종 코스트 계산 (최소 0코스트 안전 보장) */
+	int32 GetEffectiveEnergyCost(bool bIsUpgraded, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0) const
+	{
+		int32 Cost = FMath::Max(0, EnergyCost + (bIsUpgraded ? UpgradeCostBonus : 0));
+		if (CostModifierType == ECNF_CostModifierType::ReduceOnPlayerDamaged && CostModifierValue > 0)
+		{
+			const int32 Discount = TimesDamaged / CostModifierValue;
+			Cost = FMath::Max(0, Cost - Discount);
+		}
+		else if (CostModifierType == ECNF_CostModifierType::ReduceOnCardsPlayedTurn && CostModifierValue > 0)
+		{
+			const int32 Discount = TurnCardsPlayed / CostModifierValue;
+			Cost = FMath::Max(0, Cost - Discount);
+		}
+		return Cost;
+	}
+
+	/* 강화 상태를 반영한 최종 카드 드로우 장수 계산 */
+	int32 GetEffectiveDrawCount(bool bIsUpgraded) const
+	{
+		return FMath::Max(0, DrawCardCount + (bIsUpgraded ? UpgradeDrawBonus : 0));
+	}
+
+	/* 강화 상태를 반영한 최종 마나/에너지 획득 수치 계산 */
+	int32 GetEffectiveGainEnergy(bool bIsUpgraded) const
+	{
+		return FMath::Max(0, GainEnergy + (bIsUpgraded ? UpgradeGainEnergyBonus : 0));
 	}
 
 	/* 강화 상태를 반영한 최종 턴 버프 수치 계산 */
@@ -235,43 +363,86 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return TurnBuffValue + (bIsUpgraded ? UpgradeTurnBuffBonus : 0.0f);
 	}
 
-	/* 강화 상태를 반영한 최종 카드 이름 (강화 시 "타격+" 형태로 표출) */
-	FText GetEffectiveCardName(bool bIsUpgraded) const
+	/* 강화 상태를 반영한 최종 스케일링 계수 계산 */
+	float GetEffectiveScaleMultiplier(bool bIsUpgraded) const
 	{
-		if (bIsUpgraded)
+		return ScaleMultiplier + (bIsUpgraded ? UpgradeScaleMultiplierBonus : 0.0f);
+	}
+
+	/* 강화 상태/레벨을 반영한 최종 카드 이름 (1강: "타격+", 2강 이상: "타격+2") */
+	FText GetEffectiveCardName(int32 UpgradeLevel) const
+	{
+		if (UpgradeLevel > 1)
+		{
+			return FText::Format(NSLOCTEXT("Card", "MultiUpgradeNameFmt", "{0}+{1}"), CardName, FText::AsNumber(UpgradeLevel));
+		}
+		else if (UpgradeLevel == 1)
 		{
 			return FText::Format(NSLOCTEXT("Card", "UpgradeNameFmt", "{0}+"), CardName);
 		}
 		return CardName;
 	}
 
-	/* 카드 ID(예: "C_Strike" 또는 "C_Strike+")에서 기본 ID와 강화 여부를 분리 파싱하는 정적 헬퍼 */
-	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded)
+	FText GetEffectiveCardName(bool bIsUpgraded) const
 	{
-		const FString Str = InCardID.ToString();
-		if (Str.EndsWith(TEXT("+")))
-		{
-			OutIsUpgraded = true;
-			OutBaseCardID = FName(*Str.LeftChop(1));
-		}
-		else if (Str.EndsWith(TEXT("_Plus")))
-		{
-			OutIsUpgraded = true;
-			OutBaseCardID = FName(*Str.LeftChop(5));
-		}
-		else
-		{
-			OutIsUpgraded = false;
-			OutBaseCardID = InCardID;
-		}
+		return GetEffectiveCardName(bIsUpgraded ? 1 : 0);
 	}
 
-	/* 기본 카드 ID를 강화 카드 ID("C_Strike+")로 변환하는 정적 헬퍼 */
-	static FName MakeUpgradedCardID(FName BaseCardID)
+	/* 카드 ID에서 기본 ID, 강화 여부, 강화 레벨을 분리 파싱하는 정적 헬퍼 */
+	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded, int32& OutUpgradeLevel)
+	{
+		const FString Str = InCardID.ToString();
+
+		// 1. "+" 기반 파싱 (예: "C_Strike+", "C_SearingBlow+2")
+		int32 PlusIdx = INDEX_NONE;
+		if (Str.FindLastChar(TEXT('+'), PlusIdx))
+		{
+			OutIsUpgraded = true;
+			OutBaseCardID = FName(*Str.Left(PlusIdx));
+			const FString LevelStr = Str.Mid(PlusIdx + 1);
+			OutUpgradeLevel = LevelStr.IsEmpty() ? 1 : FMath::Max(1, FCString::Atoi(*LevelStr));
+			return;
+		}
+
+		// 2. "_Plus" 기반 파싱 (예: "C_Strike_Plus", "C_SearingBlow_Plus3")
+		const FString PlusPrefix = TEXT("_Plus");
+		const int32 PlusPos = Str.Find(PlusPrefix, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+		if (PlusPos != INDEX_NONE)
+		{
+			OutIsUpgraded = true;
+			OutBaseCardID = FName(*Str.Left(PlusPos));
+			const FString LevelStr = Str.Mid(PlusPos + PlusPrefix.Len());
+			OutUpgradeLevel = LevelStr.IsEmpty() ? 1 : FMath::Max(1, FCString::Atoi(*LevelStr));
+			return;
+		}
+
+		OutIsUpgraded = false;
+		OutUpgradeLevel = 0;
+		OutBaseCardID = InCardID;
+	}
+
+	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded)
+	{
+		int32 Level = 0;
+		ParseCardID(InCardID, OutBaseCardID, OutIsUpgraded, Level);
+	}
+
+	/* 다음 강화 단계의 카드 ID를 생성하는 헬퍼 (예: C_SearingBlow -> C_SearingBlow+, C_SearingBlow+ -> C_SearingBlow+2) */
+	static FName MakeUpgradedCardID(FName InCardID)
 	{
 		FName CleanBaseID;
 		bool bAlreadyUpgraded = false;
-		ParseCardID(BaseCardID, CleanBaseID, bAlreadyUpgraded);
-		return FName(*(CleanBaseID.ToString() + TEXT("+")));
+		int32 CurrentLevel = 0;
+		ParseCardID(InCardID, CleanBaseID, bAlreadyUpgraded, CurrentLevel);
+
+		const int32 NextLevel = CurrentLevel + 1;
+		if (NextLevel <= 1)
+		{
+			return FName(*(CleanBaseID.ToString() + TEXT("+")));
+		}
+		else
+		{
+			return FName(*(CleanBaseID.ToString() + FString::Printf(TEXT("+%d"), NextLevel)));
+		}
 	}
 };

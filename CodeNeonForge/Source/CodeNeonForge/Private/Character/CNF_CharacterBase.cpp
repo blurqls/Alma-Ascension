@@ -274,6 +274,13 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s %s 변경: %.1f → %.1f (TeamID=%d)"),
 		*GetName(), *Data.Attribute.GetName(), Data.OldValue, Data.NewValue, TeamID);
 
+	// 체력이 감소한 경우(피격 시) 피격 횟수 카운터 증가 (피에는 피 등 코스트 할인 연동)
+	if (Data.NewValue < Data.OldValue)
+	{
+		++TimesDamagedThisCombat;
+		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 피격 횟수 누적: %d회"), *GetName(), TimesDamagedThisCombat);
+	}
+
 	UpdateHealthBarWidget();
 }
 
@@ -467,5 +474,6 @@ void ACNF_CharacterBase::AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value
 void ACNF_CharacterBase::ClearTurnBuffs()
 {
 	ActiveTurnBuffs.Empty();
-	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프 초기화 완료"), *GetName());
+	TimesDamagedThisCombat = 0;
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프 및 피격 카운터 초기화 완료"), *GetName());
 }

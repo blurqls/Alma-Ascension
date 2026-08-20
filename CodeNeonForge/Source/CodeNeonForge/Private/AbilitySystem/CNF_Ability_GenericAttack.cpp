@@ -3,161 +3,97 @@
 #include "AbilitySystem/CNF_Ability_GenericAttack.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "AbilitySystemComponent.h"
-#include "Abilities/GameplayAbilityTypes.h"
-#include "GameplayEffectTypes.h"
-#include "GameplayTagContainer.h"
-#include "Kismet/GameplayStatics.h"
-#include "GameFramework/Character.h"
-#include "NiagaraFunctionLibrary.h"
-#include "NiagaraSystem.h"
 #include "Tags/CNFGameplayTags.h"
 #include "CodeNeonForge.h"
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ActivateAbility
-// ─────────────────────────────────────────────────────────────────────────────
 void UCNF_Ability_GenericAttack::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
-	//  CommitAbility — 마나 차감. 실패 시 즉시 취소.
 	if (!CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo, false, true);
 		return;
 	}
 
-	UWorld* World = (ActorInfo && ActorInfo->OwnerActor.IsValid())
-		? ActorInfo->OwnerActor->GetWorld()
-		: nullptr;
+	PlayCardCastMontage();
 
-	// BattleManager에서 대상 & 카운터 조회
-	ACNF_BattleManager* BM = World
-		? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()))
-		: nullptr;
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
 
-	if (BM)
-	{
-		++BM->TurnCardsPlayedCount;
-	}
+	ACNF_BattleManager* BM = GetBattleManager();
+	const int32 CardsPlayed = BM ? BM->TurnCardsPlayedCount : 1;
+	const int32 EffectiveHitCount = CurrentCardData.GetEffectiveHitCount(bIsUpgraded);
+	UAbilitySystemComponent* SourceASC = GetCasterASC();
 
-	// TriggerEventData.Target 우선, 없으면 BM->PendingTargetCharacter, 최종적으로 GetDefaultEnemyTarget
-	ACNF_CharacterBase* TargetChar = nullptr;
-	if (TriggerEventData && TriggerEventData->Target != nullptr)
+	ACNF_CharacterBase* PrimaryTarget = nullptr;
+	TArray<ACNF_CharacterBase*> TargetList = ResolveTargetEnemies(TriggerEventData, CurrentCardData.bTargetAllEnemies, PrimaryTarget);
+
+	// ─── 1. 공격 실행 (단일 / 광역 / 랜덤 다단 타격) ──────────────────────────
+	if (CurrentCardData.bTargetAllEnemies)
 	{
-		TargetChar = const_cast<ACNF_CharacterBase*>(
-			Cast<ACNF_CharacterBase>(TriggerEventData->Target.Get()));
-	}
-	if (!TargetChar && BM)
-	{
-		TargetChar = BM->PendingTargetCharacter.Get();
-		if (!TargetChar)
+		for (ACNF_CharacterBase* Enemy : TargetList)
 		{
-			TargetChar = BM->GetDefaultEnemyTarget();
-		}
-	}
-
-	//  시전 애니메이션 재생
-	if (!CurrentCardData.CastAnimation.IsNull())
-	{
-		if (UAnimMontage* Montage = CurrentCardData.CastAnimation.LoadSynchronous())
-		{
-			if (ACharacter* AvatarChar = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+			if (Enemy && Enemy->IsAlive())
 			{
-				AvatarChar->PlayAnimMontage(Montage);
+				PlayCardEffects(Enemy->GetActorLocation());
+				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed);
+				ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
 			}
 		}
 	}
-
-	//  VFX & SFX — 대상 위치에 스폰
-	if (TargetChar && World)
+	else
 	{
-		const FVector EffectLocation = TargetChar->GetActorLocation();
-
-		if (!CurrentCardData.CardVFX.IsNull())
+		for (int32 HitIdx = 0; HitIdx < EffectiveHitCount; ++HitIdx)
 		{
-			if (UNiagaraSystem* VFXSystem = CurrentCardData.CardVFX.LoadSynchronous())
+			ACNF_CharacterBase* HitTarget = PrimaryTarget;
+			if (CurrentCardData.bRandomEnemyTarget)
 			{
-				UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, VFXSystem, EffectLocation);
+				TArray<ACNF_CharacterBase*> AliveEnemies = GetAliveEnemies();
+				if (AliveEnemies.Num() > 0)
+				{
+					HitTarget = AliveEnemies[FMath::RandRange(0, AliveEnemies.Num() - 1)];
+				}
 			}
-		}
 
-		if (!CurrentCardData.CardSFX.IsNull())
-		{
-			if (USoundBase* SFX = CurrentCardData.CardSFX.LoadSynchronous())
-			{
-				UGameplayStatics::SpawnSoundAtLocation(World, SFX, EffectLocation);
-			}
-		}
-	}
+			if (!HitTarget || !HitTarget->IsAlive()) break;
 
-	// GE_GenericDamage 적용 — SetByCaller "Data.Damage"
-	if (TargetChar && GenericDamageEffectClass)
-	{
-		UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
-		UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
-
-		if (SourceASC && TargetASC)
-		{
-			const int32 CardsPlayed = BM ? BM->TurnCardsPlayedCount : 1;
-			const float Damage = CalculateDamage(TargetChar, SourceASC, CardsPlayed);
-
-			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] %s → %s 대미지 적용 시도: CalculateDamage=%.1f (BaseDamage=%.1f, ComboRole=%s)"),
-				*GetAvatarActorFromActorInfo()->GetName(), *TargetChar->GetName(), Damage,
-				CurrentCardData.BaseDamage, *CurrentCardData.ComboRole.ToString());
-
-			FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
-				GenericDamageEffectClass, 1.0f, SourceASC->MakeEffectContext());
-
-			if (SpecHandle.IsValid())
-			{
-				SpecHandle.Data->SetSetByCallerMagnitude(
-					CNFTags::CNFData::Data_Damage, Damage);
-
-				SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
-			}
-			else
-			{
-				UE_LOG(LogCNF, Warning, TEXT("[GenericAttack] MakeOutgoingSpec 실패: GenericDamageEffectClass=%s"),
-					*GenericDamageEffectClass->GetName());
-			}
+			PlayCardEffects(HitTarget->GetActorLocation());
+			const float Dmg = CalculateDamage(HitTarget, SourceASC, CardsPlayed);
+			ApplyDamageToTarget(HitTarget, Dmg, GenericDamageEffectClass);
 		}
 	}
-	else if (TargetChar)
+
+	// ─── 2. 공통 카드 효과 일괄 적용 (방어도, 드로우, 마나, 디버프) ──────────────
+	ApplyCommonCardPayload(PrimaryTarget, bIsUpgraded);
+
+	// ─── 3. 조건부 연계 보상 (드롭킥 / 뒤꿈치 걸기) ────────────────────────────
+	if (PrimaryTarget && PrimaryTarget->GetAbilitySystemComponent())
 	{
-		// C++ Fallback: GenericDamageEffectClass 미설정 시 직접 속성 기반 대미지 연산 적용
-		UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
-		UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
+		UAbilitySystemComponent* TargetASC = PrimaryTarget->GetAbilitySystemComponent();
+		static const FName DropkickName = TEXT("Dropkick");
+		static const FName HeelHookName = TEXT("HeelHook");
 
-		if (SourceASC && TargetASC)
+		const bool bIsDropkick = (CurrentCardData.ComboRole == DropkickName || CurrentCardData.CardID.ToString().Contains(TEXT("Dropkick")));
+		const bool bIsHeelHook = (CurrentCardData.ComboRole == HeelHookName || CurrentCardData.CardID.ToString().Contains(TEXT("HeelHook")));
+
+		if (bIsDropkick && TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()) > 0.0f)
 		{
-			const int32 CardsPlayed = BM ? BM->TurnCardsPlayedCount : 1;
-			const float BaseDmg = CalculateDamage(TargetChar, SourceASC, CardsPlayed);
-
-			const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
-			const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-			const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
-			const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
-
-			const float EffectiveBase = FMath::Max(0.0f, BaseDmg + Strength);
-			const float TotalDamage = FMath::Max(0.0f, EffectiveBase * WeakMult * VulnMult);
-			const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-
-			const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
-			const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
-
-			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
-
-			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
-
-			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] C++ Fallback 대미지 적용 완료: Base=%.1f, Total=%.1f, Final=%.1f (남은 Block=%.1f, 남은 HP=%.1f)"),
-				BaseDmg, TotalDamage, FinalDamage, RemainingBlock, FMath::Max(0.0f, CurrentHealth - FinalDamage));
+			ApplyGainEnergy(1);
+			ApplyDrawCards(1);
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 드롭킥 조건 만족: +1 에너지, +1 드로우"));
+		}
+		else if (bIsHeelHook && TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()) > 0.0f)
+		{
+			ApplyGainEnergy(1);
+			ApplyDrawCards(1);
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 뒤꿈치 걸기 조건 만족: +1 에너지, +1 드로우"));
 		}
 	}
 
@@ -170,11 +106,15 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 float UCNF_Ability_GenericAttack::CalculateDamage(
 	ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed) const
 {
-	static const FName MarkFinisherName   = TEXT("MarkFinisher");
-	static const FName ShieldFinisherName = TEXT("ShieldFinisher");
-	static const FName ChainFinisherName  = TEXT("ChainFinisher");
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	int32 UpgradeLevel = 0;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
 
-	// 1. 표식 참멸 일섬 (MarkFinisher): 표식 소지 시 2배 대미지 및 표식 소모
+	float BaseDmg = CurrentCardData.GetEffectiveDamage(UpgradeLevel);
+
+	// 1. 표식 소비 피니셔 (MarkFinisher): 표식 소지 시 2배 대미지 및 표식 소모
+	static const FName MarkFinisherName = TEXT("MarkFinisher");
 	if (CurrentCardData.ComboRole == MarkFinisherName)
 	{
 		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
@@ -182,24 +122,66 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 		if (TargetASC && TargetASC->HasMatchingGameplayTag(MarkTag))
 		{
 			TargetASC->RemoveLooseGameplayTag(MarkTag);
-			return CurrentCardData.BaseDamage * 2.0f;
+			BaseDmg *= 2.0f;
 		}
-		return CurrentCardData.BaseDamage;
 	}
 
-	// 2. 방패 밀쳐내기 (ShieldFinisher): 플레이어 현재 Block × 2 (최소 BaseDamage 보장)
-	if (CurrentCardData.ComboRole == ShieldFinisherName)
+	// 2. 범용 데이터 주도형 스케일링 규칙 (Data-Driven Damage Scaling)
+	const float Multiplier = CurrentCardData.GetEffectiveScaleMultiplier(bIsUpgraded);
+
+	switch (CurrentCardData.ScalingType)
+	{
+	case ECNF_DamageScalingType::CurrentBlock:
 	{
 		const float CurrentBlock = SourceASC ? SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute()) : 0.0f;
-		return FMath::Max(CurrentCardData.BaseDamage, CurrentBlock * 2.0f);
+		BaseDmg += (CurrentBlock * Multiplier);
+		break;
 	}
-
-	// 3. 연쇄 격동 (ChainFinisher): BaseDamage + (이번 턴 시전 횟수 × 4.0f)
-	if (CurrentCardData.ComboRole == ChainFinisherName)
+	case ECNF_DamageScalingType::DeckKeywordCount:
 	{
-		return CurrentCardData.BaseDamage + (static_cast<float>(TurnCardsPlayed) * 4.0f);
+		if (const UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			int32 MatchCount = 0;
+			const FString Keyword = CurrentCardData.ScaleKeyword.IsEmpty() ? TEXT("Strike") : CurrentCardData.ScaleKeyword;
+			for (const FName& CardID : DeckComp->MasterDeck)
+			{
+				if (CardID.ToString().Contains(Keyword))
+				{
+					MatchCount++;
+				}
+			}
+			BaseDmg += (MatchCount * Multiplier);
+		}
+		break;
+	}
+	case ECNF_DamageScalingType::StrengthMultiplier:
+	{
+		const float Strength = SourceASC ? SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
+		BaseDmg += FMath::Max(0.0f, Strength * FMath::Max(0.0f, Multiplier - 1.0f));
+		break;
+	}
+	case ECNF_DamageScalingType::TurnCardsPlayed:
+	{
+		BaseDmg += (static_cast<float>(TurnCardsPlayed) * Multiplier);
+		break;
+	}
+	default:
+		// 레거시 ComboRole 호환 지원
+		static const FName ShieldFinisherName = TEXT("ShieldFinisher");
+		static const FName ChainFinisherName  = TEXT("ChainFinisher");
+
+		if (CurrentCardData.ComboRole == ShieldFinisherName)
+		{
+			const float CurrentBlock = SourceASC ? SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute()) : 0.0f;
+			BaseDmg = FMath::Max(BaseDmg, CurrentBlock * 2.0f);
+		}
+		else if (CurrentCardData.ComboRole == ChainFinisherName)
+		{
+			BaseDmg += (static_cast<float>(TurnCardsPlayed) * 4.0f);
+		}
+		break;
 	}
 
-	// 기본 공격: 데이터테이블 BaseDamage
-	return CurrentCardData.BaseDamage;
+	return BaseDmg;
 }
+

@@ -55,4 +55,63 @@ public:
 		const FGameplayAbilityActivationInfo ActivationInfo,
 		bool bReplicateEndAbility,
 		bool bWasCancelled) override;
+
+protected:
+	// ─── 공통 헬퍼 메서드군 (Clean Architecture) ──────────────────────────
+
+	/* 월드 내 배틀 매니저 조회 */
+	class ACNF_BattleManager* GetBattleManager() const;
+
+	/* 시전자 캐릭터 / ASC / 덱 컴포넌트 조회 */
+	class ACNF_CharacterBase* GetCasterCharacter() const;
+	class UAbilitySystemComponent* GetCasterASC() const;
+	class UCNF_DeckComponent* GetCasterDeckComponent() const;
+
+	/* 시전 애니메이션 및 VFX, SFX 일괄 재생 */
+	void PlayCardCastMontage() const;
+	void PlayCardEffects(const FVector& Location) const;
+
+	/* 생존 적 목록 조회 */
+	TArray<class ACNF_CharacterBase*> GetAliveEnemies() const;
+
+	/* 공격 대상 캐릭터 목록 수집 (단일 / 광역 / 무작위) */
+	TArray<class ACNF_CharacterBase*> ResolveTargetEnemies(
+		const FGameplayEventData* TriggerEventData,
+		bool bTargetAll,
+		class ACNF_CharacterBase*& OutPrimaryTarget) const;
+
+	/* 대상에게 실질 대미지 적용 (GE 또는 C++ 공식 연산) */
+	void ApplyDamageToTarget(
+		class ACNF_CharacterBase* TargetChar,
+		float InDamage,
+		TSubclassOf<UGameplayEffect> DamageEffectClass = nullptr);
+
+	/* 시전자에게 방어도 획득 적용 (BaseBlock + Dexterity) */
+	void ApplyBlockToSelf(
+		float InBlock,
+		TSubclassOf<UGameplayEffect> BlockEffectClass = nullptr);
+
+	/* 시전자 손패 드로우 */
+	void ApplyDrawCards(int32 Count);
+
+	/* 시전자 에너지/마나 충전 */
+	void ApplyGainEnergy(int32 EnergyAmount);
+
+	/* 대상에게 약화/취약/표식 및 힘 감소 디버프 적용 (단일) */
+	void ApplyDebuffsToTarget(
+		class ACNF_CharacterBase* TargetChar,
+		float WeakDuration,
+		float VulnDuration,
+		bool bApplyMark = false,
+		float ReduceStrength = 0.0f);
+
+	/* 모든 생존 적에게 약화/취약 광역 부여 */
+	void ApplyDebuffsToAllEnemies(
+		float WeakDuration,
+		float VulnDuration);
+
+	/* 공통 페이로드 일괄 적용 (방어도 + 드로우 + 마나 + 약화/취약/표식) */
+	void ApplyCommonCardPayload(
+		class ACNF_CharacterBase* PrimaryTarget,
+		bool bIsUpgraded);
 };

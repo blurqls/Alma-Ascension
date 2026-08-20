@@ -533,10 +533,24 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	// Gold: 15~25 난수
 	Reward.GoldReward = FMath::RandRange(15, 25);
 
-	// 카드 드래프트: CardDataTable에서 중복 없이 3장 무작위 선택
+	// 카드 드래프트: CardDataTable에서 Basic 및 Status/Curse 제외하고 중복 없이 3장 무작위 선택
 	if (CardDataTable)
 	{
 		TArray<FName> RowNames = CardDataTable->GetRowNames();
+
+		// Basic 등급 및 상태이상/저주 카드는 드래프트 보상에서 제외
+		RowNames.RemoveAll([this](const FName& RowName) {
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("RewardDraftFilter")))
+			{
+				if (Row->CardRarity == ECNF_CardRarity::Basic ||
+					Row->CardType == ECNF_CardType::Status ||
+					Row->CardType == ECNF_CardType::Curse)
+				{
+					return true;
+				}
+			}
+			return false;
+		});
 
 		// Fisher-Yates 셔플로 순서 무작위화
 		for (int32 i = RowNames.Num() - 1; i > 0; --i)

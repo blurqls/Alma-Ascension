@@ -329,29 +329,75 @@ void UCNF_DebugCheatMenu::Cheat_ClearAllMonsters()
 
 void UCNF_DebugCheatMenu::Cheat_AddCardToHand(FName CardID)
 {
+	if (CardID.IsNone()) return;
+
 	if (ACNF_CharacterBase* PC = GetPlayerCharacter())
 	{
 		if (UCNF_DeckComponent* Deck = PC->FindComponentByClass<UCNF_DeckComponent>())
 		{
+			// 새 카드의 GAS 어빌리티 동적 등록 검증
+			if (UAbilitySystemComponent* ASC = PC->GetAbilitySystemComponent())
+			{
+				if (Deck->CardDataTable)
+				{
+					FName BaseCardID;
+					bool bIsUpgraded = false;
+					int32 UpgradeLevel = 0;
+					FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
+
+					if (const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("CheatAddHand")))
+					{
+						if (Row->AbilityClass)
+						{
+							bool bHasAbility = false;
+							for (const FGameplayAbilitySpec& Spec : ASC->GetActivatableAbilities())
+							{
+								if (Spec.Ability && Spec.Ability->GetClass() == Row->AbilityClass)
+								{
+									bHasAbility = true;
+									break;
+								}
+							}
+							if (!bHasAbility)
+							{
+								FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, PC);
+								ASC->GiveAbility(AbilitySpec);
+							}
+						}
+					}
+				}
+			}
+
+			// 정확히 1장만 손패에 추가
 			Deck->Hand.Add(CardID);
-			Deck->OnCardDrawn.Broadcast(CardID);
+			Deck->OnCardDrawn.Broadcast(NAME_None);
+			UE_LOG(LogCNF, Log, TEXT("[Debug] 손패에 카드 1장 지급 완료: %s (현재 손패: %d장)"),
+				*CardID.ToString(), Deck->Hand.Num());
 		}
 	}
 }
 
 void UCNF_DebugCheatMenu::Cheat_AddCardToDeck(FName CardID)
 {
-	if (UCNF_GameInstance* GI = GetCNFGameInstance())
-	{
-		GI->AddCardToDeck(CardID);
-	}
+	if (CardID.IsNone()) return;
+
 	if (ACNF_CharacterBase* PC = GetPlayerCharacter())
 	{
 		if (UCNF_DeckComponent* Deck = PC->FindComponentByClass<UCNF_DeckComponent>())
 		{
+			// DeckComponent->AddCardToDeck이 덱, 마스터덱, GameInstance 동기화 및 GAS 어빌리티 등록을 1장 단위로 일괄 처리
 			Deck->AddCardToDeck(CardID);
-			UE_LOG(LogCNF, Log, TEXT("[Debug] 덱에 카드 추가: %s (DeckComp=%d장)"), *CardID.ToString(), Deck->Deck.Num());
+			UE_LOG(LogCNF, Log, TEXT("[Debug] 덱에 카드 1장 추가 완료: %s (전체 덱: %d장)"),
+				*CardID.ToString(), Deck->MasterDeck.Num());
+			return;
 		}
+	}
+
+	// 전투 밖(비전투 상태)일 경우 GameInstance에만 1장 추가
+	if (UCNF_GameInstance* GI = GetCNFGameInstance())
+	{
+		GI->AddCardToDeck(CardID);
+		UE_LOG(LogCNF, Log, TEXT("[Debug] GameInstance 마스터덱에 카드 1장 추가 완료: %s"), *CardID.ToString());
 	}
 }
 
@@ -555,7 +601,7 @@ void UCNF_DebugCheatMenu::Cheat_SetGameSpeed(float Speed)
 
 // ─── 버튼 클릭 이벤트 핸들러 ───
 void UCNF_DebugCheatMenu::OnAddMana3Clicked() { Cheat_AddMana(3.0f); }
-void UCNF_DebugCheatMenu::OnDrawCards5Clicked() { Cheat_DrawCards(5); }
+void UCNF_DebugCheatMenu::OnDrawCards5Clicked() { Cheat_DrawCards(1); } // 1장 드로우
 void UCNF_DebugCheatMenu::OnApplyVulnerableClicked() { Cheat_ApplyVulnerable(3.0f); }
 void UCNF_DebugCheatMenu::OnApplyWeakClicked() { Cheat_ApplyWeak(3.0f); }
 void UCNF_DebugCheatMenu::OnAddStrength10Clicked() { Cheat_AddStrength(10.0f); }

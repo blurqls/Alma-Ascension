@@ -13,6 +13,9 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
+#include "Core/CNF_BattleManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Math/UnrealMathUtility.h"
 #include "CodeNeonForge.h"
@@ -345,17 +348,18 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 
     FName BaseCardID;
     bool bIsUpgraded = false;
-    FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+    int32 UpgradeLevel = 0;
+    FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
 
     // BaseCardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
     const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("UpdateCardUI"));
 
     if (Row)
     {
-        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", 강화 미리보기 모드일 때만 초록색 강조)
+        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", "타격+2", 강화 미리보기 모드일 때만 초록색 강조)
         if (CardNameText)
         {
-            CardNameText->SetText(Row->GetEffectiveCardName(bIsUpgraded));
+            CardNameText->SetText(Row->GetEffectiveCardName(UpgradeLevel));
             if (bIsUpgradePreview && bIsUpgraded)
             {
                 CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
@@ -371,12 +375,31 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 2. 에너지 코스트 갱신 (강화 시 코스트 감소 반영, 미리보기 시 초록색)
+        // 2. 에너지 코스트 갱신 (동적 피격 할인 / 턴 사용 횟수 할인 및 강화 시 코스트 감소 반영)
         if (EnergyCostText)
         {
-            const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
+            int32 TimesDamaged = 0;
+            int32 TurnCardsPlayed = 0;
+            if (APawn* OwningPawn = GetOwningPlayerPawn())
+            {
+                if (ACNF_CharacterBase* OwningChar = Cast<ACNF_CharacterBase>(OwningPawn))
+                {
+                    TimesDamaged = OwningChar->GetTimesDamagedThisCombat();
+                }
+            }
+            if (UWorld* World = GetWorld())
+            {
+                if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+                {
+                    TurnCardsPlayed = BM->TurnCardsPlayedCount;
+                }
+            }
+
+            const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+            const int32 BaseCost = Row->GetEffectiveEnergyCost(bIsUpgraded, 0, 0);
+
             EnergyCostText->SetText(FText::AsNumber(EffectiveCost));
-            if (bIsUpgradePreview && bIsUpgraded && Row->UpgradeCostBonus < 0)
+            if (EffectiveCost < BaseCost || (bIsUpgradePreview && bIsUpgraded && Row->UpgradeCostBonus < 0))
             {
                 EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f)));
             }
@@ -404,6 +427,48 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             }
 
             float ArgValue = 0.0f;
+            float EffectiveBaseDmg = Row->GetEffectiveDamage(UpgradeLevel);
+            const float Multiplier = Row->GetEffectiveScaleMultiplier(bIsUpgraded);
+            float ScalingBonusDmg = 0.0f;
+            int32 MatchCount = 0;
+
+            if (Row->ScalingType == ECNF_DamageScalingType::CurrentBlock && OwnerASC)
+            {
+                const float CurrentBlock = OwnerASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+                ScalingBonusDmg = (CurrentBlock * Multiplier);
+                EffectiveBaseDmg += ScalingBonusDmg;
+            }
+            else if (Row->ScalingType == ECNF_DamageScalingType::DeckKeywordCount)
+            {
+                if (const APlayerController* PC = GetOwningPlayer())
+                {
+                    if (const APawn* Pawn = PC->GetPawn())
+                    {
+                        if (const UCNF_DeckComponent* DeckComp = Pawn->FindComponentByClass<UCNF_DeckComponent>())
+                        {
+                            const FString Keyword = Row->ScaleKeyword.IsEmpty() ? TEXT("Strike") : Row->ScaleKeyword;
+                            for (const FName& DeckCardID : DeckComp->MasterDeck)
+                            {
+                                if (DeckCardID.ToString().Contains(Keyword))
+                                {
+                                    MatchCount++;
+                                }
+                            }
+                            ScalingBonusDmg = (MatchCount * Multiplier);
+                            EffectiveBaseDmg += ScalingBonusDmg;
+                        }
+                    }
+                }
+            }
+            else if (Row->ScalingType == ECNF_DamageScalingType::StrengthMultiplier && OwnerASC)
+            {
+                const float Strength = OwnerASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+                ScalingBonusDmg = FMath::Max(0.0f, Strength * FMath::Max(0.0f, Multiplier - 1.0f));
+                EffectiveBaseDmg += ScalingBonusDmg;
+            }
+
+            const float FinalPreviewDmg = UCNF_AttributeSet::CalculatePreviewDamage(EffectiveBaseDmg, OwnerASC);
+
             if (Row->CardType == ECNF_CardType::Power)
             {
                 // 파워 카드는 플레이어의 현재 힘/약화 등에 영향을 받지 않는 '고정 버프 수치' 그대로 표시
@@ -423,11 +488,30 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             }
             else
             {
-                ArgValue = UCNF_AttributeSet::CalculatePreviewDamage(Row->GetEffectiveDamage(bIsUpgraded), OwnerASC);
+                ArgValue = FinalPreviewDmg;
             }
 
             FFormatNamedArguments Args;
-            Args.Add(TEXT("argv"), FText::AsNumber(ArgValue));
+            Args.Add(TEXT("argv"), FText::AsNumber(FMath::RoundToInt(ArgValue)));
+            Args.Add(TEXT("hits"), FText::AsNumber(Row->GetEffectiveHitCount(bIsUpgraded)));
+            Args.Add(TEXT("hit"), FText::AsNumber(Row->GetEffectiveHitCount(bIsUpgraded)));
+            Args.Add(TEXT("dmg"), FText::AsNumber(FMath::RoundToInt(FinalPreviewDmg)));
+            Args.Add(TEXT("damage"), FText::AsNumber(FMath::RoundToInt(FinalPreviewDmg)));
+            Args.Add(TEXT("base"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveDamage(bIsUpgraded))));
+            Args.Add(TEXT("scale"), FText::AsNumber(FMath::RoundToInt(Multiplier)));
+            Args.Add(TEXT("bonus"), FText::AsNumber(FMath::RoundToInt(ScalingBonusDmg)));
+            Args.Add(TEXT("count"), FText::AsNumber(MatchCount));
+            Args.Add(TEXT("block"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC))));
+            Args.Add(TEXT("guard"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC))));
+            Args.Add(TEXT("draw"), FText::AsNumber(Row->GetEffectiveDrawCount(bIsUpgraded)));
+            Args.Add(TEXT("energy"), FText::AsNumber(Row->GetEffectiveGainEnergy(bIsUpgraded)));
+            Args.Add(TEXT("mana"), FText::AsNumber(Row->GetEffectiveGainEnergy(bIsUpgraded)));
+            Args.Add(TEXT("weak"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveWeak(bIsUpgraded))));
+            Args.Add(TEXT("vuln"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveVulnerable(bIsUpgraded))));
+            Args.Add(TEXT("vulnerable"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveVulnerable(bIsUpgraded))));
+            Args.Add(TEXT("buff"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveTurnBuffValue(bIsUpgraded))));
+            Args.Add(TEXT("power"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveTurnBuffValue(bIsUpgraded))));
+
             const FText DescTemplate = (bIsUpgraded && !Row->UpgradedDescription.IsEmpty()) ? Row->UpgradedDescription : Row->Description;
             DescriptionText->SetText(FText::Format(DescTemplate, Args));
         }

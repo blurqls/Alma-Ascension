@@ -2,10 +2,16 @@
 
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "AbilitySystemComponent.h"
+#include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Tags/CNFGameplayTags.h"
+#include "CodeNeonForge.h"
 
 UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 {
@@ -43,15 +49,24 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 		return false;
 	}
 
-	// 에너지(마나) 검증: 현재 마나 >= EnergyCost
+	// 에너지(마나) 검증: 현재 마나 >= EffectiveCost
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (!ASC)
 	{
 		return false;
 	}
 
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
+
+	const ACNF_CharacterBase* Caster = Cast<ACNF_CharacterBase>(ActorInfo->AvatarActor.Get());
+	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
+	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
+	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	return CurrentMana >= static_cast<float>(CurrentCardData.EnergyCost);
+	return CurrentMana >= static_cast<float>(EffectiveCost);
 }
 
 bool UCNF_Ability_CardBase::CommitAbility(
@@ -65,11 +80,28 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		return false;
 	}
 
+	ACNF_BattleManager* BM = GetBattleManager();
+
+	// 이번 턴 카드 사용 횟수 가산
+	if (BM)
+	{
+		++BM->TurnCardsPlayedCount;
+	}
+
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
+
+	const ACNF_CharacterBase* Caster = GetCasterCharacter();
+	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
+	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
+	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+
 	// 마나 차감: GE_ManaCost 사용 (SetByCaller "Data.ManaCost")
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;
 	if (ASC && ManaCostEffectClass)
 	{
-		const float CostValue = static_cast<float>(CurrentCardData.EnergyCost);
+		const float CostValue = static_cast<float>(EffectiveCost);
 		FGameplayEffectSpecHandle SpecHandle = ASC->MakeOutgoingSpec(ManaCostEffectClass, 1.0f, ASC->MakeEffectContext());
 		if (SpecHandle.IsValid())
 		{
@@ -82,7 +114,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		// 폴백: CostGameplayEffectClass 지정 안 되었을 시 직접 차감
 		const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(),
-			CurrentMana - static_cast<float>(CurrentCardData.EnergyCost));
+			CurrentMana - static_cast<float>(EffectiveCost));
 	}
 
 	return true;
@@ -104,6 +136,291 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// 플레이어 턴을 종료하지 않고 유지 — 남은 마나로 추가 카드 시전 가능
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Shared Helpers (Clean Architecture)
+// ─────────────────────────────────────────────────────────────────────────────
+
+ACNF_BattleManager* UCNF_Ability_CardBase::GetBattleManager() const
+{
+	UWorld* World = (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
+		? CurrentActorInfo->OwnerActor->GetWorld()
+		: nullptr;
+	return World ? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())) : nullptr;
+}
+
+ACNF_CharacterBase* UCNF_Ability_CardBase::GetCasterCharacter() const
+{
+	return Cast<ACNF_CharacterBase>(GetAvatarActorFromActorInfo());
+}
+
+UAbilitySystemComponent* UCNF_Ability_CardBase::GetCasterASC() const
+{
+	return CurrentActorInfo ? CurrentActorInfo->AbilitySystemComponent.Get() : nullptr;
+}
+
+UCNF_DeckComponent* UCNF_Ability_CardBase::GetCasterDeckComponent() const
+{
+	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+	{
+		return Caster->FindComponentByClass<UCNF_DeckComponent>();
+	}
+	return nullptr;
+}
+
+void UCNF_Ability_CardBase::PlayCardCastMontage() const
+{
+	if (!CurrentCardData.CastAnimation.IsNull())
+	{
+		if (UAnimMontage* Montage = CurrentCardData.CastAnimation.LoadSynchronous())
+		{
+			if (ACharacter* AvatarChar = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
+			{
+				AvatarChar->PlayAnimMontage(Montage);
+			}
+		}
+	}
+}
+
+void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location) const
+{
+	UWorld* World = (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
+		? CurrentActorInfo->OwnerActor->GetWorld()
+		: nullptr;
+	if (!World) return;
+
+	if (!CurrentCardData.CardVFX.IsNull())
+	{
+		if (UNiagaraSystem* VFXSystem = CurrentCardData.CardVFX.LoadSynchronous())
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, VFXSystem, Location);
+		}
+	}
+
+	if (!CurrentCardData.CardSFX.IsNull())
+	{
+		if (USoundBase* SFX = CurrentCardData.CardSFX.LoadSynchronous())
+		{
+			UGameplayStatics::SpawnSoundAtLocation(World, SFX, Location);
+		}
+	}
+}
+
+TArray<ACNF_CharacterBase*> UCNF_Ability_CardBase::GetAliveEnemies() const
+{
+	TArray<ACNF_CharacterBase*> Enemies;
+	if (ACNF_BattleManager* BM = GetBattleManager())
+	{
+		for (ACNF_CharacterBase* Combatant : BM->Combatants)
+		{
+			if (Combatant && Combatant->GetTeamID() != 0 && Combatant->IsAlive())
+			{
+				Enemies.Add(Combatant);
+			}
+		}
+	}
+	return Enemies;
+}
+
+TArray<ACNF_CharacterBase*> UCNF_Ability_CardBase::ResolveTargetEnemies(
+	const FGameplayEventData* TriggerEventData,
+	bool bTargetAll,
+	ACNF_CharacterBase*& OutPrimaryTarget) const
+{
+	TArray<ACNF_CharacterBase*> Targets;
+	OutPrimaryTarget = nullptr;
+
+	ACNF_BattleManager* BM = GetBattleManager();
+
+	if (TriggerEventData && TriggerEventData->Target != nullptr)
+	{
+		OutPrimaryTarget = const_cast<ACNF_CharacterBase*>(Cast<ACNF_CharacterBase>(TriggerEventData->Target.Get()));
+	}
+	if (!OutPrimaryTarget && BM)
+	{
+		OutPrimaryTarget = BM->PendingTargetCharacter.Get();
+		if (!OutPrimaryTarget)
+		{
+			OutPrimaryTarget = BM->GetDefaultEnemyTarget();
+		}
+	}
+
+	if (bTargetAll)
+	{
+		Targets = GetAliveEnemies();
+	}
+	else if (OutPrimaryTarget)
+	{
+		Targets.Add(OutPrimaryTarget);
+	}
+
+	return Targets;
+}
+
+void UCNF_Ability_CardBase::ApplyDamageToTarget(
+	ACNF_CharacterBase* TargetChar,
+	float InDamage,
+	TSubclassOf<UGameplayEffect> DamageEffectClass)
+{
+	if (!TargetChar || !TargetChar->IsAlive()) return;
+
+	UAbilitySystemComponent* SourceASC = GetCasterASC();
+	UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
+	if (!SourceASC || !TargetASC) return;
+
+	if (DamageEffectClass)
+	{
+		FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
+			DamageEffectClass, 1.0f, SourceASC->MakeEffectContext());
+		if (SpecHandle.IsValid())
+		{
+			SpecHandle.Data->SetSetByCallerMagnitude(CNFTags::CNFData::Data_Damage, InDamage);
+			SourceASC->ApplyGameplayEffectSpecToTarget(*SpecHandle.Data.Get(), TargetASC);
+		}
+	}
+	else
+	{
+		// C++ Fallback 대미지 공식
+		const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+		const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+		const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+		const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
+		const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
+
+		const float EffectiveBase = FMath::Max(0.0f, InDamage + Strength);
+		const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveBase * WeakMult * VulnMult));
+		const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+
+		const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
+		const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
+
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
+		const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
+	}
+}
+
+void UCNF_Ability_CardBase::ApplyBlockToSelf(
+	float InBlock,
+	TSubclassOf<UGameplayEffect> BlockEffectClass)
+{
+	UAbilitySystemComponent* SourceASC = GetCasterASC();
+	if (InBlock <= 0.0f || !SourceASC) return;
+
+	const float Dexterity = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+	const float GainedBlock = FMath::Max(0.f, InBlock + Dexterity);
+
+	if (BlockEffectClass)
+	{
+		FGameplayEffectSpecHandle SpecHandle = SourceASC->MakeOutgoingSpec(
+			BlockEffectClass, 1.0f, SourceASC->MakeEffectContext());
+		if (SpecHandle.IsValid())
+		{
+			SpecHandle.Data->SetSetByCallerMagnitude(CNFTags::CNFData::Data_Block, GainedBlock);
+			SourceASC->ApplyGameplayEffectSpecToSelf(*SpecHandle.Data.Get());
+		}
+	}
+	else
+	{
+		const float CurrentBlock = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+		SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + GainedBlock);
+	}
+	UE_LOG(LogCNF, Log, TEXT("[CardBase] 방어도 획득: +%.1f"), GainedBlock);
+}
+
+void UCNF_Ability_CardBase::ApplyDrawCards(int32 Count)
+{
+	if (Count <= 0) return;
+	if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+	{
+		DeckComp->DrawCards(Count);
+		UE_LOG(LogCNF, Log, TEXT("[CardBase] 카드 %d장 드로우"), Count);
+	}
+}
+
+void UCNF_Ability_CardBase::ApplyGainEnergy(int32 EnergyAmount)
+{
+	if (EnergyAmount <= 0) return;
+	if (UAbilitySystemComponent* SourceASC = GetCasterASC())
+	{
+		const float CurMana = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+		SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), CurMana + EnergyAmount);
+		UE_LOG(LogCNF, Log, TEXT("[CardBase] 에너지(마나) 획득: +%d (현재 마나: %.1f)"),
+			EnergyAmount, CurMana + EnergyAmount);
+	}
+}
+
+void UCNF_Ability_CardBase::ApplyDebuffsToTarget(
+	ACNF_CharacterBase* TargetChar,
+	float WeakDuration,
+	float VulnDuration,
+	bool bApplyMark,
+	float ReduceStrength)
+{
+	if (!TargetChar || !TargetChar->IsAlive()) return;
+	UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
+	if (!TargetASC) return;
+
+	if (WeakDuration > 0.0f)
+	{
+		const float CurWeak = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), CurWeak + WeakDuration);
+	}
+	if (VulnDuration > 0.0f)
+	{
+		const float CurVuln = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), CurVuln + VulnDuration);
+	}
+	if (bApplyMark)
+	{
+		TargetASC->AddLooseGameplayTag(CNFTags::CNFStates::Status::Status_Mark);
+	}
+	if (ReduceStrength > 0.0f)
+	{
+		const float CurStr = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr - ReduceStrength);
+		UE_LOG(LogCNF, Log, TEXT("[CardBase] 대상 힘 영구 감소 (무장 해제 등): -%.1f (현재 힘: %.1f)"),
+			ReduceStrength, CurStr - ReduceStrength);
+	}
+}
+
+void UCNF_Ability_CardBase::ApplyDebuffsToAllEnemies(
+	float WeakDuration,
+	float VulnDuration)
+{
+	for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
+	{
+		ApplyDebuffsToTarget(Enemy, WeakDuration, VulnDuration, false);
+	}
+}
+
+void UCNF_Ability_CardBase::ApplyCommonCardPayload(
+	ACNF_CharacterBase* PrimaryTarget,
+	bool bIsUpgraded)
+{
+	// 1. 방어도 획득
+	ApplyBlockToSelf(CurrentCardData.GetEffectiveBlock(bIsUpgraded));
+
+	// 2. 드로우
+	ApplyDrawCards(CurrentCardData.GetEffectiveDrawCount(bIsUpgraded));
+
+	// 3. 마나 충전
+	ApplyGainEnergy(CurrentCardData.GetEffectiveGainEnergy(bIsUpgraded));
+
+	// 4. 디버프 (약화 / 취약 / 표식 / 힘 감소)
+	const float EffectiveWeak = CurrentCardData.GetEffectiveWeak(bIsUpgraded);
+	const float EffectiveVuln = CurrentCardData.GetEffectiveVulnerable(bIsUpgraded);
+	const float EffectiveReduceStr = CurrentCardData.GetEffectiveReduceTargetStrength(bIsUpgraded);
+
+	if (CurrentCardData.bTargetAllEnemies)
+	{
+		ApplyDebuffsToAllEnemies(EffectiveWeak, EffectiveVuln);
+	}
+	else if (PrimaryTarget)
+	{
+		ApplyDebuffsToTarget(PrimaryTarget, EffectiveWeak, EffectiveVuln, CurrentCardData.bApplyMark, EffectiveReduceStr);
+	}
+}
+

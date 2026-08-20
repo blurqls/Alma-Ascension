@@ -75,9 +75,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Combat|Buffs")
 	void AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value, FName SourceCardID);
 
-	/* 모든 활성 턴 파워 버프 초기화 (전투 종료/시작 시) */
+	/* 모든 활성 턴 파워 버프 및 전투 카운터 초기화 (전투 종료/시작 시) */
 	UFUNCTION(BlueprintCallable, Category = "Combat|Buffs")
 	void ClearTurnBuffs();
+
+	/* 이번 전투에서 체력(HP) 피해를 입은 횟수 (피에는 피 등 코스트 할인 카운터) */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat")
+	int32 TimesDamagedThisCombat = 0;
+
+	UFUNCTION(BlueprintPure, Category = "Combat")
+	int32 GetTimesDamagedThisCombat() const { return TimesDamagedThisCombat; }
+
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void ResetTimesDamagedThisCombat() { TimesDamagedThisCombat = 0; }
 
 protected:
 	virtual void BeginPlay() override;
