@@ -26,7 +26,7 @@ public:
 	FCNF_MonsterDataRow MonsterData;
 
 	/* 현재 턴에 선택된 몬스터 의도 (다음 몬스터 턴 시 실행) */
-	UPROPERTY(BlueprintReadOnly, Category = "AI")
+	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
 	FCNF_EnemyIntent CurrentIntent;
 
 	/* 다음 턴 의도 무작위/패턴 계산 선택 (MonsterData.IntentPattern 기준) */
@@ -43,4 +43,5 @@ public:
 
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 };

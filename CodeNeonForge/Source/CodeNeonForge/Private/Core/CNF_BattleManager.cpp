@@ -577,36 +577,67 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	// Gold: 15~25 난수
 	Reward.GoldReward = FMath::RandRange(15, 25);
 
-	// 카드 드래프트: CardDataTable에서 Basic 및 Status/Curse 제외하고 중복 없이 3장 무작위 선택
+	// 카드 드래프트: CardDataTable에서 Basic 및 Status/Curse 제외하고 가중치(Common 60%, Uncommon 30%, Rare 10%) 무작위 3장 선택
 	if (CardDataTable)
 	{
-		TArray<FName> RowNames = CardDataTable->GetRowNames();
+		TArray<FName> CommonPool;
+		TArray<FName> UncommonPool;
+		TArray<FName> RarePool;
 
-		// Basic 등급 및 상태이상/저주 카드는 드래프트 보상에서 제외
-		RowNames.RemoveAll([this](const FName& RowName) {
+		for (const FName& RowName : CardDataTable->GetRowNames())
+		{
 			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("RewardDraftFilter")))
 			{
 				if (Row->CardRarity == ECNF_CardRarity::Basic ||
 					Row->CardType == ECNF_CardType::Status ||
 					Row->CardType == ECNF_CardType::Curse)
 				{
-					return true;
+					continue; // 기본(Basic) 카드 및 상태이상/저주 카드는 보상 목록에서 제외
+				}
+
+				switch (Row->CardRarity)
+				{
+				case ECNF_CardRarity::Rare:     RarePool.Add(RowName);     break;
+				case ECNF_CardRarity::Uncommon: UncommonPool.Add(RowName); break;
+				case ECNF_CardRarity::Common:   CommonPool.Add(RowName);   break;
+				default:                                                   break;
 				}
 			}
-			return false;
-		});
-
-		// Fisher-Yates 셔플로 순서 무작위화
-		for (int32 i = RowNames.Num() - 1; i > 0; --i)
-		{
-			const int32 j = FMath::RandRange(0, i);
-			RowNames.Swap(i, j);
 		}
 
-		const int32 DrawCount = FMath::Min(3, RowNames.Num());
-		for (int32 i = 0; i < DrawCount; ++i)
+		for (int32 i = 0; i < 3; ++i)
 		{
-			Reward.CardDraftOptions.Add(RowNames[i]);
+			const float RollVal = FMath::RandRange(0.0f, 100.0f);
+			FName ChosenCard = NAME_None;
+
+			if (RollVal > 90.0f && RarePool.Num() > 0)
+			{
+				const int32 Idx = FMath::RandRange(0, RarePool.Num() - 1);
+				ChosenCard = RarePool[Idx];
+				RarePool.RemoveAt(Idx);
+			}
+			else if (RollVal > 60.0f && UncommonPool.Num() > 0)
+			{
+				const int32 Idx = FMath::RandRange(0, UncommonPool.Num() - 1);
+				ChosenCard = UncommonPool[Idx];
+				UncommonPool.RemoveAt(Idx);
+			}
+			else if (CommonPool.Num() > 0)
+			{
+				const int32 Idx = FMath::RandRange(0, CommonPool.Num() - 1);
+				ChosenCard = CommonPool[Idx];
+				CommonPool.RemoveAt(Idx);
+			}
+
+			if (ChosenCard.IsNone() && RarePool.Num() > 0)
+			{
+				ChosenCard = RarePool.Pop();
+			}
+
+			if (!ChosenCard.IsNone() && !Reward.CardDraftOptions.Contains(ChosenCard))
+			{
+				Reward.CardDraftOptions.Add(ChosenCard);
+			}
 		}
 	}
 

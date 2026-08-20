@@ -158,8 +158,16 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				}
 			}
 
+			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+			{
+				if (!TargetChar->IsAlive())
+				{
+					return false;
+				}
+			}
+
 			UCNF_AttributeSet* AS = GetTargetAttributeSet(ActualTarget);
-			if (AS)
+			if (AS && AS->GetHealth() > 0.0f)
 			{
 				AS->SetWeak(AS->GetWeak() + Row->Value);
 				bEffectApplied = true;
@@ -178,8 +186,16 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				}
 			}
 
+			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+			{
+				if (!TargetChar->IsAlive())
+				{
+					return false;
+				}
+			}
+
 			UCNF_AttributeSet* AS = GetTargetAttributeSet(ActualTarget);
-			if (AS)
+			if (AS && AS->GetHealth() > 0.0f)
 			{
 				// Block 우선 흡수 후 초과분만 Health 감소
 				const float RemainingBlock = FMath::Max(0.f, AS->GetBlock() - Row->Value);

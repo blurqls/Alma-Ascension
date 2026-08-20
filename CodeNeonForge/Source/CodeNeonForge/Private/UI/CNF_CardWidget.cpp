@@ -545,6 +545,41 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 ScalingBonusDmg = FMath::Max(0.0f, Strength * FMath::Max(0.0f, Multiplier - 1.0f));
                 EffectiveBaseDmg += ScalingBonusDmg;
             }
+            else if (Row->ScalingType == ECNF_DamageScalingType::TurnCardsPlayed)
+            {
+                int32 TurnCardsCount = 0;
+                if (UWorld* World = GetWorld())
+                {
+                    if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+                    {
+                        TurnCardsCount = BM->TurnCardsPlayedCount;
+                    }
+                }
+                ScalingBonusDmg = (static_cast<float>(TurnCardsCount) * Multiplier);
+                EffectiveBaseDmg += ScalingBonusDmg;
+            }
+            else if (Row->ScalingType == ECNF_DamageScalingType::ExhaustPileCount)
+            {
+                if (const APlayerController* PC = GetOwningPlayer())
+                {
+                    if (const APawn* Pawn = PC->GetPawn())
+                    {
+                        if (const UCNF_DeckComponent* DeckComp = Pawn->FindComponentByClass<UCNF_DeckComponent>())
+                        {
+                            ScalingBonusDmg = (static_cast<float>(DeckComp->ExhaustPile.Num()) * Multiplier);
+                            EffectiveBaseDmg += ScalingBonusDmg;
+                        }
+                    }
+                }
+            }
+            else if (Row->ScalingType == ECNF_DamageScalingType::MissingHealth && OwnerASC)
+            {
+                const float CurHP = OwnerASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+                const float MaxHP = OwnerASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+                const float MissingHP = FMath::Max(0.0f, MaxHP - CurHP);
+                ScalingBonusDmg = (MissingHP * Multiplier);
+                EffectiveBaseDmg += ScalingBonusDmg;
+            }
 
             const float FinalPreviewDmg = UCNF_AttributeSet::CalculatePreviewDamage(EffectiveBaseDmg, OwnerASC);
 

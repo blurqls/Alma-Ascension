@@ -9,8 +9,17 @@
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
+#include "Net/UnrealNetwork.h"
+
 ACNF_AIController::ACNF_AIController()
 {
+	bReplicates = true;
+}
+
+void ACNF_AIController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ACNF_AIController, CurrentIntent);
 }
 
 void ACNF_AIController::OnPossess(APawn* InPawn)
@@ -57,7 +66,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			const float SelfWeak = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 			const float TargetVulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
 
-			const float WeakMult = (SelfWeak > 0.0f) ? 0.75f : 1.0f;
+			const float WeakMult = (SelfWeak > 0.0f) ? 0.5f : 1.0f;
 			const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 			const float Strength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
@@ -72,6 +81,14 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
+
+			// 🌟 피격 횟수 카운터 증가 (피에는 피 등 코스트 할인 연동)
+			if (FinalDamage > 0.0f && PlayerTarget)
+			{
+				PlayerTarget->TimesDamagedThisCombat++;
+				UE_LOG(LogCNF, Log, TEXT("[AIController] 플레이어(%s) 체력 피격! (피격 횟수: %d회)"),
+					*PlayerTarget->GetName(), PlayerTarget->TimesDamagedThisCombat);
+			}
 
 			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용
 			if (PlayerTarget)
@@ -150,7 +167,7 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	const float SelfWeak = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()) : 0.0f;
 	const float TargetVulnerable = TargetASC ? TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()) : 0.0f;
 
-	const float WeakMult = (SelfWeak > 0.0f) ? 0.75f : 1.0f;
+	const float WeakMult = (SelfWeak > 0.0f) ? 0.5f : 1.0f;
 	const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float Strength = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;

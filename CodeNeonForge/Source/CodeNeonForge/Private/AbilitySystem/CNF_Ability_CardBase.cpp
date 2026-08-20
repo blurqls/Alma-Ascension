@@ -274,7 +274,7 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
 	const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 	const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-	const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
+	const float WeakMult = (Weak > 0.0f) ? 0.5f : 1.0f;
 	const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float EffectiveBase = FMath::Max(0.0f, InDamage + Strength);
@@ -485,6 +485,7 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 				}
 			}
 			DeckComp->OnCardDrawn.Broadcast(NAME_None); // UI 손패 갱신
+			DeckComp->OnCardDiscarded.Broadcast(NAME_None); // UI 버림 더미 카운터 갱신
 			UE_LOG(LogCNF, Log, TEXT("[CardBase] 데이터 주도형 상태이상/저주 카드 주입 완료: %s x %d장"),
 				*CurrentCardData.InjectCardID.ToString(), CurrentCardData.InjectCardCount);
 		}
