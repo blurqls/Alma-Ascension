@@ -113,6 +113,7 @@ void ACNF_CharacterBase::BeginPlay()
 	if (HealthBarWidgetComponent && HealthBarWidgetClass)
 	{
 		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset));
+		HealthBarWidgetComponent->SetDrawSize(HealthBarDrawSize);
 		HealthBarWidgetComponent->SetWidgetClass(HealthBarWidgetClass);
 		HealthBarWidgetComponent->SetVisibility(true);
 		HealthBarWidgetComponent->InitWidget();
