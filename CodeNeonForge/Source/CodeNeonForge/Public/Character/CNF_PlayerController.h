@@ -24,7 +24,7 @@ public:
 	// ─── Server RPCs ─────────────────────────────────────────────────────────
 
 	UFUNCTION(Server, Reliable, WithValidation)
-	void Server_PlayCardAbility(int32 HandIndex, ACNF_CharacterBase* TargetChar);
+	void Server_PlayCardAbility(int32 HandIndex, ACNF_CharacterBase* TargetChar = nullptr, FName ExpectedCardID = NAME_None);
 
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_UsePotion(int32 SlotIndex, ACNF_CharacterBase* TargetChar);

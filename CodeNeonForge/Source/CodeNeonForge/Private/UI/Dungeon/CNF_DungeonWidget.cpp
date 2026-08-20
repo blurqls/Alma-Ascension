@@ -385,10 +385,10 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
             }
         }
 
-        // 손패 인덱스를 넘겨 실제 Ability 실행 요청
-        PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar);
-        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d, Target=%s)"),
-            DroppedCard->HandIndex, TargetChar ? *TargetChar->GetName() : TEXT("None"));
+        // 손패 인덱스와 ExpectedCardID를 함께 넘겨 실제 Ability 실행 요청 (네트워크 인덱스 꼬임 완전 차단)
+        PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar, DroppedCard->CardID);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d, CardID=%s, Target=%s)"),
+            DroppedCard->HandIndex, *DroppedCard->CardID.ToString(), TargetChar ? *TargetChar->GetName() : TEXT("None"));
     }
     else
     {

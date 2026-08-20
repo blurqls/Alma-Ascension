@@ -435,13 +435,25 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 
 			for (int32 i = 0; i < CurrentCardData.InjectCardCount; ++i)
 			{
-				if (DeckComp->Hand.Num() < DeckComp->MaxHandSize)
+				switch (CurrentCardData.InjectDestination)
 				{
-					DeckComp->Hand.Add(CurrentCardData.InjectCardID);
-				}
-				else
-				{
+				case ECNF_InjectDestination::DiscardPile:
 					DeckComp->DiscardPile.Add(CurrentCardData.InjectCardID);
+					break;
+				case ECNF_InjectDestination::DrawPile:
+					DeckComp->Deck.Add(CurrentCardData.InjectCardID);
+					break;
+				case ECNF_InjectDestination::Hand:
+				default:
+					if (DeckComp->Hand.Num() < DeckComp->MaxHandSize)
+					{
+						DeckComp->Hand.Add(CurrentCardData.InjectCardID);
+					}
+					else
+					{
+						DeckComp->DiscardPile.Add(CurrentCardData.InjectCardID);
+					}
+					break;
 				}
 
 				// 생성된 카드의 GAS 어빌리티 동적 등록 검증

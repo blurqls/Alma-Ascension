@@ -213,6 +213,26 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 		BaseDmg += (static_cast<float>(TurnCardsPlayed) * Multiplier);
 		break;
 	}
+	case ECNF_DamageScalingType::ExhaustPileCount:
+	{
+		if (const UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			const int32 ExhaustCount = DeckComp->ExhaustPile.Num();
+			BaseDmg += (static_cast<float>(ExhaustCount) * Multiplier);
+		}
+		break;
+	}
+	case ECNF_DamageScalingType::MissingHealth:
+	{
+		if (SourceASC)
+		{
+			const float CurHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			const float MaxHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			const float MissingHP = FMath::Max(0.0f, MaxHP - CurHP);
+			BaseDmg += (MissingHP * Multiplier);
+		}
+		break;
+	}
 	default:
 		break;
 	}

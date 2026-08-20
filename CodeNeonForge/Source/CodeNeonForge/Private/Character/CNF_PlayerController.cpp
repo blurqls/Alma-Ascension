@@ -129,7 +129,7 @@ ACNF_NodeManager* ACNF_PlayerController::GetNodeManager() const
 
 // ─── Server_PlayCardAbility ─────────────────────
 
-bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACNF_CharacterBase* TargetChar)
+bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
 {
 	ACNF_BattleManager* BM = GetBattleManager();
 	if (!BM || !BM->bIsPlayerTurn)
@@ -144,12 +144,23 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	}
 
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
-	if (!Deck || !Deck->Hand.IsValidIndex(HandIndex) || !Deck->CardDataTable)
+	if (!Deck || !Deck->CardDataTable)
 	{
 		return false;
 	}
 
-	const FName CardID = Deck->Hand[HandIndex];
+	int32 ValidatedIndex = HandIndex;
+	if (!Deck->Hand.IsValidIndex(ValidatedIndex) || (!ExpectedCardID.IsNone() && Deck->Hand[ValidatedIndex] != ExpectedCardID))
+	{
+		ValidatedIndex = Deck->Hand.IndexOfByKey(ExpectedCardID);
+		if (ValidatedIndex == INDEX_NONE)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 사용 검증 실패: ExpectedCardID(%s) 손패 미존재"), *ExpectedCardID.ToString());
+			return false;
+		}
+	}
+
+	const FName CardID = Deck->Hand[ValidatedIndex];
 	FName BaseCardID;
 	bool bIsUpgraded = false;
 	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
@@ -196,10 +207,10 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	return CurrentMana >= static_cast<float>(EnergyCost);
 }
 
-void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar)
+void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
 {
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 사용 요청: HandIndex=%d, Target=%s"),
-		HandIndex, TargetChar ? *TargetChar->GetName() : TEXT("없음"));
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 사용 요청: HandIndex=%d, ExpectedCardID=%s, Target=%s"),
+		HandIndex, *ExpectedCardID.ToString(), TargetChar ? *TargetChar->GetName() : TEXT("없음"));
 
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
 	if (!PlayerChar)
@@ -209,12 +220,23 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
 	UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent();
-	if (!Deck || !ASC || !Deck->Hand.IsValidIndex(HandIndex) || !Deck->CardDataTable)
+	if (!Deck || !ASC || !Deck->CardDataTable)
 	{
 		return;
 	}
 
-	const FName CardID = Deck->Hand[HandIndex];
+	int32 TargetHandIndex = HandIndex;
+	if (!Deck->Hand.IsValidIndex(TargetHandIndex) || (!ExpectedCardID.IsNone() && Deck->Hand[TargetHandIndex] != ExpectedCardID))
+	{
+		TargetHandIndex = Deck->Hand.IndexOfByKey(ExpectedCardID);
+		if (TargetHandIndex == INDEX_NONE)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: ExpectedCardID(%s) 손패에서 찾을 수 없음"), *ExpectedCardID.ToString());
+			return;
+		}
+	}
+
+	const FName CardID = Deck->Hand[TargetHandIndex];
 	FName BaseCardID;
 	bool bIsUpgraded = false;
 	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
@@ -254,7 +276,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		}
 
 		// 카드를 시전하기 직전 손패에서 제거하여 어빌리티 실행 중 자기자신 카드 참조 오류 차단
-		Deck->OnCardPlayed(HandIndex);
+		Deck->OnCardPlayed(TargetHandIndex);
 
 		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
 	}

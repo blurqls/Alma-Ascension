@@ -52,7 +52,16 @@ enum class ECNF_TurnBuffEffect : uint8
 	FeelNoPain         UMETA(DisplayName = "무감각 (카드가 소멸할 때마다 방어도 +3(+4) 획득)")
 };
 
-// 특수 대미지 스케일링 규칙 종류 (완타, 몸통 박치기, 힘 배수 등)
+// 상태이상/저주 카드 주입 위치 (손패, 버린 더미, 뽑을 덱)
+UENUM(BlueprintType)
+enum class ECNF_InjectDestination : uint8
+{
+	Hand        UMETA(DisplayName = "손패 (Hand)"),
+	DiscardPile UMETA(DisplayName = "버림 더미 (Discard Pile)"),
+	DrawPile    UMETA(DisplayName = "뽑을 카드 더미 (Draw Pile)")
+};
+
+// 특수 대미지 스케일링 규칙 종류 (완타, 몸통 박치기, 힘 배수, 소멸 수 비례, 잃은 체력 비례 등)
 UENUM(BlueprintType)
 enum class ECNF_DamageScalingType : uint8
 {
@@ -60,7 +69,9 @@ enum class ECNF_DamageScalingType : uint8
 	CurrentBlock           UMETA(DisplayName = "현재 방어도 비례 (몸통 박치기 등)"),
 	DeckKeywordCount       UMETA(DisplayName = "덱 내 키워드 카드 장수 비례 (완타 등)"),
 	StrengthMultiplier     UMETA(DisplayName = "힘 스탯 N배 증폭 (대검 일격 등)"),
-	TurnCardsPlayed        UMETA(DisplayName = "이번 턴 카드 사용 횟수 비례 (연쇄격 등)")
+	TurnCardsPlayed        UMETA(DisplayName = "이번 턴 카드 사용 횟수 비례 (연쇄격 등)"),
+	ExhaustPileCount       UMETA(DisplayName = "소멸 덱 카드 수당 대미지 증가"),
+	MissingHealth          UMETA(DisplayName = "잃은 체력당 대미지 증가")
 };
 
 // 동적 코스트 변동 규칙 종류 (피에는 피, 콤보 연계 등)
@@ -177,6 +188,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	/* 시전 시 주입할 페널티/상태이상/저주 카드 개수 (0이면 미생성) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
 	int32 InjectCardCount = 0;
+
+	/* 시전 시 주입할 페널티/상태이상/저주 카드가 들어갈 위치 (Hand, DiscardPile, DrawPile) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")
+	ECNF_InjectDestination InjectDestination = ECNF_InjectDestination::Hand;
 
 	/* 특수 콤보 연계 역할 (None: 없음, Dropkick: 취약연계, HeelHook: 약화연계, MarkFinisher: 표식2배, MarkDetonation: 표식폭발) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Combat Stats")

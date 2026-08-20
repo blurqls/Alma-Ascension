@@ -133,8 +133,14 @@ void ACNF_BattleManager::StartBattle()
 			DeckComp->InitDeck();
 		}
 
-		// 2. 직전 전투의 파워 카드 버프(Strength) 및 턴 지속 버프, 상태이상 0 리셋
-		PlayerCharacter->ClearTurnBuffs();
+		// 2. 직전 전투의 파워 카드 버프 및 턴 지속 버프, 상태이상 0 리셋
+		for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
+		{
+			if (Combatant)
+			{
+				Combatant->ClearTurnBuffs();
+			}
+		}
 
 		if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 		{
