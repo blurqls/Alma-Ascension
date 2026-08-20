@@ -16,6 +16,7 @@
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
+#include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Animation/AnimMontage.h"
@@ -40,6 +41,12 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 16.0f));
 	HealthBarWidgetComponent->SetVisibility(false);
+
+	EnemyNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyNameWidgetComponent"));
+	EnemyNameWidgetComponent->SetupAttachment(RootComponent);
+	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	EnemyNameWidgetComponent->SetDrawSize(FVector2D(200.0f, 40.0f));
+	EnemyNameWidgetComponent->SetVisibility(false);
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -118,6 +125,14 @@ void ACNF_CharacterBase::BeginPlay()
 		HealthBarWidgetComponent->SetVisibility(true);
 		HealthBarWidgetComponent->InitWidget();
 		UpdateHealthBarWidget();
+	}
+
+	if (EnemyNameWidgetComponent && EnemyNameWidgetClass)
+	{
+		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + EnemyNameHeightOffset));
+		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
+		EnemyNameWidgetComponent->SetVisibility(true);
+		EnemyNameWidgetComponent->InitWidget();
 	}
 }
 
@@ -211,10 +226,14 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);
 
-	// 1. 머리 위 체력바 즉시 숨김
+	// 1. 머리 위 체력바 및 이름 레이블 즉시 숨김
 	if (HealthBarWidgetComponent)
 	{
 		HealthBarWidgetComponent->SetVisibility(false);
+	}
+	if (EnemyNameWidgetComponent)
+	{
+		EnemyNameWidgetComponent->SetVisibility(false);
 	}
 
 	// 2. 캡슐 콜리전 즉시 비활성화 (타겟팅/마우스 피킹 방지)
@@ -390,6 +409,14 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 		// OnPossess 시점엔 MonsterData가 비어있어 CurrentIntent가 기본값(Attack, Value=0)으로 잡히므로,
 		// 데이터가 채워진 지금 다시 선택해서 첫 턴 Intent를 유효한 값으로 갱신.
 		AIController->SelectNextIntent();
+	}
+
+	if (EnemyNameWidgetComponent)
+	{
+		if (UCNF_EnemyTooltipWidget* NameWidget = Cast<UCNF_EnemyTooltipWidget>(EnemyNameWidgetComponent->GetUserWidgetObject()))
+		{
+			NameWidget->InitializeFromEnemy(this);
+		}
 	}
 }
 

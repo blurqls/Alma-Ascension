@@ -18,6 +18,7 @@ class UCNF_RelicComponent;
 class UCNF_PotionComponent;
 class UWidgetComponent;
 class UCNF_HealthBarWidget;
+class UCNF_EnemyTooltipWidget;
 struct FOnAttributeChangeData;
 
 UCLASS()
@@ -48,6 +49,13 @@ public:
 	/* 체력바 위젯의 화면 픽셀 크기. 수치 텍스트가 바 밖으로 튀어나오면 Y(높이)를 늘린다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	FVector2D HealthBarDrawSize = FVector2D(120.0f, 34.0f);
+
+	/* 머리 위에 항상 표시할 이름 레이블 위젯 클래스 (EnemyTooltipWidget 사용). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UCNF_EnemyTooltipWidget> EnemyNameWidgetClass;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	float EnemyNameHeightOffset = 70.0f;
 
 	/* 카드 드래그 중 타겟으로 선택됐을 때 메시에 씌울 오버레이 머티리얼.
 	   BP_Monster 디폴트에서 노란색 머티리얼을 지정해야 한다. */
@@ -137,4 +145,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UWidgetComponent> HealthBarWidgetComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UWidgetComponent> EnemyNameWidgetComponent;
 };

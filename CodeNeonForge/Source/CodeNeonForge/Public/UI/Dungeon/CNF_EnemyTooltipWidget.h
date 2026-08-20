@@ -20,7 +20,7 @@ class CODENEONFORGE_API UCNF_EnemyTooltipWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/* 적 캐릭터에서 이름·타입·체력·의도를 읽어 텍스트 블록을 갱신한다. */
+	/* 적 캐릭터의 이름을 읽어 텍스트 블록을 갱신한다. */
 	UFUNCTION(BlueprintCallable, Category = "Tooltip")
 	void InitializeFromEnemy(ACNF_CharacterBase* Enemy);
 
@@ -28,16 +28,4 @@ protected:
 	/* 몬스터 표시 이름 */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> TooltipNameText;
-
-	/* 분류 (일반 / 엘리트 / 보스) */
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> TooltipTypeText;
-
-	/* 현재 / 최대 체력 */
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> TooltipHPText;
-
-	/* 이번 턴 의도 (공격 N / 방어 N / 버프 / 디버프) */
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UTextBlock> TooltipIntentText;
 };
