@@ -148,6 +148,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
 	float BattleCameraFadeInTime = 0.3f;
 
+	/* 직교 투영 카메라의 화면 가로 폭(월드 유닛). 원근감이 사라지므로 이 값이 곧 "줌 정도"가 된다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float BattleCameraOrthoWidth = 1600.0f;
+
 protected:
 	virtual void BeginPlay() override;
 

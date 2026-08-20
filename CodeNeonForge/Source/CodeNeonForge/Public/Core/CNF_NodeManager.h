@@ -10,7 +10,8 @@
 
 // ─── UI 연동 델리게이트 (BattleManager 의 Multicast 델리게이트 패턴과 동일) ──────────
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnNodeOptionsReady, TArray<FCNF_NodeOption>, Options);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnStageMapReady, TArray<FCNF_MapRow>, Map);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnAwaitingMapSelection);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnStageCleared, int32, ClearedStageIndex, bool, bIsFinalStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRewardReady, FCNF_BattleReward, Reward);
 
@@ -18,13 +19,17 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRewardReady, FCNF_BattleReward, R
  * 던전 진행(스테이지/층/노드)을 관리하는 매니저.
  *
  * 총 StageCount(10) 개 스테이지 * FloorsPerStage(10) 개 층 구조.
- * - 1층: 무조건 Combat
- * - 2~9층: 진입 시 Combat/Reward/Event 중 랜덤 3택 제시, 플레이어가 하나 선택
- * - 10층: 무조건 Boss
+ * 스테이지 시작(1층 진입) 시 전체 층의 노드 배치(지도, StageMap)를 한 번에 생성한다:
+ * - 1층(행 0): 무조건 Combat 1개 노드 (선택 없이 자동 진행)
+ * - 2~8층: 행마다 NodesPerMiddleRow개의 분기 노드 (Combat/Event/Campfire/Shop 가중치 랜덤)
+ * - 9층: 모닥불/상점/전투 3개 노드로 고정 (보스 직전 정비 갈림길)
+ * - 10층(마지막 행): 무조건 Boss 1개 노드
+ * 각 행의 노드는 다음 행의 1개 이상의 노드와 선(경로)으로 연결되며, 플레이어는 현재 위치한
+ * 노드와 연결된 다음 행의 노드 중 하나만 골라 이동할 수 있다(지도 형태 UI, WBP_NodeSelectUI).
  *
  * 스테이지(10층)를 모두 클리어하면 "다음 스테이지 진행" 또는 "진행상황 저장 후 Hall 복귀" 중 선택.
  * 전투 개시/스폰, 보상 생성, 이벤트룸 진행은 GameMode 에 위임하고, 이 클래스는 순수하게
- * 진행 상태(층수)와 선택지만 관리한다.
+ * 진행 상태(층수/지도/현재 위치)만 관리한다.
  */
 UCLASS(Blueprintable)
 class CODENEONFORGE_API ACNF_NodeManager : public AInfo
@@ -58,6 +63,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
 	float ShopNodeChance = 0.10f;
 
+	/* 2~8층(분기 구간) 각 행에 배치할 노드(선택지) 수. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
+	int32 NodesPerMiddleRow = 3;
+
 	/* 현재 스테이지 (1~StageCount). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
 	int32 StageIndex = 1;
@@ -70,9 +79,14 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
 	bool bShopAppearedInStage = false;
 
-	/* 2~9층 진입 시 생성된 3개 선택지. 그 외 층에서는 비어있음. */
+	/* 이번 스테이지 전체 노드맵. 행 0 = 1층 ... 행 FloorsPerStage-1 = 마지막(보스) 층.
+	   1층 진입 시(스테이지 시작) 1회 생성되어 스테이지 클리어까지 유지된다. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
-	TArray<FCNF_NodeOption> CurrentNodeOptions;
+	TArray<FCNF_MapRow> StageMap;
+
+	/* 현재 위치한 노드의 열 인덱스 (StageMap[FloorInStage-1] 기준). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
+	int32 CurrentMapColumn = 0;
 
 	/* Reward 노드에서 생성된, 현재 UI에 표시 중인 보상. 확정 전까지 유지. */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
@@ -80,8 +94,15 @@ public:
 
 	// ─── UMG UI 델리게이트 ──────────────
 
+	/* 스테이지 시작(1층 진입) 시 전체 지도가 새로 생성될 때마다 브로드캐스트. */
 	UPROPERTY(BlueprintAssignable, Category = "Node|Delegates")
-	FOnNodeOptionsReady OnNodeOptionsReady;
+	FOnStageMapReady OnStageMapReady;
+
+	/* 현재 노드가 끝나 다음 노드를 골라야 할 때(또는 지도/현재 위치가 갱신될 때마다) 브로드캐스트.
+	   UI는 이 신호를 받으면 StageMap/FloorInStage/CurrentMapColumn을 다시 읽어 선택 가능한
+	   노드를 하이라이트하면 된다. */
+	UPROPERTY(BlueprintAssignable, Category = "Node|Delegates")
+	FOnAwaitingMapSelection OnAwaitingMapSelection;
 
 	UPROPERTY(BlueprintAssignable, Category = "Node|Delegates")
 	FOnStageCleared OnStageCleared;
@@ -97,9 +118,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Node")
 	void InitializeRun(int32 InAbsoluteFloor);
 
-	/* 선택지 중 하나를 골라 노드를 확정. PlayerController::Server_SelectDungeonNode 에서 호출. */
+	/* 지도 위에서 현재 노드와 연결된 다음 행의 노드(NextColumnIndex)를 선택해 이동을 확정.
+	   PlayerController::Server_SelectDungeonNode 에서 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Node")
-	void SelectNodeByOption(int32 OptionIndex);
+	void SelectMapNode(int32 NextColumnIndex);
 
 	/* 현재 노드(Combat/Boss 승리, Event 종료)가 끝났음을 알린다. GameMode 에서 호출. */
 	UFUNCTION(BlueprintCallable, Category = "Node")
@@ -139,14 +161,25 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Node")
 	bool IsValidRewardCard(FName CardID) const { return CardID.IsNone() || PendingRoomReward.CardDraftOptions.Contains(CardID); }
 
-	/* OptionIndex 가 현재 제시된 선택지 중 하나인지. RPC 검증용. */
+	/* 지금 다음 노드를 선택할 수 있는 상태인지. RPC 검증용. */
 	UFUNCTION(BlueprintPure, Category = "Node")
-	bool IsValidNodeOption(int32 OptionIndex) const;
+	bool IsAwaitingMapSelection() const { return bAwaitingMapSelection; }
+
+	/* NextColumnIndex 가 현재 노드와 연결되어 지금 선택 가능한 다음 행의 노드인지. RPC 검증용. */
+	UFUNCTION(BlueprintPure, Category = "Node")
+	bool IsValidMapSelection(int32 NextColumnIndex) const;
+
+	/* StageMap에서 RowIndex 행의 노드를 찾는다(없으면 nullptr). Blueprint/UI에서 지도를 그릴 때 사용. */
+	UFUNCTION(BlueprintPure, Category = "Node")
+	bool FindMapNode(int32 RowIndex, int32 ColumnIndex, FCNF_MapNode& OutNode) const;
 
 	// ─── NetMulticast RPC (클라이언트 UI 동기화) ──────────────────────────
 
 	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_OnNodeOptionsReady(const TArray<FCNF_NodeOption>& InOptions);
+	void Multicast_OnStageMapReady(const TArray<FCNF_MapRow>& InMap);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_OnAwaitingMapSelection();
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_OnStageCleared(int32 InClearedStageIndex, bool bInIsFinalStage);
@@ -166,13 +199,26 @@ protected:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
-	/* FloorInStage 로 진입 시 노드 타입을 확정(1층/10층) 하거나 3택을 생성해 제시한다. */
-	void AdvanceToFloor(int32 InFloorInStage);
+	/* FloorInStage 로 진입한다. 1층이면 GenerateStageMap()으로 이번 스테이지 전체 지도를 새로
+	   생성한 뒤 그 행의 노드를 확정하고, 그 외 층이면 이미 생성된 StageMap에서 CurrentMapColumn
+	   위치의 노드를 확정한다(생성 없음). 두 경우 모두 마지막엔 ResolveNode로 실제 콘텐츠를 시작한다. */
+	void EnterFloor(int32 InFloorInStage);
 
-	/* 2~8층용 3개 선택지 랜덤 생성 및 9층 정비 갈림길 생성. 다양성과 상점 피티를 보장. */
-	TArray<FCNF_NodeOption> GenerateNodeOptions();
+	/* 스테이지 시작 시 전체 노드맵(StageMap)을 생성한다.
+	   행 0(1층)=Combat 1개, 행 FloorsPerStage-1(마지막 층)=Boss 1개,
+	   행 FloorsPerStage-2(9층)=모닥불/상점/전투 3개 고정, 그 사이 행들은 NodesPerMiddleRow개의
+	   가중치 랜덤 분기 노드. 각 행은 다음 행과 최소 1개 이상 연결되도록 경로를 생성한다. */
+	TArray<FCNF_MapRow> GenerateStageMap();
 
-	/* 현재 노드 처리가 끝났을 때 호출. 층을 증가시키고 다음 진행을 결정한다. */
+	/* 인접한 두 행 사이의 연결(경로)을 생성한다. FromRow의 각 노드가 ToNodeCount개 중 1~2개와
+	   연결되도록 하고, ToRow에 연결이 하나도 없는 노드가 생기지 않도록 보정한다. */
+	static void ConnectRows(FCNF_MapRow& FromRow, int32 ToNodeCount);
+
+	/* 2~8층 분기 노드 하나의 타입을 가중치 랜덤으로 고른다 (Combat/Event/Campfire/Shop). */
+	ECNF_NodeType PickWeightedMiddleNodeType() const;
+
+	/* 현재 노드 처리가 끝났을 때 호출. 마지막 층(보스)이었으면 스테이지 클리어로, 아니면
+	   플레이어가 지도에서 다음 노드를 고르도록 대기 상태로 전환한다. */
 	void OnNodeCompleted();
 
 	/* 전체 스테이지 클리어(최종 보스 격파) 처리: 덱 프리셋 저장 + 세션 리셋 + Hall 복귀. */
@@ -189,4 +235,7 @@ private:
 
 	/* 보상방에서 카드 선택을 기다리는 중인지. */
 	bool bAwaitingRewardChoice = false;
+
+	/* 지도에서 다음 노드를 고르는 중인지 (현재 노드 완료 ~ SelectMapNode 확정 전까지). */
+	bool bAwaitingMapSelection = false;
 };

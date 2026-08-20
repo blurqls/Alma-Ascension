@@ -21,13 +21,19 @@ void ACNF_NodeManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ACNF_NodeManager, StageIndex);
 	DOREPLIFETIME(ACNF_NodeManager, FloorInStage);
 	DOREPLIFETIME(ACNF_NodeManager, bShopAppearedInStage);
-	DOREPLIFETIME(ACNF_NodeManager, CurrentNodeOptions);
+	DOREPLIFETIME(ACNF_NodeManager, StageMap);
+	DOREPLIFETIME(ACNF_NodeManager, CurrentMapColumn);
 	DOREPLIFETIME(ACNF_NodeManager, PendingRoomReward);
 }
 
-void ACNF_NodeManager::Multicast_OnNodeOptionsReady_Implementation(const TArray<FCNF_NodeOption>& InOptions)
+void ACNF_NodeManager::Multicast_OnStageMapReady_Implementation(const TArray<FCNF_MapRow>& InMap)
 {
-	OnNodeOptionsReady.Broadcast(InOptions);
+	OnStageMapReady.Broadcast(InMap);
+}
+
+void ACNF_NodeManager::Multicast_OnAwaitingMapSelection_Implementation()
+{
+	OnAwaitingMapSelection.Broadcast();
 }
 
 void ACNF_NodeManager::Multicast_OnStageCleared_Implementation(int32 InClearedStageIndex, bool bInIsFinalStage)
@@ -69,169 +75,314 @@ void ACNF_NodeManager::InitializeRun(int32 InAbsoluteFloor)
 	UE_LOG(LogCNF, Log, TEXT("[NodeManager] InitializeRun: AbsoluteFloor=%d → Stage=%d, Floor=%d/%d"),
 		AbsoluteFloor, StageIndex, FloorInStage, FloorsPerStage);
 
-	AdvanceToFloor(FloorInStage);
+	EnterFloor(FloorInStage);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AdvanceToFloor
+// EnterFloor
+// 1층이면 이번 스테이지의 전체 지도를 새로 생성하고, 그 외 층이면 이미 생성된 StageMap에서
+// CurrentMapColumn 위치의 노드를 확정한다(생성 없음). 마지막엔 항상 ResolveNode로 콘텐츠 시작.
 // ─────────────────────────────────────────────────────────────────────────────
-void ACNF_NodeManager::AdvanceToFloor(int32 InFloorInStage)
+void ACNF_NodeManager::EnterFloor(int32 InFloorInStage)
 {
 	FloorInStage = InFloorInStage;
-	CurrentNodeOptions.Empty();
 
 	if (FloorInStage <= 1)
 	{
-		bShopAppearedInStage = false; // 새 스테이지 시작 시 상점 피티 리셋
-		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 고정 Combat 노드"), StageIndex, FloorInStage);
+		CurrentMapColumn = 0;
+		StageMap = GenerateStageMap();
+		Multicast_OnStageMapReady(StageMap);
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d: 새 지도 생성 완료 (행 %d개)"), StageIndex, StageMap.Num());
+
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 고정 Combat 노드(지도 시작 지점)"), StageIndex, FloorInStage);
 		ResolveNode(ECNF_NodeType::Combat);
-	}
-	else if (FloorInStage >= FloorsPerStage)
-	{
-		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 고정 Boss 노드"), StageIndex, FloorInStage);
-		ResolveNode(ECNF_NodeType::Boss);
 	}
 	else
 	{
-		CurrentNodeOptions = GenerateNodeOptions();
-		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 3택 선택지 생성 완료, 플레이어 선택 대기"), StageIndex, FloorInStage);
-		Multicast_OnNodeOptionsReady(CurrentNodeOptions);
+		if (!StageMap.IsValidIndex(FloorInStage - 1) || !StageMap[FloorInStage - 1].Nodes.IsValidIndex(CurrentMapColumn))
+		{
+			UE_LOG(LogCNF, Error, TEXT("[NodeManager] EnterFloor(%d) 실패: StageMap에 열=%d 위치가 없음"), FloorInStage, CurrentMapColumn);
+			return;
+		}
+
+		const ECNF_NodeType NodeType = StageMap[FloorInStage - 1].Nodes[CurrentMapColumn].NodeType;
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 지도 노드 확정 (열=%d, Type=%d)"),
+			StageIndex, FloorInStage, CurrentMapColumn, (int32)NodeType);
+		ResolveNode(NodeType);
 	}
 
 	SyncToGameInstance();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GenerateNodeOptions
-// Combat(50%)/Event(25%)/Campfire(15%)/Shop(10%) 가중치 기반 무작위 3택 분기 생성
-// 5~6층 상점 확정 피티 시스템 & 9층 보스 직전 정비(모닥불/상점/전투) 보장
+// GenerateStageMap
+// 스테이지 전체(FloorsPerStage개 행) 노드맵을 한 번에 생성한다.
+// 행 0(1층)=Combat 1개, 행 FloorsPerStage-2(9층)=모닥불/상점/전투 3개 고정,
+// 마지막 행(보스 층)=Boss 1개, 그 사이는 NodesPerMiddleRow개의 가중치 랜덤 분기.
 // ─────────────────────────────────────────────────────────────────────────────
-TArray<FCNF_NodeOption> ACNF_NodeManager::GenerateNodeOptions()
+TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 {
-	// 9층: 보스 직전 정비 갈림길 (모닥불 / 상점 / 전투 3택 확정 제공)
-	if (FloorInStage == FloorsPerStage - 1)
+	TArray<FCNF_MapRow> Map;
+	Map.SetNum(FloorsPerStage);
+	bShopAppearedInStage = false;
+
+	// 행 0 (1층): Combat 고정 1개
 	{
-		TArray<FCNF_NodeOption> PrepOptions;
-		PrepOptions.Reserve(3);
-
-		FCNF_NodeOption Opt0; Opt0.OptionIndex = 0; Opt0.NodeType = ECNF_NodeType::Campfire;
-		FCNF_NodeOption Opt1; Opt1.OptionIndex = 1; Opt1.NodeType = ECNF_NodeType::Shop;
-		FCNF_NodeOption Opt2; Opt2.OptionIndex = 2; Opt2.NodeType = ECNF_NodeType::Combat;
-
-		PrepOptions.Add(Opt0);
-		PrepOptions.Add(Opt1);
-		PrepOptions.Add(Opt2);
-
-		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 보스 직전 9층 정비 갈림길 (모닥불/상점/전투) 제시"), StageIndex, FloorInStage);
-		return PrepOptions;
+		FCNF_MapNode Node;
+		Node.RowIndex = 0;
+		Node.ColumnIndex = 0;
+		Node.NodeType = ECNF_NodeType::Combat;
+		Map[0].Nodes.Add(Node);
 	}
 
-	// 2~8층 일반 분기 (Combat, Event, Campfire, Shop)
+	const int32 PrepRowIndex = FloorsPerStage - 2; // 9층 (보스 직전 정비 갈림길)
+	const int32 BossRowIndex = FloorsPerStage - 1; // 마지막 층 (보스)
+
+	// 행 1 ~ PrepRowIndex-1 (2~8층): 분기 노드
+	for (int32 Row = 1; Row < PrepRowIndex; ++Row)
+	{
+		const int32 FloorNumber = Row + 1;
+
+		TArray<ECNF_NodeType> RowTypes;
+		RowTypes.Reserve(NodesPerMiddleRow);
+		for (int32 Col = 0; Col < NodesPerMiddleRow; ++Col)
+		{
+			RowTypes.Add(PickWeightedMiddleNodeType());
+		}
+
+		// 5층 이상인데 아직 상점이 한 번도 배치되지 않았다면 피티로 1칸 강제 주입
+		if (FloorNumber >= 5 && !bShopAppearedInStage)
+		{
+			const bool bHasShop = RowTypes.ContainsByPredicate([](ECNF_NodeType T) { return T == ECNF_NodeType::Shop; });
+			if (!bHasShop)
+			{
+				const int32 PityIdx = FMath::RandRange(0, RowTypes.Num() - 1);
+				RowTypes[PityIdx] = ECNF_NodeType::Shop;
+				UE_LOG(LogCNF, Log, TEXT("[NodeManager] 지도 생성: %d층 상점 피티 발동! 열[%d]에 상점 강제 배치"), FloorNumber, PityIdx);
+			}
+		}
+
+		// 이 행이 전부 동일 타입이면 무의미한 선택지이므로 1개를 다른 타입으로 강제 교체
+		bool bAllSame = true;
+		for (int32 i = 1; i < RowTypes.Num(); ++i)
+		{
+			if (RowTypes[i] != RowTypes[0]) { bAllSame = false; break; }
+		}
+		if (bAllSame && RowTypes.Num() > 1)
+		{
+			const int32 FlipIdx = FMath::RandRange(0, RowTypes.Num() - 1);
+			ECNF_NodeType NewType;
+			do { NewType = PickWeightedMiddleNodeType(); } while (NewType == RowTypes[FlipIdx]);
+			RowTypes[FlipIdx] = NewType;
+		}
+
+		for (int32 Col = 0; Col < RowTypes.Num(); ++Col)
+		{
+			if (RowTypes[Col] == ECNF_NodeType::Shop)
+			{
+				bShopAppearedInStage = true;
+			}
+
+			FCNF_MapNode Node;
+			Node.RowIndex = Row;
+			Node.ColumnIndex = Col;
+			Node.NodeType = RowTypes[Col];
+			Map[Row].Nodes.Add(Node);
+		}
+	}
+
+	// 9층: 모닥불 / 상점 / 전투 3개 고정 (보스 직전 정비 갈림길)
+	{
+		const ECNF_NodeType PrepTypes[3] = { ECNF_NodeType::Campfire, ECNF_NodeType::Shop, ECNF_NodeType::Combat };
+		for (int32 Col = 0; Col < 3; ++Col)
+		{
+			FCNF_MapNode Node;
+			Node.RowIndex = PrepRowIndex;
+			Node.ColumnIndex = Col;
+			Node.NodeType = PrepTypes[Col];
+			Map[PrepRowIndex].Nodes.Add(Node);
+		}
+		bShopAppearedInStage = true;
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] 지도 생성: %d층(9층) 보스 직전 정비 갈림길 (모닥불/상점/전투) 배치"), PrepRowIndex + 1);
+	}
+
+	// 마지막 행 (보스 층): Boss 고정 1개
+	{
+		FCNF_MapNode Node;
+		Node.RowIndex = BossRowIndex;
+		Node.ColumnIndex = 0;
+		Node.NodeType = ECNF_NodeType::Boss;
+		Map[BossRowIndex].Nodes.Add(Node);
+	}
+
+	// 인접한 행끼리 경로(연결) 생성
+	for (int32 Row = 0; Row < FloorsPerStage - 1; ++Row)
+	{
+		ConnectRows(Map[Row], Map[Row + 1].Nodes.Num());
+	}
+
+	return Map;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ConnectRows
+// FromRow의 각 노드를, 정규화된 가로 위치가 가까운 ToRow 노드 1~2개와 연결한다.
+// ToRow에 들어오는 연결이 하나도 없는 노드가 생기면, 위치가 가장 가까운 FromRow 노드에서 보정 연결한다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_NodeManager::ConnectRows(FCNF_MapRow& FromRow, int32 ToNodeCount)
+{
+	const int32 FromCount = FromRow.Nodes.Num();
+	if (FromCount == 0 || ToNodeCount == 0)
+	{
+		return;
+	}
+
+	auto NormalizedPos = [](int32 Index, int32 Count) -> float
+	{
+		return (Count > 1) ? (float)Index / (float)(Count - 1) : 0.5f;
+	};
+
+	TArray<bool> ToNodeHasIncoming;
+	ToNodeHasIncoming.Init(false, ToNodeCount);
+
+	for (int32 i = 0; i < FromCount; ++i)
+	{
+		FCNF_MapNode& FromNode = FromRow.Nodes[i];
+
+		const int32 CenterCol = FMath::Clamp(FMath::RoundToInt(NormalizedPos(i, FromCount) * (ToNodeCount - 1)), 0, ToNodeCount - 1);
+
+		TArray<int32> Candidates;
+		for (int32 Offset = -1; Offset <= 1; ++Offset)
+		{
+			const int32 Col = CenterCol + Offset;
+			if (Col >= 0 && Col < ToNodeCount)
+			{
+				Candidates.AddUnique(Col);
+			}
+		}
+
+		// Candidates를 섞은 뒤, 최소 1개 - 종종(30% 확률) 2개까지 연결해 갈림길/합류 지점을 만든다.
+		for (int32 i2 = Candidates.Num() - 1; i2 > 0; --i2)
+		{
+			const int32 j = FMath::RandRange(0, i2);
+			Candidates.Swap(i2, j);
+		}
+		const int32 ConnectCount = FMath::Min(Candidates.Num(), (FMath::FRand() < 0.3f) ? 2 : 1);
+
+		for (int32 c = 0; c < ConnectCount; ++c)
+		{
+			const int32 Col = Candidates[c];
+			FromNode.NextColumnIndices.AddUnique(Col);
+			ToNodeHasIncoming[Col] = true;
+		}
+	}
+
+	// ToRow 중 들어오는 연결이 하나도 없는 노드를 보정: 위치가 가장 가까운 FromNode에서 연결 추가
+	for (int32 ToCol = 0; ToCol < ToNodeCount; ++ToCol)
+	{
+		if (ToNodeHasIncoming[ToCol])
+		{
+			continue;
+		}
+
+		int32 BestFromIdx = 0;
+		float BestDist = TNumericLimits<float>::Max();
+		for (int32 i = 0; i < FromCount; ++i)
+		{
+			const float FromColEquivalent = NormalizedPos(i, FromCount) * (ToNodeCount - 1);
+			const float Dist = FMath::Abs(FromColEquivalent - (float)ToCol);
+			if (Dist < BestDist)
+			{
+				BestDist = Dist;
+				BestFromIdx = i;
+			}
+		}
+
+		FromRow.Nodes[BestFromIdx].NextColumnIndices.AddUnique(ToCol);
+		ToNodeHasIncoming[ToCol] = true;
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PickWeightedMiddleNodeType
+// Combat/Event/Campfire/Shop 가중치 기반 무작위 타입 선택 (2~8층 분기 노드 1개용)
+// ─────────────────────────────────────────────────────────────────────────────
+ECNF_NodeType ACNF_NodeManager::PickWeightedMiddleNodeType() const
+{
 	const ECNF_NodeType Candidates[4] = { ECNF_NodeType::Combat, ECNF_NodeType::Event, ECNF_NodeType::Campfire, ECNF_NodeType::Shop };
-	
-	// 이미 이번 스테이지에서 상점을 만났다면 상점 가중치를 낮춤
-	const float EffectiveShopChance = bShopAppearedInStage ? (ShopNodeChance * 0.3f) : ShopNodeChance;
 	const float Weights[4] = {
 		FMath::Max(0.f, CombatNodeChance),
 		FMath::Max(0.f, EventNodeChance),
 		FMath::Max(0.f, CampfireNodeChance),
-		FMath::Max(0.f, EffectiveShopChance)
+		FMath::Max(0.f, ShopNodeChance)
 	};
 	const float TotalWeight = Weights[0] + Weights[1] + Weights[2] + Weights[3];
-
-	auto PickWeighted = [&]() -> ECNF_NodeType
+	if (TotalWeight <= 0.f)
 	{
-		if (TotalWeight <= 0.f)
-		{
-			return ECNF_NodeType::Combat;
-		}
-		float Roll = FMath::FRandRange(0.f, TotalWeight);
-		for (int32 i = 0; i < 4; ++i)
-		{
-			if (Roll < Weights[i])
-			{
-				return Candidates[i];
-			}
-			Roll -= Weights[i];
-		}
-		return Candidates[0];
-	};
-
-	TArray<FCNF_NodeOption> Options;
-	Options.Reserve(3);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		FCNF_NodeOption Option;
-		Option.OptionIndex = i;
-		Option.NodeType = PickWeighted();
-		Options.Add(Option);
+		return ECNF_NodeType::Combat;
 	}
 
-	// 5~6층 상점 피티 (Pity System): 5층 이상인데 아직 상점이 한 번도 등장하지 않았다면 1개 슬롯에 상점 강제 주입
-	if (FloorInStage >= 5 && !bShopAppearedInStage)
+	float Roll = FMath::FRandRange(0.f, TotalWeight);
+	for (int32 i = 0; i < 4; ++i)
 	{
-		bool bHasShop = Options.ContainsByPredicate([](const FCNF_NodeOption& Opt) { return Opt.NodeType == ECNF_NodeType::Shop; });
-		if (!bHasShop)
+		if (Roll < Weights[i])
 		{
-			const int32 PityIdx = FMath::RandRange(0, 2);
-			Options[PityIdx].NodeType = ECNF_NodeType::Shop;
-			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 상점 피티 발동! 슬롯[%d]에 상점 강제 배치"), StageIndex, FloorInStage, PityIdx);
+			return Candidates[i];
 		}
+		Roll -= Weights[i];
 	}
-
-	// 상점 등장 여부 플래그 갱신
-	for (const FCNF_NodeOption& Opt : Options)
-	{
-		if (Opt.NodeType == ECNF_NodeType::Shop)
-		{
-			bShopAppearedInStage = true;
-			break;
-		}
-	}
-
-	// 3개가 전부 동일 타입이면 무의미한 선택지이므로 1개를 다른 타입으로 강제 교체해 다양성 보장
-	const bool bAllSame = Options[0].NodeType == Options[1].NodeType && Options[1].NodeType == Options[2].NodeType;
-	if (bAllSame)
-	{
-		const int32 FlipIndex = FMath::RandRange(0, 2);
-		ECNF_NodeType NewType;
-		do
-		{
-			NewType = Candidates[FMath::RandRange(0, 3)];
-		} while (NewType == Options[FlipIndex].NodeType);
-		Options[FlipIndex].NodeType = NewType;
-	}
-
-	return Options;
+	return Candidates[0];
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SelectNodeByOption
+// SelectMapNode
 // ─────────────────────────────────────────────────────────────────────────────
-bool ACNF_NodeManager::IsValidNodeOption(int32 OptionIndex) const
+bool ACNF_NodeManager::IsValidMapSelection(int32 NextColumnIndex) const
 {
-	return CurrentNodeOptions.ContainsByPredicate(
-		[OptionIndex](const FCNF_NodeOption& Option) { return Option.OptionIndex == OptionIndex; });
+	if (!bAwaitingMapSelection || !StageMap.IsValidIndex(FloorInStage - 1))
+	{
+		return false;
+	}
+
+	const FCNF_MapRow& CurrentRow = StageMap[FloorInStage - 1];
+	const int32 CurrentColumn = CurrentMapColumn;
+	const FCNF_MapNode* CurrentNode = CurrentRow.Nodes.FindByPredicate(
+		[CurrentColumn](const FCNF_MapNode& Node) { return Node.ColumnIndex == CurrentColumn; });
+
+	return CurrentNode && CurrentNode->NextColumnIndices.Contains(NextColumnIndex);
 }
 
-void ACNF_NodeManager::SelectNodeByOption(int32 OptionIndex)
+bool ACNF_NodeManager::FindMapNode(int32 RowIndex, int32 ColumnIndex, FCNF_MapNode& OutNode) const
 {
-	if (!HasAuthority())
+	if (!StageMap.IsValidIndex(RowIndex))
 	{
+		return false;
+	}
+
+	const FCNF_MapNode* Found = StageMap[RowIndex].Nodes.FindByPredicate(
+		[ColumnIndex](const FCNF_MapNode& Node) { return Node.ColumnIndex == ColumnIndex; });
+
+	if (Found)
+	{
+		OutNode = *Found;
+		return true;
+	}
+	return false;
+}
+
+void ACNF_NodeManager::SelectMapNode(int32 NextColumnIndex)
+{
+	if (!HasAuthority() || !IsValidMapSelection(NextColumnIndex))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[NodeManager] SelectMapNode(%d) 실패: 현재 위치에서 연결되지 않은 노드이거나 선택 대기 상태가 아님"), NextColumnIndex);
 		return;
 	}
 
-	const FCNF_NodeOption* Found = CurrentNodeOptions.FindByPredicate(
-		[OptionIndex](const FCNF_NodeOption& Option) { return Option.OptionIndex == OptionIndex; });
+	bAwaitingMapSelection = false;
+	CurrentMapColumn = NextColumnIndex;
+	UE_LOG(LogCNF, Log, TEXT("[NodeManager] 지도 노드 선택 확정: 다음 열=%d"), NextColumnIndex);
 
-	if (!Found)
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[NodeManager] SelectNodeByOption(%d) 실패: 현재 선택지에 없는 인덱스"), OptionIndex);
-		return;
-	}
-
-	UE_LOG(LogCNF, Log, TEXT("[NodeManager] 선택지 확정: Index=%d, NodeType=%d"), OptionIndex, (int32)Found->NodeType);
-	ResolveNode(Found->NodeType);
+	EnterFloor(FloorInStage + 1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -239,9 +390,6 @@ void ACNF_NodeManager::SelectNodeByOption(int32 OptionIndex)
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 {
-	CurrentNodeOptions.Empty();
-	Multicast_OnNodeOptionsReady(CurrentNodeOptions); // 선택 UI 닫기
-
 	switch (NodeType)
 	{
 	case ECNF_NodeType::Combat:
@@ -373,7 +521,10 @@ void ACNF_NodeManager::OnNodeCompleted()
 	}
 	else
 	{
-		AdvanceToFloor(FloorInStage + 1);
+		// 다음 층으로 곧장 넘어가지 않고, 플레이어가 지도에서 다음 노드를 고를 때까지 대기한다.
+		bAwaitingMapSelection = true;
+		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d 완료. 다음 노드 선택 대기"), StageIndex, FloorInStage);
+		Multicast_OnAwaitingMapSelection();
 	}
 }
 
@@ -409,7 +560,7 @@ void ACNF_NodeManager::ChooseContinueNextStage()
 
 	StageIndex++;
 	UE_LOG(LogCNF, Log, TEXT("[NodeManager] 다음 스테이지 진행 선택: Stage=%d 로 이동 (레벨 유지)"), StageIndex);
-	AdvanceToFloor(1);
+	EnterFloor(1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -426,7 +577,7 @@ void ACNF_NodeManager::ChooseSaveAndReturnToHall()
 	// 스테이지 클리어 시점엔 StageIndex/FloorInStage 가 여전히 "방금 깬 스테이지의 마지막(보스) 층"을
 	// 가리키고 있다. 그 상태 그대로 저장하면 나중에 이어할 때 방금 깬 보스를 다시 만나게 되므로,
 	// 저장 전에 "다음 스테이지 1층"을 가리키도록 먼저 갱신한다. ChooseContinueNextStage와 달리
-	// AdvanceToFloor/ResolveNode 는 호출하지 않는다 - 지금은 Hall로 나가는 것이지 노드를 시작하는 게 아니다.
+	// EnterFloor/ResolveNode 는 호출하지 않는다 - 지금은 Hall로 나가는 것이지 노드를 시작하는 게 아니다.
 	StageIndex++;
 	FloorInStage = 1;
 

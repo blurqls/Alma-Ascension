@@ -167,9 +167,29 @@ void ACNF_DungeonHUD::BindToNodeManager()
 
 	if (NodeSelectWidgetInstance)
 	{
-		NodeManager->OnNodeOptionsReady.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
-		NodeManager->OnNodeOptionsReady.AddUniqueDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleNodeOptionsReady);
-		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] NodeSelectWidgetInstance와 NodeManager->OnNodeOptionsReady 바인딩 완료"));
+		NodeManager->OnStageMapReady.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleStageMapReady);
+		NodeManager->OnStageMapReady.AddUniqueDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleStageMapReady);
+
+		NodeManager->OnAwaitingMapSelection.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleAwaitingMapSelection);
+		NodeManager->OnAwaitingMapSelection.AddUniqueDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleAwaitingMapSelection);
+
+		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] NodeSelectWidgetInstance와 NodeManager->OnStageMapReady/OnAwaitingMapSelection 바인딩 완료"));
+
+		// 따라잡기(catch-up): GameMode::BeginPlay 에서 InitializeRun이 이미 동기적으로 실행되어
+		// 지도 생성 + Multicast_OnStageMapReady가 이 바인딩보다 먼저(0.3초 지연 전에) 발사되었을 수
+		// 있다. 그 one-shot 이벤트를 놓친 경우를 대비해, 이미 만들어진 지도/대기 상태가 있으면
+		// 지금 바로 한 번 수동으로 반영한다.
+		if (NodeManager->StageMap.Num() > 0)
+		{
+			NodeSelectWidgetInstance->HandleStageMapReady(NodeManager->StageMap);
+			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] 바인딩 시점에 이미 생성돼 있던 StageMap을 지도 UI에 즉시 반영(따라잡기)"));
+
+			if (NodeManager->IsAwaitingMapSelection())
+			{
+				NodeSelectWidgetInstance->HandleAwaitingMapSelection();
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] 바인딩 시점에 이미 선택 대기 상태였던 지도 UI를 즉시 표시(따라잡기)"));
+			}
+		}
 	}
 	else
 	{

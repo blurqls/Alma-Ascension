@@ -339,16 +339,16 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
 {
 	ACNF_NodeManager* NM = GetNodeManager();
-	return NM && NM->IsValidNodeOption(OptionIndex);
+	return NM && NM->IsValidMapSelection(OptionIndex);
 }
 
 void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
 {
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 던전 노드 선택 RPC 수신: Index=%d"), OptionIndex);
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 던전 지도 노드 선택 RPC 수신: 다음 열=%d"), OptionIndex);
 
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
-		NM->SelectNodeByOption(OptionIndex);
+		NM->SelectMapNode(OptionIndex);
 	}
 }
 

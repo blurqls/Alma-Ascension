@@ -359,6 +359,11 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 	if (UCameraComponent* CameraComp = BattleCameraActor->GetCameraComponent())
 	{
 		CameraComp->bConstrainAspectRatio = false;
+
+		// 원근감(거리에 따른 크기 변화)이 없는 직교 카메라로 전환. 줌 정도는 OrthoWidth가 결정하므로
+		// 원근 카메라 때 쓰던 FOV는 더 이상 의미가 없다.
+		CameraComp->ProjectionMode = ECameraProjectionMode::Orthographic;
+		CameraComp->OrthoWidth = BattleCameraOrthoWidth;
 	}
 
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);

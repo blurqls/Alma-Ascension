@@ -7,13 +7,18 @@
 #include "Core/CNF_NodeTypes.h"
 #include "CNF_NodeSelectUI.generated.h"
 
-class UVerticalBox;
-class UCNF_EventChoiceButton;
+class UCanvasPanel;
+class UImage;
+class UTexture2D;
+class UCNF_MapNodeButton;
+class ACNF_NodeManager;
 
 /**
- * 던전 2~9층 진입 시 나오는 3택(Combat/Reward/Event) 선택 UI.
- * ACNF_NodeManager::OnNodeOptionsReady 에 HandleNodeOptionsReady 를 바인딩해서 사용한다.
- * 빈 배열이 들어오면(선택 확정 이후) 자동으로 숨겨진다.
+ * 스테이지 전체 노드맵을 지도 형태로 보여주는 UI (Slay the Spire류 던전 지도).
+ * - ACNF_NodeManager::OnStageMapReady 로 지도 구조(행/노드/연결)를 받으면 전체를 다시 그린다.
+ * - ACNF_NodeManager::OnAwaitingMapSelection 신호를 받으면 화면에 표시되고, 현재 위치와
+ *   연결된 다음 행의 노드만 활성화(선택 가능)로 강조한다.
+ * - 노드를 클릭하면 PlayerController::Server_SelectDungeonNode 로 서버에 알리고 화면을 숨긴다.
  */
 UCLASS()
 class CODENEONFORGE_API UCNF_NodeSelectUI : public UUserWidget
@@ -21,37 +26,68 @@ class CODENEONFORGE_API UCNF_NodeSelectUI : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	// NodeManager::OnStageMapReady 에 바인딩. 지도 구조가 바뀔 때마다(스테이지 시작 시) 호출된다.
 	UFUNCTION(BlueprintCallable, Category = "Node")
-	void HandleNodeOptionsReady(TArray<FCNF_NodeOption> Options);
+	void HandleStageMapReady(TArray<FCNF_MapRow> Map);
+
+	// NodeManager::OnAwaitingMapSelection 에 바인딩. 화면을 띄우고 선택 가능한 노드를 갱신한다.
+	UFUNCTION(BlueprintCallable, Category = "Node")
+	void HandleAwaitingMapSelection();
 
 protected:
-	// 없으면 HandleNodeOptionsReady 가 조기 리턴해 선택지 버튼이 하나도 안 뜨고,
-	// 플레이어가 2~9층에서 영원히 멈추게 되므로 필수 바인딩으로 지정.
+	virtual void NativeConstruct() override;
+
+	// 노드 버튼/연결선을 배치할 캔버스. 없으면 지도를 그릴 방법이 없어 필수 바인딩으로 지정.
 	UPROPERTY(meta = (BindWidget))
-	TObjectPtr<UVerticalBox> ButtonBox;
+	TObjectPtr<UCanvasPanel> MapCanvas;
 
-	/* 버튼 위젯 클래스. UCNF_EventChoiceButton(또는 그 자식 WBP)을 지정. */
+	// 노드 버튼 위젯 클래스. UCNF_MapNodeButton(또는 그 자식 WBP)을 지정.
 	UPROPERTY(EditDefaultsOnly, Category = "Node")
-	TSubclassOf<UCNF_EventChoiceButton> ChoiceButtonClass;
+	TSubclassOf<UCNF_MapNodeButton> MapNodeButtonClass;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText CombatLabel = FText::FromString(TEXT("전투"));
+	// 노드 사이를 잇는 선에 쓸 이미지 (가로로 긴 실선/점선 텍스처 권장).
+	UPROPERTY(EditDefaultsOnly, Category = "Node")
+	TObjectPtr<UTexture2D> ConnectionLineTexture;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText EventLabel = FText::FromString(TEXT("이벤트"));
+	// 노드 타입별 아이콘 텍스처. Combat/Event/Shop/Campfire/Boss 를 각각 지정.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Icons")
+	TMap<ECNF_NodeType, TObjectPtr<UTexture2D>> NodeTypeIcons;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText ShopLabel = FText::FromString(TEXT("상점"));
+	// 노드 한 칸의 크기(픽셀).
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	FVector2D NodeSize = FVector2D(72.f, 72.f);
 
-	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText CampfireLabel = FText::FromString(TEXT("모닥불 (휴식터)"));
+	// 같은 행 안에서 노드 사이의 가로 간격(픽셀).
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float ColumnSpacing = 140.f;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText RewardLabel = FText::FromString(TEXT("보상"));
+	// 행(층) 사이의 세로 간격(픽셀). 1층이 화면 맨 아래, 마지막 층이 맨 위에 오도록 쌓인다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float RowSpacing = 150.f;
+
+	// 연결선의 두께(픽셀).
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float LineThickness = 4.f;
 
 private:
-	UFUNCTION()
-	void HandleButtonPicked(int32 ChoiceIndex);
+	// 마지막으로 받은 지도 데이터. 선택 가능 상태를 다시 계산할 때(재생성 없이) 재사용.
+	TArray<FCNF_MapRow> CachedMap;
 
-	FText GetLabelForNodeType(ECNF_NodeType NodeType) const;
+	// RebuildMapVisual로 생성한 모든 노드 버튼. RefreshSelectableState에서 순회하며 상태만 갱신.
+	UPROPERTY()
+	TArray<TObjectPtr<UCNF_MapNodeButton>> AllNodeButtons;
+
+	// CachedMap을 바탕으로 노드 버튼 + 연결선을 전부 새로 만든다.
+	void RebuildMapVisual();
+
+	// 각 노드 버튼의 활성/잠김/현재위치 상태를 다시 계산해서 반영한다(재생성 없이).
+	void RefreshSelectableState();
+
+	// RowIndex/ColumnIndex, 그 행의 전체 노드 수(NodesInRow)로부터 캔버스 상의 좌표를 계산한다.
+	FVector2D CalculateNodePosition(int32 RowIndex, int32 ColumnIndex, int32 NodesInRow) const;
+
+	UFUNCTION()
+	void HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode);
+
+	ACNF_NodeManager* GetNodeManager() const;
 };
