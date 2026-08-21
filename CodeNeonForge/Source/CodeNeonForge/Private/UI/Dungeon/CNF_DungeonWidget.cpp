@@ -117,6 +117,12 @@ void UCNF_DungeonWidget::NativeConstruct()
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: Btn_Settings 바인딩 완료"));
     }
 
+    // 5. 덱/버림카드/마스터덱/소멸덱 조회 버튼 바인딩
+    if (Btn_DrawPile)    Btn_DrawPile->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenDrawPileView);
+    if (Btn_DiscardPile) Btn_DiscardPile->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenDiscardPileView);
+    if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
+    if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
+
     RefreshHandUI();
     RefreshGoldAndFloorText();
 
@@ -126,8 +132,62 @@ void UCNF_DungeonWidget::NativeConstruct()
 
 void UCNF_DungeonWidget::NativeDestruct()
 {
+    if (Btn_DrawPile)    Btn_DrawPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDrawPileView);
+    if (Btn_DiscardPile) Btn_DiscardPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDiscardPileView);
+    if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
+    if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
+
     Super::NativeDestruct();
 }
+
+void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)
+{
+    TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
+    if (!UseClass)
+    {
+        UseClass = UCNF_CardListPopupUI::StaticClass();
+    }
+
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+    UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+
+    if (!DeckComp)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OpenCardListPopup 스킵: DeckComponent를 찾지 못함"));
+        return;
+    }
+
+    TArray<FName> TargetIDs;
+    switch (ViewMode)
+    {
+    case ECNF_CardListViewMode::MasterDeck:
+        TargetIDs = DeckComp->MasterDeck;
+        break;
+    case ECNF_CardListViewMode::DrawPile:
+        TargetIDs = DeckComp->Deck;
+        break;
+    case ECNF_CardListViewMode::DiscardPile:
+        TargetIDs = DeckComp->DiscardPile;
+        break;
+    case ECNF_CardListViewMode::ExhaustPile:
+        TargetIDs = DeckComp->ExhaustPile;
+        break;
+    }
+
+    UCNF_CardListPopupUI* Popup = CreateWidget<UCNF_CardListPopupUI>(this, UseClass);
+    if (Popup)
+    {
+        Popup->SetupCardListView(ViewMode, TargetIDs, DeckComp->CardDataTable);
+        Popup->AddToViewport(100);
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OpenCardListPopup 성공: ViewMode=%d, 카드 %d장"), (int32)ViewMode, TargetIDs.Num());
+    }
+}
+
+void UCNF_DungeonWidget::OpenMasterDeckView()  { OpenCardListPopup(ECNF_CardListViewMode::MasterDeck); }
+void UCNF_DungeonWidget::OpenDrawPileView()    { OpenCardListPopup(ECNF_CardListViewMode::DrawPile); }
+void UCNF_DungeonWidget::OpenDiscardPileView() { OpenCardListPopup(ECNF_CardListViewMode::DiscardPile); }
+void UCNF_DungeonWidget::OpenExhaustPileView() { OpenCardListPopup(ECNF_CardListViewMode::ExhaustPile); }
 
 void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDataTable* InCardDataTable, int32 InStaggerOrder)
 {

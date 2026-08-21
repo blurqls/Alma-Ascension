@@ -82,13 +82,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
 
-			// 🌟 피격 횟수 카운터 증가 (피에는 피 등 코스트 할인 연동)
-			if (FinalDamage > 0.0f && PlayerTarget)
-			{
-				PlayerTarget->TimesDamagedThisCombat++;
-				UE_LOG(LogCNF, Log, TEXT("[AIController] 플레이어(%s) 체력 피격! (피격 횟수: %d회)"),
-					*PlayerTarget->GetName(), PlayerTarget->TimesDamagedThisCombat);
-			}
+			// (체력 감소 시 CNF_CharacterBase::HandleHealthAttributeChanged에서 피격 횟수가 1회 자동으로 올라갑니다)
 
 			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용
 			if (PlayerTarget)

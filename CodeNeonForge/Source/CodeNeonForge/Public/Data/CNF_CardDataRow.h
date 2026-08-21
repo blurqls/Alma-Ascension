@@ -396,9 +396,9 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	}
 
 	/* 시전 불가 여부 체크 (bUnplayable 플래그가 true이거나 최종 코스트가 0 미만(-1)인 카드) */
-	bool IsUnplayable(bool bIsUpgraded = false) const
+	bool IsUnplayable(bool bIsUpgraded = false, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0) const
 	{
-		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded) < 0;
+		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed) < 0;
 	}
 
 	/* 강화 상태를 반영한 최종 카드 드로우 장수 계산 */

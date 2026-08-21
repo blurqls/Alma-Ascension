@@ -136,6 +136,8 @@ void ACNF_CharacterBase::BeginPlay()
 	}
 }
 
+
+
 void ACNF_CharacterBase::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);

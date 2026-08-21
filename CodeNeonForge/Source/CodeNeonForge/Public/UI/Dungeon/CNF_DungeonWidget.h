@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/CNF_BattleManager.h"
+#include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "CNF_DungeonWidget.generated.h"
 
 
@@ -41,6 +42,22 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
 	void RefreshHandUI();
+
+	/* 덱/버린 카드/소멸 덱/마스터 덱 전체 조회 팝업 조율 헬퍼 함수 */
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
+	void OpenCardListPopup(ECNF_CardListViewMode ViewMode);
+
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
+	void OpenMasterDeckView();
+
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
+	void OpenDrawPileView();
+
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
+	void OpenDiscardPileView();
+
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
+	void OpenExhaustPileView();
 
 protected:
 	virtual void NativeConstruct() override;
@@ -183,6 +200,23 @@ protected:
 	// 설정(옵션) 팝업 UI 클래스 (에디터에서 WBP_OptionsMenu 지정)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	TSubclassOf<UCNF_OptionsMenu> OptionsMenuClass;
+
+	/* 카드 전체 목록 팝업 UI 클래스 (에디터에서 WBP_CardListPopupUI 지정) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<class UCNF_CardListPopupUI> CardListPopupClass;
+
+	/* 덱/버린 카드/소멸 덱/마스터 덱 조회 클릭 버튼들 (옵션) */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_DrawPile;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_DiscardPile;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_MasterDeck;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UButton* Btn_ExhaustPile;
 
 	// RefreshGoldAndFloorText 에서 값이 실제로 바뀐 경우에만 SetText 하기 위한 마지막 표시값 캐시.
 	int32 LastDisplayedGold = -1;

@@ -195,14 +195,21 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 		}
 	}
 
-	if (Row->IsUnplayable(bIsUpgraded))
+	const int32 TimesDamaged = PlayerChar ? PlayerChar->GetTimesDamagedThisCombat() : 0;
+	int32 TurnCardsPlayed = 0;
+	if (BM)
+	{
+		TurnCardsPlayed = BM->TurnCardsPlayedCount;
+	}
+
+	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 시전 불가 카드 (%s): bUnplayable=%s, Cost=%d"),
-			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded));
+			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed));
 		return false;
 	}
 
-	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
+	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 	return CurrentMana >= static_cast<float>(EnergyCost);
 }
@@ -270,7 +277,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 포함) 원본 보존
 			EffectiveRow.BaseDamage = Row->GetEffectiveDamage(bIsUpgraded);
 			EffectiveRow.BaseBlock = Row->GetEffectiveBlock(bIsUpgraded);
-			EffectiveRow.EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded);
+			EffectiveRow.EnergyCost = Row->EnergyCost + (bIsUpgraded ? Row->UpgradeCostBonus : 0);
 			EffectiveRow.TurnBuffValue = Row->GetEffectiveTurnBuffValue(bIsUpgraded);
 			AbilityInstance->SetCardData(EffectiveRow);
 		}
