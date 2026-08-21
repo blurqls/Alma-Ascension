@@ -635,7 +635,7 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 4. 카드 일러스트 이미지 갱신
+        // 4. 카드 일러스트 이미지 갱신 (위젯 재사용 시 이전 카드의 이미지가 남아있는 현상 완벽 방지)
         if (CardImage)
         {
             if (!Row->CardIcon.IsNull())
@@ -645,6 +645,16 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                     CardImage->SetBrushFromTexture(IconTex);
                     CardImage->SetVisibility(ESlateVisibility::Visible);
                 }
+                else
+                {
+                    CardImage->SetBrushFromTexture(nullptr);
+                    CardImage->SetVisibility(ESlateVisibility::Collapsed);
+                }
+            }
+            else
+            {
+                CardImage->SetBrushFromTexture(nullptr);
+                CardImage->SetVisibility(ESlateVisibility::Collapsed);
             }
         }
 
