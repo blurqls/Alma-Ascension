@@ -72,6 +72,11 @@ UCNF_AttributeSet* UCNF_PotionComponent::GetTargetAttributeSet(AActor* TargetAct
 
 void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
 {
+	if (!PotionSlots.IsValidIndex(SlotIndex))
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] ClearSlot: 유효하지 않은 슬롯 인덱스 %d (총 슬롯: %d)"), SlotIndex, PotionSlots.Num());
+		return;
+	}
 	PotionSlots[SlotIndex].PotionID = NAME_None;
 	OnPotionUsed.Broadcast(SlotIndex);
 

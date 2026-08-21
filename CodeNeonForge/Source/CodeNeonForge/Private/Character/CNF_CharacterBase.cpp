@@ -202,7 +202,10 @@ void ACNF_CharacterBase::InitializeAbilities()
 	TSet<FName> UniqueCardIDs(DeckComponent->MasterDeck.Num() > 0 ? DeckComponent->MasterDeck : DeckComponent->Deck);
 	for (const FName& CardID : UniqueCardIDs)
 	{
-		if (const FCNF_CardDataRow* Row = DeckComponent->CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("InitializeAbilities")))
+		FName BaseCardID;
+		bool bIsUpgraded = false;
+		FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+		if (const FCNF_CardDataRow* Row = DeckComponent->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("InitializeAbilities")))
 		{
 			if (Row->AbilityClass)
 			{

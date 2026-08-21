@@ -246,8 +246,11 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 	bool bShouldExhaust = false;
 	if (CardDataTable && !PlayedCardID.IsNone())
 	{
+		FName BasePlayedID;
+		bool bPlayedUpgraded = false;
+		FCNF_CardDataRow::ParseCardID(PlayedCardID, BasePlayedID, bPlayedUpgraded);
 		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
-			PlayedCardID, TEXT("CNF_DeckComponent::OnCardPlayed")))
+			BasePlayedID, TEXT("CNF_DeckComponent::OnCardPlayed")))
 		{
 			bShouldExhaust = Row->bExhaust;
 			if (!bShouldExhaust && Row->AbilityClass)
@@ -287,8 +290,11 @@ void UCNF_DeckComponent::DiscardHand()
 
 		if (CardDataTable && !CardID.IsNone())
 		{
+			FName BaseDiscardID;
+			bool bDiscardUpgraded = false;
+			FCNF_CardDataRow::ParseCardID(CardID, BaseDiscardID, bDiscardUpgraded);
 			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
-				CardID, TEXT("CNF_DeckComponent::DiscardHand")))
+				BaseDiscardID, TEXT("CNF_DeckComponent::DiscardHand")))
 			{
 				bEthereal = Row->bEthereal;
 				if (!bEthereal && Row->AbilityClass)
@@ -456,7 +462,7 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 	}
 }
 
-// 덱에서 카드 제거 
+// 덱에서 카드 제거
 bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 {
 	if (!Deck.IsValidIndex(DeckIndex))
@@ -467,6 +473,11 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 	const FName RemovedCardID = Deck[DeckIndex];
 	Deck.RemoveAt(DeckIndex);
 	MasterDeck.RemoveSingle(RemovedCardID);
+
+	// Hand / DiscardPile / ExhaustPile에도 해당 카드가 남아있을 수 있으므로 모두 제거
+	Hand.RemoveSingle(RemovedCardID);
+	DiscardPile.RemoveSingle(RemovedCardID);
+	ExhaustPile.RemoveSingle(RemovedCardID);
 
 	// GameInstance 동기화
 	if (AActor* OwnerActor = GetOwner())
@@ -515,6 +526,16 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 			Deck[i] = UpgradedCardID;
 			break;
 		}
+	}
+
+	// Hand / DiscardPile에 있는 카드도 강화 반영 (전투 중 캠프파이어 강화 대비)
+	for (FName& CardID : Hand)
+	{
+		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
+	}
+	for (FName& CardID : DiscardPile)
+	{
+		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
 	}
 
 	// GameInstance 동기화
