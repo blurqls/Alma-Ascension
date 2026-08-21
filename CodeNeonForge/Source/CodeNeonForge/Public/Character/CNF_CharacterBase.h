@@ -118,6 +118,7 @@ protected:
 	void HandleRelicBattleEndHeal(float TotalHeal);
 
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
+	void HandleBlockAttributeChanged(const FOnAttributeChangeData& Data);
 	void UpdateHealthBarWidget();
 
 public:

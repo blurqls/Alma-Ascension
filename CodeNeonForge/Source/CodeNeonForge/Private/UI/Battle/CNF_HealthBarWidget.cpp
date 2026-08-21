@@ -60,6 +60,19 @@ void UCNF_HealthBarWidget::ApplyBarStyle()
 		}
 		DamageBar->SetWidgetStyle(DamageStyle);
 	}
+
+	if (ShieldBar)
+	{
+		ShieldBar->SetFillColorAndOpacity(ShieldColor);
+
+		FProgressBarStyle ShieldStyle = ShieldBar->GetWidgetStyle();
+		ShieldStyle.FillImage.TintColor = FSlateColor(FLinearColor::White);
+		if (ShieldMaterial)
+		{
+			ShieldStyle.FillImage.SetResourceObject(ShieldMaterial);
+		}
+		ShieldBar->SetWidgetStyle(ShieldStyle);
+	}
 }
 
 void UCNF_HealthBarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -75,8 +88,20 @@ void UCNF_HealthBarWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	DamageBar->SetPercent(DisplayedPercent);
 }
 
-void UCNF_HealthBarWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
+void UCNF_HealthBarWidget::UpdateHealth(float CurrentHealth, float MaxHealth, float Shield)
 {
+	const bool bHasShield = Shield > 0.0f;
+
+	if (ShieldBar)
+	{
+		ShieldBar->SetVisibility(bHasShield ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		if (bHasShield)
+		{
+			// 방어도는 최대치 개념이 없어 비율 표시가 불가능하므로 항상 가득 찬 상태로 HP를 덮는다.
+			ShieldBar->SetPercent(1.0f);
+		}
+	}
+
 	const float Percent = MaxHealth > 0.0f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.0f, 1.0f) : 0.0f;
 	const bool bIsDamage = bDisplayedPercentInitialized && Percent < TargetPercent;
 
@@ -122,9 +147,17 @@ void UCNF_HealthBarWidget::UpdateHealth(float CurrentHealth, float MaxHealth)
 
 	if (HealthText)
 	{
-		const int32 CurrentInt = FMath::Max(0, FMath::RoundToInt(CurrentHealth));
-		const int32 MaxInt = FMath::Max(0, FMath::RoundToInt(MaxHealth));
-		HealthText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), CurrentInt, MaxInt)));
+		if (bHasShield)
+		{
+			const int32 ShieldInt = FMath::RoundToInt(Shield);
+			HealthText->SetText(FText::FromString(FString::Printf(TEXT("%d"), ShieldInt)));
+		}
+		else
+		{
+			const int32 CurrentInt = FMath::Max(0, FMath::RoundToInt(CurrentHealth));
+			const int32 MaxInt = FMath::Max(0, FMath::RoundToInt(MaxHealth));
+			HealthText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), CurrentInt, MaxInt)));
+		}
 	}
 }
 

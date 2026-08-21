@@ -162,6 +162,8 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 		.AddUObject(this, &ACNF_CharacterBase::HandleHealthAttributeChanged);
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
 		.AddUObject(this, &ACNF_CharacterBase::HandleHealthAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetBlockAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleBlockAttributeChanged);
 	UpdateHealthBarWidget();
 
 	// BattleManager에 전투 참여자로 등록
@@ -307,6 +309,11 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 	UpdateHealthBarWidget();
 }
 
+void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeData& Data)
+{
+	UpdateHealthBarWidget();
+}
+
 void ACNF_CharacterBase::UpdateHealthBarWidget()
 {
 	if (!HealthBarWidgetComponent || !AttributeSet)
@@ -316,7 +323,7 @@ void ACNF_CharacterBase::UpdateHealthBarWidget()
 
 	if (UCNF_HealthBarWidget* HealthBarWidget = Cast<UCNF_HealthBarWidget>(HealthBarWidgetComponent->GetUserWidgetObject()))
 	{
-		HealthBarWidget->UpdateHealth(AttributeSet->GetHealth(), AttributeSet->GetMaxHealth());
+		HealthBarWidget->UpdateHealth(AttributeSet->GetHealth(), AttributeSet->GetMaxHealth(), AttributeSet->GetBlock());
 	}
 }
 

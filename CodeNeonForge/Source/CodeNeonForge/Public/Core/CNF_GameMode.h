@@ -201,10 +201,8 @@ private:
 	/* 카메라 전환의 페이드아웃→전환→페이드인 시퀀스 진행용 타이머. */
 	FTimerHandle BattleCameraFadeTimerHandle;
 
-	/* 플레이어-몹 배치를 기준으로 로우앵글 사이드뷰 카메라를 배치하고, 화면을 페이드아웃한 뒤
-	   (가려진 사이에) 뷰 타겟을 전환하고 다시 페이드인한다. 페이드인까지 전부 끝난 뒤 OnComplete를
-	   호출한다 - 카드 드로우 연출/배틀 HUD 활성화 등, 카메라 연출과 겹치면 안 되는 후속 처리를
-	   여기 걸어서 순서를 보장한다. */
+	void FadeToBattleCamera(TFunction<void()> OnComplete);
+
 	void ActivateBattleCamera(TFunction<void()> OnComplete = nullptr);
 
 	/* 화면을 페이드아웃한 뒤(가려진 사이에) 플레이어 시점으로 뷰 타겟을 되돌리고 다시 페이드인한다. */

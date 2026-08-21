@@ -255,19 +255,12 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] 참전자 %d명 등록 완료 → 몹 조우 스폰 시도(BattleID=%s)"),
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 참전자 %d명 등록 완료 → 화면 암전 후 몹 조우 스폰 예정(BattleID=%s)"),
 		FoundCharacters.Num(), *PendingBattleID.ToString());
 
-	if (!TryStartBattleEvent(PendingBattleID))
-	{
-		UE_LOG(LogCNF, Error, TEXT("[GameMode] RegisterCombatantsAndStartBattle: TryStartBattleEvent(%s) 실패 - 전투를 시작하지 않음"),
-			*PendingBattleID.ToString());
-		return;
-	}
-
-	// 카메라 페이드아웃→전환→페이드인이 전부 끝난 뒤에 StartBattle()을 호출한다 - 그래야 카드
-	// 드로우 연출/배틀 HUD 활성화가 카메라 연출과 겹치지 않고 그 다음 순서로 진행된다.
-	ActivateBattleCamera([this]()
+	// 화면이 완전히 암전된 뒤에야 몬스터를 스폰한다 - 그래야 몬스터/체력바가 아직 전환 전인
+	// 구 카메라 화면 위로 노출되는 미완성 화면이 보이지 않는다.
+	FadeToBattleCamera([this]()
 	{
 		if (BattleManagerInstance)
 		{
@@ -277,14 +270,47 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// FadeToBattleCamera
+// 화면을 먼저 완전히 페이드아웃한 뒤, 암전된 상태에서만 몬스터를 스폰하고 배틀 카메라로 전환한다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::FadeToBattleCamera(TFunction<void()> OnComplete)
+{
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (PC && PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, BattleCameraFadeOutTime, FLinearColor::Black, false, true);
+	}
+
+	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, OnComplete]()
+	{
+		// 화면이 완전히 검게 된 뒤에야 몬스터를 스폰한다.
+		if (!TryStartBattleEvent(PendingBattleID))
+		{
+			UE_LOG(LogCNF, Error, TEXT("[GameMode] FadeToBattleCamera: TryStartBattleEvent(%s) 실패 - 전투를 시작하지 않고 페이드인만 진행"),
+				*PendingBattleID.ToString());
+
+			// 스폰이 실패해도 화면은 암전 상태로 남으면 안 되므로 원래 뷰로 페이드인만 되돌린다.
+			APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
+			if (InnerPC && InnerPC->PlayerCameraManager)
+			{
+				InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
+			}
+			return;
+		}
+
+		ActivateBattleCamera(OnComplete);
+	}, BattleCameraFadeOutTime, false);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // ActivateBattleCamera
-// 
-// 배틀 화면 (사이드뷰) 로 카메라를 전환하는 함수
-// 
+//
+// 화면이 이미 암전된 상태(FadeToBattleCamera가 보장)를 가정하고, 배틀 화면 (사이드뷰) 로
+// 카메라를 전환한 뒤 페이드인하는 함수.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 {
-	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter || SpawnedMonsters.IsEmpty())
+	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter)
 	{
 		if (OnComplete)
 		{
@@ -376,35 +402,20 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 		return;
 	}
 
-	// 카메라 전환: 화면을 검게 페이드아웃 → (가려진 사이) 뷰 타겟 전환 → 다시 페이드인.
+	// 화면은 이미 FadeToBattleCamera가 암전시켜 놓은 상태이므로, 그 가려진 사이에 바로 뷰 타겟을
+	// 전환하고 페이드인만 시작한다.
+	PC->SetViewTarget(BattleCameraActor);
+
 	if (PC->PlayerCameraManager)
 	{
-		PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, BattleCameraFadeOutTime, FLinearColor::Black, false, true);
+		PC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
 	}
 
-	TWeakObjectPtr<ACameraActor> WeakCameraActor(BattleCameraActor);
-	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, WeakCameraActor, OnComplete]()
+	// 페이드인까지 완전히 끝난 뒤에 후속 처리(카드 드로우/배틀 HUD 등)를 실행한다.
+	if (OnComplete)
 	{
-		APlayerController* InnerPC = UGameplayStatics::GetPlayerController(this, 0);
-		if (InnerPC && WeakCameraActor.IsValid())
-		{
-			InnerPC->SetViewTarget(WeakCameraActor.Get());
-
-			if (InnerPC->PlayerCameraManager)
-			{
-				InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
-			}
-		}
-
-		// 페이드인까지 완전히 끝난 뒤에 후속 처리(카드 드로우/배틀 HUD 등)를 실행한다.
-		// SetTimer(TFunction&&) 오버로드는 rvalue를 요구하는데, 캡처된 OnComplete는(비-mutable
-		// 람다 내부라) const라서 그대로 못 넘긴다. 별도 지역 복사본을 만들어 MoveTemp로 넘긴다.
-		if (OnComplete)
-		{
-			TFunction<void()> OnCompleteCopy = OnComplete;
-			GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, MoveTemp(OnCompleteCopy), BattleCameraFadeInTime, false);
-		}
-	}, BattleCameraFadeOutTime, false);
+		GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, MoveTemp(OnComplete), BattleCameraFadeInTime, false);
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
