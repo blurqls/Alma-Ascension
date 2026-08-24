@@ -34,8 +34,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Node")
 	void HandleAwaitingMapSelection();
 
+	// Btn_Map(상단 상태바) 클릭 시 DungeonHUD가 호출. 숨겨져 있으면 "보기 전용"으로 띄우고,
+	// 이미 떠있으면 다시 숨긴다(토글). 실제 선택 대기 중이 아닐 때 보면 노드는 전부 잠김으로
+	// 표시되어 클릭해도 아무 일도 일어나지 않는다 - RefreshSelectableState 참고.
+	UFUNCTION(BlueprintCallable, Category = "Node")
+	void ToggleMapView();
+
 protected:
 	virtual void NativeConstruct() override;
+
+	// ESC로 지도를 닫기 위해 키 입력을 감지한다 (지도가 표시 중일 때만 SetKeyboardFocus로 포커스를 받음).
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	// 노드 버튼/연결선을 배치할 캔버스. 없으면 지도를 그릴 방법이 없어 필수 바인딩으로 지정.
 	UPROPERTY(meta = (BindWidget))
@@ -73,9 +82,20 @@ private:
 	// 마지막으로 받은 지도 데이터. 선택 가능 상태를 다시 계산할 때(재생성 없이) 재사용.
 	TArray<FCNF_MapRow> CachedMap;
 
+	// NodeManager::bAwaitingMapSelection은 서버 전용(리플리케이트 안 됨)이라 클라이언트 UI가
+	// 직접 읽을 수 없다. 대신 실제로 선택 대기 신호(OnAwaitingMapSelection)를 받았는지를 이
+	// 로컬 플래그로 따로 추적해, Btn_Map으로 연 "보기 전용" 상태와 구분한다.
+	bool bLocalAwaitingSelection = false;
+
 	// RebuildMapVisual로 생성한 모든 노드 버튼. RefreshSelectableState에서 순회하며 상태만 갱신.
 	UPROPERTY()
 	TArray<TObjectPtr<UCNF_MapNodeButton>> AllNodeButtons;
+
+	// 지도를 화면에 표시하고 키보드 포커스를 줘서 ESC 입력을 받을 수 있게 한다.
+	void ShowMapView();
+
+	// 지도를 숨긴다 (ESC, 노드 선택, Btn_Map 재클릭 등 모든 닫기 경로가 공유).
+	void HideMapView();
 
 	// CachedMap을 바탕으로 노드 버튼 + 연결선을 전부 새로 만든다.
 	void RebuildMapVisual();

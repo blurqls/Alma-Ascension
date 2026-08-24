@@ -12,6 +12,7 @@ class UCNF_NodeSelectUI;
 class UCNF_CardRewardDraft;
 class UCNF_StageClearUI;
 class UCNF_CombatRewardScreen;
+class UCNF_DungeonStatusBar;
 
 /**
  *
@@ -62,7 +63,17 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UCNF_StageClearUI> StageClearWidgetInstance;
 
+	// 던전 진행 중 상시 표시되는 상단 상태바(지도 보기/설정 버튼 + 층수/골드/체력) UI 클래스, 인스턴스
+	UPROPERTY(EditDefaultsOnly, Category = "UI")
+	TSubclassOf<UCNF_DungeonStatusBar> StatusBarWidgetClass;
+
+	UPROPERTY()
+	TObjectPtr<UCNF_DungeonStatusBar> StatusBarWidgetInstance;
+
 private:
+	// StatusBarWidgetInstance::OnMapButtonClicked 구독 콜백. NodeSelectWidgetInstance를 보기 모드로 토글한다.
+	UFUNCTION()
+	void HandleMapButtonClicked();
 	/* NodeManager 가 BeginPlay 시점에 아직 스폰/리플리케이트되지 않았을 수 있어 약간 지연 후 바인딩한다. */
 	FTimerHandle BindNodeManagerTimerHandle;
 

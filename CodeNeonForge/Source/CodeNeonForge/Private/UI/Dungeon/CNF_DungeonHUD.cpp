@@ -6,6 +6,7 @@
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_StageClearUI.h"
+#include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "Core/CNF_NodeManager.h"
 #include "Character/CNF_PlayerController.h"
 #include "Blueprint/UserWidget.h"
@@ -48,6 +49,12 @@ ACNF_DungeonHUD::ACNF_DungeonHUD()
 	if (StageClearFinder.Succeeded())
 	{
 		StageClearWidgetClass = StageClearFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
+	if (StatusBarFinder.Succeeded())
+	{
+		StatusBarWidgetClass = StatusBarFinder.Class;
 	}
 }
 
@@ -140,8 +147,40 @@ void ACNF_DungeonHUD::BeginPlay()
 		}
 	}
 
+	if (!StatusBarWidgetClass)
+	{
+		StatusBarWidgetClass = StaticLoadClass(UCNF_DungeonStatusBar::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar.WBP_DungeonStatusBar_C"));
+	}
+
+	if (StatusBarWidgetClass && !StatusBarWidgetInstance)
+	{
+		StatusBarWidgetInstance = CreateWidget<UCNF_DungeonStatusBar>(GetOwningPlayerController(), StatusBarWidgetClass);
+		if (StatusBarWidgetInstance)
+		{
+			StatusBarWidgetInstance->AddToViewport();
+			StatusBarWidgetInstance->OnMapButtonClicked.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
+			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 및 바인딩 완료"));
+		}
+		else
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 실패"));
+		}
+	}
+
 	// GameMode::BeginPlay 에서 NodeManager 를 스폰하므로 지연 후 바인딩
 	GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, 0.3f, false);
+}
+
+void ACNF_DungeonHUD::HandleMapButtonClicked()
+{
+	if (NodeSelectWidgetInstance)
+	{
+		NodeSelectWidgetInstance->ToggleMapView();
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] HandleMapButtonClicked: NodeSelectWidgetInstance가 null이라 지도를 열 수 없음"));
+	}
 }
 
 void ACNF_DungeonHUD::BindToNodeManager()

@@ -7,20 +7,39 @@
 #include "Components/Image.h"
 #include "Character/CNF_PlayerController.h"
 #include "Core/CNF_NodeManager.h"
+#include "Input/Reply.h"
 #include "CodeNeonForge.h"
 
 void UCNF_NodeSelectUI::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	// ESC 입력을 받으려면 이 위젯이 키보드 포커스를 가질 수 있어야 한다.
+	SetIsFocusable(true);
+
 	// 스테이지 시작 직후(1층 전투 중) 등 아직 선택할 게 없을 때는 숨겨져 있다가,
 	// HandleAwaitingMapSelection이 호출될 때만 화면에 나타난다.
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
+FReply UCNF_NodeSelectUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape && GetVisibility() != ESlateVisibility::Collapsed)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] ESC 입력 → 지도 닫기"));
+		HideMapView();
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
 void UCNF_NodeSelectUI::HandleStageMapReady(TArray<FCNF_MapRow> Map)
 {
 	UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] HandleStageMapReady: %d개 행 수신, 지도 다시 그림"), Map.Num());
+
+	// 새 스테이지의 새 지도이므로, 아직 아무것도 선택 대기 중이 아닌 상태로 리셋한다.
+	bLocalAwaitingSelection = false;
 
 	CachedMap = MoveTemp(Map);
 	RebuildMapVisual();
@@ -33,8 +52,36 @@ void UCNF_NodeSelectUI::HandleAwaitingMapSelection()
 {
 	UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] HandleAwaitingMapSelection: 지도 표시 및 선택 가능 노드 갱신"));
 
+	bLocalAwaitingSelection = true;
+	ShowMapView();
+}
+
+void UCNF_NodeSelectUI::ToggleMapView()
+{
+	if (GetVisibility() == ESlateVisibility::Collapsed)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] ToggleMapView: 보기 전용으로 지도 표시"));
+		ShowMapView();
+	}
+	else
+	{
+		UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] ToggleMapView: 지도 숨김"));
+		HideMapView();
+	}
+}
+
+void UCNF_NodeSelectUI::ShowMapView()
+{
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshSelectableState();
+
+	// ESC로 닫을 수 있으려면 키보드 포커스를 여기로 가져와야 한다.
+	SetKeyboardFocus();
+}
+
+void UCNF_NodeSelectUI::HideMapView()
+{
+	SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UCNF_NodeSelectUI::RebuildMapVisual()
@@ -154,6 +201,11 @@ void UCNF_NodeSelectUI::RefreshSelectableState()
 	FCNF_MapNode CurrentNode;
 	const bool bHasCurrentNode = NodeManager->FindMapNode(CurrentRow, CurrentColumn, CurrentNode);
 
+	// 실제로 선택 대기 신호를 받은 상태일 때만 클릭 가능하게 한다. Btn_Map으로 "보기 전용"으로
+	// 띄운 경우(예: 전투/이벤트 진행 중)에는 연결된 노드라도 눌러봤자 서버에서 거절되므로,
+	// 애초에 잠긴 것처럼 보여서 혼동을 주지 않는다.
+	const bool bCanSelectNow = bLocalAwaitingSelection;
+
 	for (UCNF_MapNodeButton* Button : AllNodeButtons)
 	{
 		if (!Button)
@@ -162,7 +214,7 @@ void UCNF_NodeSelectUI::RefreshSelectableState()
 		}
 
 		const bool bIsCurrent = (Button->RowIndex == CurrentRow && Button->ColumnIndex == CurrentColumn);
-		const bool bIsSelectable = !bIsCurrent && bHasCurrentNode
+		const bool bIsSelectable = bCanSelectNow && !bIsCurrent && bHasCurrentNode
 			&& Button->RowIndex == CurrentRow + 1
 			&& CurrentNode.NextColumnIndices.Contains(Button->ColumnIndex);
 
@@ -193,6 +245,16 @@ void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)
 	UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] 노드 클릭: Row=%d Col=%d Type=%d"),
 		ClickedNode->RowIndex, ClickedNode->ColumnIndex, (int32)ClickedNode->NodeType);
 
+	// 실제로 선택 대기 중이 아니었다면(Btn_Map 보기 전용 모드) 이 버튼은 애초에 비활성화되어
+	// 있어야 하지만, 방어적으로 한 번 더 막는다.
+	if (!bLocalAwaitingSelection)
+	{
+		UE_LOG(LogCNF, Verbose, TEXT("[NodeSelectUI] HandleMapNodeClicked: 선택 대기 중이 아님(보기 전용) - 무시"));
+		return;
+	}
+
+	bLocalAwaitingSelection = false;
+
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
 		PC->Server_SelectDungeonNode(ClickedNode->ColumnIndex);
@@ -204,7 +266,7 @@ void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)
 
 	// 선택 즉시 지도를 숨긴다. 다음 스테이지에서 지도가 새로 만들어지면 HandleStageMapReady가,
 	// 다음 선택 대기 시점이 오면 HandleAwaitingMapSelection이 다시 띄운다.
-	SetVisibility(ESlateVisibility::Collapsed);
+	HideMapView();
 }
 
 ACNF_NodeManager* UCNF_NodeSelectUI::GetNodeManager() const
