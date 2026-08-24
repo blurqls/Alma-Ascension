@@ -56,6 +56,19 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();
 	UAbilitySystemComponent* TargetASC = PlayerTarget ? PlayerTarget->GetAbilitySystemComponent() : nullptr;
 
+	if (SelfASC)
+	{
+		const float StunVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
+		if (StunVal > 0.0f)
+		{
+			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, StunVal - 1.0f));
+			UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 감전 행동불가(Stun) 상태로 인해 이번 턴 공격/행동 스킵! (남은 스턴 턴: %.0f)"),
+				*SelfChar->GetName(), FMath::Max(0.0f, StunVal - 1.0f));
+			SelectNextIntent();
+			return;
+		}
+	}
+
 	switch (CurrentIntent.IntentType)
 	{
 	case ECNF_EnemyIntentType::Attack:

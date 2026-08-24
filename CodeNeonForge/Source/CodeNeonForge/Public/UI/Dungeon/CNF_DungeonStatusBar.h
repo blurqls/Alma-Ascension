@@ -33,6 +33,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Dungeon|StatusBar")
 	FOnMapButtonClicked OnMapButtonClicked;
 
+	// 골드/현재 층수 텍스트 갱신. 외부(휴식터 UI 등)에서도 호출할 수 있도록 public 공개.
+	UFUNCTION(BlueprintCallable, Category = "Dungeon|StatusBar")
+	void RefreshGoldAndFloorText();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
@@ -87,12 +91,9 @@ private:
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleMaxHealthAttributeChanged(const FOnAttributeChangeData& Data);
 
-	// HealthText에 "현재/최대" 체력을 세팅. Current/MaxHealth 중 하나만 바뀌어도 나머지는
+	// HealthText에 "현재/최대" 체력을 세팅. Cbburrent/MaxHealth 중 하나만 바뀌어도 나머지는
 	// 캐시값을 그대로 써서 항상 최신 조합을 표시한다.
 	void SetHealthText();
-
-	// 골드/현재 층수 텍스트 갱신. 값이 실제로 바뀌었을 때만 SetText 한다(NativeTick에서 매 프레임 호출돼도 무해).
-	void RefreshGoldAndFloorText();
 
 	float CachedCurrentHealth = 0.f;
 	float CachedMaxHealth = 0.f;

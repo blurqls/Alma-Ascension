@@ -97,7 +97,11 @@ enum class ECNF_ComboRole : uint8
 	SpotWeakness    UMETA(DisplayName = "약점 포착 (적 공격 의도 시 이번 턴 한정 힘 +3(+4) 임시 획득)"),
 	Havoc           UMETA(DisplayName = "아수라장 (덱 맨 위 카드를 비용 없이 무료 시전 후 소멸)"),
 	FiendFire       UMETA(DisplayName = "악마의 피 (손패의 모든 카드를 소멸시키고 소멸한 카드 1장당 7(+3) 대미지 다단 타격)"),
-	Reaper          UMETA(DisplayName = "사신의 낫 (모든 적 타격 및 막히지 않은 실제 체력 피해만큼 HP 회복)")
+	Reaper          UMETA(DisplayName = "사신의 낫 (모든 적 타격 및 막히지 않은 실제 체력 피해만큼 HP 회복)"),
+	OniSoraizan     UMETA(DisplayName = "오니 소오라이잔 (귀창뢰참: 단일 타격 + 감전 1스택 부여)"),
+	OniChisouDenpa  UMETA(DisplayName = "오니치소오 덴파 (귀지주전파: 적 전체 타격 + 감전 1스택 부여)"),
+	OniSoraisen     UMETA(DisplayName = "오니 소오라이센 (귀쌍뢰섬: 감전 스택 비례 대미지 증폭 후 감전 소모)"),
+	OniTsuiraimou   UMETA(DisplayName = "오니 츠이라이모오 (귀추뢰맹: 감전 대상 적 전체 필중 증폭 타격 후 감전 소모)")
 };
 
 /**

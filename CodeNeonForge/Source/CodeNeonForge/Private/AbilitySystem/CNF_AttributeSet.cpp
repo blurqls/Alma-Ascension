@@ -3,6 +3,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Net/UnrealNetwork.h"
 #include "GameplayEffectExtension.h"
+#include "CodeNeonForge.h"
 
 UCNF_AttributeSet::UCNF_AttributeSet()
 {
@@ -15,6 +16,8 @@ UCNF_AttributeSet::UCNF_AttributeSet()
 	InitDexterity(0.0f);
 	InitVulnerable(0.0f);
 	InitWeak(0.0f);
+	InitShock(0.0f);
+	InitStunned(0.0f);
 }
 
 void UCNF_AttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -30,6 +33,8 @@ void UCNF_AttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Dexterity,  COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Vulnerable, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Weak,       COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Shock,      COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Stunned,    COND_None, REPNOTIFY_Always);
 }
 
 void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -56,7 +61,9 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	         Attribute == GetStrengthAttribute()   ||
 	         Attribute == GetDexterityAttribute()  ||
 	         Attribute == GetVulnerableAttribute() ||
-	         Attribute == GetWeakAttribute())
+	         Attribute == GetWeakAttribute()       ||
+	         Attribute == GetShockAttribute()      ||
+	         Attribute == GetStunnedAttribute())
 	{
 		NewValue = FMath::Max(0.0f, NewValue);
 	}
@@ -74,6 +81,15 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 			OnOutOfHealth.Broadcast(TargetActor);
 		}
 	}
+	else if (Attribute == GetShockAttribute())
+	{
+		if (NewValue >= 4.0f)
+		{
+			SetShock(NewValue - 1.0f);
+			SetStunned(GetStunned() + 1.0f);
+			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 4스택 달성! 다음 턴 확정 행동불가(Stun) 상태 부여! (남은 감전 스택: %.0f)"), GetShock());
+		}
+	}
 }
 
 void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data)
@@ -83,6 +99,16 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	if (Data.EvaluatedData.Attribute == GetHealthAttribute())
 	{
 		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetShockAttribute())
+	{
+		float CurrentShock = GetShock();
+		if (CurrentShock >= 4.0f)
+		{
+			SetShock(CurrentShock - 1.0f);
+			SetStunned(GetStunned() + 1.0f);
+			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 4스택 달성! 다음 턴 확정 행동불가(Stun) 상태 부여! (남은 감전 스택: %.0f)"), GetShock());
+		}
 	}
 }
 
@@ -129,6 +155,16 @@ void UCNF_AttributeSet::OnRep_Vulnerable(const FGameplayAttributeData& OldVulner
 void UCNF_AttributeSet::OnRep_Weak(const FGameplayAttributeData& OldWeak)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Weak, OldWeak);
+}
+
+void UCNF_AttributeSet::OnRep_Shock(const FGameplayAttributeData& OldShock)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Shock, OldShock);
+}
+
+void UCNF_AttributeSet::OnRep_Stunned(const FGameplayAttributeData& OldStunned)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Stunned, OldStunned);
 }
 
 float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbilitySystemComponent* ASC)

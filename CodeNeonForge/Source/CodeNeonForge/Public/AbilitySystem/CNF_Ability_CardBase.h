@@ -105,6 +105,15 @@ protected:
 		bool bApplyMark = false,
 		float ReduceStrength = 0.0f);
 
+	/* 대상의 현재 감전(Shock) 스택 수 반환 */
+	float GetTargetShockStacks(class ACNF_CharacterBase* TargetChar) const;
+
+	/* 대상에게 감전(Shock) 스택 추가 (+1 또는 지정 스택) */
+	void ApplyShockToTarget(class ACNF_CharacterBase* TargetChar, float AddStacks = 1.0f);
+
+	/* 대상의 감전(Shock) 스택을 모두 소모(0 초기화) */
+	void ConsumeShockFromTarget(class ACNF_CharacterBase* TargetChar);
+
 	/* 모든 생존 적에게 약화/취약 광역 부여 */
 	void ApplyDebuffsToAllEnemies(
 		float WeakDuration,

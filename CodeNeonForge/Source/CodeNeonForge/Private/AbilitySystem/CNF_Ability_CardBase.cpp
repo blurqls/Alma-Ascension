@@ -398,6 +398,39 @@ void UCNF_Ability_CardBase::ApplyDebuffsToAllEnemies(
 	}
 }
 
+float UCNF_Ability_CardBase::GetTargetShockStacks(ACNF_CharacterBase* TargetChar) const
+{
+	if (!TargetChar) return 0.0f;
+	if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
+	{
+		return TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+	}
+	return 0.0f;
+}
+
+void UCNF_Ability_CardBase::ApplyShockToTarget(ACNF_CharacterBase* TargetChar, float AddStacks)
+{
+	if (!TargetChar || !TargetChar->IsAlive() || AddStacks <= 0.0f) return;
+	if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
+	{
+		const float CurrentShock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+		const float NewShock = CurrentShock + AddStacks;
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), NewShock);
+		UE_LOG(LogCNF, Log, TEXT("[CardBase] %s에게 감전(Shock) +%.0f 스택 부여! (현재 감전 스택: %.0f)"),
+			*TargetChar->GetName(), AddStacks, NewShock);
+	}
+}
+
+void UCNF_Ability_CardBase::ConsumeShockFromTarget(ACNF_CharacterBase* TargetChar)
+{
+	if (!TargetChar) return;
+	if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
+	{
+		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), 0.0f);
+		UE_LOG(LogCNF, Log, TEXT("[CardBase] %s의 감전(Shock) 스택 모두 소모(0 초기화)"), *TargetChar->GetName());
+	}
+}
+
 void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 	ACNF_CharacterBase* PrimaryTarget,
 	bool bIsUpgraded)

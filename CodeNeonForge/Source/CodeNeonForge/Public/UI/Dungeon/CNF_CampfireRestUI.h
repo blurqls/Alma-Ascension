@@ -35,6 +35,14 @@ protected:
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_HealthStatus;
 
+	/* 상단 던전 상태 바 위젯 (WBP_DungeonStatusBar) 바인딩 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<class UCNF_DungeonStatusBar> WBP_DungeonStatusBar;
+
+	/* 던전 상태 바 클래스 (WBP_DungeonStatusBar) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire|UI")
+	TSubclassOf<class UCNF_DungeonStatusBar> DungeonStatusBarClass;
+
 	/* 🛌 휴식 선택지 버튼 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_Rest;

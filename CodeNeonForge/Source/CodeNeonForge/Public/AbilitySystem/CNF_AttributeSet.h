@@ -79,6 +79,16 @@ public:
 	FGameplayAttributeData Weak;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Weak)
 
+	/* 감전 스택. 4스택 도달 시 다음 턴 확정 행동불가(Stun) 부여 및 스택 1 차감. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Shock, Category = "Attributes")
+	FGameplayAttributeData Shock;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Shock)
+
+	/* 행동불가(스턴) 턴 수. 0 초과 시 해당 턴 행동 불가. 턴 종료 시 1 차감. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Stunned, Category = "Attributes")
+	FGameplayAttributeData Stunned;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Stunned)
+
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnOutOfHealth OnOutOfHealth;
 
@@ -112,4 +122,8 @@ protected:
 	void OnRep_Vulnerable(const FGameplayAttributeData& OldVulnerable);
 	UFUNCTION()
 	void OnRep_Weak(const FGameplayAttributeData& OldWeak);
+	UFUNCTION()
+	void OnRep_Shock(const FGameplayAttributeData& OldShock);
+	UFUNCTION()
+	void OnRep_Stunned(const FGameplayAttributeData& OldStunned);
 };
