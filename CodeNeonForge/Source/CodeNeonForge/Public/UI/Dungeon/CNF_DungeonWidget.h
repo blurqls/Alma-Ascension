@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/CNF_BattleManager.h"
+#include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "CNF_DungeonWidget.generated.h"
 
 
@@ -179,11 +180,7 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	UButton* Btn_ExhaustPile;
 
-	// RefreshGoldAndFloorText 에서 값이 실제로 바뀐 경우에만 SetText 하기 위한 마지막 표시값 캐시.
-	int32 LastDisplayedGold = -1;
-	int32 LastDisplayedStageIndex = -1;
-	int32 LastDisplayedFloorInStage = -1;
-	
+
 	// 동적으로 생성할 카드 위젯의 블루프린트 클래스 (에디터에서 WBP_Card 지정 필요)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;

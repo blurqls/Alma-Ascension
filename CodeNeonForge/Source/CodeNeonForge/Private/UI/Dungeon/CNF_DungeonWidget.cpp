@@ -15,6 +15,7 @@
 #include "Core/CNF_BattleManager.h"
 #include "UI/CNF_CardWidget.h"
 #include "UI/Dungeon/CNF_CardDropZone.h"
+#include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "AbilitySystemComponent.h"
@@ -62,15 +63,6 @@ void UCNF_DungeonWidget::NativeConstruct()
                 ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
                     .AddUObject(this, &UCNF_DungeonWidget::HandleManaAttributeChanged);
                 SetCostText(ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute()));
-
-                // 체력/최대체력 변경 시 HealthText를 갱신하도록 연결
-                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
-                    .AddUObject(this, &UCNF_DungeonWidget::HandleHealthAttributeChanged);
-                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
-                    .AddUObject(this, &UCNF_DungeonWidget::HandleMaxHealthAttributeChanged);
-                CachedCurrentHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-                CachedMaxHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-                SetHealthText();
             }
             else
             {
@@ -109,13 +101,7 @@ void UCNF_DungeonWidget::NativeConstruct()
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] NativeConstruct: CardDropZone이 null - BindWidget 실패 가능성"));
     }
-
-    // 4. 설정(옵션) 버튼 바인딩
-    if (Btn_Settings)
-    {
-        Btn_Settings->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnSettingsButtonClicked);
-        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct: Btn_Settings 바인딩 완료"));
-    }
+    
 
     // 5. 덱/버림카드/마스터덱/소멸덱 조회 버튼 바인딩
     if (Btn_DrawPile)    Btn_DrawPile->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenDrawPileView);
