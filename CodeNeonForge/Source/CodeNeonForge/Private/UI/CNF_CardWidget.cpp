@@ -20,6 +20,25 @@
 #include "Math/UnrealMathUtility.h"
 #include "CodeNeonForge.h"
 
+void UCNF_CardWidget::NativeConstruct()
+{
+    Super::NativeConstruct();
+
+    SetVisibility(ESlateVisibility::Visible);
+    SetRenderOpacity(1.0f);
+    SetRenderScale(FVector2D(1.0f, 1.0f));
+    SetRenderTranslation(FVector2D::ZeroVector);
+    SetRenderTransformAngle(0.0f);
+
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetWidthOverride(210.0f);
+        CardVisualRoot->SetHeightOverride(300.0f);
+    }
+
+    ResetHoverVisualState();
+}
+
 void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
     Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
@@ -347,6 +366,8 @@ void UCNF_CardWidget::ResetHoverVisualState()
     {
         CardVisualRoot->SetRenderScale(VisualRootCurrentScale);
         CardVisualRoot->SetRenderTranslation(VisualRootCurrentTranslation);
+        CardVisualRoot->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+        CardVisualRoot->SetRenderOpacity(1.0f);
     }
 
     if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))

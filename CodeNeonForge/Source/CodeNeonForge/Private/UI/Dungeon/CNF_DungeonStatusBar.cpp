@@ -1,15 +1,15 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Character/CNF_PlayerController.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "UI/Lobby/CNF_OptionsMenu.h"
+#include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonStatusBar::NativeConstruct()
@@ -34,6 +34,11 @@ void UCNF_DungeonStatusBar::NativeConstruct()
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonStatusBar] NativeConstruct: Btn_Settings가 null - BindWidgetOptional 실패 가능성"));
+    }
+
+    if (Btn_MasterDeck)
+    {
+        Btn_MasterDeck->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonStatusBar::OnMasterDeckButtonClicked);
     }
 
     // 체력/최대체력 변경 시 HealthText를 갱신하도록 연결
@@ -108,6 +113,57 @@ void UCNF_DungeonStatusBar::OnSettingsButtonClicked()
     }
 }
 
+void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
+{
+    TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
+    if (!UseClass)
+    {
+        UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
+        if (!UseClass)
+        {
+            UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
+        }
+    }
+
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
+    UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+    UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
+
+    TArray<FName> MasterIDs;
+    UDataTable* CardDT = nullptr;
+
+    if (DeckComp)
+    {
+        MasterIDs = DeckComp->MasterDeck;
+        CardDT = DeckComp->CardDataTable;
+    }
+    else if (GI)
+    {
+        MasterIDs = GI->MasterDeckCardIDs;
+    }
+
+    if (MasterIDs.IsEmpty() && GI)
+    {
+        MasterIDs = GI->MasterDeckCardIDs;
+    }
+
+    if (!CardDT)
+    {
+        CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+    }
+
+    if (UseClass)
+    {
+        if (UCNF_CardListPopupUI* Popup = CreateWidget<UCNF_CardListPopupUI>(GetOwningPlayer(), UseClass))
+        {
+            Popup->AddToViewport(100);
+            Popup->SetupCardListView(ECNF_CardListViewMode::MasterDeck, MasterIDs, CardDT);
+            UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] 마스터 덱 팝업 오픈 성공 (%d장)"), MasterIDs.Num());
+        }
+    }
+}
+
 void UCNF_DungeonStatusBar::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data)
 {
     CachedCurrentHealth = Data.NewValue;
@@ -158,5 +214,29 @@ void UCNF_DungeonStatusBar::RefreshGoldAndFloorText()
                 }
             }
         }
+    }
+
+    if (MasterDeckCountText)
+    {
+        int32 MasterCount = 0;
+        if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+        {
+            MasterCount = GI->MasterDeckCardIDs.Num();
+        }
+        if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+        {
+            if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+            {
+				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+				{
+					if (DeckComp->MasterDeck.Num() > 0)
+					{
+						MasterCount = DeckComp->MasterDeck.Num();
+					}
+				}
+            }
+        }
+
+        MasterDeckCountText->SetText(FText::AsNumber(MasterCount));
     }
 }

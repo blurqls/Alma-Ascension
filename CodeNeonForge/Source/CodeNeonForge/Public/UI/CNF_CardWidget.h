@@ -49,6 +49,8 @@ public:
 	FOnCardHoverEnded OnCardHoverEnded;
 
 protected:
+	virtual void NativeConstruct() override;
+
 	// 마우스 호버 및 클릭 이벤트 오버라이드
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent& InMouseEvent) override;

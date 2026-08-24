@@ -70,4 +70,10 @@ private:
 	void OnCloseButtonClicked();
 
 	void PopulateCardGrid(const TArray<FName>& CardIDs, UDataTable* CardDataTable);
+
+	ECNF_CardListViewMode CachedMode = ECNF_CardListViewMode::MasterDeck;
+	TArray<FName> CachedCardIDs;
+
+	UPROPERTY()
+	TObjectPtr<UDataTable> CachedCardDataTable = nullptr;
 };

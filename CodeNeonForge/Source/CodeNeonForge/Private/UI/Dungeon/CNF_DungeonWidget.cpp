@@ -130,7 +130,11 @@ void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)
     TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
     if (!UseClass)
     {
-        UseClass = UCNF_CardListPopupUI::StaticClass();
+        UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
+        if (!UseClass)
+        {
+            UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
+        }
     }
 
     ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
@@ -163,8 +167,8 @@ void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)
     UCNF_CardListPopupUI* Popup = CreateWidget<UCNF_CardListPopupUI>(this, UseClass);
     if (Popup)
     {
-        Popup->SetupCardListView(ViewMode, TargetIDs, DeckComp->CardDataTable);
         Popup->AddToViewport(100);
+        Popup->SetupCardListView(ViewMode, TargetIDs, DeckComp->CardDataTable);
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OpenCardListPopup 성공: ViewMode=%d, 카드 %d장"), (int32)ViewMode, TargetIDs.Num());
     }
 }

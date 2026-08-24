@@ -45,6 +45,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Settings;
 
+	// 전체 마스터 덱 팝업을 여는 버튼.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MasterDeck;
+
 	// NodeManager::StageIndex/FloorInStage 로 계산한 현재 층수를 표시할 텍스트.
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> FloorText;
@@ -57,9 +61,17 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> HealthText;
 
+	// 마스터 덱 카드 장수를 표시할 배지 텍스트.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> MasterDeckCountText;
+
 	// 설정(옵션) 팝업 UI 클래스 (에디터에서 WBP_OptionsMenu 지정)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Dungeon|StatusBar")
 	TSubclassOf<UCNF_OptionsMenu> OptionsMenuClass;
+
+	// 마스터 덱 조회 팝업 UI 클래스 (에디터에서 WBP_CardListPopupUI 지정)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Dungeon|StatusBar")
+	TSubclassOf<class UCNF_CardListPopupUI> CardListPopupClass;
 
 private:
 	UFUNCTION()
@@ -67,6 +79,9 @@ private:
 
 	UFUNCTION()
 	void OnSettingsButtonClicked();
+
+	UFUNCTION()
+	void OnMasterDeckButtonClicked();
 
 	// 플레이어 체력/최대체력 어트리뷰트 변경 시 호출되어 HealthText를 갱신
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
