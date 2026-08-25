@@ -126,7 +126,7 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 	// 0. 상단 던전 상태 바(골드, 층수, 마스터 덱 버튼 등) 실시간 갱신 및 화면 해상도 동적 가변 스트레치 강제 설정
 	if (WBP_DungeonStatusBar)
 	{
-		WBP_DungeonStatusBar->SetVisibility(ESlateVisibility::Visible);
+		WBP_DungeonStatusBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WBP_DungeonStatusBar->RefreshGoldAndFloorText();
 
 		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(WBP_DungeonStatusBar->Slot))

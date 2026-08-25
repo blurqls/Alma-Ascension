@@ -10,13 +10,17 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "UI/Lobby/CNF_OptionsMenu.h"
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
+#include "Data/CNF_TowerThemeData.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonStatusBar::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] NativeConstruct 시작"));
+    // 상태 바 루트 컨테이너가 뷰포트 전체 클릭(HitTest)을 막지 않도록 SelfHitTestInvisible 설정
+    SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] NativeConstruct 시작 (SelfHitTestInvisible 적용 완료)"));
 
     if (Btn_Map)
     {
@@ -209,8 +213,13 @@ void UCNF_DungeonStatusBar::RefreshGoldAndFloorText()
                 {
                     LastDisplayedStageIndex = NodeManager->StageIndex;
                     LastDisplayedFloorInStage = NodeManager->FloorInStage;
-                    FloorText->SetText(FText::FromString(FString::Printf(TEXT("%d - %d"),
-                        LastDisplayedStageIndex, LastDisplayedFloorInStage)));
+
+                    const int32 TotalBabelFloor = (LastDisplayedStageIndex - 1) * 10 + LastDisplayedFloorInStage;
+                    const ECNF_TowerTheme Theme = FCNF_TowerThemeHelper::GetThemeForFloor(TotalBabelFloor);
+                    const FString ThemeKR = FCNF_TowerThemeHelper::GetThemeNameKR(Theme);
+
+                    FloorText->SetText(FText::FromString(FString::Printf(TEXT("%d - %d (%s)"),
+                        LastDisplayedStageIndex, LastDisplayedFloorInStage, *ThemeKR)));
                 }
             }
         }

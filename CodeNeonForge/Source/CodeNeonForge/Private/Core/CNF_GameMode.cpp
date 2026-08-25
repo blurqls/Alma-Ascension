@@ -11,6 +11,7 @@
 #include "Character/CNF_AIController.h"
 #include "Data/CNF_BattleDataRow.h"
 #include "Data/CNF_MonsterDataRow.h"
+#include "Data/CNF_TowerThemeData.h"
 #include "UI/Dungeon/CNF_ShopUI.h"
 #include "UI/Dungeon/CNF_CampfireRestUI.h"
 #include "Kismet/GameplayStatics.h"
@@ -51,6 +52,14 @@ ACNF_GameMode::ACNF_GameMode()
 	{
 		CampfireWidgetClass = CampfireFinder.Class;
 	}
+
+	// 기본 전투 조우 풀 초기화
+	CombatBattleIDPool.Add(TEXT("Battle_001"));
+
+	// 스테이지별 기본 보스 조우 ID 연결
+	BossBattleIDByStage.Add(1, TEXT("Boss_Stage1"));
+	BossBattleIDByStage.Add(2, TEXT("Boss_Stage2"));
+	BossBattleIDByStage.Add(3, TEXT("Boss_Stage3"));
 }
 
 void ACNF_GameMode::BeginPlay()
@@ -182,23 +191,90 @@ void ACNF_GameMode::StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIn
 // ─────────────────────────────────────────────────────────────────────────────
 FName ACNF_GameMode::ResolveBattleID(ECNF_NodeType NodeType, int32 InStageIndex) const
 {
+	if (!BattleDataTable)
+	{
+		return TestBattleID;
+	}
+
+	const TArray<FName> AllRowNames = BattleDataTable->GetRowNames();
+	if (AllRowNames.IsEmpty())
+	{
+		return TestBattleID;
+	}
+
+	const ECNF_TowerTheme Theme = FCNF_TowerThemeHelper::GetThemeForStage(InStageIndex);
+	const FString ThemePrefix = FCNF_TowerThemeHelper::GetThemePrefix(Theme);
+
+	// 1. 보스 노드일 경우: 해당 스테이지/테마 보스 전용 행만 선택
 	if (NodeType == ECNF_NodeType::Boss)
 	{
 		if (const FName* Found = BossBattleIDByStage.Find(InStageIndex))
 		{
-			return *Found;
+			if (AllRowNames.Contains(*Found))
+			{
+				return *Found;
+			}
 		}
-		UE_LOG(LogCNF, Warning, TEXT("[GameMode] Stage %d 의 Boss BattleID가 설정되지 않아 TestBattleID로 대체"), InStageIndex);
+
+		// 테마 접두사 보스 검색 (예: "Boss_Stage1", "Library_Boss", "Ocean_Boss", "Lava_Boss")
+		const FName StageBossID = FName(*FString::Printf(TEXT("Boss_Stage%d"), InStageIndex));
+		if (AllRowNames.Contains(StageBossID))
+		{
+			return StageBossID;
+		}
+
+		const FName ThemeBossID = FName(*FString::Printf(TEXT("%sBoss"), *ThemePrefix));
+		if (AllRowNames.Contains(ThemeBossID))
+		{
+			return ThemeBossID;
+		}
+
+		for (const FName& RowName : AllRowNames)
+		{
+			if (RowName.ToString().Contains(TEXT("Boss"), ESearchCase::IgnoreCase))
+			{
+				return RowName;
+			}
+		}
+
 		return TestBattleID;
 	}
 
-	if (CombatBattleIDPool.IsEmpty())
+	// 2. ⭐️ 일반 전투(Combat) 노드일 경우: 테마별 비보스(Non-Boss) 행 우선 수집
+	TArray<FName> ThemeCombatRows;
+	TArray<FName> AnyCombatRows;
+
+	for (const FName& RowName : AllRowNames)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[GameMode] CombatBattleIDPool이 비어있어 TestBattleID로 대체"));
-		return TestBattleID;
+		const FString RowStr = RowName.ToString();
+		if (!RowStr.Contains(TEXT("Boss"), ESearchCase::IgnoreCase))
+		{
+			AnyCombatRows.Add(RowName);
+			if (RowStr.StartsWith(ThemePrefix, ESearchCase::IgnoreCase))
+			{
+				ThemeCombatRows.Add(RowName);
+			}
+		}
 	}
 
-	return CombatBattleIDPool[FMath::RandRange(0, CombatBattleIDPool.Num() - 1)];
+	// 해당 테마 전용 전투 조합이 DT_BattleData에 있으면 우선 선택 (예: "Library_Battle_01", "Ocean_Battle_01")
+	if (!ThemeCombatRows.IsEmpty())
+	{
+		const FName PickedID = ThemeCombatRows[FMath::RandRange(0, ThemeCombatRows.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 테마(%s - Stage %d) 전용 일반 전투 선택: %s"),
+			*FCNF_TowerThemeHelper::GetThemeNameKR(Theme), InStageIndex, *PickedID.ToString());
+		return PickedID;
+	}
+
+	// 테마 전용이 아직 지정 안 되었을 경우 전체 일반 전투 행 중 무작위 선택
+	if (!AnyCombatRows.IsEmpty())
+	{
+		const FName PickedID = AnyCombatRows[FMath::RandRange(0, AnyCombatRows.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 일반 전투 노드 조우 선택: %s"), *PickedID.ToString());
+		return PickedID;
+	}
+
+	return TestBattleID;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

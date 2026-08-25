@@ -37,8 +37,16 @@ protected:
 	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────
 
 	/* 현재 소지 골드 표시 텍스트 */
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_PlayerGold;
+
+	/* 상단 던전 상태 바 위젯 (WBP_DungeonStatusBar) 바인딩 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<class UCNF_DungeonStatusBar> WBP_DungeonStatusBar;
+
+	/* 던전 상태 바 클래스 (WBP_DungeonStatusBar) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop|UI")
+	TSubclassOf<class UCNF_DungeonStatusBar> DungeonStatusBarClass;
 
 	/* 판매 카드 목록 컨테이너 (Horizontal Box 또는 Scroll Box 자유롭게 사용 가능) */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
