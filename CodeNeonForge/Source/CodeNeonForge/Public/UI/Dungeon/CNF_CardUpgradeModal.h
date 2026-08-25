@@ -43,8 +43,12 @@ protected:
 	TObjectPtr<UTextBlock> Text_ModalTitle;
 
 	/* 미강화 카드들이 나열되는 스크롤 박스 */
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UScrollBox> ScrollBox_DeckCards;
+
+	/* 그리드 나열용 랩 박스 (슬레이 더 스파이어 스타일 그리드 배치) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<class UWrapBox> WrapBox_DeckCards;
 
 	/* 1단계 닫기/취소 버튼 */
 	UPROPERTY(meta = (BindWidget))

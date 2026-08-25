@@ -8,7 +8,11 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/WrapBox.h"
+#include "Components/WrapBoxSlot.h"
 #include "Components/NamedSlot.h"
+#include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
 #include "Input/Reply.h"
 #include "CodeNeonForge.h"
@@ -62,12 +66,44 @@ FReply UCNF_CardUpgradeModal::NativeOnKeyDown(const FGeometry& InGeometry, const
 
 void UCNF_CardUpgradeModal::RefreshDeckList()
 {
-	if (!ScrollBox_DeckCards)
+	if (!WrapBox_DeckCards && WidgetTree)
 	{
-		return;
+		TArray<UWidget*> AllWidgets;
+		WidgetTree->GetAllWidgets(AllWidgets);
+		for (UWidget* W : AllWidgets)
+		{
+			if (UWrapBox* WB = Cast<UWrapBox>(W))
+			{
+				WrapBox_DeckCards = WB;
+				break;
+			}
+		}
+
+		if (!WrapBox_DeckCards && ScrollBox_DeckCards)
+		{
+			WrapBox_DeckCards = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), FName("DynamicUpgradeWrapBox"));
+			if (WrapBox_DeckCards)
+			{
+				if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ScrollBox_DeckCards->AddChild(WrapBox_DeckCards)))
+				{
+					ScrollSlot->SetHorizontalAlignment(HAlign_Fill);
+					ScrollSlot->SetVerticalAlignment(VAlign_Fill);
+				}
+				UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 동적 WrapBox 생성 및 ScrollBox 추가 완료"));
+			}
+		}
 	}
 
-	ScrollBox_DeckCards->ClearChildren();
+	if (WrapBox_DeckCards)
+	{
+		WrapBox_DeckCards->ClearChildren();
+		WrapBox_DeckCards->SetVisibility(ESlateVisibility::Visible);
+	}
+	else if (ScrollBox_DeckCards)
+	{
+		ScrollBox_DeckCards->ClearChildren();
+	}
+
 	SelectedDeckIndex = INDEX_NONE;
 	SelectedCardID = NAME_None;
 	UpgradedCardID = NAME_None;
@@ -125,12 +161,33 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 				CardWidget->HandIndex = i; // 덱 슬롯 번호
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
-				ScrollBox_DeckCards->AddChild(CardWidget);
+				
+				if (WrapBox_DeckCards)
+				{
+					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+					{
+						WrapSlot->SetPadding(FMargin(12.f, 15.f));
+						WrapSlot->SetHorizontalAlignment(HAlign_Center);
+						WrapSlot->SetVerticalAlignment(VAlign_Center);
+					}
+				}
+				else if (ScrollBox_DeckCards)
+				{
+					ScrollBox_DeckCards->AddChild(CardWidget);
+				}
+
 				++UpgradeableCardCount;
 			}
 			else if (CreatedWidget)
 			{
-				ScrollBox_DeckCards->AddChild(CreatedWidget);
+				if (WrapBox_DeckCards)
+				{
+					WrapBox_DeckCards->AddChild(CreatedWidget);
+				}
+				else if (ScrollBox_DeckCards)
+				{
+					ScrollBox_DeckCards->AddChild(CreatedWidget);
+				}
 				++UpgradeableCardCount;
 			}
 		}

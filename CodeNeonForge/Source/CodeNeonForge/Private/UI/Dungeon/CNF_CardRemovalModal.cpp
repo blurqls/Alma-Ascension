@@ -8,7 +8,11 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/WrapBox.h"
+#include "Components/WrapBoxSlot.h"
 #include "Components/NamedSlot.h"
+#include "Blueprint/WidgetTree.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
@@ -18,24 +22,10 @@
 UCNF_CardRemovalModal::UCNF_CardRemovalModal(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
-	if (CardDTFinder.Succeeded())
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
+	if (CardWidgetFinder.Succeeded())
 	{
-		CardDataTable = CardDTFinder.Object;
-	}
-
-	static ConstructorHelpers::FClassFinder<UUserWidget> CardFinder(TEXT("/Game/UI/WBP_Card"));
-	if (CardFinder.Succeeded())
-	{
-		CardWidgetClass = CardFinder.Class;
-	}
-	else
-	{
-		static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
-		if (CardWidgetFinder.Succeeded())
-		{
-			CardWidgetClass = CardWidgetFinder.Class;
-		}
+		CardWidgetClass = CardWidgetFinder.Class;
 	}
 }
 
@@ -105,18 +95,44 @@ FReply UCNF_CardRemovalModal::NativeOnKeyDown(const FGeometry& InGeometry, const
 
 void UCNF_CardRemovalModal::RefreshDeckList()
 {
-	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] RefreshDeckList 시작 (ScrollBox=%s, ConfirmOverlay=%s, CardWidgetClass=%s)"),
-		ScrollBox_DeckCards ? TEXT("OK") : TEXT("Null"),
-		ConfirmOverlay ? TEXT("OK") : TEXT("Null"),
-		CardWidgetClass ? *CardWidgetClass->GetName() : TEXT("Null"));
-
-	if (!ScrollBox_DeckCards)
+	if (!WrapBox_DeckCards && WidgetTree)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] ScrollBox_DeckCards 바인딩 누락 - WBP_CardRemovalModal 확인 필요"));
-		return;
+		TArray<UWidget*> AllWidgets;
+		WidgetTree->GetAllWidgets(AllWidgets);
+		for (UWidget* W : AllWidgets)
+		{
+			if (UWrapBox* WB = Cast<UWrapBox>(W))
+			{
+				WrapBox_DeckCards = WB;
+				break;
+			}
+		}
+
+		if (!WrapBox_DeckCards && ScrollBox_DeckCards)
+		{
+			WrapBox_DeckCards = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), FName("DynamicRemovalWrapBox"));
+			if (WrapBox_DeckCards)
+			{
+				if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ScrollBox_DeckCards->AddChild(WrapBox_DeckCards)))
+				{
+					ScrollSlot->SetHorizontalAlignment(HAlign_Fill);
+					ScrollSlot->SetVerticalAlignment(VAlign_Fill);
+				}
+				UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 동적 WrapBox 생성 및 ScrollBox 추가 완료"));
+			}
+		}
 	}
 
-	ScrollBox_DeckCards->ClearChildren();
+	if (WrapBox_DeckCards)
+	{
+		WrapBox_DeckCards->ClearChildren();
+		WrapBox_DeckCards->SetVisibility(ESlateVisibility::Visible);
+	}
+	else if (ScrollBox_DeckCards)
+	{
+		ScrollBox_DeckCards->ClearChildren();
+	}
+
 	SelectedDeckIndex = INDEX_NONE;
 	SelectedCardID = NAME_None;
 
@@ -151,11 +167,31 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 				CardWidget->HandIndex = i; // 덱 슬롯 번호 저장
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
-				ScrollBox_DeckCards->AddChild(CardWidget);
+				
+				if (WrapBox_DeckCards)
+				{
+					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+					{
+						WrapSlot->SetPadding(FMargin(12.f, 15.f));
+						WrapSlot->SetHorizontalAlignment(HAlign_Center);
+						WrapSlot->SetVerticalAlignment(VAlign_Center);
+					}
+				}
+				else if (ScrollBox_DeckCards)
+				{
+					ScrollBox_DeckCards->AddChild(CardWidget);
+				}
 			}
 			else if (CreatedWidget)
 			{
-				ScrollBox_DeckCards->AddChild(CreatedWidget);
+				if (WrapBox_DeckCards)
+				{
+					WrapBox_DeckCards->AddChild(CreatedWidget);
+				}
+				else if (ScrollBox_DeckCards)
+				{
+					ScrollBox_DeckCards->AddChild(CreatedWidget);
+				}
 			}
 		}
 	}

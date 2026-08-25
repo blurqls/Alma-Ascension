@@ -70,14 +70,14 @@ void UCNF_CampfireRestUI::NativeConstruct()
 			}
 		}
 
-		// UMG 에셋에 WBP_DungeonStatusBar 배치가 빠졌을 경우 C++이 동적으로 자동 생성하여 상단 뷰포트 배치!
+		// UMG 에셋에 WBP_DungeonStatusBar 배치가 빠졌을 경우 C++이 동적으로 자동 생성하여 최상단 뷰포트 배치!
 		if (!WBP_DungeonStatusBar && DungeonStatusBarClass)
 		{
 			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicDungeonStatusBar"));
 			if (WBP_DungeonStatusBar)
 			{
-				WBP_DungeonStatusBar->AddToViewport(10);
-				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 동적 WBP_DungeonStatusBar 생성 및 뷰포트 추가 완료"));
+				WBP_DungeonStatusBar->AddToViewport(100); // 서브 모달(ZOrder 15)보다 높게 설정하여 상단 바 상시 유지
+				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 동적 WBP_DungeonStatusBar 생성 및 뷰포트(ZOrder 100) 추가 완료"));
 			}
 		}
 	}
@@ -132,7 +132,7 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(WBP_DungeonStatusBar->Slot))
 		{
 			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f)); // Top-Stretch (가로 100% 자동 반응형)
-			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f));  // Position X:0, Position Y:0, Right:0, Height:80
+			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f)); // Left:0, Top:0, Right:0, Bottom/Height:80
 			CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
 		}
 		else if (UOverlaySlot* OverlaySlot = Cast<UOverlaySlot>(WBP_DungeonStatusBar->Slot))
