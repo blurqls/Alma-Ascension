@@ -19,6 +19,7 @@ class UCNF_PotionComponent;
 class UWidgetComponent;
 class UCNF_HealthBarWidget;
 class UCNF_EnemyTooltipWidget;
+class UCNF_EnemyIntentWidget;
 struct FOnAttributeChangeData;
 
 UCLASS()
@@ -55,7 +56,19 @@ public:
 	TSubclassOf<UCNF_EnemyTooltipWidget> EnemyNameWidgetClass;
 	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	float EnemyNameHeightOffset = 70.0f;
+	float EnemyNameHeightOffset = 85.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UCNF_EnemyIntentWidget> IntentWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	float IntentWidgetHeightOffset = 150.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	FVector2D IntentWidgetDrawSize = FVector2D(80.0f, 80.0f);
+
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value);
 
 	/* 카드 드래그 중 타겟으로 선택됐을 때 메시에 씌울 오버레이 머티리얼.
 	   BP_Monster 디폴트에서 노란색 머티리얼을 지정해야 한다. */
@@ -149,4 +162,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UWidgetComponent> EnemyNameWidgetComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UWidgetComponent> IntentWidgetComponent;
 };

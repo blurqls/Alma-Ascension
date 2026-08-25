@@ -17,6 +17,7 @@
 #include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
 #include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
+#include "UI/Dungeon/CNF_EnemyIntentWidget.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "Animation/AnimMontage.h"
@@ -47,6 +48,12 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	EnemyNameWidgetComponent->SetDrawSize(FVector2D(200.0f, 40.0f));
 	EnemyNameWidgetComponent->SetVisibility(false);
+
+	IntentWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("IntentWidgetComponent"));
+	IntentWidgetComponent->SetupAttachment(RootComponent);
+	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	IntentWidgetComponent->SetDrawSize(FVector2D(80.0f, 80.0f));
+	IntentWidgetComponent->SetVisibility(false);
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -133,6 +140,15 @@ void ACNF_CharacterBase::BeginPlay()
 		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
 		EnemyNameWidgetComponent->SetVisibility(true);
 		EnemyNameWidgetComponent->InitWidget();
+	}
+
+	if (IntentWidgetComponent && IntentWidgetClass)
+	{
+		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + IntentWidgetHeightOffset));
+		IntentWidgetComponent->SetDrawSize(IntentWidgetDrawSize);
+		IntentWidgetComponent->SetWidgetClass(IntentWidgetClass);
+		IntentWidgetComponent->SetVisibility(true);
+		IntentWidgetComponent->InitWidget();
 	}
 }
 
@@ -233,7 +249,7 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);
 
-	// 1. 머리 위 체력바 및 이름 레이블 즉시 숨김
+	// 1. 머리 위 체력바, 이름 레이블, 인텐트 위젯 즉시 숨김
 	if (HealthBarWidgetComponent)
 	{
 		HealthBarWidgetComponent->SetVisibility(false);
@@ -241,6 +257,10 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	if (EnemyNameWidgetComponent)
 	{
 		EnemyNameWidgetComponent->SetVisibility(false);
+	}
+	if (IntentWidgetComponent)
+	{
+		IntentWidgetComponent->SetVisibility(false);
 	}
 
 	// 2. 캡슐 콜리전 즉시 비활성화 (타겟팅/마우스 피킹 방지)
@@ -314,6 +334,18 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeData& Data)
 {
 	UpdateHealthBarWidget();
+}
+
+void ACNF_CharacterBase::UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value)
+{
+	if (!IntentWidgetComponent)
+	{
+		return;
+	}
+	if (UCNF_EnemyIntentWidget* IntentWidget = Cast<UCNF_EnemyIntentWidget>(IntentWidgetComponent->GetUserWidgetObject()))
+	{
+		IntentWidget->UpdateIntent(IntentType, Value);
+	}
 }
 
 void ACNF_CharacterBase::UpdateHealthBarWidget()

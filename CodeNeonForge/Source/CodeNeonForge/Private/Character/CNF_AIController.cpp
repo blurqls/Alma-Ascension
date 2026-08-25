@@ -38,6 +38,11 @@ void ACNF_AIController::SelectNextIntent()
 	// 의도 패턴 배열에서 무작위 선택
 	const int32 RandomIndex = FMath::RandRange(0, MonsterData.IntentPattern.Num() - 1);
 	CurrentIntent = MonsterData.IntentPattern[RandomIndex];
+
+	if (ACNF_CharacterBase* ControlledChar = Cast<ACNF_CharacterBase>(GetPawn()))
+	{
+		ControlledChar->UpdateIntentWidget(CurrentIntent.IntentType, GetPreviewIntentDamage());
+	}
 }
 
 void ACNF_AIController::ExecuteCurrentIntent()
