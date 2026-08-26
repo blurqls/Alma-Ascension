@@ -12,6 +12,9 @@ class UImage;
 class UTexture2D;
 class UCNF_MapNodeButton;
 class ACNF_NodeManager;
+class UScrollBox;
+class USizeBox;
+class UButton;
 
 /**
  * 스테이지 전체 노드맵을 지도 형태로 보여주는 UI (Slay the Spire류 던전 지도).
@@ -49,6 +52,23 @@ protected:
 	// 노드 버튼/연결선을 배치할 캔버스. 없으면 지도를 그릴 방법이 없어 필수 바인딩으로 지정.
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCanvasPanel> MapCanvas;
+
+	// MapCanvas를 감싸는 스크롤박스. 지정하면 지도 전체 높이가 화면보다 길어져도 스크롤로 볼 수
+	// 있다. WBP 구조: ScrollBox(MapScrollBox) > SizeBox(MapSizeBox) > CanvasPanel(MapCanvas).
+	// 없으면(구버전 레이아웃) 스크롤 없이 기존처럼 고정 배치로만 동작한다.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UScrollBox> MapScrollBox;
+
+	// MapCanvas를 감싸는 SizeBox. 행 수에 맞춰 매번 높이를 재계산해줘야 스크롤박스가 실제
+	// 콘텐츠 크기를 알 수 있다(CanvasPanel 자체는 내용물 크기를 스스로 보고하지 않기 때문).
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<USizeBox> MapSizeBox;
+
+	// 지도를 닫는 버튼. ESC와 동일하게 지도를 숨긴다. 키보드가 없거나 닫는 방법을 못 찾는
+	// 플레이어를 위한 명시적인 UI 수단 - 없어도 ESC/Btn_Map 재클릭으로는 여전히 닫을 수 있어
+	// 선택 바인딩으로 지정.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_CloseMap;
 
 	// 노드 버튼 위젯 클래스. UCNF_MapNodeButton(또는 그 자식 WBP)을 지정.
 	UPROPERTY(EditDefaultsOnly, Category = "Node")
@@ -106,8 +126,18 @@ private:
 	// RowIndex/ColumnIndex, 그 행의 전체 노드 수(NodesInRow)로부터 캔버스 상의 좌표를 계산한다.
 	FVector2D CalculateNodePosition(int32 RowIndex, int32 ColumnIndex, int32 NodesInRow) const;
 
+	// AllNodeButtons에서 RowIndex/ColumnIndex가 일치하는 버튼을 찾는다(없으면 nullptr).
+	UCNF_MapNodeButton* FindNodeButton(int32 RowIndex, int32 ColumnIndex) const;
+
+	// MapScrollBox가 있으면, 플레이어가 현재 위치한 노드가 보이도록 스크롤을 이동시킨다.
+	void ScrollToCurrentNode();
+
 	UFUNCTION()
 	void HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode);
+
+	// Btn_CloseMap 클릭 콜백. HideMapView()를 호출해 ESC/Btn_Map과 동일하게 지도를 닫는다.
+	UFUNCTION()
+	void HandleCloseButtonClicked();
 
 	ACNF_NodeManager* GetNodeManager() const;
 };

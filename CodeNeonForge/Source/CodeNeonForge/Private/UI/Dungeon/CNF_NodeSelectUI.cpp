@@ -5,6 +5,9 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
+#include "Components/ScrollBox.h"
+#include "Components/SizeBox.h"
+#include "Components/Button.h"
 #include "Character/CNF_PlayerController.h"
 #include "Core/CNF_NodeManager.h"
 #include "Input/Reply.h"
@@ -16,6 +19,11 @@ void UCNF_NodeSelectUI::NativeConstruct()
 
 	// ESC 입력을 받으려면 이 위젯이 키보드 포커스를 가질 수 있어야 한다.
 	SetIsFocusable(true);
+
+	if (Btn_CloseMap)
+	{
+		Btn_CloseMap->OnClicked.AddUniqueDynamic(this, &UCNF_NodeSelectUI::HandleCloseButtonClicked);
+	}
 
 	// 스테이지 시작 직후(1층 전투 중) 등 아직 선택할 게 없을 때는 숨겨져 있다가,
 	// HandleAwaitingMapSelection이 호출될 때만 화면에 나타난다.
@@ -77,6 +85,10 @@ void UCNF_NodeSelectUI::ShowMapView()
 
 	// ESC로 닫을 수 있으려면 키보드 포커스를 여기로 가져와야 한다.
 	SetKeyboardFocus();
+
+	// 지도가 화면보다 길어서 스크롤박스로 감싸져 있다면, 매번 맨 위(마지막 층)부터 보이는 대신
+	// 플레이어가 지금 있는 위치가 바로 보이도록 스크롤을 옮겨준다.
+	ScrollToCurrentNode();
 }
 
 void UCNF_NodeSelectUI::HideMapView()
@@ -97,6 +109,15 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 	AllNodeButtons.Empty();
 
 	const int32 RowCount = CachedMap.Num();
+
+	// MapSizeBox가 있으면(스크롤 가능한 레이아웃) 행 수에 맞춰 매번 높이를 다시 계산해준다.
+	// CanvasPanel은 절대 좌표로 배치된 자식들의 범위를 스스로 보고하지 않으므로, 이걸 해주지
+	// 않으면 스크롤박스가 콘텐츠 크기를 몰라 스크롤이 생기지 않는다.
+	if (MapSizeBox)
+	{
+		const float TotalHeight = FMath::Max(0, RowCount - 1) * RowSpacing + NodeSize.Y;
+		MapSizeBox->SetHeightOverride(TotalHeight);
+	}
 
 	// 1. 각 노드 버튼을 먼저 생성/배치한다. 연결선은 모든 노드의 위치가 정해진 뒤(2단계에서) 그린다.
 	TMap<int64, FVector2D> NodePositions;
@@ -269,6 +290,12 @@ void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)
 	HideMapView();
 }
 
+void UCNF_NodeSelectUI::HandleCloseButtonClicked()
+{
+	UE_LOG(LogCNF, Log, TEXT("[NodeSelectUI] Btn_CloseMap 클릭 → 지도 닫기"));
+	HideMapView();
+}
+
 ACNF_NodeManager* UCNF_NodeSelectUI::GetNodeManager() const
 {
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
@@ -276,4 +303,35 @@ ACNF_NodeManager* UCNF_NodeSelectUI::GetNodeManager() const
 		return PC->GetNodeManager();
 	}
 	return nullptr;
+}
+
+UCNF_MapNodeButton* UCNF_NodeSelectUI::FindNodeButton(int32 RowIndex, int32 ColumnIndex) const
+{
+	for (UCNF_MapNodeButton* Button : AllNodeButtons)
+	{
+		if (Button && Button->RowIndex == RowIndex && Button->ColumnIndex == ColumnIndex)
+		{
+			return Button;
+		}
+	}
+	return nullptr;
+}
+
+void UCNF_NodeSelectUI::ScrollToCurrentNode()
+{
+	if (!MapScrollBox)
+	{
+		return;
+	}
+
+	ACNF_NodeManager* NodeManager = GetNodeManager();
+	if (!NodeManager)
+	{
+		return;
+	}
+
+	if (UCNF_MapNodeButton* CurrentButton = FindNodeButton(NodeManager->FloorInStage - 1, NodeManager->CurrentMapColumn))
+	{
+		MapScrollBox->ScrollWidgetIntoView(CurrentButton, true, EDescendantScrollDestination::Center);
+	}
 }

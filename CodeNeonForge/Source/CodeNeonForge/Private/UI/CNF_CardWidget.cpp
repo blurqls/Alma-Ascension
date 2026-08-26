@@ -18,6 +18,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Math/UnrealMathUtility.h"
+#include "Framework/Application/SlateApplication.h"
 #include "CodeNeonForge.h"
 
 void UCNF_CardWidget::NativeConstruct()
@@ -173,6 +174,9 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
 
             DragOperation->DefaultDragVisual = DragVisualWidget;
             DragOperation->Pivot = EDragPivot::MouseDown; // 마우스 클릭 위치 기준 정렬
+
+            // 안전장치 타이머가 발동했을 때 이 고스트를 강제로 숨길 수 있도록 참조를 보관.
+            ActiveDragVisualWidget = DragVisualWidget;
         }
         else
         {
@@ -217,6 +221,9 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
     }
     PlayReturnToHandAnimation();
 
+    // 드래그가 정상적으로 끝났으므로(Slate가 고스트를 알아서 정리함) 참조를 비운다.
+    ActiveDragVisualWidget = nullptr;
+
     // 드래그 종료를 알려 하이라이트 해제 및 (DungeonWidget 쪽) 부채꼴 재배치 트리거
     OnCardDragEnded.Broadcast();
 }
@@ -225,6 +232,27 @@ void UCNF_CardWidget::RestoreVisibilityFailsafe()
 {
     UE_LOG(LogCNF, Warning, TEXT("[CardWidget] RestoreVisibilityFailsafe: 드롭 후 일정 시간 동안 손패 갱신이 없어 카드 표시를 강제로 복구함 "
         "(서버가 카드 사용을 거절했을 가능성, CardID=%s, HandIndex=%d)"), *CardID.ToString(), HandIndex);
+
+    // 이 타이머가 발동했다는 건 사용자가 아직 마우스를 놓지 않아 Slate 드래그 자체가 실제로는
+    // 계속 진행 중일 수도 있다는 뜻이다(마우스를 놓아야만 NativeOnDragCancelled/NativeOnDrop이
+    // 불려서 정상 종료되는데, 그 전에 2초가 그냥 지나버린 경우). 이 상태에서 그냥 손패 카드만
+    // 되돌리고 고스트만 숨기면, 드래그 "상태" 자체는 여전히 살아있어서 나중에 카드 드롭존 위에서
+    // 마우스를 놓으면 그대로 카드가 발동돼버린다. 그래서 고스트를 숨기는 게 아니라 Slate 드래그
+    // 자체를 강제로 취소시킨다 - 이러면 NativeOnDragCancelled가 자동으로 불려서 고스트 정리와
+    // 손패 복귀 애니메이션을 처리하고, 이후 마우스를 놓아도 더 이상 아무 일도 일어나지 않는다.
+    if (FSlateApplication::Get().IsDragDropping())
+    {
+        UE_LOG(LogCNF, Log, TEXT("[CardWidget] RestoreVisibilityFailsafe: 아직 드래그 중 - Slate 드래그를 강제 취소"));
+        FSlateApplication::Get().CancelDragDrop();
+        return; // NativeOnDragCancelled 가 고스트 정리/손패 복귀/브로드캐스트를 전부 처리한다.
+    }
+
+    // 이미 정상적으로 드롭까지 끝난 뒤(서버 응답만 늦어지는 중) 케이스이므로, 여기서 직접 복구한다.
+    if (ActiveDragVisualWidget)
+    {
+        ActiveDragVisualWidget->SetVisibility(ESlateVisibility::Collapsed);
+        ActiveDragVisualWidget = nullptr;
+    }
 
     // 서버가 카드 사용을 거절한 경우이므로, 취소 때와 동일하게 손패로 되돌아가는 애니메이션을 재생한다.
     PlayReturnToHandAnimation();
@@ -416,6 +444,13 @@ void UCNF_CardWidget::ResetDragVisualState()
 
     // 다른 카드 내용으로 재사용되는 슬롯이므로 호버 확대/들어올림 상태도 평상시로 되돌린다.
     ResetHoverVisualState();
+
+    // 혹시 이전 드래그의 고스트가 아직 안 지워졌다면 숨기고 참조를 비운다.
+    if (ActiveDragVisualWidget)
+    {
+        ActiveDragVisualWidget->SetVisibility(ESlateVisibility::Collapsed);
+        ActiveDragVisualWidget = nullptr;
+    }
 }
 
 void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)
