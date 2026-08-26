@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameMode.h"
 #include "Core/CNF_NodeManager.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
@@ -253,6 +254,15 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
 
 			// (체력 감소 시 CNF_CharacterBase::HandleHealthAttributeChanged에서 피격 횟수가 1회 자동으로 올라갑니다)
+			// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
+			if (TotalDamage > 0.0f)
+			{
+				if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
+				{
+					const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
+					GM->PlayBattleCameraShake(ShakeIntensity);
+				}
+			}
 
 			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용
 			if (PlayerTarget)

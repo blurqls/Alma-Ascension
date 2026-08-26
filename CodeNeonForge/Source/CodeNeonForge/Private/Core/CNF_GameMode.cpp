@@ -546,6 +546,49 @@ void ACNF_GameMode::DeactivateBattleCamera()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// PlayBattleCameraShake / TickCameraShake
+// BattleCameraActor를 짧은 시간 동안 무작위로 흔들었다가 원래 각도로 되돌린다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::PlayBattleCameraShake(float IntensityScale)
+{
+	if (!BattleCameraActor)
+	{
+		return;
+	}
+
+	// 이미 흔들리는 중이 아닐 때만 현재 각도를 새 기준각으로 저장한다(중첩 호출 시 기준각이 흔들린 값으로 덮이는 것 방지).
+	if (!GetWorldTimerManager().IsTimerActive(CameraShakeTimerHandle))
+	{
+		CameraShakeBaseRotation = BattleCameraActor->GetActorRotation();
+	}
+
+	CameraShakeElapsed = 0.0f;
+	CameraShakeIntensityScale = FMath::Max(0.0f, IntensityScale);
+	GetWorldTimerManager().SetTimer(CameraShakeTimerHandle, this, &ACNF_GameMode::TickCameraShake, 0.016f, true);
+}
+
+void ACNF_GameMode::TickCameraShake()
+{
+	CameraShakeElapsed += 0.016f;
+
+	if (CameraShakeElapsed >= HitCameraShakeDuration)
+	{
+		BattleCameraActor->SetActorRotation(CameraShakeBaseRotation);
+		GetWorldTimerManager().ClearTimer(CameraShakeTimerHandle);
+		return;
+	}
+
+	// 남은 시간에 비례해 진폭이 선형으로 줄어드는 감쇠
+	const float Alpha = 1.0f - (CameraShakeElapsed / HitCameraShakeDuration);
+	const float Amplitude = HitCameraShakeAmplitude * CameraShakeIntensityScale;
+
+	FRotator NewRotation = CameraShakeBaseRotation;
+	NewRotation.Pitch += FMath::RandRange(-Amplitude, Amplitude) * Alpha;
+	NewRotation.Yaw   += FMath::RandRange(-Amplitude, Amplitude) * Alpha;
+	BattleCameraActor->SetActorRotation(NewRotation);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // TryStartBattleEvent
 // BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 각 몬스터를 스폰하고
 // BattleManager 에 등록한다. 스폰된 몬스터는 다음 조우 시작 전 정리를 위해 SpawnedMonsters 에 기록된다.

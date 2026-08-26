@@ -5,6 +5,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameMode.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -299,6 +300,17 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 		const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
+	}
+
+	// 순수 공격이 명중했을 때만 흔들림(흡혈/반사 피해 등 다른 경로는 대상 아님).
+	// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
+	if (TotalDamage > 0.0f)
+	{
+		if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(TargetChar)))
+		{
+			const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
+			GM->PlayBattleCameraShake(ShakeIntensity);
+		}
 	}
 
 	return FinalDamage;

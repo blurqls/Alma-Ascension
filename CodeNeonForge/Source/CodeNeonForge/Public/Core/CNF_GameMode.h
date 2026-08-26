@@ -152,6 +152,19 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
 	float BattleCameraOrthoWidth = 1600.0f;
 
+	/* 피격/타격 카메라 쉐이크 지속시간(초). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float HitCameraShakeDuration = 0.15f;
+
+	/* 피격/타격 카메라 쉐이크 최대 각도(도). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
+	float HitCameraShakeAmplitude = 3.0f;
+
+	/* BattleCameraActor를 짧은 시간 동안 무작위로 흔들었다가 원래 각도로 복귀시킨다.
+	   IntensityScale로 진폭을 조절한다(예: 완전 방어 시 약하게, 실제 피격 시 강하게). */
+	UFUNCTION(BlueprintCallable, Category = "Battle|Camera")
+	void PlayBattleCameraShake(float IntensityScale = 1.0f);
+
 protected:
 	virtual void BeginPlay() override;
 
@@ -207,4 +220,11 @@ private:
 
 	/* 화면을 페이드아웃한 뒤(가려진 사이에) 플레이어 시점으로 뷰 타겟을 되돌리고 다시 페이드인한다. */
 	void DeactivateBattleCamera();
+
+	/* PlayBattleCameraShake 진행 중 반복 호출되어 흔들림 오프셋을 갱신하고, 종료 시 원래 각도로 복귀시킨다. */
+	FTimerHandle CameraShakeTimerHandle;
+	FRotator CameraShakeBaseRotation = FRotator::ZeroRotator;
+	float CameraShakeElapsed = 0.0f;
+	float CameraShakeIntensityScale = 1.0f;
+	void TickCameraShake();
 };
