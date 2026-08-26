@@ -20,24 +20,162 @@ void ACNF_AIController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACNF_AIController, CurrentIntent);
+	DOREPLIFETIME(ACNF_AIController, CurrentIntentIndex);
+	DOREPLIFETIME(ACNF_AIController, LastUsedIntentIndex);
+	DOREPLIFETIME(ACNF_AIController, ConsecutiveUseCount);
+	DOREPLIFETIME(ACNF_AIController, TurnCount);
 }
 
 void ACNF_AIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
+	CurrentIntentIndex = 0;
+	LastUsedIntentIndex = INDEX_NONE;
+	ConsecutiveUseCount = 0;
+	TurnCount = 1;
 	SelectNextIntent();
 }
 
 void ACNF_AIController::SelectNextIntent()
 {
-	if (MonsterData.IntentPattern.Num() == 0)
+	const int32 PatternCount = MonsterData.IntentPattern.Num();
+	if (PatternCount == 0)
 	{
 		return;
 	}
 
-	// 의도 패턴 배열에서 무작위 선택
-	const int32 RandomIndex = FMath::RandRange(0, MonsterData.IntentPattern.Num() - 1);
-	CurrentIntent = MonsterData.IntentPattern[RandomIndex];
+	const APawn* ControlledPawn = GetPawn();
+	const ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(ControlledPawn);
+	const UAbilitySystemComponent* SelfASC = SelfChar ? SelfChar->GetAbilitySystemComponent() : nullptr;
+
+	float CurrentHPPercent = 1.0f;
+	if (SelfASC)
+	{
+		const float CurHP = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		const float MaxHP = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+		if (MaxHP > 0.0f)
+		{
+			CurrentHPPercent = CurHP / MaxHP;
+		}
+	}
+
+	int32 SelectedIndex = INDEX_NONE;
+
+	// ⭐️ 3번 조건부 (Conditional / State-Based) 검사: HP 비율 또는 턴 주기 조건 우선 판정
+	for (int32 i = 0; i < PatternCount; ++i)
+	{
+		const FCNF_EnemyIntent& Candidate = MonsterData.IntentPattern[i];
+
+		// 특정 턴 주기 조건 (예: 3 = 3턴마다 회복/버프 발동)
+		if (Candidate.TriggerTurnInterval > 0 && (TurnCount % Candidate.TriggerTurnInterval == 0))
+		{
+			SelectedIndex = i;
+			UE_LOG(LogCNF, Log, TEXT("[AIController] %s: 3번 조건부 턴 주기(%d턴) 패턴 발동! (인덱스 %d)"),
+				SelfChar ? *SelfChar->GetName() : TEXT("Monster"), Candidate.TriggerTurnInterval, i + 1);
+			break;
+		}
+
+		// HP 비율 조건 (예: 0.5 = 체력 50% 미만 시 특수/페이즈 행동 발동)
+		if (Candidate.TriggerHPPercent > 0.0f && CurrentHPPercent <= Candidate.TriggerHPPercent)
+		{
+			SelectedIndex = i;
+			UE_LOG(LogCNF, Log, TEXT("[AIController] %s: 3번 조건부 HP 비율(%.0f%% 이하) 패턴 발동! (인덱스 %d)"),
+				SelfChar ? *SelfChar->GetName() : TEXT("Monster"), Candidate.TriggerHPPercent * 100.f, i + 1);
+			break;
+		}
+	}
+
+	// ⭐️ 특수 조건이 걸리지 않은 경우 몬스터의 AIPatternMode에 따른 결정
+	if (SelectedIndex == INDEX_NONE)
+	{
+		switch (MonsterData.AIPatternMode)
+		{
+		case ECNF_AIPatternMode::WeightedRandom:
+		{
+			// 2번 확률형 + 연속 제약 (Weighted Random with Anti-Spam Constraints)
+			TArray<int32> ValidIndices;
+			TArray<float> ValidWeights;
+
+			for (int32 i = 0; i < PatternCount; ++i)
+			{
+				const FCNF_EnemyIntent& Candidate = MonsterData.IntentPattern[i];
+
+				// 연속 사용 횟수 제한 초과 시 이번 턴 선택에서 제외
+				if (Candidate.MaxConsecutiveUses > 0 && LastUsedIntentIndex == i && ConsecutiveUseCount >= Candidate.MaxConsecutiveUses)
+				{
+					UE_LOG(LogCNF, Log, TEXT("[AIController] %s: 2번 패턴 연속 제한(%d회) 초과로 인덱스 [%d] 임시 제외"),
+						SelfChar ? *SelfChar->GetName() : TEXT("Monster"), Candidate.MaxConsecutiveUses, i + 1);
+					continue;
+				}
+
+				ValidIndices.Add(i);
+				ValidWeights.Add(FMath::Max(0.1f, Candidate.Weight));
+			}
+
+			if (!ValidIndices.IsEmpty())
+			{
+				float TotalWeight = 0.0f;
+				for (float W : ValidWeights)
+				{
+					TotalWeight += W;
+				}
+
+				float Roll = FMath::RandRange(0.0f, TotalWeight);
+				for (int32 j = 0; j < ValidIndices.Num(); ++j)
+				{
+					Roll -= ValidWeights[j];
+					if (Roll <= 0.0f)
+					{
+						SelectedIndex = ValidIndices[j];
+						break;
+					}
+				}
+				if (SelectedIndex == INDEX_NONE)
+				{
+					SelectedIndex = ValidIndices.Last();
+				}
+			}
+			else
+			{
+				SelectedIndex = 0;
+			}
+			break;
+		}
+		case ECNF_AIPatternMode::Sequential:
+		case ECNF_AIPatternMode::Conditional:
+		default:
+		{
+			// 1번 고정 순차 순회형 (1 -> 2 -> 3 -> 1)
+			if (CurrentIntentIndex < 0 || CurrentIntentIndex >= PatternCount)
+			{
+				CurrentIntentIndex = 0;
+			}
+			SelectedIndex = CurrentIntentIndex;
+
+			// 다음 턴을 위해 인덱스 1 증가 (마지막 패턴 사용 후엔 0으로 자동 루프)
+			CurrentIntentIndex = (CurrentIntentIndex + 1) % PatternCount;
+			break;
+		}
+		}
+	}
+
+	// 연속 사용 횟수 업데이트
+	if (SelectedIndex == LastUsedIntentIndex)
+	{
+		++ConsecutiveUseCount;
+	}
+	else
+	{
+		LastUsedIntentIndex = SelectedIndex;
+		ConsecutiveUseCount = 1;
+	}
+
+	CurrentIntent = MonsterData.IntentPattern[SelectedIndex];
+	++TurnCount;
+
+	UE_LOG(LogCNF, Log, TEXT("[AIController] %s 의도 선택 완료: [%d / %d] (Mode=%d, IntentType=%d, Value=%.0f)"),
+		SelfChar ? *SelfChar->GetName() : TEXT("Monster"),
+		SelectedIndex + 1, PatternCount, (int32)MonsterData.AIPatternMode, (int32)CurrentIntent.IntentType, CurrentIntent.Value);
 
 	if (ACNF_CharacterBase* ControlledChar = Cast<ACNF_CharacterBase>(GetPawn()))
 	{

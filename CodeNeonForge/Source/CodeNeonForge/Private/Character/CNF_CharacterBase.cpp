@@ -449,6 +449,7 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 	if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))
 	{
 		AIController->MonsterData = MonsterRow;
+		AIController->CurrentIntentIndex = 0; // ⭐️ 첫 턴은 항상 1번 패턴부터 시작하도록 인덱스 0 리셋
 
 		// OnPossess 시점엔 MonsterData가 비어있어 CurrentIntent가 기본값(Attack, Value=0)으로 잡히므로,
 		// 데이터가 채워진 지금 다시 선택해서 첫 턴 Intent를 유효한 값으로 갱신.

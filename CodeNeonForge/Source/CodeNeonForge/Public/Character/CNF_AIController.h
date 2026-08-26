@@ -29,6 +29,22 @@ public:
 	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
 	FCNF_EnemyIntent CurrentIntent;
 
+	/* 몬스터 의도 패턴 순차 순회용 인덱스 (1 -> 2 -> 3 -> 1 순서 순회) */
+	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
+	int32 CurrentIntentIndex = 0;
+
+	/* 연속 사용 제약(2번 패턴)을 위한 직전 인텐트 인덱스 */
+	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
+	int32 LastUsedIntentIndex = INDEX_NONE;
+
+	/* 직전 인텐트 연속 사용 횟수 */
+	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
+	int32 ConsecutiveUseCount = 0;
+
+	/* 현재 몬스터 전투 개별 턴 수 (3번 패턴 턴 주기 계산용) */
+	UPROPERTY(BlueprintReadOnly, Replicated, Category = "AI")
+	int32 TurnCount = 1;
+
 	/* 다음 턴 의도 무작위/패턴 계산 선택 (MonsterData.IntentPattern 기준) */
 	UFUNCTION(BlueprintCallable, Category = "AI")
 	void SelectNextIntent();

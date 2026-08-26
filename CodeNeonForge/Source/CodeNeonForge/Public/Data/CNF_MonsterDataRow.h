@@ -29,8 +29,17 @@ enum class ECNF_EnemyIntentType : uint8
 	Debuff	UMETA(DisplayName = "Debuff")
 };
 
+// 몬스터 AI 행동 패턴 모드 (슬더스 스타일 3가지 패턴 지원)
+UENUM(BlueprintType)
+enum class ECNF_AIPatternMode : uint8
+{
+	Sequential     UMETA(DisplayName = "1. 고정 순차 순회형 (1->2->3->1)"),
+	WeightedRandom UMETA(DisplayName = "2. 확률형 + 연속 제약 (Weighted Random)"),
+	Conditional    UMETA(DisplayName = "3. 조건부 상태 전환형 (HP/턴 조건)")
+};
+
 /**
- * 적 의도 패턴 배열의 원소 하나 (턴 하나에 해당하는 의도 + 수치)
+ * 적 의도 패턴 배열의 원소 하나 (턴 하나에 해당하는 의도 + 수치 + 조건)
  */
 USTRUCT(BlueprintType)
 struct FCNF_EnemyIntent
@@ -44,6 +53,22 @@ struct FCNF_EnemyIntent
 	/* 의도 수치 (대미지/방어도/버프 수치) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
 	float Value = 0.f;
+
+	/* 2번 패턴용: 선택 가중치 (기본값 1.0) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
+	float Weight = 1.0f;
+
+	/* 2번 패턴용: 연속 최대 사용 가능 횟수 (0이면 제한 없음) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
+	int32 MaxConsecutiveUses = 0;
+
+	/* 3번 패턴용: 조건부 발동 HP 비율 (0이면 조건 없음, 예: 0.5 = HP 50% 이하 발동) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
+	float TriggerHPPercent = 0.0f;
+
+	/* 3번 패턴용: 특정 턴 주기 발동 (0이면 조건 없음, 예: 3 = 3턴마다 발동) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
+	int32 TriggerTurnInterval = 0;
 };
 
 
@@ -71,8 +96,12 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
 	float MaxHealth = 0.f;
 
+	/* 몬스터 AI 행동 패턴 모드 (기본값: Sequential 고정 순차 1->2->3->1) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|AI")
+	ECNF_AIPatternMode AIPatternMode = ECNF_AIPatternMode::Sequential;
+
 	/* 턴 순서대로 선언될 적 의도 패턴 배열 (공격, 방어, 버프, 디버프) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|AI")
 	TArray<FCNF_EnemyIntent> IntentPattern;
 
 	/* 몬스터 3D 스켈레탈 메쉬 비동기 소프트 참조 */
