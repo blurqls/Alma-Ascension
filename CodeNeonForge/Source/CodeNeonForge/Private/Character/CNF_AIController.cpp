@@ -2,13 +2,14 @@
 
 #include "Character/CNF_AIController.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_NodeManager.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
-
 #include "Net/UnrealNetwork.h"
 
 ACNF_AIController::ACNF_AIController()
@@ -218,6 +219,19 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	{
 		if (TargetASC && SelfASC)
 		{
+			int32 StageIndex = 1;
+			if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetWorld()->GetFirstPlayerController()))
+			{
+				if (ACNF_NodeManager* NM = PC->GetNodeManager())
+				{
+					StageIndex = NM->StageIndex;
+				}
+			}
+
+			// ⭐️ 스테이지 비례 공격력 보정: BaseAttack + AttackPerStage * (StageIndex - 1)
+			const float StageAttackBonus = MonsterData.AttackPerStage * FMath::Max(0, StageIndex - 1);
+			const float BaseIntentValue = CurrentIntent.Value + StageAttackBonus;
+
 			// Weak / Vulnerable 스탯 캡처 적용
 			const float SelfWeak = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 			const float TargetVulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
@@ -226,7 +240,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 			const float Strength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			const float EffectiveStrength = FMath::Max(0.0f, CurrentIntent.Value + Strength);
+			const float EffectiveStrength = FMath::Max(0.0f, BaseIntentValue + Strength);
 			const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult));
 			const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
@@ -295,16 +309,31 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 float ACNF_AIController::GetPreviewIntentDamage() const
 {
+	int32 StageIndex = 1;
+	if (const UWorld* World = GetWorld())
+	{
+		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(World->GetFirstPlayerController()))
+		{
+			if (ACNF_NodeManager* NM = PC->GetNodeManager())
+			{
+				StageIndex = NM->StageIndex;
+			}
+		}
+	}
+
+	const float StageAttackBonus = MonsterData.AttackPerStage * FMath::Max(0, StageIndex - 1);
+	const float BaseIntentValue = CurrentIntent.Value + StageAttackBonus;
+
 	if (CurrentIntent.IntentType != ECNF_EnemyIntentType::Attack)
 	{
-		return CurrentIntent.Value;
+		return BaseIntentValue;
 	}
 
 	const APawn* ControlledPawn = GetPawn();
 	const ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(ControlledPawn);
 	if (!SelfChar)
 	{
-		return CurrentIntent.Value;
+		return BaseIntentValue;
 	}
 
 	const UWorld* World = GetWorld();
@@ -321,7 +350,7 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float Strength = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
-	const float EffectiveStrength = FMath::Max(0.0f, CurrentIntent.Value + Strength);
+	const float EffectiveStrength = FMath::Max(0.0f, BaseIntentValue + Strength);
 	const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult));
 
 	return TotalDamage;

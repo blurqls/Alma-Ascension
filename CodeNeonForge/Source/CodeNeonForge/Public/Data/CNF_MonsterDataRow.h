@@ -92,9 +92,21 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
 	ECNF_MonsterType MonsterType = ECNF_MonsterType::Minion;
 
-	/* 몬스터 최대 체력 수치 */
+	/* 몬스터 기본 최대 체력 수치 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster")
 	float MaxHealth = 0.f;
+
+	/* ⭐️ 스테이지 상승 시 추가되는 체력 수치 (예: 7장에서 진입 시 MaxHealth + HealthPerStage * 6) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Scaling")
+	float HealthPerStage = 0.0f;
+
+	/* ⭐️ 스테이지 상승 시 추가되는 공격력 수치 (예: 7장에서 진입 시 Attack + AttackPerStage * 6) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Scaling")
+	float AttackPerStage = 0.0f;
+
+	/* ⭐️ 모든 층/스테이지 공통 출현 여부 (도적단 조무래기, 자판기 등) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Scaling")
+	bool bAppearsOnAllFloors = false;
 
 	/* 몬스터 AI 행동 패턴 모드 (기본값: Sequential 고정 순차 1->2->3->1) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|AI")

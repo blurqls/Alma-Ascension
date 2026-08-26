@@ -202,75 +202,104 @@ FName ACNF_GameMode::ResolveBattleID(ECNF_NodeType NodeType, int32 InStageIndex)
 		return TestBattleID;
 	}
 
-	const ECNF_TowerTheme Theme = FCNF_TowerThemeHelper::GetThemeForStage(InStageIndex);
-	const FString ThemePrefix = FCNF_TowerThemeHelper::GetThemePrefix(Theme);
-
-	// 1. 보스 노드일 경우: 해당 스테이지/테마 보스 전용 행만 선택
-	if (NodeType == ECNF_NodeType::Boss)
+	// 1. 현재 스테이지 내 실제 바벨 탑 층수 계산 (1~101층)
+	int32 CurrentFloor = (InStageIndex - 1) * 10 + 1;
+	if (NodeManagerInstance)
 	{
-		if (const FName* Found = BossBattleIDByStage.Find(InStageIndex))
-		{
-			if (AllRowNames.Contains(*Found))
-			{
-				return *Found;
-			}
-		}
-
-		// 테마 접두사 보스 검색 (예: "Boss_Stage1", "Library_Boss", "Ocean_Boss", "Lava_Boss")
-		const FName StageBossID = FName(*FString::Printf(TEXT("Boss_Stage%d"), InStageIndex));
-		if (AllRowNames.Contains(StageBossID))
-		{
-			return StageBossID;
-		}
-
-		const FName ThemeBossID = FName(*FString::Printf(TEXT("%sBoss"), *ThemePrefix));
-		if (AllRowNames.Contains(ThemeBossID))
-		{
-			return ThemeBossID;
-		}
-
-		for (const FName& RowName : AllRowNames)
-		{
-			if (RowName.ToString().Contains(TEXT("Boss"), ESearchCase::IgnoreCase))
-			{
-				return RowName;
-			}
-		}
-
-		return TestBattleID;
+		CurrentFloor = (NodeManagerInstance->StageIndex - 1) * NodeManagerInstance->FloorsPerStage + NodeManagerInstance->FloorInStage;
 	}
+	CurrentFloor = FMath::Max(1, CurrentFloor);
 
-	// 2. ⭐️ 일반 전투(Combat) 노드일 경우: 테마별 비보스(Non-Boss) 행 우선 수집
-	TArray<FName> ThemeCombatRows;
-	TArray<FName> AnyCombatRows;
+	const ECNF_TowerTheme CurrentTheme = FCNF_TowerThemeHelper::GetThemeForFloor(CurrentFloor);
+	const FString ThemePrefix = FCNF_TowerThemeHelper::GetThemePrefix(CurrentTheme);
+	const bool bIsBossNode = (NodeType == ECNF_NodeType::Boss);
+	const bool bIsFloor1 = (CurrentFloor == 1);
+
+	TArray<FName> Floor1Matches;
+	TArray<FName> StrictThemeMatches;
+	TArray<FName> PrefixMatches;
+	TArray<FName> GenericCombatRows;
 
 	for (const FName& RowName : AllRowNames)
 	{
+		const FCNF_BattleDataRow* Row = BattleDataTable->FindRow<FCNF_BattleDataRow>(RowName, TEXT("ResolveBattleID"));
 		const FString RowStr = RowName.ToString();
-		if (!RowStr.Contains(TEXT("Boss"), ESearchCase::IgnoreCase))
+
+		// 보스 노드일 때는 보스 행만, 일반 노드일 때는 일반 행만
+		const bool bRowIsBoss = Row ? Row->bIsBossEncounter : RowStr.Contains(TEXT("Boss"), ESearchCase::IgnoreCase);
+		if (bRowIsBoss != bIsBossNode)
 		{
-			AnyCombatRows.Add(RowName);
-			if (RowStr.StartsWith(ThemePrefix, ESearchCase::IgnoreCase))
+			continue;
+		}
+
+		if (Row)
+		{
+			// 1-1 층 진입 시: MinFloor > 1 설정된 여두목/엘리트 계열 강한 몬스터는 1-1층 조우에서 100% 제외!
+			if (bIsFloor1 && Row->MinFloor > 1)
 			{
-				ThemeCombatRows.Add(RowName);
+				continue;
+			}
+
+			// 1-1 층 전용 쉬운 스타트 조우 수집
+			if (bIsFloor1 && Row->bIsFloor1Encounter)
+			{
+				Floor1Matches.Add(RowName);
+			}
+
+			// ⭐️ 1단계: 테마가 일치하는 행 (에넘 지정)
+			if (Row->Theme == CurrentTheme)
+			{
+				StrictThemeMatches.Add(RowName);
+			}
+			// ⭐️ 2단계: 커스텀 층수 범위(MinFloor~MaxFloor)가 세팅되어 있고 현재 층이 포함되는 경우
+			else if (Row->MinFloor > 1 || Row->MaxFloor < 100)
+			{
+				if (CurrentFloor >= Row->MinFloor && CurrentFloor <= Row->MaxFloor)
+				{
+					StrictThemeMatches.Add(RowName);
+				}
 			}
 		}
+
+		// ⭐️ 3단계: 행 이름 접두사 일치 (예: "Library_Battle_01", "Ocean_Battle_01")
+		if (RowStr.StartsWith(ThemePrefix, ESearchCase::IgnoreCase))
+		{
+			PrefixMatches.Add(RowName);
+		}
+
+		GenericCombatRows.Add(RowName);
 	}
 
-	// 해당 테마 전용 전투 조합이 DT_BattleData에 있으면 우선 선택 (예: "Library_Battle_01", "Ocean_Battle_01")
-	if (!ThemeCombatRows.IsEmpty())
+	// 우선순위 0: 1-1 층 진입 시 bIsFloor1Encounter 로 지정된 쉬운 스타트 조우 최우선 선택
+	if (bIsFloor1 && !Floor1Matches.IsEmpty())
 	{
-		const FName PickedID = ThemeCombatRows[FMath::RandRange(0, ThemeCombatRows.Num() - 1)];
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 테마(%s - Stage %d) 전용 일반 전투 선택: %s"),
-			*FCNF_TowerThemeHelper::GetThemeNameKR(Theme), InStageIndex, *PickedID.ToString());
+		const FName PickedID = Floor1Matches[FMath::RandRange(0, Floor1Matches.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 1-1층 전용 시작 조우 선택: %s"), *PickedID.ToString());
 		return PickedID;
 	}
 
-	// 테마 전용이 아직 지정 안 되었을 경우 전체 일반 전투 행 중 무작위 선택
-	if (!AnyCombatRows.IsEmpty())
+	// 우선순위 1: Theme 에넘 또는 MinFloor~MaxFloor 커스텀 범위가 정밀 일치하는 행
+	if (!StrictThemeMatches.IsEmpty())
 	{
-		const FName PickedID = AnyCombatRows[FMath::RandRange(0, AnyCombatRows.Num() - 1)];
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 일반 전투 노드 조우 선택: %s"), *PickedID.ToString());
+		const FName PickedID = StrictThemeMatches[FMath::RandRange(0, StrictThemeMatches.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 테마(%s) 정밀 일치 조우 선택: %s (Floor=%d)"),
+			*FCNF_TowerThemeHelper::GetThemeNameKR(CurrentTheme), *PickedID.ToString(), CurrentFloor);
+		return PickedID;
+	}
+
+	// 우선순위 2: 행 이름 접두사("Library_", "Ocean_")가 일치하는 행
+	if (!PrefixMatches.IsEmpty())
+	{
+		const FName PickedID = PrefixMatches[FMath::RandRange(0, PrefixMatches.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 접두사(%s) 일치 조우 선택: %s"), *ThemePrefix, *PickedID.ToString());
+		return PickedID;
+	}
+
+	// 우선순위 3: 폴백 일반 조우
+	if (!GenericCombatRows.IsEmpty())
+	{
+		const FName PickedID = GenericCombatRows[FMath::RandRange(0, GenericCombatRows.Num() - 1)];
+		UE_LOG(LogCNF, Log, TEXT("[GameMode] 일반 폴백 조우 선택: %s"), *PickedID.ToString());
 		return PickedID;
 	}
 

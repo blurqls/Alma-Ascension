@@ -1,15 +1,17 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
+#include "Character/CNF_AIController.h"
 #include "CodeNeonForge.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
-#include "Character/CNF_AIController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_NodeManager.h"
 #include "Core/CNF_GameInstance.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
@@ -418,11 +420,30 @@ void ACNF_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow)
 {
+	int32 StageIndex = 1;
+	if (UWorld* World = GetWorld())
+	{
+		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(World->GetFirstPlayerController()))
+		{
+			if (ACNF_NodeManager* NM = PC->GetNodeManager())
+			{
+				StageIndex = NM->StageIndex;
+			}
+		}
+	}
+
+	// ⭐️ 스테이지 비례 체력 스케일링 계산: BaseHP + HealthPerStage * (StageIndex - 1)
+	const float StageHPBonus = MonsterRow.HealthPerStage * FMath::Max(0, StageIndex - 1);
+	const float FinalMaxHealth = MonsterRow.MaxHealth + StageHPBonus;
+
 	if (AbilitySystemComponent)
 	{
-		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), MonsterRow.MaxHealth);
-		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), MonsterRow.MaxHealth);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), FinalMaxHealth);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FinalMaxHealth);
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 몬스터 스폰 (Stage %d): 기본 HP %.0f + 스테이지 보너스 %.0f ➔ 최종 HP %.0f"),
+		*MonsterRow.MonsterName.ToString(), StageIndex, MonsterRow.MaxHealth, StageHPBonus, FinalMaxHealth);
 
 	// 비동기 스트리밍 에셋 로딩 적용 (히치/프레임드랍 방지)
 	if (USkeletalMeshComponent* MeshComp = GetMesh())
