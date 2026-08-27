@@ -7,6 +7,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "Tags/CNFGameplayTags.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Component/CNF_PotionComponent.h"
@@ -18,6 +19,7 @@
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
+#include "UI/Battle/CNF_StatusEffectWidget.h"
 #include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
 #include "UI/Dungeon/CNF_EnemyIntentWidget.h"
 #include "Engine/AssetManager.h"
@@ -56,6 +58,12 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	IntentWidgetComponent->SetDrawSize(FVector2D(80.0f, 80.0f));
 	IntentWidgetComponent->SetVisibility(false);
+
+	StatusEffectWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("StatusEffectWidgetComponent"));
+	StatusEffectWidgetComponent->SetupAttachment(RootComponent);
+	StatusEffectWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	StatusEffectWidgetComponent->SetDrawSize(FVector2D(140.0f, 32.0f));
+	StatusEffectWidgetComponent->SetVisibility(false);
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -152,6 +160,16 @@ void ACNF_CharacterBase::BeginPlay()
 		IntentWidgetComponent->SetVisibility(true);
 		IntentWidgetComponent->InitWidget();
 	}
+
+	if (StatusEffectWidgetComponent && StatusEffectWidgetClass)
+	{
+		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + StatusEffectWidgetHeightOffset));
+		StatusEffectWidgetComponent->SetDrawSize(StatusEffectWidgetDrawSize);
+		StatusEffectWidgetComponent->SetWidgetClass(StatusEffectWidgetClass);
+		StatusEffectWidgetComponent->SetVisibility(true);
+		StatusEffectWidgetComponent->InitWidget();
+		UpdateStatusEffectWidget();
+	}
 }
 
 
@@ -185,6 +203,26 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetBlockAttribute())
 		.AddUObject(this, &ACNF_CharacterBase::HandleBlockAttributeChanged);
 	UpdateHealthBarWidget();
+
+	// 상태이상바가 취약/약화/감전/스턴 스택 변화에 실시간으로 갱신되도록 바인딩
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetVulnerableAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetWeakAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetShockAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStunnedAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStrengthAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetDexterityAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+
+	// 표식(Mark)은 GameplayTag이므로 별도 태그 변경 델리게이트로 바인딩
+	AbilitySystemComponent->RegisterGameplayTagEvent(
+		CNFTags::CNFStates::Status::Status_Mark, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &ACNF_CharacterBase::HandleMarkTagChanged);
+	UpdateStatusEffectWidget();
 
 	// BattleManager에 전투 참여자로 등록
 	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
@@ -264,6 +302,10 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	{
 		IntentWidgetComponent->SetVisibility(false);
 	}
+	if (StatusEffectWidgetComponent)
+	{
+		StatusEffectWidgetComponent->SetVisibility(false);
+	}
 
 	// 2. 캡슐 콜리전 즉시 비활성화 (타겟팅/마우스 피킹 방지)
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
@@ -338,6 +380,16 @@ void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeDat
 	UpdateHealthBarWidget();
 }
 
+void ACNF_CharacterBase::HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data)
+{
+	UpdateStatusEffectWidget();
+}
+
+void ACNF_CharacterBase::HandleMarkTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+	UpdateStatusEffectWidget();
+}
+
 void ACNF_CharacterBase::UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value)
 {
 	if (!IntentWidgetComponent)
@@ -361,6 +413,59 @@ void ACNF_CharacterBase::UpdateHealthBarWidget()
 	{
 		HealthBarWidget->UpdateHealth(AttributeSet->GetHealth(), AttributeSet->GetMaxHealth(), AttributeSet->GetBlock());
 	}
+}
+
+namespace
+{
+	void AddIconEntryIfActive(TArray<FCNF_StatusIconEntry>& Entries, ECNF_StatusIconKind Kind, float Value, bool bShowValue)
+	{
+		if (FMath::IsNearlyZero(Value))
+		{
+			return;
+		}
+
+		FCNF_StatusIconEntry Entry;
+		Entry.Kind = Kind;
+		Entry.Value = FMath::RoundToInt(Value);
+		Entry.bShowValue = bShowValue;
+		Entries.Add(Entry);
+	}
+}
+
+void ACNF_CharacterBase::UpdateStatusEffectWidget()
+{
+	if (!StatusEffectWidgetComponent || !AttributeSet)
+	{
+		return;
+	}
+
+	UCNF_StatusEffectWidget* StatusEffectWidget = Cast<UCNF_StatusEffectWidget>(StatusEffectWidgetComponent->GetUserWidgetObject());
+	if (!StatusEffectWidget)
+	{
+		return;
+	}
+
+	TArray<FCNF_StatusIconEntry> Entries;
+
+	// 스택형 상태이상: 0보다 클 때만 표시
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Vulnerable, AttributeSet->GetVulnerable(), true);
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Weak, AttributeSet->GetWeak(), true);
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Shock, AttributeSet->GetShock(), true);
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Stunned, AttributeSet->GetStunned(), true);
+
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Strength, AttributeSet->GetStrength(), true);
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Dexterity, AttributeSet->GetDexterity(), true);
+
+	// 표식(Mark) 있음/없음만 표시
+	if (AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(CNFTags::CNFStates::Status::Status_Mark))
+	{
+		FCNF_StatusIconEntry MarkEntry;
+		MarkEntry.Kind = ECNF_StatusIconKind::Mark;
+		MarkEntry.bShowValue = false;
+		Entries.Add(MarkEntry);
+	}
+
+	StatusEffectWidget->RefreshIcons(Entries);
 }
 
 void ACNF_CharacterBase::HandleRelicBattleStartBonus(FCNF_RelicBattleBonus TotalBonus)
@@ -550,6 +655,7 @@ void ACNF_CharacterBase::AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value
 			ExistingBuff.Value += Value;
 			UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 기존 턴 버프 중첩: Type=%d, Source=%s ➔ 총 수치=%.1f"),
 				*GetName(), (int32)EffectType, *SourceCardID.ToString(), ExistingBuff.Value);
+			UpdateStatusEffectWidget();
 			return;
 		}
 	}
@@ -563,6 +669,7 @@ void ACNF_CharacterBase::AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 새 턴 지속 버프 등록: Type=%d, Value=%.1f, Source=%s (총 활성 버프: %d개)"),
 		*GetName(), (int32)EffectType, Value, *SourceCardID.ToString(), ActiveTurnBuffs.Num());
+	UpdateStatusEffectWidget();
 }
 
 void ACNF_CharacterBase::ClearTurnBuffs()
@@ -570,4 +677,5 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 	ActiveTurnBuffs.Empty();
 	TimesDamagedThisCombat = 0;
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프 및 피격 카운터 초기화 완료"), *GetName());
+	UpdateStatusEffectWidget();
 }

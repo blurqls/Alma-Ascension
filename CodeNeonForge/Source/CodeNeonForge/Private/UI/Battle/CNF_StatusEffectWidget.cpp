@@ -1,0 +1,49 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Battle/CNF_StatusEffectWidget.h"
+#include "Components/PanelWidget.h"
+#include "Components/HorizontalBoxSlot.h"
+
+UTexture2D* UCNF_StatusEffectWidget::GetIconTexture(ECNF_StatusIconKind Kind) const
+{
+	switch (Kind)
+	{
+	case ECNF_StatusIconKind::Vulnerable:   return VulnerableIconTexture;
+	case ECNF_StatusIconKind::Weak:         return WeakIconTexture;
+	case ECNF_StatusIconKind::Shock:        return ShockIconTexture;
+	case ECNF_StatusIconKind::Stunned:      return StunnedIconTexture;
+	case ECNF_StatusIconKind::Mark:         return MarkIconTexture;
+	case ECNF_StatusIconKind::Strength:      return StrengthIconTexture;
+	case ECNF_StatusIconKind::Dexterity:     return DexterityIconTexture;
+	}
+	return nullptr;
+}
+
+void UCNF_StatusEffectWidget::RefreshIcons(const TArray<FCNF_StatusIconEntry>& Entries)
+{
+	if (!IconContainer || !StatusIconWidgetClass)
+	{
+		return;
+	}
+
+	IconContainer->ClearChildren();
+
+	bool bIsFirstIcon = true;
+	for (const FCNF_StatusIconEntry& Entry : Entries)
+	{
+		UCNF_StatusIconWidget* IconWidget = CreateWidget<UCNF_StatusIconWidget>(this, StatusIconWidgetClass);
+		if (!IconWidget)
+		{
+			continue;
+		}
+
+		IconWidget->SetupIcon(GetIconTexture(Entry.Kind), Entry.Value, Entry.bShowValue);
+
+		UPanelSlot* NewSlot = IconContainer->AddChild(IconWidget);
+		if (UHorizontalBoxSlot* HBoxSlot = Cast<UHorizontalBoxSlot>(NewSlot))
+		{
+			HBoxSlot->SetPadding(FMargin(bIsFirstIcon ? 0.0f : IconSpacing, 0.0f, 0.0f, 0.0f));
+		}
+		bIsFirstIcon = false;
+	}
+}

@@ -288,6 +288,8 @@ void ACNF_BattleManager::StartPlayerTurn()
 			}
 		}
 	}
+	
+	PlayerCharacter->UpdateStatusEffectWidget();
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 	{

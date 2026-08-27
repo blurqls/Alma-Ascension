@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
+#include "GameplayTagContainer.h"
 #include "GameFramework/Character.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_CardDataRow.h"
@@ -20,6 +21,7 @@ class UWidgetComponent;
 class UCNF_HealthBarWidget;
 class UCNF_EnemyTooltipWidget;
 class UCNF_EnemyIntentWidget;
+class UCNF_StatusEffectWidget;
 struct FOnAttributeChangeData;
 
 UCLASS()
@@ -69,6 +71,19 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value);
+
+	/* 체력바 바로 아래에 띄울 상태이상(취약/약화/감전/스턴) 표시바 위젯 클래스. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UCNF_StatusEffectWidget> StatusEffectWidgetClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	float StatusEffectWidgetHeightOffset = -20.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	FVector2D StatusEffectWidgetDrawSize = FVector2D(140.0f, 32.0f);
+
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void UpdateStatusEffectWidget();
 
 	/* 카드 드래그 중 타겟으로 선택됐을 때 메시에 씌울 오버레이 머티리얼.
 	   BP_Monster 디폴트에서 노란색 머티리얼을 지정해야 한다. */
@@ -132,6 +147,8 @@ protected:
 
 	void HandleHealthAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleBlockAttributeChanged(const FOnAttributeChangeData& Data);
+	void HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data);
+	void HandleMarkTagChanged(const FGameplayTag Tag, int32 NewCount);
 	void UpdateHealthBarWidget();
 
 public:
@@ -165,4 +182,7 @@ private:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UWidgetComponent> IntentWidgetComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "UI", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UWidgetComponent> StatusEffectWidgetComponent;
 };
