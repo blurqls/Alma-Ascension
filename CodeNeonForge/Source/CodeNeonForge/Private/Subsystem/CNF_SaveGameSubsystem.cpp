@@ -38,6 +38,26 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 		CurrentSaveData = Cast<UCNF_SaveGame>(UGameplayStatics::CreateSaveGameObject(UCNF_SaveGame::StaticClass()));
 		SaveGameToSlot();
 	}
+	else
+	{
+		// ⭐️ 세이브 데이터 무결성 & 바운더리 보호 검증 (외부 변조/손상 방지)
+		CurrentSaveData->HighestBabelFloor     = FMath::Clamp(CurrentSaveData->HighestBabelFloor, 0, 101);
+		CurrentSaveData->HighestScore          = FMath::Max(0, CurrentSaveData->HighestScore);
+		CurrentSaveData->HighestAscensionLevel = FMath::Clamp(CurrentSaveData->HighestAscensionLevel, 0, 20);
+
+		if (CurrentSaveData->bHasSavedRun)
+		{
+			CurrentSaveData->SavedBabelFloor       = FMath::Clamp(CurrentSaveData->SavedBabelFloor, 1, 101);
+			CurrentSaveData->SavedGold             = FMath::Clamp(CurrentSaveData->SavedGold, 0, 999999);
+			CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
+			CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
+
+			// 빈/유효하지 않은 카드/유물/물약 ID 항목 정돈
+			CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+			CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+			CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+		}
+	}
 }
 
 void UCNF_SaveGameSubsystem::UpdateHighestRecord(int32 ReachedFloor, int32 Score, int32 Ascension)

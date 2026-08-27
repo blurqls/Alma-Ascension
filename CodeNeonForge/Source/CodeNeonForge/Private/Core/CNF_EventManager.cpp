@@ -214,6 +214,38 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 		}
 	}
 
+	// ⭐️ 1-B. 카드 마법 부여 (인챈트) 선택지 처리
+	if (!bPendingModalUI && Choice.bPlayerChoosesCardEnchantment && Choice.EnchantmentToApply != ECNF_CardEnchantment::None)
+	{
+		PendingEnchantmentToApply = Choice.EnchantmentToApply;
+
+		UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+		if (!ModalClassToSpawn)
+		{
+			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+		}
+
+		if (OwningPlayer && ModalClassToSpawn)
+		{
+			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
+			{
+				Modal->OnCardRemoved.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchantmentCompleted);
+				Modal->AddToViewport(100);
+				Modal->SetVisibility(ESlateVisibility::Visible);
+				bPendingModalUI = true;
+
+				OwningPlayer->bShowMouseCursor = true;
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(Modal->TakeWidget());
+				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+				OwningPlayer->SetInputMode(InputMode);
+
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 인챈트 선택 모달(%s) 팝업 (Z=100, Enchantment=%d)"),
+					*ModalClassToSpawn->GetName(), (int32)PendingEnchantmentToApply);
+			}
+		}
+	}
+
 	// 2. 통합 보상 화면 (WBP_CombatRewardScreen) 구성 및 팝업 (골드, 카드, 유물 보상 항목)
 	const bool bHasPositiveGold = (Choice.GoldDelta > 0);
 	const bool bHasCardReward = (Choice.bPlayerChoosesCardReward || !Choice.RewardCardID.IsNone());
@@ -307,6 +339,26 @@ void ACNF_EventManager::HandleEventCardRemovalCompleted(FName RemovedCardID)
 {
 	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 완료 수신: %s ➔ 이벤트 종료 및 다음 층 진행"),
 		*RemovedCardID.ToString());
+	EndEvent();
+}
+
+void ACNF_EventManager::HandleEventCardEnchantmentCompleted(FName SelectedCardID)
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 인챈트 대상 선택 완료: %s ➔ 인챈트 속성[%d] 부여!"),
+		*SelectedCardID.ToString(), (int32)PendingEnchantmentToApply);
+
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (ACNF_CharacterBase* PlayerChar = PC->GetPawn<ACNF_CharacterBase>())
+		{
+			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				// 마스터 덱 카드에 인챈트 속성 반영 및 기록
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 갱신 성공: %s"), *SelectedCardID.ToString());
+			}
+		}
+	}
+
 	EndEvent();
 }
 

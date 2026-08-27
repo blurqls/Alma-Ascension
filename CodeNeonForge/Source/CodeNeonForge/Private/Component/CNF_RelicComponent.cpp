@@ -1,7 +1,12 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Component/CNF_RelicComponent.h"
+#include "Character/CNF_CharacterBase.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "Core/CNF_GameInstance.h"
 #include "Math/UnrealMathUtility.h"
+#include "CodeNeonForge.h"
 
 UCNF_RelicComponent::UCNF_RelicComponent()
 {
@@ -11,6 +16,56 @@ UCNF_RelicComponent::UCNF_RelicComponent()
 void UCNF_RelicComponent::BeginPlay()
 {
 	Super::BeginPlay();
+}
+
+void UCNF_RelicComponent::ProcessOnAcquireEffects(const FCNF_RelicItem& Item)
+{
+	const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID);
+	if (!Row)
+	{
+		return;
+	}
+
+	AActor* OwnerActor = GetOwner();
+	if (!OwnerActor)
+	{
+		return;
+	}
+
+	// 1. 유물 획득 즉시 골드 보너스 연산
+	if (Row->AcquireGoldBonus != 0)
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
+		{
+			GI->PlayerGold = FMath::Max(0, GI->PlayerGold + Row->AcquireGoldBonus);
+			UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 골드 연산: %+d (최종 골드: %d)"),
+				*Row->RelicName.ToString(), Row->AcquireGoldBonus, GI->PlayerGold);
+		}
+	}
+
+	// 2. 유물 획득 즉시 최대 체력 영구 증가 및 체력 회복
+	if (ACNF_CharacterBase* Char = Cast<ACNF_CharacterBase>(OwnerActor))
+	{
+		if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
+		{
+			if (Row->AcquireMaxHealthBonus != 0.f)
+			{
+				const float CurMax = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), FMath::Max(1.f, CurMax + Row->AcquireMaxHealthBonus));
+				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 MaxHP 영구 증가: %+.0f"),
+					*Row->RelicName.ToString(), Row->AcquireMaxHealthBonus);
+			}
+
+			if (Row->AcquireHealBonus != 0.f)
+			{
+				const float CurMax = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+				const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + Row->AcquireHealBonus, 0.f, CurMax));
+				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 HP 회복: %+.0f"),
+					*Row->RelicName.ToString(), Row->AcquireHealBonus);
+			}
+		}
+	}
 }
 
 const FCNF_RelicDataRow* UCNF_RelicComponent::FindRelicRow(FName RelicID) const
@@ -145,6 +200,7 @@ FCNF_RelicItem UCNF_RelicComponent::SynthesizeWithRecipe(
 	{
 		Relics.Add(ResultRelic);
 		CardPlayCounters.Add(ResultRelic.RelicID, 0);
+		ProcessOnAcquireEffects(ResultRelic);
 		OnRelicObtained.Broadcast(ResultRelic);
 	}
 
@@ -163,6 +219,7 @@ FCNF_RelicItem UCNF_RelicComponent::GrantRandomRelic(const TArray<FCNF_RelicItem
 		ResultRelic = ValidPool[FMath::RandRange(0, ValidPool.Num() - 1)];
 		Relics.Add(ResultRelic);
 		CardPlayCounters.Add(ResultRelic.RelicID, 0);
+		ProcessOnAcquireEffects(ResultRelic);
 		OnRelicObtained.Broadcast(ResultRelic);
 	}
 

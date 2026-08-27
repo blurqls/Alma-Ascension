@@ -50,7 +50,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	FCNF_RelicItem GrantRandomRelic(const TArray<FCNF_RelicItem>& CandidatePool);
 
-	
+	/* ⭐️ 유물 획득 즉시 1회성 효과 (골드 지급, 최대체력 증가, 체력 회복) 연산 */
+	void ProcessOnAcquireEffects(const FCNF_RelicItem& Item);
+
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	void OnBattleStart();
 

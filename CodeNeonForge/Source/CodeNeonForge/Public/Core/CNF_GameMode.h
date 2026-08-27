@@ -207,6 +207,10 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<ACNF_CharacterBase>> SpawnedMonsters;
 
+	/* 슬더스 방식 미스테리 이벤트 중복 방지 추적 배열 */
+	UPROPERTY()
+	TArray<FName> SeenEventIDs;
+
 	/* 전투 카메라로 쓰이는 CameraActor. 조우마다 재생성하지 않고 위치만 갱신해 재사용한다. */
 	UPROPERTY()
 	TObjectPtr<ACameraActor> BattleCameraActor;

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 #include "CNF_CardDataRow.generated.h"
 
 class UCNF_Ability_CardBase;
@@ -58,7 +59,31 @@ enum class ECNF_InjectDestination : uint8
 {
 	Hand        UMETA(DisplayName = "손패 (Hand)"),
 	DiscardPile UMETA(DisplayName = "버림 더미 (Discard Pile)"),
-	DrawPile    UMETA(DisplayName = "뽑을 카드 더미 (Draw Pile)")
+	DrawPile    UMETA(DisplayName = "뽑을 덱 (Draw Pile)")
+};
+
+// [오르마 탑] 카드 마법 부여(인챈트) 17대 속성
+UENUM(BlueprintType)
+enum class ECNF_CardEnchantment : uint8
+{
+	None         UMETA(DisplayName = "없음"),
+	Venom        UMETA(DisplayName = "독소 (Pollution - 중독/부식 틱 대미지 3)"),
+	Sharp        UMETA(DisplayName = "날카로움 (Sharpness - 기본 공격력 +3)"),
+	Reflex       UMETA(DisplayName = "기민 (Agility - 방어도 +3 추가)"),
+	Omniscience  UMETA(DisplayName = "전지 (Swiftness/Innate - 첫 턴 무조건 드로우)"),
+	Flex         UMETA(DisplayName = "유연 (Slither - 시전 시 카드 1장 드로우)"),
+	Regrowth     UMETA(DisplayName = "재생 (Sprout - 시전 시 체력 2 회복)"),
+	Tempest      UMETA(DisplayName = "광풍 (Whirlwind - 적 전체 범위 공격)"),
+	Engraved     UMETA(DisplayName = "각인 (Stability/Retain - 턴 종료 손패 유지)"),
+	Lightweight  UMETA(DisplayName = "경량 (Tailored - 마나 코스트 -1)"),
+	Vitality     UMETA(DisplayName = "기혈 (Vigor - 다음 공격 대미지 +4)"),
+	SoulAwaken   UMETA(DisplayName = "영혼 각성 (Soul Power - 적 처치 시 Max HP +2)"),
+	Affluence    UMETA(DisplayName = "부유 (Opulence - 시전 시 골드 +10)"),
+	ManaInfuse   UMETA(DisplayName = "마력 주입 (Infusion - 시전 시 마나 +1)"),
+	Binding      UMETA(DisplayName = "구속 (Sticky - 약화 1턴 부여)"),
+	Echo         UMETA(DisplayName = "잔상 (Duplicate - 복사본 1장 버린 더미 생성)"),
+	OrmaEmber    UMETA(DisplayName = "오르마의 화염 (Tezcatlipoca's Ember - 적 전체 화상 5)"),
+	Instinct     UMETA(DisplayName = "직관 (Instinct - 드로우 시 자동 0코스트 시전)")
 };
 
 // 특수 대미지 스케일링 규칙 종류 (완타, 몸통 박치기, 힘 배수, 소멸 수 비례, 잃은 체력 비례 등)
@@ -429,18 +454,95 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return ScaleMultiplier + (bIsUpgraded ? UpgradeScaleMultiplierBonus : 0.0f);
 	}
 
-	/* 강화 상태/레벨을 반영한 최종 카드 이름 (1강: "타격+", 2강 이상: "타격+2") */
+	/* ⭐️ 카드 마법 부여(인챈트) 속성 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "1. Identity")
+	ECNF_CardEnchantment Enchantment = ECNF_CardEnchantment::None;
+
+	/* ⭐️ 카드 마법 부여(인챈트) GameplayTag 컨테이너 (예: Enchantment.Venom, Enchantment.Engraved 등 중복 부여 지원) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "1. Identity|Enchantment")
+	FGameplayTagContainer EnchantmentTags;
+
+	/* ⭐️ 카드 인챈트 아이콘 커스텀 텍스처 (UI UImage 표시용) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Assets")
+	TSoftObjectPtr<UTexture2D> CustomEnchantmentIcon;
+
+	static FText GetEnchantmentTagText(const FGameplayTag& Tag)
+	{
+		const FName TagName = Tag.GetTagName();
+		if (TagName == FName("Enchantment.Venom"))       return FText::FromString(TEXT("🧪 [독소]"));
+		if (TagName == FName("Enchantment.Sharp"))       return FText::FromString(TEXT("🗡️ [날카로움]"));
+		if (TagName == FName("Enchantment.Reflex"))      return FText::FromString(TEXT("🛡️ [기민]"));
+		if (TagName == FName("Enchantment.Omniscience")) return FText::FromString(TEXT("⚡ [전지]"));
+		if (TagName == FName("Enchantment.Flex"))        return FText::FromString(TEXT("🍃 [유연]"));
+		if (TagName == FName("Enchantment.Regrowth"))    return FText::FromString(TEXT("🌿 [재생]"));
+		if (TagName == FName("Enchantment.Tempest"))     return FText::FromString(TEXT("🌀 [광풍]"));
+		if (TagName == FName("Enchantment.Engraved"))    return FText::FromString(TEXT("📌 [각인]"));
+		if (TagName == FName("Enchantment.Lightweight")) return FText::FromString(TEXT("💡 [경량]"));
+		if (TagName == FName("Enchantment.Vitality"))    return FText::FromString(TEXT("💥 [기혈]"));
+		if (TagName == FName("Enchantment.SoulAwaken"))  return FText::FromString(TEXT("👻 [영혼 각성]"));
+		if (TagName == FName("Enchantment.Affluence"))   return FText::FromString(TEXT("💎 [부유]"));
+		if (TagName == FName("Enchantment.ManaInfuse"))  return FText::FromString(TEXT("🔮 [마력 주입]"));
+		if (TagName == FName("Enchantment.Binding"))     return FText::FromString(TEXT("🕸️ [구속]"));
+		if (TagName == FName("Enchantment.Echo"))        return FText::FromString(TEXT("👥 [잔상]"));
+		if (TagName == FName("Enchantment.OrmaEmber"))   return FText::FromString(TEXT("🔥 [오르마의 화염]"));
+		if (TagName == FName("Enchantment.Instinct"))    return FText::FromString(TEXT("🎯 [직관]"));
+
+		return FText::FromString(FString::Printf(TEXT("[%s]"), *Tag.ToString()));
+	}
+
+	static FText GetEnchantmentText(ECNF_CardEnchantment Enchantment)
+	{
+		switch (Enchantment)
+		{
+		case ECNF_CardEnchantment::Venom:       return FText::FromString(TEXT("🧪 [독소]"));
+		case ECNF_CardEnchantment::Sharp:       return FText::FromString(TEXT("🗡️ [날카로움]"));
+		case ECNF_CardEnchantment::Reflex:      return FText::FromString(TEXT("🛡️ [기민]"));
+		case ECNF_CardEnchantment::Omniscience: return FText::FromString(TEXT("⚡ [전지]"));
+		case ECNF_CardEnchantment::Flex:        return FText::FromString(TEXT("🍃 [유연]"));
+		case ECNF_CardEnchantment::Regrowth:    return FText::FromString(TEXT("🌿 [재생]"));
+		case ECNF_CardEnchantment::Tempest:     return FText::FromString(TEXT("🌀 [광풍]"));
+		case ECNF_CardEnchantment::Engraved:    return FText::FromString(TEXT("📌 [각인]"));
+		case ECNF_CardEnchantment::Lightweight: return FText::FromString(TEXT("💡 [경량]"));
+		case ECNF_CardEnchantment::Vitality:    return FText::FromString(TEXT("💥 [기혈]"));
+		case ECNF_CardEnchantment::SoulAwaken:  return FText::FromString(TEXT("👻 [영혼 각성]"));
+		case ECNF_CardEnchantment::Affluence:   return FText::FromString(TEXT("💎 [부유]"));
+		case ECNF_CardEnchantment::ManaInfuse:  return FText::FromString(TEXT("🔮 [마력 주입]"));
+		case ECNF_CardEnchantment::Binding:     return FText::FromString(TEXT("🕸️ [구속]"));
+		case ECNF_CardEnchantment::Echo:        return FText::FromString(TEXT("👥 [잔상]"));
+		case ECNF_CardEnchantment::OrmaEmber:   return FText::FromString(TEXT("🔥 [오르마의 화염]"));
+		case ECNF_CardEnchantment::Instinct:    return FText::FromString(TEXT("🎯 [직관]"));
+		default:                                return FText::GetEmpty();
+		}
+	}
+
 	FText GetEffectiveCardName(int32 UpgradeLevel) const
 	{
+		FText BaseName = CardName;
 		if (UpgradeLevel > 1)
 		{
-			return FText::Format(NSLOCTEXT("Card", "MultiUpgradeNameFmt", "{0}+{1}"), CardName, FText::AsNumber(UpgradeLevel));
+			BaseName = FText::Format(NSLOCTEXT("Card", "MultiUpgradeNameFmt", "{0}+{1}"), CardName, FText::AsNumber(UpgradeLevel));
 		}
 		else if (UpgradeLevel == 1)
 		{
-			return FText::Format(NSLOCTEXT("Card", "UpgradeNameFmt", "{0}+"), CardName);
+			BaseName = FText::Format(NSLOCTEXT("Card", "UpgradeNameFmt", "{0}+"), CardName);
 		}
-		return CardName;
+
+		if (!EnchantmentTags.IsEmpty())
+		{
+			FString EncCombine;
+			for (const FGameplayTag& Tag : EnchantmentTags)
+			{
+				EncCombine += GetEnchantmentTagText(Tag).ToString() + TEXT(" ");
+			}
+			return FText::FromString(FString::Printf(TEXT("%s%s"), *EncCombine, *BaseName.ToString()));
+		}
+		else if (Enchantment != ECNF_CardEnchantment::None)
+		{
+			FString EncStr = GetEnchantmentText(Enchantment).ToString();
+			return FText::FromString(FString::Printf(TEXT("%s %s"), *EncStr, *BaseName.ToString()));
+		}
+
+		return BaseName;
 	}
 
 	FText GetEffectiveCardName(bool bIsUpgraded) const

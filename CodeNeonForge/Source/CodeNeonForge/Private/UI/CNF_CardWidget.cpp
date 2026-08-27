@@ -483,13 +483,17 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 
     if (Row)
     {
-        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", "타격+2", 강화 미리보기 모드일 때만 초록색 강조)
+        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", 인챈트 상태면 "⚡ [전지] 타격+")
         if (CardNameText)
         {
             CardNameText->SetText(Row->GetEffectiveCardName(UpgradeLevel));
             if (bIsUpgradePreview && bIsUpgraded)
             {
                 CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
+            }
+            else if (Row->Enchantment != ECNF_CardEnchantment::None)
+            {
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f))); // 인챈트 적용 카드는 고급 황금빛 테두리 강조
             }
             else
             {
@@ -500,6 +504,47 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
         {
             UE_LOG(LogCNF, Warning, TEXT("[CardWidget] UpdateCardUI: CardNameText가 null - BindWidget 실패 가능성 (CardID=%s)"),
                 *CardID.ToString());
+        }
+
+        // 1-B. 카드 인챈트 배지 텍스트 갱신 (BindWidgetOptional)
+        if (EnchantmentText)
+        {
+            if (Row->Enchantment != ECNF_CardEnchantment::None)
+            {
+                EnchantmentText->SetText(FCNF_CardDataRow::GetEnchantmentText(Row->Enchantment));
+                EnchantmentText->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+            }
+            else
+            {
+                EnchantmentText->SetVisibility(ESlateVisibility::Collapsed);
+            }
+        }
+
+        // 1-C. 카드 인챈트 아이콘 이미지 갱신 (BindWidgetOptional)
+        if (EnchantmentIconImage)
+        {
+            if (Row->Enchantment != ECNF_CardEnchantment::None)
+            {
+                UTexture2D* IconTex = Row->CustomEnchantmentIcon.Get();
+                if (!IconTex && Row->CustomEnchantmentIcon.IsPending())
+                {
+                    IconTex = Row->CustomEnchantmentIcon.LoadSynchronous();
+                }
+
+                if (IconTex)
+                {
+                    EnchantmentIconImage->SetBrushFromTexture(IconTex);
+                    EnchantmentIconImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+                }
+                else
+                {
+                    EnchantmentIconImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+                }
+            }
+            else
+            {
+                EnchantmentIconImage->SetVisibility(ESlateVisibility::Collapsed);
+            }
         }
 
         // 2. 에너지 코스트 갱신 (동적 피격 할인 / 턴 사용 횟수 할인 및 강화 시 코스트 감소 반영)

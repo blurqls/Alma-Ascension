@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_EventDataRow.generated.h"
 
 class UTexture2D;
@@ -67,6 +68,18 @@ struct FCNF_EventChoice
 	/* true: 플레이어가 직접 골라서 제거, false: 랜덤으로 제거 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	bool bPlayerChoosesRelicRemoval = true;
+
+	/* ⭐️ true: 플레이어가 덱에서 카드를 1장 골라 마법 부여(인챈트) 적용 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
+	bool bPlayerChoosesCardEnchantment = false;
+
+	/* ⭐️ 카드에 부여할 인챈트 속성 종류 (Enum 기반) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
+	ECNF_CardEnchantment EnchantmentToApply = ECNF_CardEnchantment::None;
+
+	/* ⭐️ 카드에 부여할 인챈트 GameplayTag (예: Enchantment.Venom, Enchantment.Engraved) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
+	FGameplayTag EnchantmentTagToApply;
 };
 
 /**

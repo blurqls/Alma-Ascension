@@ -186,6 +186,10 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UTextBlock* DescriptionText;
+
+	/* ⭐️ 카드 인챈트(마법 부여) 배지 표시용 선택적 텍스트 위젯 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UTextBlock* EnchantmentText;
 	
 	//카드에 들어갈 이미지
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -202,4 +206,8 @@ protected:
 	
 	UPROPERTY(meta = (BindWidgetOptional))
 	UImage* CardNameImage;
+
+	/* ⭐️ 카드 인챈트(마법 부여) 아이콘 이미지 표시용 선택적 위젯 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* EnchantmentIconImage;
 };

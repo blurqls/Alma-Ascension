@@ -65,7 +65,25 @@ struct CODENEONFORGE_API FCNF_RelicDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic")
 	bool bIsRecipeExclusive = false;
 
-	// ── 전투 시작 스탯 보너스 ──
+	// ── ⭐️ 유물 획득 시 즉시 1회성 효과 (On-Acquire Instant Effects) ──
+
+	/* 유물 획득 즉시 지급받는 골드 (예: +100 골드) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|OnAcquire")
+	int32 AcquireGoldBonus = 0;
+
+	/* 유물 획득 즉시 영구 증가하는 최대 체력 (예: +10 Max HP) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|OnAcquire")
+	float AcquireMaxHealthBonus = 0.f;
+
+	/* 유물 획득 즉시 회복하는 체력 (예: +25 HP 회복) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|OnAcquire")
+	float AcquireHealBonus = 0.f;
+
+	/* 유물 획득 즉시 제거하는 덱 카드 매수 (예: 1장 제거) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|OnAcquire")
+	int32 AcquireCardRemoveCount = 0;
+
+	// ── ⭐️ 지속 / 전투 보너스 효과 (Passive / Continuous Effects) ──
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Battle")
 	float BonusMana = 0.f;

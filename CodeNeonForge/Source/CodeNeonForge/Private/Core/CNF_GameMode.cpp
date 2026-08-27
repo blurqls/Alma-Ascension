@@ -667,8 +667,8 @@ void ACNF_GameMode::StartEventNode()
 		return;
 	}
 
-	const TArray<FName> RowNames = EventManagerInstance->EventDataTable->GetRowNames();
-	if (RowNames.IsEmpty())
+	const TArray<FName> AllRowNames = EventManagerInstance->EventDataTable->GetRowNames();
+	if (AllRowNames.IsEmpty())
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] StartEventNode: EventDataTable에 행이 없음 - 노드를 즉시 통과시킴"));
 		if (NodeManagerInstance)
@@ -678,8 +678,30 @@ void ACNF_GameMode::StartEventNode()
 		return;
 	}
 
-	const FName EventID = RowNames[FMath::RandRange(0, RowNames.Num() - 1)];
-	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트 시작: %s"), *EventID.ToString());
+	// ⭐️ 슬더스 방식: 아직 보지 않은 이벤트 우선 필터링 (중복 연속 출현 방지)
+	TArray<FName> UnseenEventIDs;
+	for (const FName& Candidate : AllRowNames)
+	{
+		if (!SeenEventIDs.Contains(Candidate))
+		{
+			UnseenEventIDs.Add(Candidate);
+		}
+	}
+
+	// 모든 이벤트를 한 번씩 다 경험했으면 히스토리를 리셋하고 재사용
+	if (UnseenEventIDs.IsEmpty())
+	{
+		SeenEventIDs.Empty();
+		UnseenEventIDs = AllRowNames;
+	}
+
+	// 안 본 이벤트 중에서 무작위 1개 선택
+	const FName EventID = UnseenEventIDs[FMath::RandRange(0, UnseenEventIDs.Num() - 1)];
+	SeenEventIDs.Add(EventID);
+
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 슬더스 방식 무작위 미스테리 이벤트 선택: %s (남은 이벤트 풀: %d개)"),
+		*EventID.ToString(), UnseenEventIDs.Num() - 1);
+
 	EventManagerInstance->StartEvent(EventID);
 }
 

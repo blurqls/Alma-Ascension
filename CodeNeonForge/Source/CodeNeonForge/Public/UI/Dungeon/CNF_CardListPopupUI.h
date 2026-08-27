@@ -10,6 +10,8 @@ class UTextBlock;
 class UButton;
 class UScrollBox;
 class UWrapBox;
+class UCheckBox;
+class UWidget;
 class UDataTable;
 class UCNF_CardWidget;
 
@@ -20,6 +22,15 @@ enum class ECNF_CardListViewMode : uint8
 	DrawPile    UMETA(DisplayName = "뽑을 카드 더미"),
 	DiscardPile UMETA(DisplayName = "버린 카드 더미"),
 	ExhaustPile UMETA(DisplayName = "소멸 카드 더미")
+};
+
+UENUM(BlueprintType)
+enum class ECNF_CardSortMode : uint8
+{
+	AcquiredOrder UMETA(DisplayName = "획득순"),
+	Type          UMETA(DisplayName = "카드 유형"),
+	Cost          UMETA(DisplayName = "비용"),
+	Name          UMETA(DisplayName = "이름순")
 };
 
 /**
@@ -50,18 +61,57 @@ protected:
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_CardCount;
 
-	/* 카드들이 정렬되어 나열되는 ScrollBox 또는 WrapBox */
+	/* 카드들이 정렬되어 나열되는 ScrollBox 및 WrapBox */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UScrollBox> ScrollBox_CardList;
 
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UWrapBox> WrapBox_CardList;
 
-	/* 닫기 버튼 */
+	/* 닫기 (뒤로가기) 버튼 */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_Close;
 
-	/* 그리드에 생성될 카드 위젯 클래스 (WBP_Card) */
+	// --- 1. 상단 정렬 버튼 4종 (획득순, 카드 유형, 비용, 이름순) ---
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_SortAcquired;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_SortType;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_SortCost;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_SortName;
+
+	// --- 2. 하단 강화 상태 보기 체크박스 & 설명 텍스트 ---
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UCheckBox> CheckBox_ViewUpgrade;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_FooterDesc;
+
+	// --- 3. 카드 클릭 시 확대 상세보기 인스펙트 모달 오버레이 (Screenshot 2 연동) ---
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UWidget> Overlay_CardDetailInspect;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UCNF_CardWidget> CardWidget_DetailFocus;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UCheckBox> CheckBox_DetailViewUpgrade;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_NavPrev;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_NavNext;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CloseDetailInspect;
+
+	/* 그리드에 생성될 카드 위젯 클래스 (WBP_CardWidget) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_CardWidget> CardWidgetClass;
 
@@ -69,10 +119,45 @@ private:
 	UFUNCTION()
 	void OnCloseButtonClicked();
 
+	UFUNCTION()
+	void OnSortAcquiredClicked();
+
+	UFUNCTION()
+	void OnSortTypeClicked();
+
+	UFUNCTION()
+	void OnSortCostClicked();
+
+	UFUNCTION()
+	void OnSortNameClicked();
+
+	UFUNCTION()
+	void OnUpgradeCheckStateChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void OnCardWidgetClickedInGrid(UCNF_CardWidget* ClickedCard);
+
+	UFUNCTION()
+	void OnNavPrevClicked();
+
+	UFUNCTION()
+	void OnNavNextClicked();
+
+	UFUNCTION()
+	void OnCloseDetailInspectClicked();
+
+	void SortAndRefreshGrid();
+	void OpenDetailInspectView(int32 Index);
 	void PopulateCardGrid(const TArray<FName>& CardIDs, UDataTable* CardDataTable);
 
 	ECNF_CardListViewMode CachedMode = ECNF_CardListViewMode::MasterDeck;
+	ECNF_CardSortMode CurrentSortMode = ECNF_CardSortMode::AcquiredOrder;
+	bool bSortAscending = true;
+	bool bViewUpgraded = false;
+
+	int32 FocusedCardIndex = 0;
 	TArray<FName> CachedCardIDs;
+	TArray<FName> CurrentlyDisplayedCardIDs;
 
 	UPROPERTY()
 	TObjectPtr<UDataTable> CachedCardDataTable = nullptr;

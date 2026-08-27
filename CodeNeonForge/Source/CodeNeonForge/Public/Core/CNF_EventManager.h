@@ -68,6 +68,12 @@ public:
 private:
 	bool bChoiceHandled = false;
 
+	UPROPERTY(BlueprintReadOnly, Category = "Event", meta = (AllowPrivateAccess = "true"))
+	ECNF_CardEnchantment PendingEnchantmentToApply = ECNF_CardEnchantment::None;
+
+	UFUNCTION()
+	void HandleEventCardEnchantmentCompleted(FName SelectedCardID);
+
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);
 

@@ -11,6 +11,7 @@
 #include "UI/Lobby/CNF_OptionsMenu.h"
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "Data/CNF_TowerThemeData.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "CodeNeonForge.h"
 
 void UCNF_DungeonStatusBar::NativeConstruct()
@@ -119,6 +120,21 @@ void UCNF_DungeonStatusBar::OnSettingsButtonClicked()
 
 void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
 {
+    // ⭐️ 마스터 덱 팝업 중복 생성 방지: 이미 뷰포트에 오픈된 팝업이 있다면 기존 팝업을 토글(닫기) 처리
+    TArray<UUserWidget*> ActivePopups;
+    UWidgetBlueprintLibrary::GetAllWidgetsOfClass(GetWorld(), ActivePopups, UCNF_CardListPopupUI::StaticClass(), false);
+    for (UUserWidget* Widget : ActivePopups)
+    {
+        if (Widget && Widget->IsInViewport() && Widget->IsVisible())
+        {
+            if (UCNF_CardListPopupUI* ExistingPopup = Cast<UCNF_CardListPopupUI>(Widget))
+            {
+                UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] 마스터 덱 팝업이 이미 오픈되어 있습니다 -> 기존 팝업 토글 닫기 처리 (중복 생성 차단)"));
+                ExistingPopup->ClosePopup();
+                return;
+            }
+        }
+    }
     TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
     if (!UseClass)
     {
@@ -161,7 +177,8 @@ void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
     {
         if (UCNF_CardListPopupUI* Popup = CreateWidget<UCNF_CardListPopupUI>(GetOwningPlayer(), UseClass))
         {
-            Popup->AddToViewport(100);
+            // 상단 상태바(ZOrder >= 100)가 어두운 팝업 배경 위로 선명하게 계속 보이도록 팝업 ZOrder를 50으로 설정
+            Popup->AddToViewport(50);
             Popup->SetupCardListView(ECNF_CardListViewMode::MasterDeck, MasterIDs, CardDT);
             UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] 마스터 덱 팝업 오픈 성공 (%d장)"), MasterIDs.Num());
         }
