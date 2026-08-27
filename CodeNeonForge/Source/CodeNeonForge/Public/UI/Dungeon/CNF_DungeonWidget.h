@@ -17,6 +17,7 @@ class UButton;
 class UCNF_CardDropZone;
 class UCNF_CardWidget;
 class UCNF_OptionsMenu;
+class UCNF_EnemyIntentDescription;
 class UTextBlock;
 class ACNF_CharacterBase;
 class ACNF_NodeManager;
@@ -121,6 +122,38 @@ protected:
 	// 드래그 중 하이라이트된 현재 타겟 적
 	UPROPERTY()
 	TObjectPtr<ACNF_CharacterBase> CurrentDragTarget;
+
+	// ─── 적 의도 설명 위젯 (커서 아래 적을 감지해 머리 위에 표시) ───
+
+	// 커서를 적 몸통 위에 올렸을 때 띄울 의도 설명 위젯 클래스 (에디터에서 WBP 지정)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	TSubclassOf<UCNF_EnemyIntentDescription> EnemyIntentDescriptionClass;
+
+	// 지연 생성되는 설명 위젯 런타임 인스턴스
+	UPROPERTY()
+	TObjectPtr<UCNF_EnemyIntentDescription> EnemyIntentDescription;
+
+	// 현재 마우스가 위에 올라가 있는 적 (없으면 nullptr)
+	UPROPERTY()
+	TObjectPtr<ACNF_CharacterBase> CurrentHoveredEnemy;
+
+	// 적 몸통 호버 판정용 화면 거리(뷰포트 픽셀). 커서와 적의 화면 거리가 이 값 이하면 호버로 인식.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float IntentDescHoverRadius = 90.0f;
+
+	// 설명 위젯을 적 머리 위로 올릴 월드 높이(언리얼 유닛). 적 위치(캡슐 중심) 기준 +Z.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float IntentDescHeadWorldOffsetZ = 180.0f;
+
+	// 머리 위 투영 지점에서 화면상 미세 조정 오프셋(뷰포트 픽셀). 음수 Y면 위로.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	FVector2D IntentDescScreenOffset = FVector2D(0.0f, -10.0f);
+
+	// 드래그 중이 아닐 때 커서 아래 적을 찾아 의도 설명 위젯을 표시/갱신한다.
+	void UpdateEnemyIntentDescription();
+
+	// 설명 위젯을 숨기고 현재 호버 대상을 초기화한다.
+	void HideEnemyIntentDescription();
 
 	// 캐싱된 BattleManager
 	UPROPERTY()

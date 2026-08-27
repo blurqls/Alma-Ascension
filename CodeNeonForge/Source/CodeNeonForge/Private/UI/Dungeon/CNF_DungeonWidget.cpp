@@ -16,11 +16,13 @@
 #include "UI/CNF_CardWidget.h"
 #include "UI/Dungeon/CNF_CardDropZone.h"
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
+#include "UI/Dungeon/CNF_EnemyIntentDescription.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UI/CNF_RelicPopup.h"
 #include "UI/Lobby/CNF_OptionsMenu.h"
@@ -121,6 +123,13 @@ void UCNF_DungeonWidget::NativeDestruct()
     if (Btn_DiscardPile) Btn_DiscardPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDiscardPileView);
     if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
     if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
+
+    if (EnemyIntentDescription)
+    {
+        EnemyIntentDescription->RemoveFromParent();
+        EnemyIntentDescription = nullptr;
+    }
+    CurrentHoveredEnemy = nullptr;
 
     Super::NativeDestruct();
 }
@@ -511,6 +520,9 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
     bIsCardDragging = true;
     CurrentDragTarget = nullptr;
 
+    // 드래그 중에는 의도 설명 위젯을 숨긴다.
+    HideEnemyIntentDescription();
+
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragStarted: 거리 기반 타겟팅 시작"));
 
     // 드래그로 카드 한 장이 숨겨졌으므로, 남은 카드들이 빈자리를 메우며 모이도록 부채꼴을 재계산한다.
@@ -531,6 +543,92 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
 
     // 드래그가 끝났으므로(취소/거절로 복귀했든, 드롭되어 여전히 숨겨져 있든) 부채꼴을 다시 갱신한다.
     UpdateCardLayout();
+}
+
+void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
+{
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    ACNF_BattleManager* BM = CachedBattleManager.Get();
+    if (!PC || !BM)
+    {
+        HideEnemyIntentDescription();
+        return;
+    }
+
+    
+    FVector2D AbsCursorPos = FSlateApplication::Get().GetCursorPos();
+    FVector2D CursorScreenPos, Dummy;
+    USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
+
+    // 커서와 화면상 거리가 가장 가까운(그리고 판정 반경 이내의) 살아있는 적을 찾음
+    ACNF_CharacterBase* NewHovered = nullptr;
+    float MinDistSq = IntentDescHoverRadius * IntentDescHoverRadius;
+
+    for (TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+    {
+        ACNF_CharacterBase* Char = Combatant.Get();
+        if (!Char || Char->GetTeamID() == 0 || !Char->IsAlive()) continue;
+
+        FVector2D EnemyScreenPos;
+        if (!PC->ProjectWorldLocationToScreen(Char->GetActorLocation(), EnemyScreenPos, true)) continue;
+
+        const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
+        if (DistSq < MinDistSq)
+        {
+            MinDistSq = DistSq;
+            NewHovered = Char;
+        }
+    }
+
+    if (!NewHovered)
+    {
+        HideEnemyIntentDescription();
+        return;
+    }
+
+    // 설명 위젯 지연 생성
+    if (!EnemyIntentDescription && EnemyIntentDescriptionClass)
+    {
+        EnemyIntentDescription = CreateWidget<UCNF_EnemyIntentDescription>(PC, EnemyIntentDescriptionClass);
+        if (EnemyIntentDescription)
+        {
+            EnemyIntentDescription->AddToViewport(1000);
+            // 하단 중앙(0.5, 1.0)을 기준점으로 삼아 머리 위 투영 지점에 정렬
+            EnemyIntentDescription->SetAlignmentInViewport(FVector2D(0.5f, 1.0f));
+        }
+    }
+
+    if (!EnemyIntentDescription) return;
+
+    // 호버 대상이 바뀌었을 때만 내용 갱신
+    if (NewHovered != CurrentHoveredEnemy)
+    {
+        CurrentHoveredEnemy = NewHovered;
+        EnemyIntentDescription->UpdateFromEnemy(NewHovered);
+    }
+
+   
+    FVector2D HeadViewportPos;
+    const FVector HeadWorldPos = NewHovered->GetActorLocation() + FVector(0.0f, 0.0f, IntentDescHeadWorldOffsetZ);
+    if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, HeadWorldPos, HeadViewportPos, false))
+    {
+        EnemyIntentDescription->SetVisibility(ESlateVisibility::HitTestInvisible);
+        EnemyIntentDescription->SetPositionInViewport(HeadViewportPos + IntentDescScreenOffset, false);
+    }
+    else
+    {
+        // 화면 밖으로 투영되면 숨긴다.
+        EnemyIntentDescription->SetVisibility(ESlateVisibility::Collapsed);
+    }
+}
+
+void UCNF_DungeonWidget::HideEnemyIntentDescription()
+{
+    CurrentHoveredEnemy = nullptr;
+    if (EnemyIntentDescription)
+    {
+        EnemyIntentDescription->SetVisibility(ESlateVisibility::Collapsed);
+    }
 }
 
 void UCNF_DungeonWidget::HandleCardClicked(UCNF_CardWidget* ClickedCard)
@@ -575,7 +673,15 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
         }
     }
 
-    if (!bIsCardDragging) return;
+    // 카드를 드래그하지 않을 때는 커서 아래 적의 의도 설명 위젯을 갱신
+    if (!bIsCardDragging)
+    {
+        UpdateEnemyIntentDescription();
+        return;
+    }
+
+    // 드래그가 시작되면 설명 위젯은 숨겨 타겟팅 하이라이트와 겹치지 않게 함
+    HideEnemyIntentDescription();
 
     ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
     if (!PC) return;
