@@ -4,6 +4,8 @@
 #include "UI/Dungeon/CNF_EnemyIntentDescription.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_AIController.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "AbilitySystemComponent.h"
 #include "Components/TextBlock.h"
 
 #define LOCTEXT_NAMESPACE "EnemyIntentDescription"
@@ -22,6 +24,14 @@ UCNF_EnemyIntentDescription::UCNF_EnemyIntentDescription(const FObjectInitialize
 	DefendDescFormat = LOCTEXT("DefendDesc", "{0}의 방어도를 얻습니다.");
 	BuffDescFormat   = LOCTEXT("BuffDesc", "자신을 강화합니다.");
 	DebuffDescFormat = LOCTEXT("DebuffDesc", "당신을 약화시킵니다.");
+
+	// 상태효과 설명 문구 기본값 ({0} = 남은 턴 수 / 스택 수). WBP에서 덮어쓸 수 있음.
+	VulnerableStatusFormat = LOCTEXT("VulnerableStatus", "취약 {0}: 받는 피해가 50% 증가합니다.");
+	WeakStatusFormat       = LOCTEXT("WeakStatus", "약화 {0}: 주는 피해가 25% 감소합니다.");
+	ShockStatusFormat      = LOCTEXT("ShockStatus", "감전 {0}: 4스택이 되면 다음 턴 행동불가가 됩니다.");
+	StunStatusFormat       = LOCTEXT("StunStatus", "행동불가 {0}: 해당 턴 동안 행동할 수 없습니다.");
+	StrengthStatusFormat   = LOCTEXT("StrengthStatus", "힘 {0}: 공격 피해가 {0} 증가합니다.");
+	DexterityStatusFormat  = LOCTEXT("DexterityStatus", "민첩 {0}: 방어도 획득량이 {0} 증가합니다.");
 }
 
 void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
@@ -80,6 +90,47 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		case ECNF_EnemyIntentType::Debuff:  Format = DebuffDescFormat;  break;
 		}
 		IntentDescriptionText->SetText(FText::Format(Format, FText::AsNumber(IntentValue)));
+	}
+
+	// 상태효과: 적이 실제로 보유한 효과만 골라 행동 설명 아래에 나열한다. 없으면 숨김.
+	if (StatusEffectText)
+	{
+		TArray<FText> Lines;
+
+		if (const UAbilitySystemComponent* ASC = Enemy->GetAbilitySystemComponent())
+		{
+			// (문구, 어트리뷰트, 0보다 클 때만 표시) 순서대로 검사. 문구가 비어 있으면 건너뛴다.
+			auto AppendIfActive = [&](const FText& FormatText, const FGameplayAttribute& Attribute)
+			{
+				if (FormatText.IsEmpty())
+				{
+					return;
+				}
+				const int32 Amount = FMath::RoundToInt(ASC->GetNumericAttribute(Attribute));
+				if (Amount > 0)
+				{
+					Lines.Add(FText::Format(FormatText, FText::AsNumber(Amount)));
+				}
+			};
+
+			AppendIfActive(VulnerableStatusFormat, UCNF_AttributeSet::GetVulnerableAttribute());
+			AppendIfActive(WeakStatusFormat,       UCNF_AttributeSet::GetWeakAttribute());
+			AppendIfActive(ShockStatusFormat,      UCNF_AttributeSet::GetShockAttribute());
+			AppendIfActive(StunStatusFormat,       UCNF_AttributeSet::GetStunnedAttribute());
+			AppendIfActive(StrengthStatusFormat,   UCNF_AttributeSet::GetStrengthAttribute());
+			AppendIfActive(DexterityStatusFormat,  UCNF_AttributeSet::GetDexterityAttribute());
+		}
+
+		if (Lines.Num() > 0)
+		{
+			StatusEffectText->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
+			StatusEffectText->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			StatusEffectText->SetText(FText::GetEmpty());
+			StatusEffectText->SetVisibility(ESlateVisibility::Collapsed);
+		}
 	}
 }
 

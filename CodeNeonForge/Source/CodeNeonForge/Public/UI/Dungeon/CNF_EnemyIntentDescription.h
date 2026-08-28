@@ -38,6 +38,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> IntentDescriptionText;
 
+	/* 적이 보유한 상태효과(취약/약화/감전 등) 설명. 활성 효과가 없으면 숨김 처리. 행동 설명 아래에 배치. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> StatusEffectText;
+
 	// ─── 유형별 설명 문구 포맷. {0}에 의도 수치가 채워진다. WBP 디폴트에서 수정 가능. ───
 	// 예) "{0}의 피해를 줍니다", "{0}의 방어도를 얻습니다"
 
@@ -66,6 +70,27 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|TypeName")
 	FText DebuffTypeName;
+
+	// ─── 상태효과 설명 문구. {0}에 남은 턴 수/스택 수가 채워진다. 활성 효과만 행동 설명 아래에 나열. ───
+	// WBP 디폴트에서 수정 가능. 문구가 비어 있으면 해당 효과는 표시에서 제외된다.
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText VulnerableStatusFormat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText WeakStatusFormat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText ShockStatusFormat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText StunStatusFormat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText StrengthStatusFormat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|StatusEffect")
+	FText DexterityStatusFormat;
 
 	UCNF_EnemyIntentDescription(const FObjectInitializer& ObjectInitializer);
 };
