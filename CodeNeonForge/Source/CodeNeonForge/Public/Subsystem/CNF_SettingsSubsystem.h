@@ -49,6 +49,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings|Gameplay")
 	void SetFastModeEnabled(bool bEnabled);
 
+	/* 🤖 AI 보정모드 옵션 활성화 여부 토글 (true 시 카드 데이터의 AI 보정 일러스트 교체 표시) */
+	UPROPERTY(BlueprintReadOnly, Category = "Settings|Gameplay")
+	bool bAICorrectionModeEnabled = false;
+
+	UFUNCTION(BlueprintCallable, Category = "Settings|Gameplay")
+	void SetAICorrectionModeEnabled(bool bEnabled);
+
 	// ─── 디스플레이 & 해상도 설정 ─────────────────────────────────────────────────
 
 	UFUNCTION(BlueprintCallable, Category = "Settings|Display")

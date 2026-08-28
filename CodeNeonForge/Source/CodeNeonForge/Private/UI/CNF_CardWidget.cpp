@@ -15,6 +15,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameInstance.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Math/UnrealMathUtility.h"
@@ -736,21 +737,36 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 *CardID.ToString());
         }
 
-        // 4. 카드 일러스트 이미지 갱신 (위젯 재사용 시 이전 카드의 이미지가 남아있는 현상 완벽 방지)
+        // 4. 카드 일러스트 이미지 갱신 (AI 보정모드 옵션 활성화 시 AICorrectionCardImage 교체 적용)
         if (CardImage)
         {
-            if (!Row->CardIcon.IsNull())
+            bool bUseAICorrection = false;
+            if (UWorld* World = GetWorld())
             {
-                if (UTexture2D* IconTex = Row->CardIcon.LoadSynchronous())
+                if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
                 {
-                    CardImage->SetBrushFromTexture(IconTex);
-                    CardImage->SetVisibility(ESlateVisibility::Visible);
+                    bUseAICorrection = GI->bEnableAICorrectionMode;
                 }
-                else
-                {
-                    CardImage->SetBrushFromTexture(nullptr);
-                    CardImage->SetVisibility(ESlateVisibility::Collapsed);
-                }
+            }
+
+            UTexture2D* TargetIconTex = nullptr;
+
+            // 🤖 AI 보정모드 활성화 시 AI 보정 이미지 우선 로드
+            if (bUseAICorrection && !Row->AICorrectionCardImage.IsNull())
+            {
+                TargetIconTex = Row->AICorrectionCardImage.LoadSynchronous();
+            }
+
+            // AI 보정 이미지가 없거나 옵션 비활성화 시 일반 카드 일러스트 로드
+            if (!TargetIconTex && !Row->CardIcon.IsNull())
+            {
+                TargetIconTex = Row->CardIcon.LoadSynchronous();
+            }
+
+            if (TargetIconTex)
+            {
+                CardImage->SetBrushFromTexture(TargetIconTex);
+                CardImage->SetVisibility(ESlateVisibility::Visible);
             }
             else
             {

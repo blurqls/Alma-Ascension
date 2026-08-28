@@ -44,6 +44,10 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCheckBox> CheckBox_FastMode;
 
+	/* 🤖 AI 보정모드 옵션 토글 체크박스 (BindWidgetOptional) */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCheckBox> CheckBox_AICorrectionMode;
+
 	/* 해상도 선택 드롭다운 콤보박스 (예: 1920x1080, 2560x1440, 1280x720) */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UComboBoxString> ComboBox_Resolution;
@@ -61,7 +65,7 @@ protected:
 	TObjectPtr<UButton> Btn_Close;
 
 private:
-	// ─── 슬라이더 & 이벤트 콜백 ─────────────────────────────────────────────────
+	// ─── 이벤트 콜백 핸들러 ──────────────────────────────────────────────────────
 
 	UFUNCTION()
 	void OnMasterVolumeChanged(float Value);
@@ -74,6 +78,9 @@ private:
 
 	UFUNCTION()
 	void OnFastModeCheckChanged(bool bIsChecked);
+
+	UFUNCTION()
+	void OnAICorrectionModeCheckChanged(bool bIsChecked);
 
 	UFUNCTION()
 	void OnResolutionSelected(FString SelectedItem, ESelectInfo::Type SelectionType);

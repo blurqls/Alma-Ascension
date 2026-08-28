@@ -466,6 +466,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Assets")
 	TSoftObjectPtr<UTexture2D> CustomEnchantmentIcon;
 
+	/* 🤖 AI 보정모드 옵션 활성화 시 교체 렌더링될 커스텀 카드 일러스트 이미지 에셋 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Assets")
+	TSoftObjectPtr<UTexture2D> AICorrectionCardImage;
+
 	static FText GetEnchantmentTagText(const FGameplayTag& Tag)
 	{
 		const FName TagName = Tag.GetTagName();

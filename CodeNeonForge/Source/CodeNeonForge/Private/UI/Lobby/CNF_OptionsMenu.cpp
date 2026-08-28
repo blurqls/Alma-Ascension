@@ -37,6 +37,10 @@ void UCNF_OptionsMenu::NativeConstruct()
 		{
 			CheckBox_FastMode->SetIsChecked(SettingsSub->bFastModeEnabled);
 		}
+		if (CheckBox_AICorrectionMode)
+		{
+			CheckBox_AICorrectionMode->SetIsChecked(SettingsSub->bAICorrectionModeEnabled);
+		}
 	}
 
 	// ─── 3. C++ 이벤트 바인딩 ──────────────────────────────────────────────────
@@ -59,6 +63,11 @@ void UCNF_OptionsMenu::NativeConstruct()
 	{
 		CheckBox_FastMode->OnCheckStateChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
 		CheckBox_FastMode->OnCheckStateChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
+	}
+	if (CheckBox_AICorrectionMode)
+	{
+		CheckBox_AICorrectionMode->OnCheckStateChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnAICorrectionModeCheckChanged);
+		CheckBox_AICorrectionMode->OnCheckStateChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnAICorrectionModeCheckChanged);
 	}
 	if (ComboBox_Resolution)
 	{
@@ -173,6 +182,14 @@ void UCNF_OptionsMenu::OnFastModeCheckChanged(bool bIsChecked)
 	if (UCNF_SettingsSubsystem* SettingsSub = GetSettingsSubsystem())
 	{
 		SettingsSub->SetFastModeEnabled(bIsChecked);
+	}
+}
+
+void UCNF_OptionsMenu::OnAICorrectionModeCheckChanged(bool bIsChecked)
+{
+	if (UCNF_SettingsSubsystem* SettingsSub = GetSettingsSubsystem())
+	{
+		SettingsSub->SetAICorrectionModeEnabled(bIsChecked);
 	}
 }
 

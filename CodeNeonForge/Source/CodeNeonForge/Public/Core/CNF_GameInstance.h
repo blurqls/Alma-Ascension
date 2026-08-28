@@ -52,6 +52,10 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	int32 PlayerGold = 100;
 
+	/* 🤖 AI 보정모드 옵션 활성화 여부 (true일 경우 AI 보정모드 카드 일러스트 교체 표시) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Settings")
+	bool bEnableAICorrectionMode = false;
+
 	/* 현재 회차 마스터 덱 카드 ID 리스트. 보상·상점·카드 제거 시 갱신. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> MasterDeckCardIDs;
