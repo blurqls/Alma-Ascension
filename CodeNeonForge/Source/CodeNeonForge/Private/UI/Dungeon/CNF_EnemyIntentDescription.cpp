@@ -7,6 +7,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Components/TextBlock.h"
+#include "Components/Image.h"
 
 #define LOCTEXT_NAMESPACE "EnemyIntentDescription"
 
@@ -18,12 +19,16 @@ UCNF_EnemyIntentDescription::UCNF_EnemyIntentDescription(const FObjectInitialize
 	DefendTypeName = LOCTEXT("Defend", "방어");
 	BuffTypeName   = LOCTEXT("Buff", "강화");
 	DebuffTypeName = LOCTEXT("Debuff", "약화");
-
-	// 유형별 설명 문구 포맷 기본값 ({0} = 의도 수치)이고 WBP에서 덮어쓸 수 있게 했어용
-	AttackDescFormat = LOCTEXT("AttackDesc", "{0}의 피해를 줍니다.");
-	DefendDescFormat = LOCTEXT("DefendDesc", "{0}의 방어도를 얻습니다.");
+	
+	// 설명 문구에는 숫자를 넣지 않는다. WBP에서 덮어쓸 수 있음.
+	AttackDescFormat = LOCTEXT("AttackDesc", "피해를 줍니다.");
+	DefendDescFormat = LOCTEXT("DefendDesc", "방어도를 얻습니다.");
 	BuffDescFormat   = LOCTEXT("BuffDesc", "자신을 강화합니다.");
 	DebuffDescFormat = LOCTEXT("DebuffDesc", "당신을 약화시킵니다.");
+
+	// 글자 색상 기본값: 유형명 노란색, 수치 빨간색 (WBP에서 덮어쓸 수 있음)
+	TypeNameColor = FLinearColor(1.0f, 0.85f, 0.1f, 1.0f);   // 노랑
+	ValueColor    = FLinearColor(0.9f, 0.15f, 0.15f, 1.0f);  // 빨강
 
 	// 상태효과 설명 문구 기본값 ({0} = 남은 턴 수 / 스택 수). WBP에서 덮어쓸 수 있음.
 	VulnerableStatusFormat = LOCTEXT("VulnerableStatus", "취약 {0}: 받는 피해가 50% 증가합니다.");
@@ -50,7 +55,30 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 	const ECNF_EnemyIntentType IntentType = AI->CurrentIntent.IntentType;
 	const int32 IntentValue = FMath::RoundToInt(AI->GetPreviewIntentDamage());
 
-	// 유형명
+	// 유형 아이콘 (슬더스처럼 유형명과 함께 상단에 표시)
+	if (IntentIcon)
+	{
+		UTexture2D* IconToShow = nullptr;
+		switch (IntentType)
+		{
+		case ECNF_EnemyIntentType::Attack:  IconToShow = AttackIcon;  break;
+		case ECNF_EnemyIntentType::Defend:  IconToShow = DefendIcon;  break;
+		case ECNF_EnemyIntentType::Buff:    IconToShow = BuffIcon;    break;
+		case ECNF_EnemyIntentType::Debuff:  IconToShow = DebuffIcon;  break;
+		}
+
+		if (IconToShow)
+		{
+			IntentIcon->SetBrushFromTexture(IconToShow);
+			IntentIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			IntentIcon->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	// 유형명 (노란색)
 	if (IntentNameText)
 	{
 		FText TypeName;
@@ -62,9 +90,10 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		case ECNF_EnemyIntentType::Debuff:  TypeName = DebuffTypeName;  break;
 		}
 		IntentNameText->SetText(TypeName);
+		IntentNameText->SetColorAndOpacity(FSlateColor(TypeNameColor));
 	}
 
-	// 수치 (Buff/Debuff는 IntentWidget과 동일하게 숨김)
+	// 수치 (빨간색, Buff/Debuff는 IntentWidget과 동일하게 숨김)
 	if (IntentValueText)
 	{
 		if (IntentType == ECNF_EnemyIntentType::Buff || IntentType == ECNF_EnemyIntentType::Debuff)
@@ -74,6 +103,7 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		else
 		{
 			IntentValueText->SetText(FText::AsNumber(IntentValue));
+			IntentValueText->SetColorAndOpacity(FSlateColor(ValueColor));
 			IntentValueText->SetVisibility(ESlateVisibility::HitTestInvisible);
 		}
 	}
