@@ -74,5 +74,26 @@ namespace CNFTags
         CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_BurstGauge_Fill);
         CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_Card_Played);
     }
+
+    namespace CNFEnchantment
+    {
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Venom);        // 🧪 [독소]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Sharp);        // 🗡️ [날카로움]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Reflex);       // 🛡️ [기민]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Omniscience);  // ⚡ [전지]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Flex);         // 🍃 [유연]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Regrowth);     // 🌿 [재생]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Tempest);      // 🌀 [광풍]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Engraved);     // 📌 [각인]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Lightweight);  // 💡 [경량]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Vitality);     // 💥 [기혈]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_SoulAwaken);   // 👻 [영혼 각성]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Affluence);    // 💎 [부유]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_ManaInfuse);   // 🔮 [마력 주입]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Binding);      // 🕸️ [구속]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Echo);         // 👥 [잔상]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_OrmaEmber);    // 🔥 [오르마의 화염]
+        CODENEONFORGE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Enchantment_Instinct);     // 🎯 [직관]
+    }
 }
 

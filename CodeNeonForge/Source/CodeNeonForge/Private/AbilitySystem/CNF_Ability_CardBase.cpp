@@ -6,6 +6,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameMode.h"
+#include "Core/CNF_GameInstance.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -470,7 +471,10 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 		ApplyDebuffsToTarget(PrimaryTarget, EffectiveWeak, EffectiveVuln, CurrentCardData.bApplyMark, EffectiveReduceStr);
 	}
 
-	// 5. 데이터 주도형 페널티/상태이상/저주 카드 주입 (부상, 어지러움, 슬라임 등)
+	// 5. ⭐️ 17대 카드 인챈트(마법 부여) 효과 일괄 판정 및 시전
+	ExecuteCardEnchantmentEffects(PrimaryTarget);
+
+	// 6. 데이터 주도형 페널티/상태이상/저주 카드 주입 (부상, 어지러움, 슬라임 등)
 	if (CurrentCardData.InjectCardCount > 0 && !CurrentCardData.InjectCardID.IsNone())
 	{
 		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
@@ -533,6 +537,92 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 			DeckComp->OnCardDiscarded.Broadcast(NAME_None); // UI 버림 더미 카운터 갱신
 			UE_LOG(LogCNF, Log, TEXT("[CardBase] 데이터 주도형 상태이상/저주 카드 주입 완료: %s x %d장"),
 				*CurrentCardData.InjectCardID.ToString(), CurrentCardData.InjectCardCount);
+		}
+	}
+}
+
+void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* PrimaryTarget)
+{
+	// Enum 및 GameplayTag 이중 판정 (하위 호환성 100% 보장)
+	const bool bHasVenom = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Venom) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Venom);
+	const bool bHasReflex = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Reflex) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Reflex);
+	const bool bHasFlex = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Flex) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Flex);
+	const bool bHasRegrowth = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Regrowth) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Regrowth);
+	const bool bHasAffluence = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Affluence) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Affluence);
+	const bool bHasManaInfuse = (CurrentCardData.Enchantment == ECNF_CardEnchantment::ManaInfuse) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_ManaInfuse);
+	const bool bHasBinding = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Binding) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Binding);
+	const bool bHasOrmaEmber = (CurrentCardData.Enchantment == ECNF_CardEnchantment::OrmaEmber) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_OrmaEmber);
+	const bool bHasEcho = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Echo) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Echo);
+
+	// 🧪 [독소 / Venom]: 대상 적에게 중독 3 부여
+	if (bHasVenom && PrimaryTarget)
+	{
+		ApplyDebuffsToTarget(PrimaryTarget, 3.0f, 0.0f, false, 0.0f);
+	}
+
+	// 🛡️ [기민 / Reflex]: 시전 시 방어도 +3 가산
+	if (bHasReflex)
+	{
+		ApplyBlockToSelf(3.0f);
+	}
+
+	// 🍃 [유연 / Flex]: 시전 시 카드 1장 추가 드로우
+	if (bHasFlex)
+	{
+		ApplyDrawCards(1);
+	}
+
+	// 🌿 [재생 / Regrowth]: 시전 시 플레이어 체력 2 회복
+	if (bHasRegrowth)
+	{
+		if (UAbilitySystemComponent* ASC = GetCasterASC())
+		{
+			const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Min(MaxHP, CurHP + 2.0f));
+		}
+	}
+
+	// 💎 [부유 / Affluence]: 골드 +10 획득
+	if (bHasAffluence)
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance()))
+		{
+			GI->PlayerGold += 10;
+		}
+	}
+
+	// 🔮 [마력 주입 / ManaInfuse]: 마나 +1 획득
+	if (bHasManaInfuse)
+	{
+		ApplyGainEnergy(1);
+	}
+
+	// 🕸️ [구속 / Binding]: 약화 1턴 부여
+	if (bHasBinding && PrimaryTarget)
+	{
+		ApplyDebuffsToTarget(PrimaryTarget, 1.0f, 0.0f, false, 0.0f);
+	}
+
+	// 🔥 [오르마의 화염 / OrmaEmber]: 적 전체 5 대미지
+	if (bHasOrmaEmber)
+	{
+		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
+		{
+			if (Enemy)
+			{
+				ApplyDamageToTarget(Enemy, 5.0f);
+			}
+		}
+	}
+
+	// 👥 [잔상 / Echo]: 이 카드의 복사본 1장을 버린 더미에 추가
+	if (bHasEcho)
+	{
+		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			DeckComp->DiscardPile.Add(CurrentCardData.CardID);
+			DeckComp->OnCardDiscarded.Broadcast(NAME_None);
 		}
 	}
 }

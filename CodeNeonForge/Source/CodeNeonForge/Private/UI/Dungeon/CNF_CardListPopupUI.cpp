@@ -561,12 +561,16 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 
 	if (ScrollBox_CardList && WrapBox_CardList)
 	{
+		// ⭐️ 슬더스 정통 5열 카드 그리드 강제 지정: 1250px 너비에서 한 줄당 5개씩 줄바꿈!
+		WrapBox_CardList->WrapSize = 1250.0f;
+		WrapBox_CardList->bExplicitWrapSize = true;
+
 		if (WrapBox_CardList->GetParent() != ScrollBox_CardList)
 		{
 			WrapBox_CardList->RemoveFromParent();
 			if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ScrollBox_CardList->AddChild(WrapBox_CardList)))
 			{
-				ScrollSlot->SetHorizontalAlignment(HAlign_Fill);
+				ScrollSlot->SetHorizontalAlignment(HAlign_Center);
 				ScrollSlot->SetVerticalAlignment(VAlign_Fill);
 			}
 		}

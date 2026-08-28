@@ -123,4 +123,7 @@ protected:
 	void ApplyCommonCardPayload(
 		class ACNF_CharacterBase* PrimaryTarget,
 		bool bIsUpgraded);
+
+	/* ⭐️ 카드 인챈트(마법 부여) 17종 트리거 일괄 실행 */
+	void ExecuteCardEnchantmentEffects(class ACNF_CharacterBase* PrimaryTarget);
 };

@@ -68,6 +68,27 @@ namespace CNFTags
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_BurstGauge_Fill,"Event.BurstGauge.Fill","버스트 게이지 적재 시 사출되는 마스터 이벤트 태그");
         UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Card_Played,"Event.Card.Played","전술 카드 시전 완료 시 사출되는 마스터 이벤트 태그");
     }
+
+    namespace CNFEnchantment
+    {
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Venom, "Enchantment.Venom", "카드 독소 인챈트 태그 (공격 시 중독 틱 대미지 3)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Sharp, "Enchantment.Sharp", "카드 날카로움 인챈트 태그 (기본 공격 대미지 +3)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Reflex, "Enchantment.Reflex", "카드 기민 인챈트 태그 (방어도 +3 추가 획득)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Omniscience, "Enchantment.Omniscience", "카드 전지 인챈트 태그 (전투 첫 턴 100% 손패 드로우)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Flex, "Enchantment.Flex", "카드 유연 인챈트 태그 (시전 시 카드 1장 즉시 추가 드로우)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Regrowth, "Enchantment.Regrowth", "카드 재생 인챈트 태그 (시전 시 플레이어 체력 2 회복)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Tempest, "Enchantment.Tempest", "카드 광풍 인챈트 태그 (적 전체 범위 공격으로 전환)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Engraved, "Enchantment.Engraved", "카드 각인 인챈트 태그 (턴 종료 시 손패 유지 Retain)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Lightweight, "Enchantment.Lightweight", "카드 경량 인챈트 태그 (마나 코스트 1 감소)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Vitality, "Enchantment.Vitality", "카드 기혈 인챈트 태그 (다음 공격 대미지 +4)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_SoulAwaken, "Enchantment.SoulAwaken", "카드 영혼각성 인챈트 태그 (적 처치 시 Max HP +2)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Affluence, "Enchantment.Affluence", "카드 부유 인챈트 태그 (시전 시 골드 +10 획득)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_ManaInfuse, "Enchantment.ManaInfuse", "카드 마력주입 인챈트 태그 (시전 시 마나 +1 획득)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Binding, "Enchantment.Binding", "카드 구속 인챈트 태그 (적에게 약화 1턴 부여)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Echo, "Enchantment.Echo", "카드 잔상 인챈트 태그 (복사본 1장 버린 더미 생성)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_OrmaEmber, "Enchantment.OrmaEmber", "카드 오르마의화염 인챈트 태그 (적 전체 화상 5 대미지)");
+        UE_DEFINE_GAMEPLAY_TAG_COMMENT(Enchantment_Instinct, "Enchantment.Instinct", "카드 직관 인챈트 태그 (드로우 시 0코스트 자동 시전)");
+    }
 }
 
 
