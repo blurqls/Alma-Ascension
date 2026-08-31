@@ -586,6 +586,15 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		TArray<FName> UncommonPool;
 		TArray<FName> RarePool;
 
+		FName SelectedCharID = FName("OA");
+		if (UWorld* World = GetWorld())
+		{
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+			{
+				SelectedCharID = GI->SelectedCharacterID;
+			}
+		}
+
 		for (const FName& RowName : CardDataTable->GetRowNames())
 		{
 			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("RewardDraftFilter")))
@@ -595,6 +604,12 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 					Row->CardType == ECNF_CardType::Curse)
 				{
 					continue; // 기본(Basic) 카드 및 상태이상/저주 카드는 보상 목록에서 제외
+				}
+
+				// 🎭 1번 캐릭터(OA), 2번 캐릭터(OB), 3번 캐릭터(OC) 전용 카드 및 공용(Common) 카드만 필터링!
+				if (!FCNF_CardDataRow::IsCardMatchingCharacter(RowName, SelectedCharID))
+				{
+					continue;
 				}
 
 				switch (Row->CardRarity)

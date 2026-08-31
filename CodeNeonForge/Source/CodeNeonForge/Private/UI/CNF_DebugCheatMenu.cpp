@@ -25,6 +25,8 @@
 #include "Engine/DataTable.h"
 #include "CodeNeonForge.h"
 
+#if !UE_BUILD_SHIPPING
+
 void UCNF_DebugCheatMenu::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -682,3 +684,5 @@ ACNF_NodeManager* UCNF_DebugCheatMenu::GetNodeManager() const
 {
 	return Cast<ACNF_NodeManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass()));
 }
+
+#endif // !UE_BUILD_SHIPPING

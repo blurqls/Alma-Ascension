@@ -4,6 +4,7 @@
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Animation/AnimMontage.h"
+#include "Blueprint/UserWidget.h"
 #include "CodeNeonForge.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -56,6 +57,12 @@ void UCNF_GameInstance::Init()
 
 	// 씬 전환/전투 돌입 시 프레임 드랍(Hitch)을 방지하기 위해 공용 핵심 에셋을 백그라운드 사전 워밍업
 	PreloadCommonGameAssets();
+}
+
+void UCNF_GameInstance::SelectCharacterID(FName InCharID)
+{
+	SelectedCharacterID = InCharID.IsNone() ? FName("OA") : InCharID;
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 캐릭터 선택 변경 완료: %s"), *SelectedCharacterID.ToString());
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -231,7 +238,8 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 		TEXT("/Game/Data/DT_PotionData"),
 		TEXT("/Game/Data/DT_BattleData"),
 		TEXT("/Game/Data/DT_EventData"),
-		TEXT("/Game/Data/DT_DialogueData")
+		TEXT("/Game/Data/DT_DialogueData"),
+		TEXT("/Game/Data/DT_EnchantmentData")
 	};
 
 	for (const TCHAR* Path : DataTablePaths)
@@ -242,7 +250,23 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 		}
 	}
 
-	// 2. 몬스터 메쉬 및 공격 몽타주 사전 워밍업 (런 중 스폰 렉 방지)
+	// 2. 던전/상점 UI 클래스 사전 로드 (팝업 시 프레임 드랍 100% 차단)
+	const TCHAR* UIClassPaths[] = {
+		TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"),
+		TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C"),
+		TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"),
+		TEXT("/Game/UI/Dungeon/WBP_RelicPopup.WBP_RelicPopup_C")
+	};
+
+	for (const TCHAR* UIPath : UIClassPaths)
+	{
+		if (UObject* LoadedUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, UIPath))
+		{
+			PreloadedPermanentAssets.Add(LoadedUIClass);
+		}
+	}
+
+	// 3. 몬스터 메쉬 및 공격 몽타주 사전 워밍업 (런 중 스폰 렉 방지)
 	if (UDataTable* MonsterDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_MonsterData"))))
 	{
 		for (const FName& RowName : MonsterDT->GetRowNames())

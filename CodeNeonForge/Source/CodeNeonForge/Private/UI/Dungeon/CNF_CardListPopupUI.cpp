@@ -561,9 +561,9 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 
 	if (ScrollBox_CardList && WrapBox_CardList)
 	{
-		// ⭐️ 슬더스 정통 5열 카드 그리드 강제 지정: 1250px 너비에서 한 줄당 5개씩 줄바꿈!
-		WrapBox_CardList->WrapSize = 1250.0f;
-		WrapBox_CardList->bExplicitWrapSize = true;
+		// ⭐️ 슬더스 정통 5열 카드 그리드 강제 지정: 1250px 너비에서 한 줄당 5개씩 줄바꿈! (UE5 권장 Setter 사용)
+		WrapBox_CardList->SetWrapSize(1250.0f);
+		WrapBox_CardList->SetExplicitWrapSize(true);
 
 		if (WrapBox_CardList->GetParent() != ScrollBox_CardList)
 		{

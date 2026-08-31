@@ -246,4 +246,8 @@ protected:
 	// 나머지 카드들이 새로 등장 애니메이션을 타지 않고 자연스럽게 자리를 당겨 채우도록 한다.
 	UPROPERTY()
 	TArray<TObjectPtr<UCNF_CardWidget>> ActiveCardWidgets;
+
+private:
+	/* ⭐️ 마나 어트리뷰트 변동 델리게이트 바인딩 핸들 (NativeDestruct 수명 주기 안전 언바인딩용) */
+	FDelegateHandle ManaAttributeDelegateHandle;
 };

@@ -62,7 +62,7 @@ void UCNF_DungeonWidget::NativeConstruct()
             // 마나(코스트) 변경 시 CostText를 갱신하도록 연결
             if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
             {
-                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
+                ManaAttributeDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
                     .AddUObject(this, &UCNF_DungeonWidget::HandleManaAttributeChanged);
                 SetCostText(ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute()));
             }
@@ -123,6 +123,25 @@ void UCNF_DungeonWidget::NativeDestruct()
     if (Btn_DiscardPile) Btn_DiscardPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDiscardPileView);
     if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
     if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
+
+    if (ManaAttributeDelegateHandle.IsValid())
+    {
+        if (APlayerController* PC = GetOwningPlayer())
+        {
+            if (APawn* Pawn = PC->GetPawn())
+            {
+                if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(Pawn))
+                {
+                    if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+                    {
+                        ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
+                            .Remove(ManaAttributeDelegateHandle);
+                    }
+                }
+            }
+        }
+        ManaAttributeDelegateHandle.Reset();
+    }
 
     if (EnemyIntentDescription)
     {

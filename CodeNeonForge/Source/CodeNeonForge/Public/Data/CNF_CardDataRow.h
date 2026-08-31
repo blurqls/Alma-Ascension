@@ -611,4 +611,28 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 			return FName(*(CleanBaseID.ToString() + FString::Printf(TEXT("+%d"), NextLevel)));
 		}
 	}
+
+	/* 🎭 현재 선택된 캐릭터(OA, OB, OC) 및 공용 카드의 출현 호환성 검증 정적 헬퍼 */
+	static bool IsCardMatchingCharacter(FName InCardID, FName InSelectedCharacterID)
+	{
+		const FString CardStr = InCardID.ToString();
+		const FString CharStr = InSelectedCharacterID.IsNone() ? TEXT("OA") : InSelectedCharacterID.ToString().ToUpper();
+
+		const bool bIsOA = CardStr.StartsWith(TEXT("OA_"), ESearchCase::IgnoreCase);
+		const bool bIsOB = CardStr.StartsWith(TEXT("OB_"), ESearchCase::IgnoreCase);
+		const bool bIsOC = CardStr.StartsWith(TEXT("OC_"), ESearchCase::IgnoreCase);
+
+		// OA, OB, OC 접두사가 모두 없으면 공용(Common) 카드로 100% 모든 캐릭터에 출현!
+		if (!bIsOA && !bIsOB && !bIsOC)
+		{
+			return true;
+		}
+
+		// 특정 캐릭터 접두사가 붙은 카드는 선택된 캐릭터와 일치할 때만 출현
+		if (CharStr.Contains(TEXT("OA")) || CharStr.Equals(TEXT("HERO1")) || CharStr.Equals(TEXT("OPERATIVEA"))) return bIsOA;
+		if (CharStr.Contains(TEXT("OB")) || CharStr.Equals(TEXT("HERO2")) || CharStr.Equals(TEXT("OPERATIVEB"))) return bIsOB;
+		if (CharStr.Contains(TEXT("OC")) || CharStr.Equals(TEXT("HERO3")) || CharStr.Equals(TEXT("OPERATIVEC"))) return bIsOC;
+
+		return true;
+	}
 };

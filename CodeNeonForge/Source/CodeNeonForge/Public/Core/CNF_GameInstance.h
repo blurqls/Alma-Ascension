@@ -56,6 +56,14 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session|Settings")
 	bool bEnableAICorrectionMode = false;
 
+	/* 🎭 현재 회차 선택된 캐릭터 식별자 ("OA" = 1번 캐릭터, "OB" = 2번 캐릭터, "OC" = 3번 캐릭터) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Character")
+	FName SelectedCharacterID = FName("OA");
+
+	/* 캐릭터 선택 헬퍼 함수 (OA, OB, OC) */
+	UFUNCTION(BlueprintCallable, Category = "Session|Character")
+	void SelectCharacterID(FName InCharID);
+
 	/* 현재 회차 마스터 덱 카드 ID 리스트. 보상·상점·카드 제거 시 갱신. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> MasterDeckCardIDs;

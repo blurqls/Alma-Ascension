@@ -22,6 +22,7 @@ class ACNF_NodeManager;
 /**
  * 인게임 통합 마스터 개발자 디버그 & 치트 패널 C++ 베이스 클래스
  * F1 키로 언제든 토글되며 전투, 스탯, 몬스터 스폰, 덱 조작, 성유물/물약 주입, 노드 텔레포트, 세이브/로드를 제어합니다.
+ * (상용화 Shipping 빌드 시 내부 치트 기능 자동 비활성화 적용)
  */
 UCLASS()
 class CODENEONFORGE_API UCNF_DebugCheatMenu : public UCNF_PopupBaseUI
