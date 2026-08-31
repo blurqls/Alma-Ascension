@@ -15,6 +15,7 @@ class UCNF_EventChoiceButton;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventChoiceSelected, int32, ChoiceIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultConfirmed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultRetryRequested);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventLeaveRequested);
 
 UCLASS()
 class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
@@ -38,6 +39,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Event")
 	FOnEventResultRetryRequested OnEventResultRetryRequested;
+
+	/* 골드가 부족해 선택 가능한 선택지가 하나도 없을 때만 추가되는 "떠나기" 버튼 클릭 시 브로드캐스트 */
+	UPROPERTY(BlueprintAssignable, Category = "Event")
+	FOnEventLeaveRequested OnEventLeaveRequested;
 
 protected:
 	UPROPERTY(meta = (BindWidget))

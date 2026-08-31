@@ -15,6 +15,31 @@ namespace
 	// 실제 선택지 인덱스는 항상 0 이상이라 음수와 겹치지 않는다.
 	constexpr int32 ResultConfirmChoiceIndex = -1;
 	constexpr int32 ResultRetryChoiceIndex = -2;
+	constexpr int32 LeaveEventChoiceIndex = -3;
+
+	// 선택지의 고정 골드 비용을 감당할 수 있는지 확인.
+	// - bWagerAllGold(전재산 도박)는 있는 만큼만 거는 방식이라 항상 선택 가능(0골드면 EventManager가 자동 실패 처리).
+	// - 그 외에는 GoldDelta(확정 지불형)와 FailureOutcome.GoldDelta(도박형 실패 시 손실)중 음수인 쪽의
+	//   절댓값을 "필요 금액"으로 보고, 현재 골드가 그보다 적으면 선택 불가로 취급한다.
+	bool CanAffordChoice(const FCNF_EventChoice& Choice, int32 CurrentGold)
+	{
+		if (Choice.bWagerAllGold)
+		{
+			return true;
+		}
+
+		int32 RequiredGold = 0;
+		if (Choice.GoldDelta < 0)
+		{
+			RequiredGold = FMath::Max(RequiredGold, -Choice.GoldDelta);
+		}
+		if (Choice.FailureOutcome.GoldDelta < 0)
+		{
+			RequiredGold = FMath::Max(RequiredGold, -Choice.FailureOutcome.GoldDelta);
+		}
+
+		return CurrentGold >= RequiredGold;
+	}
 
 	// 데이터테이블 그리드 에디터에서 실제 개행을 입력하기 어려워, 리터럴 "\n"(백슬래시+n 두 글자)으로
 	// 대신 입력된 줄바꿈을 표시 직전에 실제 개행 문자로 변환한다.
@@ -77,6 +102,8 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		CurrentBabelFloor = GI->CurrentBabelFloor;
 	}
 
+	bool bAnyAffordableChoice = false;
+
 	for (int32 i = 0; i < EventRow.Choices.Num(); ++i)
 	{
 		UCNF_EventChoiceButton* NewChoiceButton = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass);
@@ -86,6 +113,8 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		}
 
 		const FCNF_EventChoice& Choice = EventRow.Choices[i];
+		const bool bAffordable = CanAffordChoice(Choice, CurrentPlayerGold);
+		bAnyAffordableChoice |= bAffordable;
 
 		// 카드 설명({damage}/{block} 등)과 동일한 방식: {chance}/{gold}/{hp} 등을 선택지 데이터 값으로 자동 치환
 		FFormatNamedArguments DescArgs;
@@ -104,12 +133,33 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		NewChoiceButton->SetChoiceText(Choice.ChoiceName);
 		NewChoiceButton->SetChoiceDescription(ConvertLiteralNewlines(FText::Format(Choice.ChoiceDescription, DescArgs)));
 		NewChoiceButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
+		NewChoiceButton->SetIsEnabled(bAffordable);
 
 		if (UVerticalBoxSlot* NewSlot = ButtonBox->AddChildToVerticalBox(NewChoiceButton))
 		{
 			NewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
 			NewSlot->SetHorizontalAlignment(HAlign_Fill);
 			NewSlot->SetPadding(FMargin(0.f, 4.f));
+		}
+	}
+
+	// 골드 부족으로 선택 가능한 선택지가 하나도 없으면(전부 비활성화), 이벤트에 갇히지 않도록
+	// "떠나기" 버튼을 추가해 아무 보상/페널티 없이 이벤트를 종료할 수 있게 한다.
+	if (!bAnyAffordableChoice && EventRow.Choices.Num() > 0)
+	{
+		if (UCNF_EventChoiceButton* LeaveButton = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass))
+		{
+			LeaveButton->ChoiceIndex = LeaveEventChoiceIndex;
+			LeaveButton->SetChoiceText(FText::FromString(TEXT("이 자리를 떠난다")));
+			LeaveButton->SetChoiceDescription(FText::GetEmpty());
+			LeaveButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
+
+			if (UVerticalBoxSlot* NewSlot = ButtonBox->AddChildToVerticalBox(LeaveButton))
+			{
+				NewSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+				NewSlot->SetHorizontalAlignment(HAlign_Fill);
+				NewSlot->SetPadding(FMargin(0.f, 4.f));
+			}
 		}
 	}
 }
@@ -127,6 +177,17 @@ void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 결과 화면 재도전 버튼 클릭"));
 		OnEventResultRetryRequested.Broadcast();
+		return;
+	}
+
+	if (ChoiceIndex == LeaveEventChoiceIndex)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 골드 부족 - 떠나기 버튼 클릭"));
+		if (ButtonBox)
+		{
+			ButtonBox->SetIsEnabled(false);
+		}
+		OnEventLeaveRequested.Broadcast();
 		return;
 	}
 

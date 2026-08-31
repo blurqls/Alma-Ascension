@@ -125,6 +125,7 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	ActiveEventWidget->OnEventChoiceSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleChoiceSelected);
 	ActiveEventWidget->OnEventResultConfirmed.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventResultConfirmed);
 	ActiveEventWidget->OnEventResultRetryRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventResultRetryRequested);
+	ActiveEventWidget->OnEventLeaveRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventLeaveRequested);
 	ActiveEventWidget->InitializeEvent(CurrentEventRow);
 	ActiveEventWidget->AddToViewport(0);
 }
@@ -167,6 +168,12 @@ void ACNF_EventManager::HandleEventResultRetryRequested()
 	{
 		ActiveEventWidget->InitializeEvent(CurrentEventRow);
 	}
+}
+
+void ACNF_EventManager::HandleEventLeaveRequested()
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 골드 부족으로 선택 가능한 선택지 없음 - 보상/페널티 없이 이벤트 이탈"));
+	EndEvent();
 }
 
 void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)

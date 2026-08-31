@@ -92,6 +92,10 @@ private:
 	UFUNCTION()
 	void HandleEventResultRetryRequested();
 
+	/* 골드 부족으로 선택 가능한 선택지가 없어 뜬 "떠나기" 버튼 클릭 시 - 보상/페널티 없이 이벤트 종료 */
+	UFUNCTION()
+	void HandleEventLeaveRequested();
+
 	/* 선택지 실행 실제 로직 (최초 클릭과 재도전 모두 이 함수를 호출) */
 	void ResolveChoice(int32 ChoiceIndex);
 
