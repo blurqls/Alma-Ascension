@@ -34,12 +34,6 @@ UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
 	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
-
-	static ConstructorHelpers::FClassFinder<UCNF_CardWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
-	if (CardWidgetFinder.Succeeded()) CardWidgetClass = CardWidgetFinder.Class;
-
-	static ConstructorHelpers::FClassFinder<UUserWidget> ItemFinder(TEXT("/Game/UI/WBP_CodexItem"));
-	if (ItemFinder.Succeeded()) CodexItemWidgetClass = ItemFinder.Class;
 }
 
 void UCNF_Codex::NativeConstruct()
@@ -182,6 +176,19 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 				!RowName.ToString().Contains(FilterText, ESearchCase::IgnoreCase))
 			{
 				continue;
+			}
+		}
+
+		if (!CardWidgetClass)
+		{
+			CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+			if (!CardWidgetClass)
+			{
+				CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
+				if (!CardWidgetClass)
+				{
+					CardWidgetClass = UCNF_CardWidget::StaticClass();
+				}
 			}
 		}
 

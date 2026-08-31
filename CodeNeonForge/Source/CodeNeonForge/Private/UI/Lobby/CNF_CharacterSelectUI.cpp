@@ -103,7 +103,6 @@ void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
 					if (Img)
 					{
 						Img->SetBrushFromTexture(Tex, false);
-						Img->SetBrushSize(FixedSize);
 						Img->SetDesiredSizeOverride(FixedSize);
 						Img->SetVisibility(ESlateVisibility::HitTestInvisible);
 					}

@@ -241,20 +241,16 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
         // 데이터 테이블을 넘겨주어 화면 상의 이름/코스트 텍스트를 즉시 갱신
         NewCard->UpdateCardUI(InCardDataTable);
 
-        UPanelSlot* PanelSlot = CardHandCanvas->AddChild(NewCard);
-
-        UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(PanelSlot);
-        if (CanvasSlot)
+        if (UCanvasPanelSlot* CanvasSlot = CardHandCanvas->AddChildToCanvas(NewCard))
         {
             CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
             CanvasSlot->SetAlignment(FVector2D(0.5f, 1.0f));
             CanvasSlot->SetPosition(FVector2D(0.0f, 0.0f));
-            CanvasSlot->SetSize(FVector2D(150.0f, 220.0f));
             CanvasSlot->SetAutoSize(true);
         }
         else
         {
-            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] DrawCardFromDeck: PanelSlot이 UCanvasPanelSlot이 아님 (CardID=%s)"),
+            UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] DrawCardFromDeck: AddChildToCanvas 실패 (CardID=%s)"),
                 *InCardID.ToString());
         }
 

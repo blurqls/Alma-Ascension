@@ -20,11 +20,6 @@
 
 ACNF_PlayerController::ACNF_PlayerController()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> DebugMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
-	if (DebugMenuFinder.Succeeded())
-	{
-		DebugCheatMenuClass = DebugMenuFinder.Class;
-	}
 }
 
 void ACNF_PlayerController::BeginPlay()

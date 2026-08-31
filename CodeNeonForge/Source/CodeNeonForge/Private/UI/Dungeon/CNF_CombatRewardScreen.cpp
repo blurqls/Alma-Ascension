@@ -284,6 +284,15 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 			if (bEquipped)
 			{
 				bPotionClaimed = true;
+				CachedReward.bHasPotionReward = false;
+				CachedReward.PotionIDReward = NAME_None;
+
+				if (ACNF_NodeManager* NM = Cast<ACNF_NodeManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass())))
+				{
+					NM->PendingRoomReward.bHasPotionReward = false;
+					NM->PendingRoomReward.PotionIDReward = NAME_None;
+				}
+
 				UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 포션 장착 완료: %s"), *CachedReward.PotionIDReward.ToString());
 
 				if (PotionRewardText)

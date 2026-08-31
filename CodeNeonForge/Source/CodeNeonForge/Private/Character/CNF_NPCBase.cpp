@@ -28,12 +28,6 @@ ACNF_NPCBase::ACNF_NPCBase()
 	PromptWidgetComponent->SetDrawSize(FVector2D(160.0f, 40.0f));
 	PromptWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 200.0f));
 	PromptWidgetComponent->SetVisibility(false);
-
-	static ConstructorHelpers::FClassFinder<UCNF_DialogueWidget> DialogueFinder(TEXT("/Game/UI/WBP_DialogueUI"));
-	if (DialogueFinder.Succeeded())
-	{
-		DialogueWidgetClass = DialogueFinder.Class;
-	}
 }
 
 void ACNF_NPCBase::BeginPlay()

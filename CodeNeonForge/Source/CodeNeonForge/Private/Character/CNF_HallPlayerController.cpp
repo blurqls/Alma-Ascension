@@ -8,11 +8,6 @@
 
 ACNF_HallPlayerController::ACNF_HallPlayerController()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> DebugMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
-	if (DebugMenuFinder.Succeeded())
-	{
-		DebugCheatMenuClass = DebugMenuFinder.Class;
-	}
 }
 
 void ACNF_HallPlayerController::BeginPlay()
@@ -93,6 +88,14 @@ void ACNF_HallPlayerController::OpenCharacterSelectUI()
 	if (!CharacterSelectUIClass)
 	{
 		CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
+		if (!CharacterSelectUIClass)
+		{
+			CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
+		}
+		if (!CharacterSelectUIClass)
+		{
+			CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Hall/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
+		}
 	}
 
 	if (CharacterSelectUIClass)
@@ -100,9 +103,16 @@ void ACNF_HallPlayerController::OpenCharacterSelectUI()
 		UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(this, CharacterSelectUIClass);
 		if (CharSelectWidget)
 		{
-			CharSelectWidget->AddToViewport(100);
+			CharSelectWidget->AddToViewport(500);
 			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
-			UE_LOG(LogCNF, Log, TEXT("[HallPlayerController] 캐릭터 선택 화면(WBP_CharacterSelectUI) 표시 완료"));
+
+			FInputModeGameAndUI InputMode;
+			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			InputMode.SetHideCursorDuringCapture(false);
+			SetInputMode(InputMode);
+			bShowMouseCursor = true;
+
+			UE_LOG(LogCNF, Log, TEXT("[HallPlayerController] 캐릭터 선택 화면(WBP_CharacterSelectUI) 표시 완료 (Z-Order: 500)"));
 		}
 	}
 	else

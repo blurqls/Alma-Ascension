@@ -495,6 +495,8 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 					}
 				}
 			}
+			PendingRoomReward.bHasPotionReward = false;
+			PendingRoomReward.PotionIDReward = NAME_None;
 		}
 	}
 

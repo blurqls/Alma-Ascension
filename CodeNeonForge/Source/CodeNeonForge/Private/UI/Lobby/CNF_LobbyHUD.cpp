@@ -8,16 +8,20 @@
 
 ACNF_LobbyHUD::ACNF_LobbyHUD()
 {
-	static ConstructorHelpers::FClassFinder<UCNF_LobbyWidget> LobbyWidgetFinder(TEXT("/Game/UI/WBP_LobbyWidget"));
-	if (LobbyWidgetFinder.Succeeded())
-	{
-		LobbyWidgetClass = LobbyWidgetFinder.Class;
-	}
 }
 
 void ACNF_LobbyHUD::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (!LobbyWidgetClass)
+	{
+		LobbyWidgetClass = StaticLoadClass(UCNF_LobbyWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_LobbyWidget.WBP_LobbyWidget_C"));
+		if (!LobbyWidgetClass)
+		{
+			LobbyWidgetClass = StaticLoadClass(UCNF_LobbyWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_LobbyWidget.WBP_LobbyWidget_C"));
+		}
+	}
 
 	if (LobbyWidgetClass && !LobbyWidgetInstance)
 	{
