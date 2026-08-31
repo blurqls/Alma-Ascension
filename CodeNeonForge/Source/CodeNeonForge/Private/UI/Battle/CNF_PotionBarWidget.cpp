@@ -46,17 +46,15 @@ void UCNF_PotionBarWidget::RefreshSlots()
 	UCNF_PotionComponent* PotionComp = CachedPotionComp.IsValid() ? CachedPotionComp.Get() : GetPotionComponent();
 	if (!PotionComp)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[PotionBar] PotionComponent를 못 찾음 → 슬롯 갱신 안 됨(클릭도 무반응). 플레이어 폰에 컴포넌트가 있는지 확인."));
+		// 컴포넌트가 없으면 보여줄 게 없으니 바 전체를 숨긴다.
+		SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 
 	UCNF_PotionSlotWidget* SlotWidgets[3] = { PotionSlot0, PotionSlot1, PotionSlot2 };
 	UDataTable* DataTable = PotionComp->PotionDataTable;
 
-	UE_LOG(LogTemp, Warning, TEXT("[PotionBar] Refresh. PotionDataTable=%s, 슬롯위젯 바인딩=[%s,%s,%s]"),
-		DataTable ? *DataTable->GetName() : TEXT("NULL(미지정!)"),
-		PotionSlot0 ? TEXT("O") : TEXT("X"), PotionSlot1 ? TEXT("O") : TEXT("X"), PotionSlot2 ? TEXT("O") : TEXT("X"));
-
+	int32 ActivePotions = 0;
 	for (int32 i = 0; i < 3; ++i)
 	{
 		UCNF_PotionSlotWidget* SlotWidget = SlotWidgets[i];
@@ -76,11 +74,16 @@ void UCNF_PotionBarWidget::RefreshSlots()
 			}
 		}
 
-		UE_LOG(LogTemp, Warning, TEXT("[PotionBar]  슬롯 %d: PotionID=%s, 아이콘=%s"),
-			i, *PotionID.ToString(), Icon ? TEXT("로드OK") : TEXT("NULL(행없음/DataTable없음/아이콘미지정)"));
-
 		SlotWidget->SetupSlot(i, PotionID, Icon);
+
+		if (!PotionID.IsNone())
+		{
+			++ActivePotions;
+		}
 	}
+
+	// 포션이 하나도 없으면 바 전체를 접는다. 하나 이상이면 그 개수만큼 슬롯이 보인다(빈 슬롯은 접힘).
+	SetVisibility(ActivePotions > 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 }
 
 void UCNF_PotionBarWidget::HandlePotionUsed(int32 /*SlotIndex*/)
