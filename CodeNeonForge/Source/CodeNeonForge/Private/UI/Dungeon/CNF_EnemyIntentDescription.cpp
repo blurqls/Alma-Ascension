@@ -151,7 +151,9 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 			AppendIfActive(DexterityStatusFormat,  UCNF_AttributeSet::GetDexterityAttribute());
 		}
 
-		if (Lines.Num() > 0)
+		const bool bHasStatus = Lines.Num() > 0;
+
+		if (bHasStatus)
 		{
 			StatusEffectText->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
 			StatusEffectText->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -160,6 +162,12 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		{
 			StatusEffectText->SetText(FText::GetEmpty());
 			StatusEffectText->SetVisibility(ESlateVisibility::Collapsed);
+		}
+
+		// 상태 박스(배경 Image + 텍스트)를 통째로 껐다 켠다. 상태가 없으면 두 번째 박스 자체가 사라진다.
+		if (StatusBox)
+		{
+			StatusBox->SetVisibility(bHasStatus ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 	}
 }

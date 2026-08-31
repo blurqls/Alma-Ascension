@@ -10,6 +10,7 @@
 class UTextBlock;
 class UImage;
 class UTexture2D;
+class UWidget;
 class ACNF_CharacterBase;
 
 
@@ -40,10 +41,14 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> IntentDescriptionText;
 
+	/* 상태효과 박스(배경 Image + 상태 텍스트를 감싼 컨테이너). 활성 효과가 없으면 박스 통째로 숨긴다. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> StatusBox;
+
 	/* 적이 보유한 상태효과(취약/약화/감전 등) 설명. 활성 효과가 없으면 숨김 처리. 행동 설명 아래에 배치. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusEffectText;
-	
+
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|DescFormat")
 	FText AttackDescFormat;

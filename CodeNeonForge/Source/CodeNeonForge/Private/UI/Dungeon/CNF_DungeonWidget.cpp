@@ -618,9 +618,13 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
     FVector2D CursorScreenPos, Dummy;
     USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
 
-    // 커서와 화면상 거리가 가장 가까운(그리고 판정 반경 이내의) 살아있는 적을 찾음
+    // 콘텐츠 기준: 커서와 화면상 거리가 가장 가까운(판정 반경 이내) 살아있는 적 → 이 적의 정보를 표시
     ACNF_CharacterBase* NewHovered = nullptr;
     float MinDistSq = IntentDescHoverRadius * IntentDescHoverRadius;
+
+    // 위치 기준: 화면상 가장 왼쪽에 있는 살아있는 적 → 설명 위젯을 이 적의 왼쪽에 고정 배치
+    ACNF_CharacterBase* LeftmostEnemy = nullptr;
+    float MinScreenX = TNumericLimits<float>::Max();
 
     for (TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
     {
@@ -629,6 +633,13 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
 
         FVector2D EnemyScreenPos;
         if (!PC->ProjectWorldLocationToScreen(Char->GetActorLocation(), EnemyScreenPos, true)) continue;
+
+        // 화면상 가장 왼쪽 적 갱신 (위치 기준)
+        if (EnemyScreenPos.X < MinScreenX)
+        {
+            MinScreenX = EnemyScreenPos.X;
+            LeftmostEnemy = Char;
+        }
 
         const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
         if (DistSq < MinDistSq)
@@ -651,8 +662,8 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
         if (EnemyIntentDescription)
         {
             EnemyIntentDescription->AddToViewport(1000);
-            // 하단 중앙(0.5, 1.0)을 기준점으로 삼아 머리 위 투영 지점에 정렬
-            EnemyIntentDescription->SetAlignmentInViewport(FVector2D(0.5f, 1.0f));
+            // 오른쪽 중앙(1.0, 0.5)을 기준점으로 삼는다 → 기준 위치의 '왼쪽'에 위젯이 놓인다.
+            EnemyIntentDescription->SetAlignmentInViewport(FVector2D(1.0f, 0.5f));
         }
     }
 
@@ -666,12 +677,16 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
     }
 
    
-    FVector2D HeadViewportPos;
-    const FVector HeadWorldPos = NewHovered->GetActorLocation() + FVector(0.0f, 0.0f, IntentDescHeadWorldOffsetZ);
-    if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, HeadWorldPos, HeadViewportPos, false))
+    // 위치는 '가장 왼쪽 적'을 기준으로 고정한다 (어느 적을 호버해도 위젯은 항상 같은 자리에 뜬다).
+    ACNF_CharacterBase* AnchorEnemy = LeftmostEnemy ? LeftmostEnemy : NewHovered;
+
+    FVector2D AnchorViewportPos;
+    const FVector AnchorWorldPos = AnchorEnemy->GetActorLocation() + FVector(0.0f, 0.0f, IntentDescHeadWorldOffsetZ);
+    if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, AnchorWorldPos, AnchorViewportPos, false))
     {
         EnemyIntentDescription->SetVisibility(ESlateVisibility::HitTestInvisible);
-        EnemyIntentDescription->SetPositionInViewport(HeadViewportPos + IntentDescScreenOffset, false);
+        // 정렬(1.0,0.5)이라 기준점의 왼쪽에 놓인다. IntentDescScreenOffset로 왼쪽 간격/높이 미세조정.
+        EnemyIntentDescription->SetPositionInViewport(AnchorViewportPos + IntentDescScreenOffset, false);
     }
     else
     {
