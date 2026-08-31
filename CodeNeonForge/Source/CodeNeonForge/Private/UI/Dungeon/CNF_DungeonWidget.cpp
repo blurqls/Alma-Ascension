@@ -119,6 +119,9 @@ void UCNF_DungeonWidget::NativeConstruct()
 
 void UCNF_DungeonWidget::NativeDestruct()
 {
+    if (EndTurnButton) EndTurnButton->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OnEndTurnButtonClicked);
+    if (CardDropZone) CardDropZone->OnCardDroppedInZone.RemoveDynamic(this, &UCNF_DungeonWidget::HandleCardDroppedInZone);
+
     if (Btn_DrawPile)    Btn_DrawPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDrawPileView);
     if (Btn_DiscardPile) Btn_DiscardPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenDiscardPileView);
     if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);

@@ -68,6 +68,21 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 	}
 }
 
+void UCNF_CombatRewardScreen::NativeDestruct()
+{
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
+	}
+
+	if (GoldRewardButton)   GoldRewardButton->OnClicked.RemoveAll(this);
+	if (PotionRewardButton) PotionRewardButton->OnClicked.RemoveAll(this);
+	if (RelicRewardButton)  RelicRewardButton->OnClicked.RemoveAll(this);
+	if (CardRewardButton)   CardRewardButton->OnClicked.RemoveAll(this);
+
+	Super::NativeDestruct();
+}
+
 void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 {
 	CachedReward = InReward;

@@ -320,6 +320,11 @@ bool ACNF_PlayerController::Server_UsePotion_Validate(int32 SlotIndex, ACNF_Char
 		return false;
 	}
 
+	if (TargetChar && !TargetChar->IsAlive())
+	{
+		return false;
+	}
+
 	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
 	return PotionComp && !PotionComp->IsSlotEmpty(SlotIndex);
 }
