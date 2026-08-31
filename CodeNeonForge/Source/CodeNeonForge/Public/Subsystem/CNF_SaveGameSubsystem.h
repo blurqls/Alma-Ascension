@@ -31,6 +31,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void UpdateHighestRecord(int32 ReachedFloor, int32 Score, int32 Ascension);
 
+	/* 🏆 캐릭터별 해금된 최고 승천 난이도 조회 (미기록 시 기본 0) */
+	UFUNCTION(BlueprintPure, Category = "SaveGame|Ascension")
+	int32 GetHighestUnlockedAscensionForCharacter(FName CharacterID) const;
+
+	/* 🏆 승천 클리어 시 다음 승천 난이도 해금 (캐릭터별 0~20) */
+	UFUNCTION(BlueprintCallable, Category = "SaveGame|Ascension")
+	void UnlockNextAscensionForCharacter(FName CharacterID, int32 ClearedAscension);
+
 	/* 아카식 도감 신규 요소(카드/성유물/몬스터) 해금 등록 */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void UnlockCodexItem(FName ItemID, FName ItemCategory);

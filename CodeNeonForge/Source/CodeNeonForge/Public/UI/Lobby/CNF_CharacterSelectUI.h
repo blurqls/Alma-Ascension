@@ -26,6 +26,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")
 	TObjectPtr<UDataTable> CharacterDataTable;
 
+	/* 🗺️ 출전 클릭 시 전환할 던전 레벨 이름 (기본값: "Dungeon") */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
+	FName DungeonLevelName = FName("Dungeon");
+
 	// ─── UI BindWidget 매핑 ───────────────────────────────────────────────────
 
 	/* 우측 메인 캐릭터 대형 일러스트 이미지 */
@@ -72,6 +76,9 @@ protected:
 	TObjectPtr<UButton> Btn_Char_OC;
 
 	// ─── 하단 승천 난이도 조절 ─────────────────────────────────────────────────
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> Widget_AscensionContainer;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_AscensionPrev;

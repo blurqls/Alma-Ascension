@@ -87,3 +87,26 @@ void ACNF_HallPlayerController::ToggleDebugMenu()
 		}
 	}
 }
+
+void ACNF_HallPlayerController::OpenCharacterSelectUI()
+{
+	if (!CharacterSelectUIClass)
+	{
+		CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
+	}
+
+	if (CharacterSelectUIClass)
+	{
+		UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(this, CharacterSelectUIClass);
+		if (CharSelectWidget)
+		{
+			CharSelectWidget->AddToViewport(100);
+			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+			UE_LOG(LogCNF, Log, TEXT("[HallPlayerController] 캐릭터 선택 화면(WBP_CharacterSelectUI) 표시 완료"));
+		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[HallPlayerController] CharacterSelectUIClass 클래스를 로드하지 못했습니다."));
+	}
+}

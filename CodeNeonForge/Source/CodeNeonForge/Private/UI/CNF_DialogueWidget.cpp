@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/CNF_DialogueWidget.h"
+#include "Character/CNF_HallPlayerController.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Components/Image.h"
@@ -359,6 +360,21 @@ void UCNF_DialogueWidget::SelectChoice(int32 ChoiceIndex)
 
 	UE_LOG(LogCNF, Log, TEXT("[DialogueWidget] 선택지 [%d] 선택: ActionTag=%s, NextDialogueID=%s"),
 		ChoiceIndex, *SelectedChoice.ActionTag.ToString(), *SelectedChoice.NextDialogueID.ToString());
+
+	// 🎭 선택지 ActionTag가 "Action.StartDungeon" 또는 "Action.SelectCharacter"일 때만 캐릭터 선택 UI 팝업!
+	const FString TagStr = SelectedChoice.ActionTag.ToString();
+	if (TagStr.Contains(TEXT("StartDungeon")) || TagStr.Contains(TEXT("SelectCharacter")))
+	{
+		CloseDialogue();
+		if (APlayerController* PC = GetOwningPlayer())
+		{
+			if (ACNF_HallPlayerController* HallPC = Cast<ACNF_HallPlayerController>(PC))
+			{
+				HallPC->OpenCharacterSelectUI();
+			}
+		}
+		return;
+	}
 
 	// 다음 대화 분기 이동 또는 종료
 	if (!SelectedChoice.NextDialogueID.IsNone())

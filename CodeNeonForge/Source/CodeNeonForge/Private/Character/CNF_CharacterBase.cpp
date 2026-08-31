@@ -122,6 +122,15 @@ void ACNF_CharacterBase::BeginPlay()
 				}
 				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 물약 주입: %d개"), GI->AcquiredPotionIDs.Num());
 			}
+
+			//  선택된 캐릭터의 MaxHP 및 이월된 CurrentHP를 GAS AttributeSet에 주입!
+			if (UAbilitySystemComponent* ASC = GetAbilitySystemComponent())
+			{
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), GI->PlayerMaxHP);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), GI->PlayerCurrentHP);
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 캐릭터 HP 주입 완료: %.0f / %.0f"),
+					GI->PlayerCurrentHP, GI->PlayerMaxHP);
+			}
 		}
 		else
 		{

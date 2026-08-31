@@ -1,9 +1,8 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "Core/CNF_NodeManager.h"
 #include "CodeNeonForge.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -39,6 +38,18 @@ void ACNF_NodeManager::Multicast_OnAwaitingMapSelection_Implementation()
 void ACNF_NodeManager::Multicast_OnStageCleared_Implementation(int32 InClearedStageIndex, bool bInIsFinalStage)
 {
 	OnStageCleared.Broadcast(InClearedStageIndex, bInIsFinalStage);
+
+	// 🏆 최종 막/런 클리어 시 현재 선택된 캐릭터의 다음 승천 난이도 해금!
+	if (bInIsFinalStage)
+	{
+		if (UCNF_GameInstance* GI = GetCNFGameInstance())
+		{
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				SaveSub->UnlockNextAscensionForCharacter(GI->SelectedCharacterID, GI->AscensionLevel);
+			}
+		}
+	}
 }
 
 void ACNF_NodeManager::Multicast_OnRewardReady_Implementation(const FCNF_BattleReward& InReward)

@@ -77,6 +77,40 @@ void UCNF_SaveGameSubsystem::UpdateHighestRecord(int32 ReachedFloor, int32 Score
 	}
 }
 
+int32 UCNF_SaveGameSubsystem::GetHighestUnlockedAscensionForCharacter(FName CharacterID) const
+{
+	const FName CleanID = CharacterID.IsNone() ? FName("OA") : CharacterID;
+	if (CurrentSaveData && CurrentSaveData->HighestAscensionByCharacter.Contains(CleanID))
+	{
+		return FMath::Clamp(CurrentSaveData->HighestAscensionByCharacter[CleanID], 0, 20);
+	}
+	return 0; // 기본 0단계만 해금!
+}
+
+void UCNF_SaveGameSubsystem::UnlockNextAscensionForCharacter(FName CharacterID, int32 ClearedAscension)
+{
+	if (!CurrentSaveData)
+	{
+		LoadGameFromSlot();
+	}
+
+	if (CurrentSaveData)
+	{
+		const FName CleanID = CharacterID.IsNone() ? FName("OA") : CharacterID;
+		const int32 CurUnlocked = GetHighestUnlockedAscensionForCharacter(CleanID);
+
+		// 클리어한 승천 레벨이 현재 해금 레벨 이상이면 다음 레벨 해금! (최대 20)
+		if (ClearedAscension >= CurUnlocked && CurUnlocked < 20)
+		{
+			const int32 NewUnlocked = FMath::Clamp(ClearedAscension + 1, 0, 20);
+			CurrentSaveData->HighestAscensionByCharacter.Add(CleanID, NewUnlocked);
+			SaveGameToSlot();
+			UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] 🏆 캐릭터(%s) 승천 %d단계 클리어! ➔ 다음 승천 %d단계 해금 완료!"),
+				*CleanID.ToString(), ClearedAscension, NewUnlocked);
+		}
+	}
+}
+
 void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
 	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
 	const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex)

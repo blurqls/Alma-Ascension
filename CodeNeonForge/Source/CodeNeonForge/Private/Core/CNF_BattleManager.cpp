@@ -607,7 +607,7 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 				}
 
 				// 🎭 1번 캐릭터(OA), 2번 캐릭터(OB), 3번 캐릭터(OC) 전용 카드 및 공용(Common) 카드만 필터링!
-				if (!FCNF_CardDataRow::IsCardMatchingCharacter(RowName, SelectedCharID))
+				if (!FCNF_CardDataRow::IsCardMatchingCharacter(RowName, SelectedCharID, Row))
 				{
 					continue;
 				}

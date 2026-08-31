@@ -1,5 +1,6 @@
 #include "UI/Lobby/CNF_CharacterSelectUI.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
@@ -95,8 +96,28 @@ void UCNF_CharacterSelectUI::OnAscensionPrevClicked()
 
 void UCNF_CharacterSelectUI::OnAscensionNextClicked()
 {
-	CurrentAscensionLevel = FMath::Min(20, CurrentAscensionLevel + 1);
-	UpdateAscensionUI();
+	int32 MaxUnlocked = 0;
+	if (UWorld* World = GetWorld())
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+		{
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				MaxUnlocked = SaveSub->GetHighestUnlockedAscensionForCharacter(CurrentlySelectedCharID);
+			}
+		}
+	}
+
+	if (CurrentAscensionLevel < MaxUnlocked)
+	{
+		CurrentAscensionLevel++;
+		UpdateAscensionUI();
+	}
+	else
+	{
+		UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 캐릭터(%s) 현재 해금된 최고 승천(%d단계) 도달 - 추가 조절 불가"),
+			*CurrentlySelectedCharID.ToString(), MaxUnlocked);
+	}
 }
 
 void UCNF_CharacterSelectUI::OnBackClicked()
@@ -115,6 +136,7 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			GI->CurrentBabelFloor = 1;
 
 			// 데이터테이블에서 스타팅 골드 & 마스터 덱 로드
+			bool bLoadedFromDT = false;
 			if (CharacterDataTable)
 			{
 				if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CurrentlySelectedCharID, TEXT("Embark")))
@@ -123,17 +145,25 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 					if (!Row->StartingDeckCardIDs.IsEmpty())
 					{
 						GI->MasterDeckCardIDs = Row->StartingDeckCardIDs;
+						bLoadedFromDT = true;
 					}
 				}
 			}
 
+			// 2. 데이터테이블 미배치 또는 덱 비어있을 시 기본 스타팅 덱(SelectDeck(0)) 주입으로 안전 보장!
+			if (!bLoadedFromDT || GI->MasterDeckCardIDs.IsEmpty())
+			{
+				GI->SelectDeck(0);
+			}
+
 			GI->SaveSession();
 
-			UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 오르마 탑 등반 시작! 캐릭터=%s, 승천레벨=%d, 골드=%d"),
-				*CurrentlySelectedCharID.ToString(), CurrentAscensionLevel, GI->PlayerGold);
+			UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 오르마 탑 등반 시작! 캐릭터=%s, 승천레벨=%d, 골드=%d, 마스터덱=%d장"),
+				*CurrentlySelectedCharID.ToString(), CurrentAscensionLevel, GI->PlayerGold, GI->MasterDeckCardIDs.Num());
 
-			// 던전 레벨 로드 (Dungeon Map/Battle Level)
-			UGameplayStatics::OpenLevel(World, FName("L_DungeonMap"));
+			// 3. 던전 레벨 로드 (DungeonLevelName 에디터 조절 가능, 기본값: "Dungeon")
+			const FName LevelToLoad = DungeonLevelName.IsNone() ? FName("Dungeon") : DungeonLevelName;
+			UGameplayStatics::OpenLevel(World, LevelToLoad);
 		}
 	}
 }
@@ -171,7 +201,8 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			{
 				if (UTexture2D* ArtTex = Row->FullArtworkTexture.LoadSynchronous())
 				{
-					Image_CharacterArtwork->SetBrushFromTexture(ArtTex);
+					// 🎨 bMatchSize = true 로 지정하여 강제 늘림 없이 일러스트 원본 해상도 비율 그대로 렌더링!
+					Image_CharacterArtwork->SetBrushFromTexture(ArtTex, true);
 				}
 			}
 			return;
@@ -211,6 +242,51 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 
 void UCNF_CharacterSelectUI::UpdateAscensionUI()
 {
+	int32 MaxUnlocked = 0;
+	if (UWorld* World = GetWorld())
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+		{
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				MaxUnlocked = SaveSub->GetHighestUnlockedAscensionForCharacter(CurrentlySelectedCharID);
+			}
+		}
+	}
+
+	// 1. 해당 캐릭터로 클리어한 기록이 아예 없는 경우(MaxUnlocked == 0): 승천 바 전체 숨김!
+	if (MaxUnlocked == 0)
+	{
+		CurrentAscensionLevel = 0;
+		if (Widget_AscensionContainer) Widget_AscensionContainer->SetVisibility(ESlateVisibility::Collapsed);
+		if (Btn_AscensionPrev)         Btn_AscensionPrev->SetVisibility(ESlateVisibility::Collapsed);
+		if (Btn_AscensionNext)         Btn_AscensionNext->SetVisibility(ESlateVisibility::Collapsed);
+		if (Text_AscensionLevel)       Text_AscensionLevel->SetVisibility(ESlateVisibility::Collapsed);
+		if (Text_AscensionDescription) Text_AscensionDescription->SetVisibility(ESlateVisibility::Collapsed);
+		return;
+	}
+
+	// 2. 클리어 기록이 있어 승천이 해금된 경우: 승천 바 및 텍스트 표출!
+	if (Widget_AscensionContainer) Widget_AscensionContainer->SetVisibility(ESlateVisibility::Visible);
+	if (Text_AscensionLevel)       Text_AscensionLevel->SetVisibility(ESlateVisibility::Visible);
+	if (Text_AscensionDescription) Text_AscensionDescription->SetVisibility(ESlateVisibility::Visible);
+
+	CurrentAscensionLevel = FMath::Clamp(CurrentAscensionLevel, 0, MaxUnlocked);
+
+	// 3. 좌측 감소 화살표 (Btn_AscensionPrev): 0단계이면 숨김!
+	if (Btn_AscensionPrev)
+	{
+		const ESlateVisibility PrevVis = (CurrentAscensionLevel > 0) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+		Btn_AscensionPrev->SetVisibility(PrevVis);
+	}
+
+	// 4. 우측 증가 화살표 (Btn_AscensionNext): 현재 최고 해금 레벨(MaxUnlocked)이면 숨김!
+	if (Btn_AscensionNext)
+	{
+		const ESlateVisibility NextVis = (CurrentAscensionLevel < MaxUnlocked) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+		Btn_AscensionNext->SetVisibility(NextVis);
+	}
+
 	if (Text_AscensionLevel)
 	{
 		Text_AscensionLevel->SetText(FText::AsNumber(CurrentAscensionLevel));
@@ -219,11 +295,11 @@ void UCNF_CharacterSelectUI::UpdateAscensionUI()
 	{
 		if (CurrentAscensionLevel == 0)
 		{
-			Text_AscensionDescription->SetText(FText::FromString(TEXT("일반 난이도: 바벨탑의 표준 시련이 진행됩니다.")));
+			Text_AscensionDescription->SetText(FText::FromString(FString::Printf(TEXT("일반 난이도: 바벨탑의 표준 시련 (해금된 최고 승천: %d단계)"), MaxUnlocked)));
 		}
 		else
 		{
-			Text_AscensionDescription->SetText(FText::FromString(FString::Printf(TEXT("승천 %d단계: 몬스터 공격력 및 강화 시련이 부여됩니다."), CurrentAscensionLevel)));
+			Text_AscensionDescription->SetText(FText::FromString(FString::Printf(TEXT("승천 %d단계: 몬스터 강인함 보정 부여 (최대 해금: %d단계)"), CurrentAscensionLevel, MaxUnlocked)));
 		}
 	}
 }

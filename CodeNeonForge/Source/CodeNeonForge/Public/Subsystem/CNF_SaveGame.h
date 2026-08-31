@@ -43,6 +43,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Affinity")
 	TMap<FName, int32> NPCAffinityMap;
 
+	/* 🏆 캐릭터별 해금된 최고 승천 난이도 맵 (CharacterID -> MaxUnlockedAscensionLevel) */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Ascension")
+	TMap<FName, int32> HighestAscensionByCharacter;
+
 	// ─── 진행 중인 런 체크포인트 ────────────────────────────────────────────────
 	// 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 기록되고, 사망/전체 클리어 시 초기화된다.
 

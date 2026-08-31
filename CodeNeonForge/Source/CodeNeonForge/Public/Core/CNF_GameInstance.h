@@ -52,6 +52,14 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	int32 PlayerGold = 100;
 
+	/* 현재 회차 플레이어 최대 체력 (캐릭터 선택 시 동적 반영) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Stats")
+	float PlayerMaxHP = 80.0f;
+
+	/* 현재 회차 플레이어 현재 체력 (전투/휴식 층간 영구 유지) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Stats")
+	float PlayerCurrentHP = 80.0f;
+
 	/* 🤖 AI 보정모드 옵션 활성화 여부 (true일 경우 AI 보정모드 카드 일러스트 교체 표시) */
 	UPROPERTY(BlueprintReadWrite, Category = "Session|Settings")
 	bool bEnableAICorrectionMode = false;

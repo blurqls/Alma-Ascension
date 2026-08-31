@@ -32,8 +32,17 @@ public:
 	UPROPERTY()
 	TObjectPtr<UUserWidget> DebugCheatMenuInstance;
 
+	/* 디버그 메뉴 토글 함수 */
 	UFUNCTION(BlueprintCallable, Category = "Debug")
 	void ToggleDebugMenu();
+
+	/* 캐릭터 선택 위젯 블루프린트 클래스 (WBP_CharacterSelectUI) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|UI")
+	TSubclassOf<UUserWidget> CharacterSelectUIClass;
+
+	/* 던전 입장 / 모험 시작 클릭 시 캐릭터 선택 화면(WBP_CharacterSelectUI)을 띄우는 함수 */
+	UFUNCTION(BlueprintCallable, Category = "Lobby|UI")
+	void OpenCharacterSelectUI();
 
 protected:
 	virtual void BeginPlay() override;

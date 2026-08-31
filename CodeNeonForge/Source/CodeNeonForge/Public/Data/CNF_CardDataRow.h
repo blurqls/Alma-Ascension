@@ -180,6 +180,10 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "1. Identity")
 	int32 EnergyCost = 1;
 
+	/* 🎭 카드 귀속 캐릭터 식별자 ("OA" = 1번 캐릭터 전용, "OB" = 2번 캐릭터 전용, "OC" = 3번 캐릭터 전용, "Common" / 빈값 = 공용) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "1. Identity")
+	FName OwnerCharacterID = FName("OA");
+
 	// ─── 2. 기본 전투 수치 & 효과 (Combat Stats & Effects) ────────────────────
 
 	/* 기본 공격 대미지 수치 */
@@ -613,22 +617,39 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	}
 
 	/* 🎭 현재 선택된 캐릭터(OA, OB, OC) 및 공용 카드의 출현 호환성 검증 정적 헬퍼 */
-	static bool IsCardMatchingCharacter(FName InCardID, FName InSelectedCharacterID)
+	static bool IsCardMatchingCharacter(FName InCardID, FName InSelectedCharacterID, const FCNF_CardDataRow* InRow = nullptr)
 	{
-		const FString CardStr = InCardID.ToString();
+		const FString CardStr = InCardID.ToString().ToUpper();
 		const FString CharStr = InSelectedCharacterID.IsNone() ? TEXT("OA") : InSelectedCharacterID.ToString().ToUpper();
 
-		const bool bIsOA = CardStr.StartsWith(TEXT("OA_"), ESearchCase::IgnoreCase);
-		const bool bIsOB = CardStr.StartsWith(TEXT("OB_"), ESearchCase::IgnoreCase);
-		const bool bIsOC = CardStr.StartsWith(TEXT("OC_"), ESearchCase::IgnoreCase);
+		// 1. Row에 OwnerCharacterID가 명시되어 있는 경우 최우선 검증!
+		if (InRow && !InRow->OwnerCharacterID.IsNone())
+		{
+			const FString OwnerStr = InRow->OwnerCharacterID.ToString().ToUpper();
+			if (OwnerStr.Equals(TEXT("COMMON")) || OwnerStr.Equals(TEXT("NEUTRAL")) || OwnerStr.Equals(TEXT("ALL")) || OwnerStr.Equals(TEXT("NONE")))
+			{
+				return true;
+			}
 
-		// OA, OB, OC 접두사가 모두 없으면 공용(Common) 카드로 100% 모든 캐릭터에 출현!
+			// OwnerCharacterID가 "OA", "OB", "OC" 등일 경우 선택된 캐릭터와 호환될 때만 true!
+			if (CharStr.Contains(OwnerStr) || OwnerStr.Contains(CharStr))
+			{
+				return true;
+			}
+			return false;
+		}
+
+		// 2. CardID 문자열 내 접두사/키워드 검증 (OA_, OB_, OC_ / _OA_, _OB_, _OC_)
+		const bool bIsOA = CardStr.StartsWith(TEXT("OA_")) || CardStr.Contains(TEXT("_OA_")) || CardStr.StartsWith(TEXT("OA"));
+		const bool bIsOB = CardStr.StartsWith(TEXT("OB_")) || CardStr.Contains(TEXT("_OB_")) || CardStr.StartsWith(TEXT("OB"));
+		const bool bIsOC = CardStr.StartsWith(TEXT("OC_")) || CardStr.Contains(TEXT("_OC_")) || CardStr.StartsWith(TEXT("OC"));
+
+		// 특정 캐릭터 키워드가 없는 카드는 모든 캐릭터 공용(Common) 카드로 판정!
 		if (!bIsOA && !bIsOB && !bIsOC)
 		{
 			return true;
 		}
 
-		// 특정 캐릭터 접두사가 붙은 카드는 선택된 캐릭터와 일치할 때만 출현
 		if (CharStr.Contains(TEXT("OA")) || CharStr.Equals(TEXT("HERO1")) || CharStr.Equals(TEXT("OPERATIVEA"))) return bIsOA;
 		if (CharStr.Contains(TEXT("OB")) || CharStr.Equals(TEXT("HERO2")) || CharStr.Equals(TEXT("OPERATIVEB"))) return bIsOB;
 		if (CharStr.Contains(TEXT("OC")) || CharStr.Equals(TEXT("HERO3")) || CharStr.Equals(TEXT("OPERATIVEC"))) return bIsOC;

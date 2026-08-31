@@ -1,7 +1,5 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "UI/Hall/CNF_HallWidget.h"
+#include "Character/CNF_HallPlayerController.h"
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
@@ -26,8 +24,27 @@ void UCNF_HallWidget::NativeConstruct()
 
 void UCNF_HallWidget::OnDungeonStartClicked()
 {
-	// Dungeon 레벨로 전환
-	UGameplayStatics::OpenLevel(this, TEXT("Dungeon"));
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACNF_HallPlayerController* HallPC = Cast<ACNF_HallPlayerController>(PC))
+		{
+			HallPC->OpenCharacterSelectUI();
+			UE_LOG(LogCNF, Log, TEXT("[HallWidget] 던전 입장 버튼 클릭: 캐릭터 선택 UI(WBP_CharacterSelectUI) 팝업"));
+			return;
+		}
+	}
+
+	// 폴백: HallPlayerController를 찾지 못했으면 위젯 직접 로드 팝업
+	TSubclassOf<UUserWidget> CharSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
+	if (CharSelectUIClass)
+	{
+		if (UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(GetOwningPlayer(), CharSelectUIClass))
+		{
+			CharSelectWidget->AddToViewport(100);
+			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+			UE_LOG(LogCNF, Log, TEXT("[HallWidget] 던전 입장 버튼 클릭: 캐릭터 선택 UI(WBP_CharacterSelectUI) 폴백 팝업 완료"));
+		}
+	}
 }
 
 void UCNF_HallWidget::OnResetSaveClicked()

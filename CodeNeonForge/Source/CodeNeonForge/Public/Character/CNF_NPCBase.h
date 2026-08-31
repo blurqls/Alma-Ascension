@@ -36,6 +36,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC")
 	FName DefaultDialogueID = TEXT("Dialogue_Helia_Greeting");
 
+	/* 던전 안내 NPC 여부 (true일 경우 대화 종료 시 캐릭터 선택 화면 WBP_CharacterSelectUI 팝업) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "NPC")
+	bool bIsDungeonGuideNPC = false;
+
 	/* 대화창 위젯 클래스 (WBP_DialogueUI) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "NPC|UI")
 	TSubclassOf<UCNF_DialogueWidget> DialogueWidgetClass;

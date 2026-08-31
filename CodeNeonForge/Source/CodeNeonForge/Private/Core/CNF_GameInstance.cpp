@@ -59,10 +59,41 @@ void UCNF_GameInstance::Init()
 	PreloadCommonGameAssets();
 }
 
+#include "Data/CNF_CharacterDataRow.h"
+
 void UCNF_GameInstance::SelectCharacterID(FName InCharID)
 {
 	SelectedCharacterID = InCharID.IsNone() ? FName("OA") : InCharID;
-	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 캐릭터 선택 변경 완료: %s"), *SelectedCharacterID.ToString());
+
+	// 1. 데이터테이블(DT_CharacterData)에서 체력 정보 로드 시도
+	if (UDataTable* CharDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData"))))
+	{
+		if (const FCNF_CharacterDataRow* Row = CharDT->FindRow<FCNF_CharacterDataRow>(SelectedCharacterID, TEXT("SelectCharHP")))
+		{
+			PlayerMaxHP = (float)Row->BaseMaxHP;
+			PlayerCurrentHP = PlayerMaxHP;
+			UE_LOG(LogCNF, Log, TEXT("[GameInstance] 캐릭터 데이터테이블에서 HP 설정: %s -> %.0f HP"), *SelectedCharacterID.ToString(), PlayerMaxHP);
+			return;
+		}
+	}
+
+	// 2. 데이터테이블 미배치 시 캐릭터별 기본 HP 폴백 설정
+	FString CharStr = SelectedCharacterID.ToString().ToUpper();
+	if (CharStr.Contains(TEXT("OB")))
+	{
+		PlayerMaxHP = 70.0f; // 요원 B (사일런트)
+	}
+	else if (CharStr.Contains(TEXT("OC")))
+	{
+		PlayerMaxHP = 75.0f; // 요원 C (디펙트)
+	}
+	else
+	{
+		PlayerMaxHP = 80.0f; // 요원 A (아이언클래드)
+	}
+	PlayerCurrentHP = PlayerMaxHP;
+
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 캐릭터 선택 변경 완료: %s (MaxHP=%.0f)"), *SelectedCharacterID.ToString(), PlayerMaxHP);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
