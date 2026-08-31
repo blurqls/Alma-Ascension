@@ -10,8 +10,42 @@
 class UTexture2D;
 
 /**
- * 미스테리 이벤트 선택지 구조체 (A/B/C 버튼 텍스트 및 결과 연산)
+ * 확률형 선택지 실패 시 결과 정의 (HP/골드 페널티, 결과 텍스트, 재도전 여부)
  */
+USTRUCT(BlueprintType)
+struct FCNF_EventFailureOutcome
+{
+	GENERATED_BODY()
+
+	/* 실패 시 현재 체력 변동 수치 (보통 음수) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
+	float HealthDelta = 0.f;
+
+	/* 실패 시 골드 변동 수치 (보통 음수) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
+	int32 GoldDelta = 0;
+
+	/* 실패 시 유저에게 보여줄 결과 텍스트. 
+	 * 카드 설명
+	 * {hp} / {gold} (지불 코스트),
+	 * {chance} (이벤트 성공확률 %), {nextchance} (재도전 시 확률 %) 
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
+	FText ResultText;
+
+	/* true: 실패해도 이벤트를 종료하지 않고 재도전 가능, false: 페널티만 적용하고 즉시 종료 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
+	bool bAllowRetry = false;
+
+	/* 재도전마다 성공 확률에서 추가로 차감할 값 (예: 0.1 = 재시도할 때마다 성공률 10%p 하락) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure", meta = (EditCondition = "bAllowRetry"))
+	float RetrySuccessChancePenalty = 0.f;
+
+	/* 재도전마다 실패 페널티(HealthDelta/GoldDelta)에 곱해지는 배수 (예: 1.5 = 재시도마다 페널티 1.5배 누적) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure", meta = (EditCondition = "bAllowRetry"))
+	float RetryPenaltyMultiplier = 1.f;
+};
+
 USTRUCT(BlueprintType)
 struct FCNF_EventChoice
 {
@@ -25,7 +59,10 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	FText ChoiceName;
 
-	/* 선택지에 대한 세부 설명 */
+	/* 선택지에 대한 설명	 
+	 * {chance}(성공확률 %), {gold}, {hp}, {maxhp}, {cards} (제거 카드 수), {relics}(제거 유물 수),
+	 * {failhp}, {failgold} (실패 시 페널티), {wager} (전재산 표시) 	 
+	 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	FText ChoiceDescription;
 
@@ -40,6 +77,12 @@ struct FCNF_EventChoice
 	/* 현재 체력 변동 수치 (양수: 회복, 음수: 피해) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	float HealthDelta = 0.f;
+
+	/* 바벨탑 층수(GameInstance::CurrentBabelFloor)가 오를수록 HealthDelta에 고정 가산되는 값.
+	 * 실제 적용값 = HealthDelta + PerFloorHealthDeltaIncrease * (CurrentBabelFloor - 1).
+	 * 예: "거대한 쥐덫"처럼 층마다 피해가 커지는 이벤트에서 음수로 설정 (0이면 층수와 무관하게 HealthDelta 고정). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
+	float PerFloorHealthDeltaIncrease = 0.f;
 
 	/* 획득하는 카드 ID (없으면 None, bPlayerChoosesCardReward=true면 무작위 3장 중 선택) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
@@ -61,6 +104,11 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	FName RewardRelicID;
 
+	/* true: RewardRelicID 대신, 아직 보유하지 않은 유물(DT_RelicData, 레시피 전용 제외) 중 하나를 무작위로 지급.
+	 * 후보가 하나도 없으면(모든 유물을 이미 보유) 유물 보상 없이 넘어간다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
+	bool bRandomUnownedRelicReward = false;
+
 	/* 보유 유물 중 제거할 개수 (0이면 제거 없음) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	int32 RelicRemoveCount = 0;
@@ -80,6 +128,45 @@ struct FCNF_EventChoice
 	/* ⭐️ 카드에 부여할 인챈트 GameplayTag (예: Enchantment.Venom, Enchantment.Engraved) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
 	FGameplayTag EnchantmentTagToApply;
+
+	/* 이 선택지의 성공 확률 (0.0~1.0). 기본값 1.0 = 항상 성공(기존 이벤트와 100% 호환) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Chance", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float SuccessChance = 1.f;
+
+	/* 성공 시 유저에게 보여줄 결과 텍스트 (비워두면 결과 화면 없이 바로 종료).
+	 * ChoiceDescription과 동일한 PlaceHolder 적용
+	 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Chance")
+	FText SuccessResultText;
+
+	/* 실패 시 결과 정의 (SuccessChance < 1.0일 때만 판정에 사용됨) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Chance")
+	FCNF_EventFailureOutcome FailureOutcome;
+
+	/* true: GoldDelta > 0 이어도 통합 보상 화면(WBP_CombatRewardScreen)을 띄우지 않고
+	 * SuccessResultText 결과 텍스트로만 안내한다 (도박형 이벤트처럼 커스텀 문구를 쓰고 싶을 때). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Chance")
+	bool bSkipRewardScreen = false;
+
+	/* ⭐️지불 코스트가 고정 골드가 아니라 전재산인 경우 true */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Chance")
+	bool bWagerAllGold = false;
+
+	/* ⭐️ true: 
+	 * 마스터덱에서 무작위 카드를 제거하고 같은 장수만큼 무작위 카드를 지급한다.
+	 * 제거/지급 대상 모두 완전 무작위이며 플레이어가 고르지 않는다. 
+	 * 결과 텍스트는 {gainedcards}(받은 카드 이름 목록),
+	 * {exchanged} (실제 교환된 장수) 플레이스홀더를 지원한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Exchange")
+	bool bIsCardExchange = false;
+
+	/* 교환할 카드 장수의 최소값 (기본 1) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Exchange", meta = (EditCondition = "bIsCardExchange"))
+	int32 ExchangeMinCount = 1;
+
+	/* 교환할 카드 장수의 최대값 (기본 3) - 매번 Min~Max 사이에서 무작위로 결정 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Exchange", meta = (EditCondition = "bIsCardExchange"))
+	int32 ExchangeMaxCount = 3;
 };
 
 /**

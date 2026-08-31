@@ -47,6 +47,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
 	TObjectPtr<UDataTable> CardDataTable;
 
+	/* 유물 데이터테이블 에셋 (DT_RelicData). bRandomUnownedRelicReward 선택지의 랜덤 후보 풀 구성에 사용. */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
+	TObjectPtr<UDataTable> RelicDataTable;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	FCNF_EventDataRow CurrentEventRow;
 
@@ -68,6 +72,11 @@ public:
 private:
 	bool bChoiceHandled = false;
 
+	/* 선택지별 실패 누적 횟수 (CurrentEventRow.Choices와 1:1 대응, StartEvent 시 전부 0으로 리셋).
+	 * 회귀 후 다른 선택지를 골랐다가 다시 이 선택지로 돌아와도 이전 실패 횟수가 유지되어
+	 * RetrySuccessChancePenalty/RetryPenaltyMultiplier 가중치가 계속 나빠진다. */
+	TArray<int32> ChoiceRetryAttemptCounts;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Event", meta = (AllowPrivateAccess = "true"))
 	ECNF_CardEnchantment PendingEnchantmentToApply = ECNF_CardEnchantment::None;
 
@@ -76,6 +85,15 @@ private:
 
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);
+
+	UFUNCTION()
+	void HandleEventResultConfirmed();
+
+	UFUNCTION()
+	void HandleEventResultRetryRequested();
+
+	/* 선택지 실행 실제 로직 (최초 클릭과 재도전 모두 이 함수를 호출) */
+	void ResolveChoice(int32 ChoiceIndex);
 
 	UFUNCTION()
 	void HandleEventCardRemovalCompleted(FName RemovedCardID);
@@ -95,4 +113,11 @@ private:
 	/* CardRemoveCount/RelicRemoveCount 적용 */
 	void ApplyCardRemoval(int32 Count, bool bPlayerChooses) const;
 	void ApplyRelicRemoval(int32 Count, bool bPlayerChooses) const;
+
+	/* bRandomUnownedRelicReward 처리: DT_RelicData에서 미보유(& 레시피 전용 아님) 유물 중 하나를 무작위로 뽑는다.
+	 * 후보가 없으면 NAME_None 반환. */
+	FName PickRandomUnownedRelic();
+
+	/* HealthDelta + PerFloorHealthDeltaIncrease * (CurrentBabelFloor - 1) 계산 */
+	float ComputeFloorScaledHealthDelta(const FCNF_EventChoice& Choice) const;
 };

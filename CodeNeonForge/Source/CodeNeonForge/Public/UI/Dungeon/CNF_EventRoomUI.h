@@ -13,6 +13,8 @@ class UVerticalBox;
 class UCNF_EventChoiceButton;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventChoiceSelected, int32, ChoiceIndex);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultConfirmed);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultRetryRequested);
 
 UCLASS()
 class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
@@ -23,8 +25,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void InitializeEvent(const FCNF_EventDataRow& EventRow);
 
+	/* 확률 판정 결과(성공/실패) 텍스트를 보여준다. 새 위젯 없이 기존 EventDescriptionTextBlock에
+	 * 결과 텍스트를 띄우고, ButtonBox를 "확인"(+ bCanRetry면 "재도전") 선택지 버튼으로 재구성한다. */
+	UFUNCTION(BlueprintCallable, Category = "Event")
+	void ShowResult(const FText& ResultText, bool bCanRetry);
+
 	UPROPERTY(BlueprintAssignable, Category = "Event")
 	FOnEventChoiceSelected OnEventChoiceSelected;
+
+	UPROPERTY(BlueprintAssignable, Category = "Event")
+	FOnEventResultConfirmed OnEventResultConfirmed;
+
+	UPROPERTY(BlueprintAssignable, Category = "Event")
+	FOnEventResultRetryRequested OnEventResultRetryRequested;
 
 protected:
 	UPROPERTY(meta = (BindWidget))
