@@ -75,6 +75,18 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Char_OC;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Char_OA;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Char_OB;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Char_OC;
+
+	/* 🖼️ 데이터테이블(DT_CharacterData)의 PortraitTexture를 하단 썸네일 버튼/이미지에 동적 로드 */
+	void LoadCharacterThumbnailIcons();
+
 	// ─── 하단 승천 난이도 조절 ─────────────────────────────────────────────────
 
 	UPROPERTY(meta = (BindWidgetOptional))

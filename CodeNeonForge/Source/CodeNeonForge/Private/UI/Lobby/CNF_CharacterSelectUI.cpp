@@ -68,9 +68,68 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 		Btn_Embark->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnEmbarkClicked);
 	}
 
+	// 하단 선택 썸네일 초상화 아이콘 동적 로드
+	LoadCharacterThumbnailIcons();
+
 	// 초기 UI 갱신
 	UpdateSelectedCharacterUI(CurrentlySelectedCharID);
 	UpdateAscensionUI();
+}
+
+void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
+{
+	if (!CharacterDataTable)
+	{
+		CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+	}
+
+	if (!CharacterDataTable)
+	{
+		return;
+	}
+
+	auto ApplyPortrait = [this](FName CharID, UButton* Btn, UImage* Img)
+	{
+		if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CharID, TEXT("LoadPortrait")))
+		{
+			if (!Row->PortraitTexture.IsNull())
+			{
+				if (UTexture2D* Tex = Row->PortraitTexture.LoadSynchronous())
+				{
+					const FVector2D FixedSize(80.0f, 80.0f);
+
+					// 🖼️ 1. 이미지 위젯(Image_Char_OA~OC)이 있는 경우:
+					// 버튼 고유의 프레임/배경과 클릭 효과는 그대로 두고, 초상화 텍스처는 이미지 위젯에만 깔끔하게 얹습니다!
+					if (Img)
+					{
+						Img->SetBrushFromTexture(Tex, false);
+						Img->SetBrushSize(FixedSize);
+						Img->SetDesiredSizeOverride(FixedSize);
+						Img->SetVisibility(ESlateVisibility::HitTestInvisible);
+					}
+					// 🖼️ 2. 이미지 위젯이 따로 없는 단독 버튼인 경우에만 버튼 이미지 교체
+					else if (Btn)
+					{
+						FButtonStyle Style = Btn->GetStyle();
+						Style.Normal.SetResourceObject(Tex);
+						Style.Normal.ImageSize = FixedSize;
+
+						Style.Hovered.SetResourceObject(Tex);
+						Style.Hovered.ImageSize = FixedSize * 1.05f;
+
+						Style.Pressed.SetResourceObject(Tex);
+						Style.Pressed.ImageSize = FixedSize * 0.94f;
+
+						Btn->SetStyle(Style);
+					}
+				}
+			}
+		}
+	};
+
+	ApplyPortrait(FName("OA"), Btn_Char_OA, Image_Char_OA);
+	ApplyPortrait(FName("OB"), Btn_Char_OB, Image_Char_OB);
+	ApplyPortrait(FName("OC"), Btn_Char_OC, Image_Char_OC);
 }
 
 void UCNF_CharacterSelectUI::OnCharOAClicked()
