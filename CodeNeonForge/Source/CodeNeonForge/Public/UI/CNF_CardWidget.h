@@ -165,6 +165,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card|Upgrade")
 	void SetUpgradePreviewMode(bool bInPreview);
 
+	/* 🔇 이 카드가 침묵(Silence) 상태이상에 지정되었는지 여부 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Silence")
+	bool bIsSilenced = false;
+
+	/* 🔇 다른 침묵 카드가 사용되어 이번 턴 동안 사용이 봉인(Lock)되었는지 여부 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Silence")
+	bool bIsSilenceLocked = false;
+
+	/* 🔇 침묵 상태 및 봉인 락 지정 (UI 시각적 효과 동기화) */
+	UFUNCTION(BlueprintCallable, Category = "Card|Silence")
+	void SetSilenceState(bool bInSilenced, bool bInSilenceLocked);
+
 protected:
 	// 드래그 시 데이터 유지 및 실시간 수치 갱신용 캐시
 	UPROPERTY()

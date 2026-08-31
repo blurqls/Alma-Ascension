@@ -784,3 +784,36 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             *CardID.ToString());
     }
 }
+
+void UCNF_CardWidget::SetSilenceState(bool bInSilenced, bool bInSilenceLocked)
+{
+	bIsSilenced = bInSilenced;
+	bIsSilenceLocked = bInSilenceLocked;
+
+	if (bIsSilenceLocked)
+	{
+		// 다른 침묵 카드가 시전되어 이번 턴 봉인된 카드 ➔ 어둡고 반투명하게 무효화 연출!
+		SetRenderOpacity(0.45f);
+		if (EnchantmentText)
+		{
+			EnchantmentText->SetText(FText::FromString(TEXT("🔒 봉인됨")));
+			EnchantmentText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f)));
+			EnchantmentText->SetVisibility(ESlateVisibility::Visible);
+		}
+	}
+	else if (bIsSilenced)
+	{
+		// 침묵 상태이상 부여된 카드 ➔ 🔇 침묵 배지 표출!
+		SetRenderOpacity(1.0f);
+		if (EnchantmentText)
+		{
+			EnchantmentText->SetText(FText::FromString(TEXT("🔇 침묵")));
+			EnchantmentText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.4f, 1.0f)));
+			EnchantmentText->SetVisibility(ESlateVisibility::Visible);
+		}
+	}
+	else
+	{
+		SetRenderOpacity(1.0f);
+	}
+}

@@ -44,6 +44,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
 	void RefreshHandUI();
 
+	/* 🔇 손패의 카드 중 Count 개를 무작위로 선택하여 침묵(Silence) 상태이상 부여 */
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Silence")
+	void ApplySilenceToHandCards(int32 Count);
+
+	/* 🔇 침묵 카드 시전 시 호출 ➔ 손패의 남아있는 다른 모든 침묵 카드를 이번 턴 시전 불가(Silence Locked) 상태로 봉인! */
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Silence")
+	void HandleSilencedCardPlayed(UCNF_CardWidget* PlayedCard);
+
 	/* 덱/버린 카드/소멸 덱/마스터 덱 전체 조회 팝업 조율 헬퍼 함수 */
 	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
 	void OpenCardListPopup(ECNF_CardListViewMode ViewMode);

@@ -8,6 +8,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
@@ -272,15 +273,37 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 
 				if (CardDataTable)
 				{
-					TArray<FName> AllCards = CardDataTable->GetRowNames();
-					AllCards.Remove(FName(TEXT("SLASH")));
-					AllCards.Remove(FName(TEXT("DEFEND")));
-
-					for (int32 i = 0; i < 3 && AllCards.Num() > 0; ++i)
+					FName SelectedCharID = FName("OA");
+					if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 					{
-						const int32 RandIdx = FMath::RandRange(0, AllCards.Num() - 1);
-						EventReward.CardDraftOptions.Add(AllCards[RandIdx]);
-						AllCards.RemoveAt(RandIdx);
+						SelectedCharID = GI->SelectedCharacterID;
+					}
+
+					TArray<FName> FilteredCards;
+					for (const FName& RowName : CardDataTable->GetRowNames())
+					{
+						if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("EventCardRewardFilter")))
+						{
+							if (Row->CardRarity == ECNF_CardRarity::Basic ||
+								Row->CardType == ECNF_CardType::Status ||
+								Row->CardType == ECNF_CardType::Curse)
+							{
+								continue; // 기본 카드 및 상태이상/저주 카드 제외
+							}
+
+							// 🎭 현재 선택된 캐릭터(OA, OB, OC) 전용 카드 및 공용(Common) 카드만 필터링!
+							if (FCNF_CardDataRow::IsCardMatchingCharacter(RowName, SelectedCharID, Row))
+							{
+								FilteredCards.Add(RowName);
+							}
+						}
+					}
+
+					for (int32 i = 0; i < 3 && FilteredCards.Num() > 0; ++i)
+					{
+						const int32 RandIdx = FMath::RandRange(0, FilteredCards.Num() - 1);
+						EventReward.CardDraftOptions.Add(FilteredCards[RandIdx]);
+						FilteredCards.RemoveAt(RandIdx);
 					}
 				}
 			}

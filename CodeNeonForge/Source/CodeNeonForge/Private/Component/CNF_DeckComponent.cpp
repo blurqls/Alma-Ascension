@@ -1,7 +1,9 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_BattleManager.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Kismet/GameplayStatics.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Math/UnrealMathUtility.h"
@@ -196,6 +198,21 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 	if (Count <= 0)
 	{
 		return;
+	}
+
+	// 🏆 전투 승리/패배로 이미 전투가 종료된 시점이면 추가 카드 드로우 즉시 차단!
+	if (UWorld* World = GetWorld())
+	{
+		if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+		{
+			if (BM->CurrentBattleState == ECNF_BattleState::Victory ||
+				BM->CurrentBattleState == ECNF_BattleState::Defeat ||
+				BM->CurrentBattleState == ECNF_BattleState::Finished)
+			{
+				UE_LOG(LogCNF, Log, TEXT("[DeckComponent] DrawCards 차단: 이미 전투가 종료됨 (State=%d)"), (int32)BM->CurrentBattleState);
+				return;
+			}
+		}
 	}
 
 	const int32 HandBefore = Hand.Num();

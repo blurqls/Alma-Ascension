@@ -445,6 +445,21 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
         return;
     }
 
+    // 🔇 침묵 봉인(bIsSilenceLocked) 검사: 이번 턴에 이미 다른 침묵 카드를 사용했으면 시전 불가능!
+    if (DroppedCard->bIsSilenceLocked)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] 카드 시전 차단: 침묵 연쇄 봉인 상태 (이미 이번 턴에 다른 침묵 카드를 사용함)"));
+        DroppedCard->PlayReturnToHandAnimation();
+        HandleCardDragEnded();
+        return;
+    }
+
+    // 🔇 침묵 카드를 시전한 경우 ➔ 남아있는 다른 침묵 카드들 연쇄 봉인 트리거!
+    if (DroppedCard->bIsSilenced)
+    {
+        HandleSilencedCardPlayed(DroppedCard);
+    }
+
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: 카드 드롭 확인 (HandIndex=%d)"), DroppedCard->HandIndex);
 
     // 1. 플레이어 컨트롤러를 통해 서버에 카드 사용 요청
@@ -497,7 +512,23 @@ void UCNF_DungeonWidget::SetCostText(float ManaValue)
 {
     if (CostText)
     {
-        CostText->SetText(FText::FromString(FString::Printf(TEXT("%d"), FMath::RoundToInt(ManaValue))));
+        float MaxManaValue = 3.0f;
+        if (APlayerController* PC = GetOwningPlayer())
+        {
+            if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+            {
+                if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+                {
+                    MaxManaValue = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxManaAttribute());
+                }
+            }
+        }
+
+        const int32 CurMana = FMath::RoundToInt(ManaValue);
+        const int32 MaxMana = FMath::RoundToInt(MaxManaValue);
+
+        // ⚡️ 현재 마나가 MaxMana를 초과하면 (예: 5/3) 그대로 "5 / 3" 표출!
+        CostText->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), CurMana, MaxMana)));
     }
 }
 
@@ -519,10 +550,18 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
 
 void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
 {
-    // 보상 처리는 WBP_CombatRewardScreen(DungeonHUD)에서 통합 처리되므로 중복 팝업을 띄우지 않습니다.
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleBattleFinished 수신 (Victory=%s, RelicReward=%s) ➔ CombatRewardScreen으로 일원화"),
-        bIsPlayerVictory ? TEXT("True") : TEXT("False"),
-        RewardData.bHasRelicReward ? *RewardData.RelicReward.RelicID.ToString() : TEXT("None"));
+    // 🏆 전투 종료 시 (승리/패배) 화면에 남아있던 모든 손패 카드 위젯 완전 제거 및 정리!
+    for (TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
+    {
+        if (CardWidget)
+        {
+            CardWidget->RemoveFromParent();
+        }
+    }
+    ActiveCardWidgets.Empty();
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleBattleFinished 수신 (Victory=%s) ➔ 손패 카드 위젯 완전 정리 완료"),
+        bIsPlayerVictory ? TEXT("True") : TEXT("False"));
 }
 
 void UCNF_DungeonWidget::OnRelicPopupConfirmed()
@@ -753,4 +792,59 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
 FReply UCNF_DungeonWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
     return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+void UCNF_DungeonWidget::ApplySilenceToHandCards(int32 Count)
+{
+	if (Count <= 0 || ActiveCardWidgets.IsEmpty())
+	{
+		return;
+	}
+
+	TArray<UCNF_CardWidget*> AvailableCards;
+	for (const TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
+	{
+		if (CardWidget && !CardWidget->bIsSilenced)
+		{
+			AvailableCards.Add(CardWidget);
+		}
+	}
+
+	if (AvailableCards.IsEmpty())
+	{
+		return;
+	}
+
+	const int32 NumToSilence = FMath::Min(Count, AvailableCards.Num());
+	for (int32 i = 0; i < NumToSilence; ++i)
+	{
+		const int32 RandIdx = FMath::RandRange(0, AvailableCards.Num() - 1);
+		UCNF_CardWidget* TargetCard = AvailableCards[RandIdx];
+		AvailableCards.RemoveAt(RandIdx);
+
+		if (TargetCard)
+		{
+			TargetCard->SetSilenceState(true, false);
+			UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 🔇 카드(%s)에 침묵(Silence) 상태이상 부여!"), *TargetCard->CardID.ToString());
+		}
+	}
+}
+
+void UCNF_DungeonWidget::HandleSilencedCardPlayed(UCNF_CardWidget* PlayedCard)
+{
+	if (!PlayedCard || !PlayedCard->bIsSilenced)
+	{
+		return;
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 🔇 침묵 카드(%s) 시전 감지! ➔ 손패의 남아있는 다른 모든 침묵 카드 봉인(Lock) 연쇄 발동!"), *PlayedCard->CardID.ToString());
+
+	for (const TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
+	{
+		if (CardWidget && CardWidget != PlayedCard && CardWidget->bIsSilenced)
+		{
+			CardWidget->SetSilenceState(true, true); // bIsSilenced = true, bIsSilenceLocked = true
+			UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 🔒 손패 카드(%s) 침묵 연쇄 봉인 완료 (이번 턴 시전 불가)"), *CardWidget->CardID.ToString());
+		}
+	}
 }

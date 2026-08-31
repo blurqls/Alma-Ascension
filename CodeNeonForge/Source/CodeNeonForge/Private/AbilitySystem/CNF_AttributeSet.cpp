@@ -51,7 +51,8 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	}
 	else if (Attribute == GetManaAttribute())
 	{
-		NewValue = FMath::Clamp(NewValue, 0.0f, GetMaxMana());
+		// ⚡️ 현재 마나가 MaxMana를 초과(예: 5/3 마나, 기적, 연소 등)할 수 있도록 상한선 클램핑 해제!
+		NewValue = FMath::Max(0.0f, NewValue);
 	}
 	else if (Attribute == GetMaxManaAttribute())
 	{

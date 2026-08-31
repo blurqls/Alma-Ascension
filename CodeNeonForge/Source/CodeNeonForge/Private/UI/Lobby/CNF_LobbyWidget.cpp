@@ -20,12 +20,7 @@ UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
 	{
 		SettingUIClass = SettingFinder.Class;
 	}
-
-	static ConstructorHelpers::FClassFinder<UUserWidget> CharacterFinder(TEXT("/Game/UI/WBP_CharacterSelect"));
-	if (CharacterFinder.Succeeded())
-	{
-		CharacterUIClass = CharacterFinder.Class;
-	}
+	
 }
 
 void UCNF_LobbyWidget::NativeConstruct()
@@ -43,12 +38,6 @@ void UCNF_LobbyWidget::NativeConstruct()
 	{
 		Btn_Codex->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
 		Btn_Codex->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
-	}
-    
-	if (Btn_Character)
-	{
-		Btn_Character->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
-		Btn_Character->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCharacterClicked);
 	}
     
 	if (Btn_Setting)
@@ -75,10 +64,6 @@ void UCNF_LobbyWidget::OnCodexClicked()
 	ShowUI(CodexUIClass, CodexUIInstance);
 }
 
-void UCNF_LobbyWidget::OnCharacterClicked()
-{
-	ShowUI(CharacterUIClass, CharacterUIInstance);
-}
 
 void UCNF_LobbyWidget::OnSettingClicked()
 {

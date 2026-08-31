@@ -33,9 +33,6 @@ protected:
 	UButton* Btn_Codex;
 
 	UPROPERTY(meta = (BindWidget))
-	UButton* Btn_Character;
-
-	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_Setting;
 
 	UPROPERTY(meta = (BindWidget))
@@ -46,10 +43,7 @@ protected:
 	// ---------------------------------------------------
 	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI")
 	TSubclassOf<UUserWidget> CodexUIClass;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI")
-	TSubclassOf<UUserWidget> CharacterUIClass;
-
+	
 	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI")
 	TSubclassOf<UUserWidget> SettingUIClass;
 
@@ -60,10 +54,7 @@ private:
 
 	UPROPERTY()
 	UUserWidget* CodexUIInstance;
-
-	UPROPERTY()
-	UUserWidget* CharacterUIInstance;
-
+	
 	UPROPERTY()
 	UUserWidget* SettingUIInstance;
 	
@@ -76,10 +67,7 @@ private:
 
     UFUNCTION()
     void OnCodexClicked();
-
-    UFUNCTION()
-    void OnCharacterClicked();
-
+	
     UFUNCTION()
     void OnSettingClicked();
 
