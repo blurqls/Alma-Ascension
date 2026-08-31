@@ -7,6 +7,7 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
@@ -205,7 +206,16 @@ void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location) const
 	{
 		if (USoundBase* SFX = CurrentCardData.CardSFX.LoadSynchronous())
 		{
-			UGameplayStatics::SpawnSoundAtLocation(World, SFX, Location);
+			float EffectiveSFXVolume = 1.0f;
+			if (UGameInstance* GI = World->GetGameInstance())
+			{
+				if (UCNF_SettingsSubsystem* SettingsSub = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+				{
+					EffectiveSFXVolume = SettingsSub->GetEffectiveSFXVolume();
+				}
+			}
+
+			UGameplayStatics::SpawnSoundAtLocation(World, SFX, Location, FRotator::ZeroRotator, EffectiveSFXVolume);
 		}
 	}
 }

@@ -40,6 +40,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings|Audio")
 	void SetSFXVolume(float Volume);
 
+	/* 🎵 마스터 볼륨과 합성된 최종 실효 BGM 볼륨 (MasterVolume * BGMVolume) */
+	UFUNCTION(BlueprintPure, Category = "Settings|Audio")
+	float GetEffectiveBGMVolume() const { return FMath::Clamp(MasterVolume * BGMVolume, 0.0f, 1.0f); }
+
+	/* 🔊 마스터 볼륨과 합성된 최종 실효 SFX 볼륨 (MasterVolume * SFXVolume) */
+	UFUNCTION(BlueprintPure, Category = "Settings|Audio")
+	float GetEffectiveSFXVolume() const { return FMath::Clamp(MasterVolume * SFXVolume, 0.0f, 1.0f); }
+
 	// ─── 연출 & 게임플레이 설정 ───────────────────────────────────────────────────
 
 	/* FastMode 2배속 전투 연출 활성화 여부. true 시 SetGlobalTimeDilation(2.0f) 적용. */

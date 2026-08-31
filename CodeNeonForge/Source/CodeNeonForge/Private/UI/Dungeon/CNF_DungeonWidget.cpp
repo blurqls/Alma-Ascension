@@ -241,6 +241,9 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
         // 데이터 테이블을 넘겨주어 화면 상의 이름/코스트 텍스트를 즉시 갱신
         NewCard->UpdateCardUI(InCardDataTable);
 
+        // Slate 위젯을 사전에 동기 생성하여 Slate ConstraintCanvas Ensure 에러 차단!
+        NewCard->TakeWidget();
+
         if (UCanvasPanelSlot* CanvasSlot = CardHandCanvas->AddChildToCanvas(NewCard))
         {
             CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
