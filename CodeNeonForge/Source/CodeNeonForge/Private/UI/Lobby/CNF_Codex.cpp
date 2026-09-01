@@ -10,6 +10,7 @@
 #include "Components/SizeBox.h"
 #include "Components/VerticalBox.h"
 #include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/EditableTextBox.h"
 #include "Components/TextBlock.h"
 #include "Components/CheckBox.h"
@@ -449,32 +450,31 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 
 		for (const FCNF_RelicDataRow* Row : Group.Relics)
 		{
-			USizeBox* CardSizeBox = NewObject<USizeBox>(this);
-			CardSizeBox->SetWidthOverride(280.f);
-			CardSizeBox->SetHeightOverride(130.f);
+			// 🏆 슬레이 더 스파이어 정통 스타일: 사각형 배경 없는 순수 콤팩트 64x64 누끼 아이콘
+			USizeBox* IconSizeBox = NewObject<USizeBox>(this);
+			IconSizeBox->SetWidthOverride(64.f);
+			IconSizeBox->SetHeightOverride(64.f);
 
-			UBorder* ItemBorder = NewObject<UBorder>(this);
-			ItemBorder->SetBrushColor(FLinearColor(0.06f, 0.1f, 0.18f, 0.95f));
-			ItemBorder->SetPadding(FMargin(12.f));
-			CardSizeBox->AddChild(ItemBorder);
+			UImage* IconImg = NewObject<UImage>(this);
+			if (!Row->RelicIcon.IsNull())
+			{
+				if (UTexture2D* IconTex = Row->RelicIcon.LoadSynchronous())
+				{
+					IconImg->SetBrushFromTexture(IconTex, true);
+				}
+			}
+			IconSizeBox->AddChild(IconImg);
 
-			UVerticalBox* VBox = NewObject<UVerticalBox>(this);
-			ItemBorder->AddChild(VBox);
+			// 💡 마우스 호버 시 유물 공식 이름 및 효능 설명 툴팁(ToolTip) 실시간 표출!
+			const FString RelicNameStr = Row->RelicName.IsEmpty() ? Row->RelicID.ToString() : Row->RelicName.ToString();
+			const FString ToolTipStr = FString::Printf(TEXT("🏆 [%s]\n%s"), *RelicNameStr, *Row->Description.ToString());
+			IconSizeBox->SetToolTipText(FText::FromString(ToolTipStr));
 
-			UTextBlock* TitleText = NewObject<UTextBlock>(this);
-			TitleText->SetText(Row->RelicName.IsEmpty() ? FText::FromName(Row->RelicID) : Row->RelicName);
-			FSlateFontInfo TitleFont = TitleText->GetFont(); TitleFont.Size = 15; TitleText->SetFont(TitleFont);
-			TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.9f, 1.0f, 1.0f)));
-			VBox->AddChild(TitleText);
-
-			UTextBlock* DescText = NewObject<UTextBlock>(this);
-			DescText->SetText(Row->Description);
-			DescText->SetAutoWrapText(true);
-			FSlateFontInfo DescFont = DescText->GetFont(); DescFont.Size = 12; DescText->SetFont(DescFont);
-			DescText->SetColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.85f, 0.9f, 1.0f)));
-			VBox->AddChild(DescText);
-
-			GridWrap->AddChildToWrapBox(CardSizeBox);
+			UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(IconSizeBox);
+			if (WrapSlot)
+			{
+				WrapSlot->SetPadding(FMargin(8.f));
+			}
 		}
 
 		SectionBox->AddChildToVerticalBox(GridWrap);
@@ -676,24 +676,23 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 
 		for (const FCNF_PotionDataRow* Row : Group.Potions)
 		{
-			USizeBox* CardSizeBox = NewObject<USizeBox>(this);
-			CardSizeBox->SetWidthOverride(300.f);
-			CardSizeBox->SetHeightOverride(130.f);
+			// 🧪 슬레이 더 스파이어 정통 스타일: 사각형 배경 없는 순수 콤팩트 64x64 누끼 아이콘
+			USizeBox* IconSizeBox = NewObject<USizeBox>(this);
+			IconSizeBox->SetWidthOverride(64.f);
+			IconSizeBox->SetHeightOverride(64.f);
 
-			UBorder* ItemBorder = NewObject<UBorder>(this);
-			ItemBorder->SetBrushColor(FLinearColor(0.04f, 0.12f, 0.08f, 0.95f)); // 다크 에메랄드
-			ItemBorder->SetPadding(FMargin(12.f));
-			CardSizeBox->AddChild(ItemBorder);
+			UImage* IconImg = NewObject<UImage>(this);
+			if (!Row->PotionIcon.IsNull())
+			{
+				if (UTexture2D* IconTex = Row->PotionIcon.LoadSynchronous())
+				{
+					IconImg->SetBrushFromTexture(IconTex, true);
+				}
+			}
+			IconSizeBox->AddChild(IconImg);
 
-			UVerticalBox* VBox = NewObject<UVerticalBox>(this);
-			ItemBorder->AddChild(VBox);
-
-			UTextBlock* TitleText = NewObject<UTextBlock>(this);
-			TitleText->SetText(Row->PotionName.IsEmpty() ? FText::FromName(Row->PotionID) : Row->PotionName);
-			FSlateFontInfo TitleFont = TitleText->GetFont(); TitleFont.Size = 15; TitleText->SetFont(TitleFont);
-			TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.6f, 1.0f)));
-			VBox->AddChild(TitleText);
-
+			// 💡 마우스 호버 시 포션 공식 이름 및 효과 설명 툴팁(ToolTip) 실시간 표출!
+			const FString PotionNameStr = Row->PotionName.IsEmpty() ? Row->PotionID.ToString() : Row->PotionName.ToString();
 			FString EffectStr;
 			switch (Row->EffectType)
 			{
@@ -704,13 +703,14 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 			case ECNF_PotionEffectType::BombDamage: EffectStr = FString::Printf(TEXT("적 전체에 폭탄 피해 %.0f"), Row->Value); break;
 			}
 
-			UTextBlock* EffectText = NewObject<UTextBlock>(this);
-			EffectText->SetText(FText::FromString(EffectStr));
-			FSlateFontInfo EffectFont = EffectText->GetFont(); EffectFont.Size = 12; EffectText->SetFont(EffectFont);
-			EffectText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-			VBox->AddChild(EffectText);
+			const FString ToolTipStr = FString::Printf(TEXT("🧪 [%s]\n%s"), *PotionNameStr, *EffectStr);
+			IconSizeBox->SetToolTipText(FText::FromString(ToolTipStr));
 
-			GridWrap->AddChildToWrapBox(CardSizeBox);
+			UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(IconSizeBox);
+			if (WrapSlot)
+			{
+				WrapSlot->SetPadding(FMargin(8.f));
+			}
 		}
 
 		SectionBox->AddChildToVerticalBox(GridWrap);
