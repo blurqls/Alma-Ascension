@@ -1,8 +1,7 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "UI/Lobby/CNF_Codex.h"
 #include "CodeNeonForge.h"
 #include "UI/CNF_CardWidget.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
 #include "Components/WrapBox.h"
@@ -13,6 +12,9 @@
 #include "Components/HorizontalBox.h"
 #include "Components/EditableTextBox.h"
 #include "Components/TextBlock.h"
+#include "Components/CheckBox.h"
+#include "Components/Image.h"
+#include "Components/BackgroundBlur.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Data/CNF_MonsterDataRow.h"
@@ -40,93 +42,208 @@ void UCNF_Codex::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	// ─── 0. 배경 블러 & 딤 어둡기 자동 설정 ───
+	if (BackgroundBlur_Dim)
+	{
+		BackgroundBlur_Dim->SetBlurStrength(20.0f);
+		BackgroundBlur_Dim->SetApplyAlphaToBlur(true);
+	}
+
+	// ─── 1. 메인 허브 4대 카테고리 버튼 바인딩 ───
+	if (Btn_CategoryCards)
+	{
+		Btn_CategoryCards->OnClicked.RemoveAll(this);
+		Btn_CategoryCards->OnClicked.AddDynamic(this, &UCNF_Codex::OnCategoryCardsClicked);
+	}
+	if (Btn_CategoryRelics)
+	{
+		Btn_CategoryRelics->OnClicked.RemoveAll(this);
+		Btn_CategoryRelics->OnClicked.AddDynamic(this, &UCNF_Codex::OnCategoryRelicsClicked);
+	}
+	if (Btn_CategoryPotions)
+	{
+		Btn_CategoryPotions->OnClicked.RemoveAll(this);
+		Btn_CategoryPotions->OnClicked.AddDynamic(this, &UCNF_Codex::OnCategoryPotionsClicked);
+	}
+	if (Btn_CategoryMonsters)
+	{
+		Btn_CategoryMonsters->OnClicked.RemoveAll(this);
+		Btn_CategoryMonsters->OnClicked.AddDynamic(this, &UCNF_Codex::OnCategoryMonstersClicked);
+	}
+
+	if (Btn_BackToHub)
+	{
+		Btn_BackToHub->OnClicked.RemoveAll(this);
+		Btn_BackToHub->OnClicked.AddDynamic(this, &UCNF_Codex::OnBackToHubClicked);
+	}
+
+	// ─── 2. 상단 헤더 서브 탭 버튼 바인딩 ───
 	if (Btn_TabCards)
 	{
-		Btn_TabCards->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabCardsClicked);
-		Btn_TabCards->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabCardsClicked);
+		Btn_TabCards->OnClicked.RemoveAll(this);
+		Btn_TabCards->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabCardsClicked);
 	}
 	if (Btn_TabRelics)
 	{
-		Btn_TabRelics->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
-		Btn_TabRelics->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
+		Btn_TabRelics->OnClicked.RemoveAll(this);
+		Btn_TabRelics->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabRelicsClicked);
 	}
 	if (Btn_TabMonsters)
 	{
-		Btn_TabMonsters->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
-		Btn_TabMonsters->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
+		Btn_TabMonsters->OnClicked.RemoveAll(this);
+		Btn_TabMonsters->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabMonstersClicked);
 	}
 	if (Btn_TabPotions)
 	{
-		Btn_TabPotions->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
-		Btn_TabPotions->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
+		Btn_TabPotions->OnClicked.RemoveAll(this);
+		Btn_TabPotions->OnClicked.AddDynamic(this, &UCNF_Codex::OnTabPotionsClicked);
 	}
 	if (Btn_Close)
 	{
-		Btn_Close->OnClicked.RemoveDynamic(this, &UCNF_Codex::OnCloseClicked);
-		Btn_Close->OnClicked.AddUniqueDynamic(this, &UCNF_Codex::OnCloseClicked);
+		Btn_Close->OnClicked.RemoveAll(this);
+		Btn_Close->OnClicked.AddDynamic(this, &UCNF_Codex::OnCloseClicked);
 	}
 	if (SearchTextBox)
 	{
-		SearchTextBox->OnTextChanged.RemoveDynamic(this, &UCNF_Codex::OnSearchTextChanged);
-		SearchTextBox->OnTextChanged.AddUniqueDynamic(this, &UCNF_Codex::OnSearchTextChanged);
+		SearchTextBox->OnTextChanged.RemoveAll(this);
+		SearchTextBox->OnTextChanged.AddDynamic(this, &UCNF_Codex::OnSearchTextChanged);
+	}
+	if (CheckBox_ViewUpgrade)
+	{
+		CheckBox_ViewUpgrade->OnCheckStateChanged.RemoveAll(this);
+		CheckBox_ViewUpgrade->OnCheckStateChanged.AddDynamic(this, &UCNF_Codex::OnUpgradeCheckStateChanged);
 	}
 
-	CurrentTab = ECodexTab::Cards;
 	CurrentFilterText.Empty();
-	PopulateCards();
+	SwitchViewMode(ECodexViewMode::Hub);
 }
 
-void UCNF_Codex::OnTabCardsClicked()
+void UCNF_Codex::NativeDestruct()
 {
-	CurrentTab = ECodexTab::Cards;
-	PopulateCards(CurrentFilterText);
+	if (Btn_CategoryCards)    Btn_CategoryCards->OnClicked.RemoveAll(this);
+	if (Btn_CategoryRelics)   Btn_CategoryRelics->OnClicked.RemoveAll(this);
+	if (Btn_CategoryPotions)  Btn_CategoryPotions->OnClicked.RemoveAll(this);
+	if (Btn_CategoryMonsters) Btn_CategoryMonsters->OnClicked.RemoveAll(this);
+	if (Btn_BackToHub)        Btn_BackToHub->OnClicked.RemoveAll(this);
+	if (Btn_TabCards)         Btn_TabCards->OnClicked.RemoveAll(this);
+	if (Btn_TabRelics)        Btn_TabRelics->OnClicked.RemoveAll(this);
+	if (Btn_TabMonsters)      Btn_TabMonsters->OnClicked.RemoveAll(this);
+	if (Btn_TabPotions)       Btn_TabPotions->OnClicked.RemoveAll(this);
+	if (Btn_Close)            Btn_Close->OnClicked.RemoveAll(this);
+
+	Super::NativeDestruct();
 }
 
-void UCNF_Codex::OnTabRelicsClicked()
+void UCNF_Codex::SwitchViewMode(ECodexViewMode NewMode)
 {
-	CurrentTab = ECodexTab::Relics;
-	PopulateRelics(CurrentFilterText);
+	CurrentViewMode = NewMode;
+
+	if (Panel_CodexHubView && Panel_CodexSubView)
+	{
+		if (NewMode == ECodexViewMode::Hub)
+		{
+			Panel_CodexHubView->SetVisibility(ESlateVisibility::Visible);
+			Panel_CodexSubView->SetVisibility(ESlateVisibility::Collapsed);
+		}
+		else
+		{
+			Panel_CodexHubView->SetVisibility(ESlateVisibility::Collapsed);
+			Panel_CodexSubView->SetVisibility(ESlateVisibility::Visible);
+		}
+	}
+
+	RefreshCurrentView();
 }
 
-void UCNF_Codex::OnTabMonstersClicked()
+void UCNF_Codex::OnCategoryCardsClicked()    { SwitchViewMode(ECodexViewMode::Cards); }
+void UCNF_Codex::OnCategoryRelicsClicked()   { SwitchViewMode(ECodexViewMode::Relics); }
+void UCNF_Codex::OnCategoryPotionsClicked()  { SwitchViewMode(ECodexViewMode::Potions); }
+void UCNF_Codex::OnCategoryMonstersClicked() { SwitchViewMode(ECodexViewMode::Monsters); }
+
+void UCNF_Codex::OnBackToHubClicked()
 {
-	CurrentTab = ECodexTab::Monsters;
-	PopulateMonsters(CurrentFilterText);
+	if (CurrentViewMode == ECodexViewMode::Hub)
+	{
+		// 🏠 도감 메인 허브 뷰에서 뒤로가기 클릭 시 도감 팝업 전체를 닫고 메인 로비로 복귀!
+		ClosePopup();
+	}
+	else
+	{
+		// 📖 서브 도감 뷰에서 뒤로가기 클릭 시 도감 메인 허브 뷰로 스위칭!
+		SwitchViewMode(ECodexViewMode::Hub);
+	}
 }
 
-void UCNF_Codex::OnTabPotionsClicked()
-{
-	CurrentTab = ECodexTab::Potions;
-	PopulatePotions(CurrentFilterText);
-}
+void UCNF_Codex::OnTabCardsClicked()         { SwitchViewMode(ECodexViewMode::Cards); }
+void UCNF_Codex::OnTabRelicsClicked()        { SwitchViewMode(ECodexViewMode::Relics); }
+void UCNF_Codex::OnTabPotionsClicked()       { SwitchViewMode(ECodexViewMode::Potions); }
+void UCNF_Codex::OnTabMonstersClicked()      { SwitchViewMode(ECodexViewMode::Monsters); }
 
-void UCNF_Codex::OnCloseClicked()
-{
-	ClosePopup();
-}
+void UCNF_Codex::OnCloseClicked()             { ClosePopup(); }
 
 void UCNF_Codex::OnSearchTextChanged(const FText& Text)
 {
 	CurrentFilterText = Text.ToString();
-	RefreshCurrentTab();
+	RefreshCurrentView();
 }
 
-void UCNF_Codex::RefreshCurrentTab()
+void UCNF_Codex::OnUpgradeCheckStateChanged(bool bIsChecked)
 {
-	switch (CurrentTab)
+	// 🚀 슬레이트 위젯을 전면 파괴 후 재배치하지 않고, 이미 존재하는 카드 위젯의 텍스트만 인플레이스(In-Place)로 갱신하여 1px 떨림/진동 100% 제거!
+	if (CurrentViewMode == ECodexViewMode::Cards && ScrollBox_Content && ScrollBox_Content->GetChildrenCount() > 0)
 	{
-	case ECodexTab::Cards:
-		PopulateCards(CurrentFilterText);
-		break;
-	case ECodexTab::Relics:
-		PopulateRelics(CurrentFilterText);
-		break;
-	case ECodexTab::Monsters:
-		PopulateMonsters(CurrentFilterText);
-		break;
-	case ECodexTab::Potions:
-		PopulatePotions(CurrentFilterText);
-		break;
+		if (UWrapBox* GridWrap = Cast<UWrapBox>(ScrollBox_Content->GetChildAt(0)))
+		{
+			const int32 ChildNum = GridWrap->GetChildrenCount();
+			if (ChildNum > 0)
+			{
+				for (int32 i = 0; i < ChildNum; ++i)
+				{
+					if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(GridWrap->GetChildAt(i)))
+					{
+						FName BaseID;
+						bool bIsUpgraded = false;
+						FCNF_CardDataRow::ParseCardID(CardWidget->CardID, BaseID, bIsUpgraded);
+
+						if (bIsChecked)
+						{
+							FString UpgradedCardIDStr = BaseID.ToString();
+							if (!UpgradedCardIDStr.EndsWith(TEXT("+")))
+							{
+								UpgradedCardIDStr += TEXT("+");
+							}
+							CardWidget->CardID = FName(*UpgradedCardIDStr);
+							CardWidget->SetUpgradePreviewMode(true);
+						}
+						else
+						{
+							CardWidget->CardID = BaseID;
+							CardWidget->SetUpgradePreviewMode(false);
+						}
+
+						if (CardDataTable)
+						{
+							CardWidget->UpdateCardUI(CardDataTable);
+						}
+					}
+				}
+				return;
+			}
+		}
+	}
+
+	RefreshCurrentView();
+}
+
+void UCNF_Codex::RefreshCurrentView()
+{
+	switch (CurrentViewMode)
+	{
+	case ECodexViewMode::Cards:    PopulateCards(CurrentFilterText); break;
+	case ECodexViewMode::Relics:   PopulateRelics(CurrentFilterText); break;
+	case ECodexViewMode::Potions:  PopulatePotions(CurrentFilterText); break;
+	case ECodexViewMode::Monsters: PopulateMonsters(CurrentFilterText); break;
+	default: break;
 	}
 }
 
@@ -150,8 +267,9 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 	}
 
 	UWrapBox* GridWrap = NewObject<UWrapBox>(this);
-	GridWrap->SetInnerSlotPadding(FVector2D(16.f, 16.f));
-	GridWrap->SetWrapSize(1400.f);
+	GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Center);
+	GridWrap->SetInnerSlotPadding(FVector2D(20.f, 20.f));
+	GridWrap->SetWrapSize(1700.f);
 	GridWrap->SetExplicitWrapSize(true);
 	ScrollBox_Content->AddChild(GridWrap);
 
@@ -196,13 +314,29 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 		{
 			if (UCNF_CardWidget* CardWidget = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass))
 			{
-				CardWidget->CardID = RowName;
+				const bool bViewUpgrade = CheckBox_ViewUpgrade && CheckBox_ViewUpgrade->IsChecked();
+				if (bViewUpgrade)
+				{
+					FString UpgradedCardIDStr = RowName.ToString();
+					if (!UpgradedCardIDStr.EndsWith(TEXT("+")))
+					{
+						UpgradedCardIDStr += TEXT("+");
+					}
+					CardWidget->CardID = FName(*UpgradedCardIDStr);
+					CardWidget->SetUpgradePreviewMode(true);
+				}
+				else
+				{
+					CardWidget->CardID = RowName;
+					CardWidget->SetUpgradePreviewMode(false);
+				}
+
 				CardWidget->UpdateCardUI(CardDataTable);
 
 				UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(CardWidget);
 				if (WrapSlot)
 				{
-					WrapSlot->SetPadding(FMargin(10.f));
+					WrapSlot->SetPadding(FMargin(8.f));
 				}
 				++LoadedCount;
 			}
@@ -216,7 +350,7 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("성유물 도감")));
+		Text_CategoryTitle->SetText(FText::FromString(TEXT("유물 모음집")));
 	}
 	if (!ScrollBox_Content)
 	{
@@ -231,23 +365,28 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 		return;
 	}
 
-	UWrapBox* GridWrap = NewObject<UWrapBox>(this);
-	GridWrap->SetInnerSlotPadding(FVector2D(16.f, 16.f));
-	GridWrap->SetWrapSize(1400.f);
-	GridWrap->SetExplicitWrapSize(true);
-	ScrollBox_Content->AddChild(GridWrap);
-
 	static const FString ContextString(TEXT("Codex_Relics"));
 	TArray<FName> RowNames = RelicDataTable->GetRowNames();
 
-	int32 LoadedCount = 0;
+	// 유물 카테고리 정의 (시작, 일반, 고급, 희귀, 보스)
+	struct FRelicCategoryGroup
+	{
+		FString GroupTitle;
+		FString GroupDescription;
+		TArray<const FCNF_RelicDataRow*> Relics;
+	};
+
+	TMap<FString, FRelicCategoryGroup> Categories;
+	Categories.Add(TEXT("Starting"), { TEXT("시작"), TEXT("각 캐릭터가 도전 시작 시 가지고 시작하는 유물들입니다."), {} });
+	Categories.Add(TEXT("Common"),   { TEXT("일반"), TEXT("흔하게 발견되는 약한 유물들입니다."), {} });
+	Categories.Add(TEXT("Uncommon"), { TEXT("고급"), TEXT("일반 유물보다 드물게 나타나는 강력한 유물들입니다."), {} });
+	Categories.Add(TEXT("Rare"),     { TEXT("희귀"), TEXT("매우 희귀하게 발견되는 유물들입니다."), {} });
+	Categories.Add(TEXT("Boss"),     { TEXT("보스"), TEXT("보스 처치 후 선택할 수 있는 강력한 유물들입니다."), {} });
+
 	for (const FName& RowName : RowNames)
 	{
 		const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, ContextString);
-		if (!Row)
-		{
-			continue;
-		}
+		if (!Row) continue;
 
 		if (!FilterText.IsEmpty())
 		{
@@ -261,66 +400,86 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 			}
 		}
 
-		// 카드 스타일의 성유물 슬롯 생성
-		USizeBox* CardSizeBox = NewObject<USizeBox>(this);
-		CardSizeBox->SetWidthOverride(320.f);
-		CardSizeBox->SetHeightOverride(160.f);
-
-		UBorder* ItemBorder = NewObject<UBorder>(this);
-		ItemBorder->SetBrushColor(FLinearColor(0.05f, 0.08f, 0.16f, 0.95f)); // 사이버 딥 블루
-		ItemBorder->SetPadding(FMargin(14.f));
-		CardSizeBox->AddChild(ItemBorder);
-
-		UVerticalBox* VBox = NewObject<UVerticalBox>(this);
-		ItemBorder->AddChild(VBox);
-
-		// 성유물 이름
-		UTextBlock* TitleText = NewObject<UTextBlock>(this);
-		TitleText->SetText(Row->RelicName.IsEmpty() ? FText::FromName(RowName) : Row->RelicName);
-		FSlateFontInfo TitleFont = TitleText->GetFont();
-		TitleFont.Size = 16;
-		TitleText->SetFont(TitleFont);
-		TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.9f, 1.0f, 1.0f))); // 네온 시안
-		VBox->AddChild(TitleText);
-
-		// 설명
-		UTextBlock* DescText = NewObject<UTextBlock>(this);
-		DescText->SetText(Row->Description);
-		DescText->SetAutoWrapText(true);
-		FSlateFontInfo DescFont = DescText->GetFont();
-		DescFont.Size = 12;
-		DescText->SetFont(DescFont);
-		DescText->SetColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.85f, 0.9f, 1.0f)));
-		VBox->AddChild(DescText);
-
-		// 보너스 스탯 정보
-		FString StatBonusStr;
-		if (Row->BonusMana > 0.f) StatBonusStr += FString::Printf(TEXT("마나 +%.0f  "), Row->BonusMana);
-		if (Row->BonusBlock > 0.f) StatBonusStr += FString::Printf(TEXT("방어도 +%.0f  "), Row->BonusBlock);
-		if (Row->BonusStrength > 0.f) StatBonusStr += FString::Printf(TEXT("힘 +%.0f  "), Row->BonusStrength);
-		if (Row->CardTriggerInterval > 0) StatBonusStr += FString::Printf(TEXT("%d회 공격시 x%.1f 피해  "), Row->CardTriggerInterval, Row->AttackDamageMultiplier);
-		if (Row->EndBattleHealAmount > 0.f) StatBonusStr += FString::Printf(TEXT("전투후 +%.0f HP 회복"), Row->EndBattleHealAmount);
-
-		if (!StatBonusStr.IsEmpty())
+		FString CatKey = TEXT("Common");
+		if (RowName.ToString().Contains(TEXT("Starter")) || RowName.ToString().Contains(TEXT("Blood")) || RowName.ToString().Contains(TEXT("Snake")))
 		{
-			UTextBlock* StatText = NewObject<UTextBlock>(this);
-			StatText->SetText(FText::FromString(StatBonusStr));
-			FSlateFontInfo StatFont = StatText->GetFont();
-			StatFont.Size = 11;
-			StatText->SetFont(StatFont);
-			StatText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.6f, 1.0f))); // 네온 핑크
-			VBox->AddChild(StatText);
+			CatKey = TEXT("Starting");
+		}
+		else if (RowName.ToString().Contains(TEXT("Boss")))
+		{
+			CatKey = TEXT("Boss");
+		}
+		else if (Row->BonusMana > 0.f || Row->BonusStrength > 1.f)
+		{
+			CatKey = TEXT("Rare");
 		}
 
-		UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(CardSizeBox);
-		if (WrapSlot)
-		{
-			WrapSlot->SetPadding(FMargin(8.f));
-		}
-		++LoadedCount;
+		Categories[CatKey].Relics.Add(Row);
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[Codex] 성유물 도감 %d개 로딩 완료"), LoadedCount);
+	for (auto& Pair : Categories)
+	{
+		const FRelicCategoryGroup& Group = Pair.Value;
+		if (Group.Relics.IsEmpty() && !FilterText.IsEmpty()) continue;
+
+		UVerticalBox* SectionBox = NewObject<UVerticalBox>(this);
+
+		// 섹션 상하 여백 여유 확보
+		UHorizontalBox* HeaderHBox = NewObject<UHorizontalBox>(this);
+		UTextBlock* CatTitle = NewObject<UTextBlock>(this);
+		CatTitle->SetText(FText::FromString(FString::Printf(TEXT("%s: "), *Group.GroupTitle)));
+		FSlateFontInfo TFont = CatTitle->GetFont(); TFont.Size = 16; CatTitle->SetFont(TFont);
+		CatTitle->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.2f, 1.0f))); // 골드
+
+		UTextBlock* CatDesc = NewObject<UTextBlock>(this);
+		CatDesc->SetText(FText::FromString(Group.GroupDescription));
+		FSlateFontInfo DFont = CatDesc->GetFont(); DFont.Size = 13; CatDesc->SetFont(DFont);
+		CatDesc->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.88f, 0.92f, 1.0f)));
+
+		HeaderHBox->AddChildToHorizontalBox(CatTitle);
+		HeaderHBox->AddChildToHorizontalBox(CatDesc);
+		SectionBox->AddChildToVerticalBox(HeaderHBox);
+
+		// 유물 그리드 배치 (헤더 바로 아래 좌측 정렬!)
+		UWrapBox* GridWrap = NewObject<UWrapBox>(this);
+		GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Left);
+		GridWrap->SetInnerSlotPadding(FVector2D(12.f, 12.f));
+		GridWrap->SetWrapSize(1650.f);
+		GridWrap->SetExplicitWrapSize(true);
+
+		for (const FCNF_RelicDataRow* Row : Group.Relics)
+		{
+			USizeBox* CardSizeBox = NewObject<USizeBox>(this);
+			CardSizeBox->SetWidthOverride(280.f);
+			CardSizeBox->SetHeightOverride(130.f);
+
+			UBorder* ItemBorder = NewObject<UBorder>(this);
+			ItemBorder->SetBrushColor(FLinearColor(0.06f, 0.1f, 0.18f, 0.95f));
+			ItemBorder->SetPadding(FMargin(12.f));
+			CardSizeBox->AddChild(ItemBorder);
+
+			UVerticalBox* VBox = NewObject<UVerticalBox>(this);
+			ItemBorder->AddChild(VBox);
+
+			UTextBlock* TitleText = NewObject<UTextBlock>(this);
+			TitleText->SetText(Row->RelicName.IsEmpty() ? FText::FromName(Row->RelicID) : Row->RelicName);
+			FSlateFontInfo TitleFont = TitleText->GetFont(); TitleFont.Size = 15; TitleText->SetFont(TitleFont);
+			TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.9f, 1.0f, 1.0f)));
+			VBox->AddChild(TitleText);
+
+			UTextBlock* DescText = NewObject<UTextBlock>(this);
+			DescText->SetText(Row->Description);
+			DescText->SetAutoWrapText(true);
+			FSlateFontInfo DescFont = DescText->GetFont(); DescFont.Size = 12; DescText->SetFont(DescFont);
+			DescText->SetColorAndOpacity(FSlateColor(FLinearColor(0.8f, 0.85f, 0.9f, 1.0f)));
+			VBox->AddChild(DescText);
+
+			GridWrap->AddChildToWrapBox(CardSizeBox);
+		}
+
+		SectionBox->AddChildToVerticalBox(GridWrap);
+		ScrollBox_Content->AddChild(SectionBox);
+	}
 }
 
 void UCNF_Codex::PopulateMonsters(const FString& FilterText)
@@ -343,8 +502,9 @@ void UCNF_Codex::PopulateMonsters(const FString& FilterText)
 	}
 
 	UWrapBox* GridWrap = NewObject<UWrapBox>(this);
+	GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Left);
 	GridWrap->SetInnerSlotPadding(FVector2D(16.f, 16.f));
-	GridWrap->SetWrapSize(1400.f);
+	GridWrap->SetWrapSize(1650.f);
 	GridWrap->SetExplicitWrapSize(true);
 	ScrollBox_Content->AddChild(GridWrap);
 
@@ -431,7 +591,7 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("물약 도감")));
+		Text_CategoryTitle->SetText(FText::FromString(TEXT("포션 연구실")));
 	}
 	if (!ScrollBox_Content)
 	{
@@ -446,23 +606,25 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 		return;
 	}
 
-	UWrapBox* GridWrap = NewObject<UWrapBox>(this);
-	GridWrap->SetInnerSlotPadding(FVector2D(16.f, 16.f));
-	GridWrap->SetWrapSize(1400.f);
-	GridWrap->SetExplicitWrapSize(true);
-	ScrollBox_Content->AddChild(GridWrap);
-
 	static const FString ContextString(TEXT("Codex_Potions"));
 	TArray<FName> RowNames = PotionDataTable->GetRowNames();
 
-	int32 LoadedCount = 0;
+	struct FPotionCategoryGroup
+	{
+		FString GroupTitle;
+		FString GroupDescription;
+		TArray<const FCNF_PotionDataRow*> Potions;
+	};
+
+	TMap<ECNF_PotionRarity, FPotionCategoryGroup> Categories;
+	Categories.Add(ECNF_PotionRarity::Common,   { TEXT("일반"), TEXT("첨탑에서 가장 자주 발견되는 포션들입니다."), {} });
+	Categories.Add(ECNF_PotionRarity::Uncommon, { TEXT("고급"), TEXT("일반 포션보다 드물게 나타나는 강력한 포션들입니다."), {} });
+	Categories.Add(ECNF_PotionRarity::Rare,     { TEXT("희귀"), TEXT("아주 드물게 만나볼 수 있는 희귀하고 강력한 포션들입니다."), {} });
+
 	for (const FName& RowName : RowNames)
 	{
 		const FCNF_PotionDataRow* Row = PotionDataTable->FindRow<FCNF_PotionDataRow>(RowName, ContextString);
-		if (!Row)
-		{
-			continue;
-		}
+		if (!Row) continue;
 
 		if (!FilterText.IsEmpty())
 		{
@@ -474,69 +636,84 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 			}
 		}
 
-		USizeBox* CardSizeBox = NewObject<USizeBox>(this);
-		CardSizeBox->SetWidthOverride(320.f);
-		CardSizeBox->SetHeightOverride(140.f);
-
-		UBorder* ItemBorder = NewObject<UBorder>(this);
-		ItemBorder->SetBrushColor(FLinearColor(0.04f, 0.12f, 0.08f, 0.95f)); // 다크 에메랄드
-		ItemBorder->SetPadding(FMargin(14.f));
-		CardSizeBox->AddChild(ItemBorder);
-
-		UVerticalBox* VBox = NewObject<UVerticalBox>(this);
-		ItemBorder->AddChild(VBox);
-
-		// 물약 이름
-		UTextBlock* TitleText = NewObject<UTextBlock>(this);
-		TitleText->SetText(Row->PotionName.IsEmpty() ? FText::FromName(RowName) : Row->PotionName);
-		FSlateFontInfo TitleFont = TitleText->GetFont();
-		TitleFont.Size = 16;
-		TitleText->SetFont(TitleFont);
-		TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.6f, 1.0f))); // 네온 그린
-		VBox->AddChild(TitleText);
-
-		// 효과 설명
-		FString EffectStr;
-		switch (Row->EffectType)
+		if (Categories.Contains(Row->Rarity))
 		{
-		case ECNF_PotionEffectType::Heal:       EffectStr = FString::Printf(TEXT("체력 +%.0f HP 즉시 회복"), Row->Value); break;
-		case ECNF_PotionEffectType::Energy:     EffectStr = FString::Printf(TEXT("에너지(마나) +%.0f 완충"), Row->Value); break;
-		case ECNF_PotionEffectType::Block:      EffectStr = FString::Printf(TEXT("방어도 +%.0f 획득"), Row->Value); break;
-		case ECNF_PotionEffectType::DebuffWeak: EffectStr = FString::Printf(TEXT("적 전체에 약화 %d턴 부여"), FMath::RoundToInt(Row->Value)); break;
-		case ECNF_PotionEffectType::BombDamage: EffectStr = FString::Printf(TEXT("적 전체에 폭탄 피해 %.0f"), Row->Value); break;
+			Categories[Row->Rarity].Potions.Add(Row);
 		}
-
-		UTextBlock* EffectText = NewObject<UTextBlock>(this);
-		EffectText->SetText(FText::FromString(EffectStr));
-		FSlateFontInfo EffectFont = EffectText->GetFont();
-		EffectFont.Size = 13;
-		EffectText->SetFont(EffectFont);
-		EffectText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
-		VBox->AddChild(EffectText);
-
-		// 희귀도
-		FString RarityStr;
-		switch (Row->Rarity)
+		else
 		{
-		case ECNF_PotionRarity::Common:   RarityStr = TEXT("일반 (Common)"); break;
-		case ECNF_PotionRarity::Uncommon: RarityStr = TEXT("고급 (Uncommon)"); break;
-		case ECNF_PotionRarity::Rare:     RarityStr = TEXT("희귀 (Rare)"); break;
+			Categories[ECNF_PotionRarity::Common].Potions.Add(Row);
 		}
-		UTextBlock* RarityText = NewObject<UTextBlock>(this);
-		RarityText->SetText(FText::FromString(RarityStr));
-		FSlateFontInfo RarityFont = RarityText->GetFont();
-		RarityFont.Size = 11;
-		RarityText->SetFont(RarityFont);
-		RarityText->SetColorAndOpacity(FSlateColor(FLinearColor(0.6f, 0.7f, 0.8f, 1.0f)));
-		VBox->AddChild(RarityText);
-
-		UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(CardSizeBox);
-		if (WrapSlot)
-		{
-			WrapSlot->SetPadding(FMargin(8.f));
-		}
-		++LoadedCount;
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[Codex] 물약 도감 %d개 로딩 완료"), LoadedCount);
+	for (auto& Pair : Categories)
+	{
+		const FPotionCategoryGroup& Group = Pair.Value;
+		if (Group.Potions.IsEmpty() && !FilterText.IsEmpty()) continue;
+
+		UVerticalBox* SectionBox = NewObject<UVerticalBox>(this);
+
+		UHorizontalBox* HeaderHBox = NewObject<UHorizontalBox>(this);
+		UTextBlock* CatTitle = NewObject<UTextBlock>(this);
+		CatTitle->SetText(FText::FromString(FString::Printf(TEXT("%s: "), *Group.GroupTitle)));
+		FSlateFontInfo TFont = CatTitle->GetFont(); TFont.Size = 16; CatTitle->SetFont(TFont);
+		CatTitle->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.2f, 1.0f))); // 골드
+
+		UTextBlock* CatDesc = NewObject<UTextBlock>(this);
+		CatDesc->SetText(FText::FromString(Group.GroupDescription));
+		FSlateFontInfo DFont = CatDesc->GetFont(); DFont.Size = 13; CatDesc->SetFont(DFont);
+		CatDesc->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.88f, 0.92f, 1.0f)));
+
+		HeaderHBox->AddChildToHorizontalBox(CatTitle);
+		HeaderHBox->AddChildToHorizontalBox(CatDesc);
+		SectionBox->AddChildToVerticalBox(HeaderHBox);
+
+		UWrapBox* GridWrap = NewObject<UWrapBox>(this);
+		GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Left);
+		GridWrap->SetInnerSlotPadding(FVector2D(12.f, 12.f));
+		GridWrap->SetWrapSize(1650.f);
+		GridWrap->SetExplicitWrapSize(true);
+
+		for (const FCNF_PotionDataRow* Row : Group.Potions)
+		{
+			USizeBox* CardSizeBox = NewObject<USizeBox>(this);
+			CardSizeBox->SetWidthOverride(300.f);
+			CardSizeBox->SetHeightOverride(130.f);
+
+			UBorder* ItemBorder = NewObject<UBorder>(this);
+			ItemBorder->SetBrushColor(FLinearColor(0.04f, 0.12f, 0.08f, 0.95f)); // 다크 에메랄드
+			ItemBorder->SetPadding(FMargin(12.f));
+			CardSizeBox->AddChild(ItemBorder);
+
+			UVerticalBox* VBox = NewObject<UVerticalBox>(this);
+			ItemBorder->AddChild(VBox);
+
+			UTextBlock* TitleText = NewObject<UTextBlock>(this);
+			TitleText->SetText(Row->PotionName.IsEmpty() ? FText::FromName(Row->PotionID) : Row->PotionName);
+			FSlateFontInfo TitleFont = TitleText->GetFont(); TitleFont.Size = 15; TitleText->SetFont(TitleFont);
+			TitleText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.6f, 1.0f)));
+			VBox->AddChild(TitleText);
+
+			FString EffectStr;
+			switch (Row->EffectType)
+			{
+			case ECNF_PotionEffectType::Heal:       EffectStr = FString::Printf(TEXT("체력 +%.0f HP 즉시 회복"), Row->Value); break;
+			case ECNF_PotionEffectType::Energy:     EffectStr = FString::Printf(TEXT("에너지(마나) +%.0f 완충"), Row->Value); break;
+			case ECNF_PotionEffectType::Block:      EffectStr = FString::Printf(TEXT("방어도 +%.0f 획득"), Row->Value); break;
+			case ECNF_PotionEffectType::DebuffWeak: EffectStr = FString::Printf(TEXT("적 전체에 약화 %d턴 부여"), FMath::RoundToInt(Row->Value)); break;
+			case ECNF_PotionEffectType::BombDamage: EffectStr = FString::Printf(TEXT("적 전체에 폭탄 피해 %.0f"), Row->Value); break;
+			}
+
+			UTextBlock* EffectText = NewObject<UTextBlock>(this);
+			EffectText->SetText(FText::FromString(EffectStr));
+			FSlateFontInfo EffectFont = EffectText->GetFont(); EffectFont.Size = 12; EffectText->SetFont(EffectFont);
+			EffectText->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+			VBox->AddChild(EffectText);
+
+			GridWrap->AddChildToWrapBox(CardSizeBox);
+		}
+
+		SectionBox->AddChildToVerticalBox(GridWrap);
+		ScrollBox_Content->AddChild(SectionBox);
+	}
 }

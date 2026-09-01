@@ -11,10 +11,13 @@ class UScrollBox;
 class UEditableTextBox;
 class UTextBlock;
 class UDataTable;
+class UWidget;
+class UCheckBox;
+class UImage;
+class UBackgroundBlur;
 
 /**
- * 도감(Codex) UI C++ 베이스 클래스
- * 카드, 성유물, 몬스터, 물약 등 데이터테이블 정보를 읽어와 시각적으로 그리드 전시합니다.
+ * 슬레이 더 스파이어 Downfall 정통 스타일 4대 도감 (카드, 유물, 포션, 몬스터) 통합 UI C++ 베이스 클래스
  */
 UCLASS()
 class CODENEONFORGE_API UCNF_Codex : public UCNF_PopupBaseUI
@@ -26,28 +29,66 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
-	// ─── 탭 버튼 바인딩 ─────────────────────────────────────────────────────────────
+	// ─── 0. 배경 딤 & 가우시안 블러 위젯 (BindWidgetOptional) ─────────────────────
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UBackgroundBlur> BackgroundBlur_Dim;
+	// ─── 1. 메인 허브 4대 카테고리 패널 카드 버튼 (BindWidgetOptional) ───────────
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CategoryCards;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CategoryRelics;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CategoryPotions;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CategoryMonsters;
+
+	// ─── 2. 하단 캐릭터 통계 & 도전 이력 버튼 ─────────────────────────────────
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_CharacterStats;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_RunHistory;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UButton> Btn_BackToHub;
+
+	// ─── 3. 서브 탭 버튼 바인딩 (상단 탭 헤더) ───────────────────────────────────
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_TabCards;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_TabRelics;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_TabMonsters;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_TabPotions;
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UButton> Btn_Close;
 
-	// ─── 컨텐츠 박스 바인딩 ─────────────────────────────────────────────────────────
+	// ─── 4. 뷰 전환 패널 ─────────────────────────────────────────────────────────
 
-	UPROPERTY(meta = (BindWidget))
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UWidget> Panel_CodexHubView;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UWidget> Panel_CodexSubView;
+
+	// ─── 5. 컨텐츠 스크롤 박스 & 디테일 패널 ─────────────────────────────────────
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UScrollBox> ScrollBox_Content;
 
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
@@ -56,7 +97,24 @@ protected:
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_CategoryTitle;
 
-	// ─── 데이터테이블 에셋 지정 ──────────────────────────────────────────────────────
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UCheckBox> CheckBox_ViewUpgrade;
+
+	// ─── 6. 몬스터 도감 전용 뷰 ──────────────────────────────────────────────────
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_MonsterName;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UTextBlock> Text_MonsterActions;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UImage> Image_MonsterPreview;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UScrollBox> ScrollBox_MonsterList;
+
+	// ─── 7. 데이터테이블 에셋 지정 ──────────────────────────────────────────────────
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UDataTable> CardDataTable;
@@ -74,23 +132,36 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;
 
-	/* 서브 항목 위젯 클래스 (선택 사항) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	TSubclassOf<UUserWidget> CodexItemWidgetClass;
-
 private:
-	enum class ECodexTab : uint8
+	enum class ECodexViewMode : uint8
 	{
+		Hub,
 		Cards,
 		Relics,
-		Monsters,
-		Potions
+		Potions,
+		Monsters
 	};
 
-	ECodexTab CurrentTab = ECodexTab::Cards;
+	ECodexViewMode CurrentViewMode = ECodexViewMode::Hub;
 	FString CurrentFilterText;
+	FName SelectedMonsterRowName;
 
-	// ─── 탭 이벤트 핸들러 ──────────────────────────────────────────────────────────
+	// ─── 이벤트 핸들러 ─────────────────────────────────────────────────────────────
+
+	UFUNCTION()
+	void OnCategoryCardsClicked();
+
+	UFUNCTION()
+	void OnCategoryRelicsClicked();
+
+	UFUNCTION()
+	void OnCategoryPotionsClicked();
+
+	UFUNCTION()
+	void OnCategoryMonstersClicked();
+
+	UFUNCTION()
+	void OnBackToHubClicked();
 
 	UFUNCTION()
 	void OnTabCardsClicked();
@@ -110,11 +181,16 @@ private:
 	UFUNCTION()
 	void OnSearchTextChanged(const FText& Text);
 
+	UFUNCTION()
+	void OnUpgradeCheckStateChanged(bool bIsChecked);
+
 	// ─── 내부 갱신 함수 ──────────────────────────────────────────────────────────
 
+	void SwitchViewMode(ECodexViewMode NewMode);
 	void PopulateCards(const FString& FilterText = TEXT(""));
 	void PopulateRelics(const FString& FilterText = TEXT(""));
-	void PopulateMonsters(const FString& FilterText = TEXT(""));
 	void PopulatePotions(const FString& FilterText = TEXT(""));
-	void RefreshCurrentTab();
+	void PopulateMonsters(const FString& FilterText = TEXT(""));
+	void SelectMonsterDetail(FName MonsterRowName);
+	void RefreshCurrentView();
 };

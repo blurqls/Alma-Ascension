@@ -50,6 +50,11 @@ void ACNF_PlayerController::SetupInputComponent()
 
 void ACNF_PlayerController::ToggleDebugMenu()
 {
+#if UE_BUILD_SHIPPING
+	// 🛡️ 상용화 패키징 빌드(Shipping)에서는 디버그 치트 메뉴 실행 무효화
+	return;
+#endif
+
 	if (!IsLocalController())
 	{
 		return;

@@ -457,6 +457,21 @@ void UCNF_CardWidget::ResetDragVisualState()
 void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)
 {
     bIsUpgradePreview = bInPreview;
+
+    // 도감/팝업 등 정적 그리드 렌더링 시 보간 떨림(Jittering/Vibration)을 100% 방지하기 위해 트랜스폼을 즉시 정수로 스냅 고정
+    CurrentTranslation = FVector2D::ZeroVector;
+    TargetTranslation = FVector2D::ZeroVector;
+    CurrentRotationAngle = 0.0f;
+    TargetRotationAngle = 0.0f;
+    CurrentOpacity = 1.0f;
+    TargetOpacity = 1.0f;
+    RevealDelayRemaining = 0.0f;
+
+    SetRenderTranslation(FVector2D::ZeroVector);
+    SetRenderTransformAngle(0.0f);
+    SetRenderScale(FVector2D(1.0f, 1.0f));
+    SetRenderOpacity(1.0f);
+
     if (CachedCardDataTable)
     {
         UpdateCardUI(CachedCardDataTable);
