@@ -102,6 +102,19 @@ void ACNF_CharacterBase::BeginPlay()
 						RelicComponent->Relics.Add(Item);
 					}
 				}
+
+				// 저주 유물은 GameInstance::ActiveTimedRelics(Level 재로드에도 살아남는 원본)에서 진행 상태를 그대로 복원
+				for (const FCNF_TimedRelicState& State : GI->ActiveTimedRelics)
+				{
+					FCNF_RelicItem Item;
+					Item.RelicID = State.RelicID;
+					Item.bIsTimed = true;
+					Item.bIsActive = true;
+					Item.RemainingTriggers = State.RemainingTriggers;
+					Item.GrantedAtFloor = State.GrantedAtFloor;
+					RelicComponent->Relics.Add(Item);
+				}
+
 				RelicComponent->OnRelicBattleStartBonus.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleStartBonus);
 				RelicComponent->OnRelicBattleEndHeal.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleEndHeal);
 				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), GI->AcquiredRelicIDs.Num());

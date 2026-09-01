@@ -109,6 +109,11 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	bool bRandomUnownedRelicReward = false;
 
+	/* 지급하는 저주 유물 ID (TimedRelicDataTable RowName, 없으면 None). 일반 RewardRelicID/bRandomUnownedRelicReward 와
+	 * 별개로 처리되며, EventManager 가 통합 보상 화면을 거치지 않고 직접 지급한다(이벤트 전용). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
+	FName RewardTimedRelicID;
+
 	/* 보유 유물 중 제거할 개수 (0이면 제거 없음) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	int32 RelicRemoveCount = 0;

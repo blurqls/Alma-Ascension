@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
+#include "Data/CNF_RelicDataRow.h"
 #include "CNF_GameInstance.generated.h"
 
 
@@ -93,6 +94,11 @@ public:
 	/* 회차 중 소지한 물약 ID 리스트 (최대 3개). PotionComponent 와 동기화. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FName> AcquiredPotionIDs;
+
+	/* 회차 중 지급된 저주 유물의 진행 상태(잔여 발동 횟수/지급 층수). Level 재로드에도 살아남는 원본.
+	 * RelicComponent::Relics 는 매 BeginPlay 마다 이 배열로부터 다시 채워진다. */
+	UPROPERTY(BlueprintReadWrite, Category = "Session")
+	TArray<FCNF_TimedRelicState> ActiveTimedRelics;
 
 	// 회차 세션
 

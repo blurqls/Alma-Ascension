@@ -32,7 +32,6 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Relic")
 	TArray<FCNF_RelicItem> Relics;
 
-	
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic")
 	TObjectPtr<UDataTable> RelicDataTable;
 
@@ -40,7 +39,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic")
 	TObjectPtr<UDataTable> RecipeDataTable;
 
-	
+	/* 저주 유물 전용 DataTable (FCNF_RelicDataRow 재사용, ExpireScope/MaxTriggerCount 등 필드만 채워서 사용).
+	 * 일반 RelicDataTable 과 완전히 분리되어 상점/합성/도감 등 기존 유물 UI 에 노출되지 않는다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic")
+	TObjectPtr<UDataTable> TimedRelicDataTable;
+
+	/* 저주 유물 지급 (EventManager 전용 진입점). TimedRelicDataTable 에서 조회해 Relics 에 등록하고
+	 * GameInstance::ActiveTimedRelics 에도 진행 상태를 기록해 Level 재로드에도 살아남게 한다. */
+	UFUNCTION(BlueprintCallable, Category = "Relic")
+	void GrantTimedRelic(FName TimedRelicID);
+
+
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	FCNF_RelicItem SynthesizeWithRecipe(
 		const TArray<int32>&          IngredientIndices,
@@ -86,7 +95,7 @@ private:
 	TMap<FName, int32> CardPlayCounters;
 
 	
-	const FCNF_RelicDataRow* FindRelicRow(FName RelicID) const;
+	const FCNF_RelicDataRow* FindRelicRow(FName RelicID, bool bIsTimed = false) const;
 
 	
 	TArray<FCNF_RelicItem> FilterRelicPool(const TArray<FCNF_RelicItem>& Pool) const;

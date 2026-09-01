@@ -51,6 +51,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
 	TObjectPtr<UDataTable> RelicDataTable;
 
+	/* 저주 유물 전용 데이터테이블 에셋 (DT_TimedRelicData). RewardTimedRelicID 지급 시 조회에 사용.
+	 * 일반 RelicDataTable 과 분리되어 있어 상점/합성/도감 등에는 노출되지 않는다. */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")
+	TObjectPtr<UDataTable> TimedRelicDataTable;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	FCNF_EventDataRow CurrentEventRow;
 

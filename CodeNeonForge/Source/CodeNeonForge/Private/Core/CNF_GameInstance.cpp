@@ -41,6 +41,7 @@ void UCNF_GameInstance::Init()
 		MasterDeckCardIDs.Empty();
 		AcquiredRelicIDs.Empty();
 		AcquiredPotionIDs.Empty();
+		ActiveTimedRelics.Empty();
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: DeckList=%d개"), DeckList.Num());
@@ -178,6 +179,7 @@ void UCNF_GameInstance::ResetSession()
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();
+	ActiveTimedRelics.Empty();
 
 	// 사망 후 스타팅 덱(0번) 재선택 주입
 	if (!DeckList.IsEmpty())
@@ -247,6 +249,7 @@ void UCNF_GameInstance::ResetAllProgress()
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();
+	ActiveTimedRelics.Empty();
 
 	if (!DeckList.IsEmpty())
 	{

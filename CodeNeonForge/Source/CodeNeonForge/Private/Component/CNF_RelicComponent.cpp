@@ -5,6 +5,8 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_BattleManager.h"
+#include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 #include "CodeNeonForge.h"
 
@@ -68,13 +70,14 @@ void UCNF_RelicComponent::ProcessOnAcquireEffects(const FCNF_RelicItem& Item)
 	}
 }
 
-const FCNF_RelicDataRow* UCNF_RelicComponent::FindRelicRow(FName RelicID) const
+const FCNF_RelicDataRow* UCNF_RelicComponent::FindRelicRow(FName RelicID, bool bIsTimed) const
 {
-	if (!RelicDataTable || RelicID.IsNone())
+	UDataTable* Table = bIsTimed ? TimedRelicDataTable : RelicDataTable;
+	if (!Table || RelicID.IsNone())
 	{
 		return nullptr;
 	}
-	return RelicDataTable->FindRow<FCNF_RelicDataRow>(RelicID, TEXT("CNF_RelicComponent"));
+	return Table->FindRow<FCNF_RelicDataRow>(RelicID, TEXT("CNF_RelicComponent"));
 }
 
 TArray<FCNF_RelicItem> UCNF_RelicComponent::FilterRelicPool(const TArray<FCNF_RelicItem>& Pool) const
@@ -228,17 +231,114 @@ FCNF_RelicItem UCNF_RelicComponent::GrantRandomRelic(const TArray<FCNF_RelicItem
 
 
 
+void UCNF_RelicComponent::GrantTimedRelic(FName TimedRelicID)
+{
+	const FCNF_RelicDataRow* Row = FindRelicRow(TimedRelicID, true);
+	if (!Row)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[RelicComponent] GrantTimedRelic 실패: TimedRelicDataTable에서 %s 를 찾을 수 없음"),
+			*TimedRelicID.ToString());
+		return;
+	}
+
+	AActor* OwnerActor = GetOwner();
+	UCNF_GameInstance* GI = OwnerActor ? Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()) : nullptr;
+
+	FCNF_RelicItem Item;
+	Item.RelicID = TimedRelicID;
+	Item.bIsTimed = true;
+	Item.bIsActive = true;
+	Item.RemainingTriggers = (Row->ExpireScope == ECNF_TimedRelicExpireScope::BattleCount) ? Row->MaxTriggerCount : -1;
+	Item.GrantedAtFloor = GI ? GI->CurrentBabelFloor : -1;
+
+	Relics.Add(Item);
+	CardPlayCounters.Add(Item.RelicID, 0);
+
+	if (GI)
+	{
+		FCNF_TimedRelicState State;
+		State.RelicID = Item.RelicID;
+		State.RemainingTriggers = Item.RemainingTriggers;
+		State.GrantedAtFloor = Item.GrantedAtFloor;
+		GI->ActiveTimedRelics.Add(State);
+	}
+
+	// 의식류 유물: 지급 즉시 최대 체력을 깎는다(제물). 영구 소실 - 유물이 만료되어도 복구되지 않는다.
+	if (Row->SacrificeMaxHealthDelta != 0.f)
+	{
+		if (ACNF_CharacterBase* Char = Cast<ACNF_CharacterBase>(OwnerActor))
+		{
+			if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
+			{
+				const float CurMax = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+				const float NewMax = FMath::Max(1.f, CurMax + Row->SacrificeMaxHealthDelta);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMax);
+
+				const float CurHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHealth + Row->SacrificeMaxHealthDelta, 0.f, NewMax));
+			}
+		}
+	}
+
+	OnRelicObtained.Broadcast(Item);
+}
+
+
+
 void UCNF_RelicComponent::OnBattleStart()
 {
 	CardPlayCounters.Empty();
 
+	AActor* OwnerActor = GetOwner();
+	UCNF_GameInstance* GI = OwnerActor ? Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()) : nullptr;
+
+	// 저주 유물의 "적에게 취약 부여" 처럼 적을 대상으로 하는 효과에 쓸 생존 적 목록을 미리 수집
+	TArray<ACNF_CharacterBase*> AliveEnemies;
+	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	{
+		for (const TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+		{
+			if (Combatant && Combatant->GetTeamID() != 0 && Combatant->IsAlive())
+			{
+				AliveEnemies.Add(Combatant);
+			}
+		}
+	}
+
+	// 저주류 유물처럼 자기 자신을 대상으로 하는 효과에 쓸 타겟(자기 자신 1명)
+	TArray<ACNF_CharacterBase*> SelfTarget;
+	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(OwnerActor))
+	{
+		SelfTarget.Add(SelfChar);
+	}
+
 	FCNF_RelicBattleBonus TotalBonus;
 
-	for (const FCNF_RelicItem& Item : Relics)
+	for (FCNF_RelicItem& Item : Relics)
 	{
 		CardPlayCounters.Add(Item.RelicID, 0);
 
-		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID);
+		// 저주 유물의 "다음 층까지" 만료 판정 (지연 체크: 지급받은 층을 벗어났으면 여기서 비활성화)
+		if (Item.bIsTimed && Item.bIsActive)
+		{
+			const FCNF_RelicDataRow* TimedRow = FindRelicRow(Item.RelicID, true);
+			if (TimedRow && TimedRow->ExpireScope == ECNF_TimedRelicExpireScope::UntilNextFloor
+				&& GI && GI->CurrentBabelFloor != Item.GrantedAtFloor)
+			{
+				Item.bIsActive = false;
+				if (GI)
+				{
+					GI->ActiveTimedRelics.RemoveAll([&Item](const FCNF_TimedRelicState& State) { return State.RelicID == Item.RelicID; });
+				}
+			}
+		}
+
+		if (Item.bIsTimed && !Item.bIsActive)
+		{
+			continue;
+		}
+
+		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID, Item.bIsTimed);
 		if (!Row)
 		{
 			continue;
@@ -247,6 +347,36 @@ void UCNF_RelicComponent::OnBattleStart()
 		TotalBonus.BonusMana     += Row->BonusMana;
 		TotalBonus.BonusBlock    += Row->BonusBlock;
 		TotalBonus.BonusStrength += Row->BonusStrength;
+
+		if (Item.bIsTimed)
+		{
+			auto ApplyStatusToTargets = [](const TArray<ACNF_CharacterBase*>& Targets, const FGameplayAttribute& Attribute, float Value)
+			{
+				if (Value <= 0.f)
+				{
+					return;
+				}
+				for (ACNF_CharacterBase* Target : Targets)
+				{
+					if (Target)
+					{
+						if (UAbilitySystemComponent* TargetASC = Target->GetAbilitySystemComponent())
+						{
+							const float CurValue = TargetASC->GetNumericAttribute(Attribute);
+							TargetASC->SetNumericAttributeBase(Attribute, CurValue + Value);
+						}
+					}
+				}
+			};
+
+			ApplyStatusToTargets(AliveEnemies, UCNF_AttributeSet::GetVulnerableAttribute(), Row->ApplyVulnerableToEnemies);
+			ApplyStatusToTargets(AliveEnemies, UCNF_AttributeSet::GetWeakAttribute(), Row->ApplyWeakToEnemies);
+			ApplyStatusToTargets(AliveEnemies, UCNF_AttributeSet::GetShockAttribute(), Row->ApplyShockToEnemies);
+
+			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetVulnerableAttribute(), Row->ApplyVulnerableToSelf);
+			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetWeakAttribute(), Row->ApplyWeakToSelf);
+			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetShockAttribute(), Row->ApplyShockToSelf);
+		}
 	}
 
 	OnRelicBattleStartBonus.Broadcast(TotalBonus);
@@ -262,7 +392,12 @@ void UCNF_RelicComponent::OnCardPlayed(bool bIsAttackCard)
 
 	for (const FCNF_RelicItem& Item : Relics)
 	{
-		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID);
+		if (Item.bIsTimed && !Item.bIsActive)
+		{
+			continue;
+		}
+
+		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID, Item.bIsTimed);
 		if (!Row || Row->CardTriggerInterval <= 0)
 		{
 			continue;
@@ -285,12 +420,49 @@ void UCNF_RelicComponent::OnBattleEnd()
 {
 	float TotalHeal = 0.f;
 
-	for (const FCNF_RelicItem& Item : Relics)
+	AActor* OwnerActor = GetOwner();
+	UCNF_GameInstance* GI = OwnerActor ? Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()) : nullptr;
+
+	for (FCNF_RelicItem& Item : Relics)
 	{
-		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID);
-		if (Row)
+		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID, Item.bIsTimed);
+		if (!Row)
+		{
+			continue;
+		}
+
+		if (!Item.bIsTimed)
 		{
 			TotalHeal += Row->EndBattleHealAmount;
+			continue;
+		}
+
+		// 저주 유물(BattleCount 스코프): 전투 종료 시 잔여 발동 횟수 차감, 소진되면 OFF 처리
+		if (Item.bIsActive && Row->ExpireScope == ECNF_TimedRelicExpireScope::BattleCount)
+		{
+			Item.RemainingTriggers = FMath::Max(0, Item.RemainingTriggers - 1);
+			if (Item.RemainingTriggers <= 0)
+			{
+				Item.bIsActive = false;
+				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 저주 유물(%s) 발동 횟수 소진 - 비활성화"), *Item.RelicID.ToString());
+				// 제물로 깎은 최대 체력은 영구 소실 - 만료되어도 복구하지 않는다.
+			}
+
+			if (GI)
+			{
+				if (Item.bIsActive)
+				{
+					if (FCNF_TimedRelicState* State = GI->ActiveTimedRelics.FindByPredicate(
+						[&Item](const FCNF_TimedRelicState& S) { return S.RelicID == Item.RelicID; }))
+					{
+						State->RemainingTriggers = Item.RemainingTriggers;
+					}
+				}
+				else
+				{
+					GI->ActiveTimedRelics.RemoveAll([&Item](const FCNF_TimedRelicState& S) { return S.RelicID == Item.RelicID; });
+				}
+			}
 		}
 	}
 

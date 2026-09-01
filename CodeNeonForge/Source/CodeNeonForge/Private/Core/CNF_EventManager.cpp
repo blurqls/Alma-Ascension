@@ -460,6 +460,18 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		}
 	}
 
+	if (!Choice.RewardTimedRelicID.IsNone())
+	{
+		if (UCNF_RelicComponent* RelicComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_RelicComponent>() : nullptr)
+		{
+			if (!RelicComp->TimedRelicDataTable)
+			{
+				RelicComp->TimedRelicDataTable = TimedRelicDataTable;
+			}
+			RelicComp->GrantTimedRelic(Choice.RewardTimedRelicID);
+		}
+	}
+
 	// 2. 통합 보상 화면 (WBP_CombatRewardScreen) 구성 및 팝업 (골드, 카드, 유물 보상 항목)
 	const FName RelicIDToGrant = Choice.bRandomUnownedRelicReward ? PickRandomUnownedRelic() : Choice.RewardRelicID;
 
