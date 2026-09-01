@@ -254,9 +254,54 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 	{
 		Text_CategoryTitle->SetText(FText::FromString(TEXT("카드 도감")));
 	}
-	if (!ScrollBox_Content)
+	if (!ScrollBox_Content || !CardDataTable)
 	{
 		return;
+	}
+
+	// 🚀 이미 카드 위젯들이 구축되어 있다면, 위젯 파괴/재생성 없이 가시성(Visibility)만 인플레이스 조절하여 검색 시 글자 떨림/진동 100% 제거!
+	if (ScrollBox_Content->GetChildrenCount() > 0)
+	{
+		if (UWrapBox* GridWrap = Cast<UWrapBox>(ScrollBox_Content->GetChildAt(0)))
+		{
+			const int32 ChildNum = GridWrap->GetChildrenCount();
+			if (ChildNum > 0)
+			{
+				static const FString ContextString(TEXT("Codex_Cards_Filter"));
+				for (int32 i = 0; i < ChildNum; ++i)
+				{
+					if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(GridWrap->GetChildAt(i)))
+					{
+						FName BaseID;
+						bool bIsUpgraded = false;
+						FCNF_CardDataRow::ParseCardID(CardWidget->CardID, BaseID, bIsUpgraded);
+
+						bool bMatchesFilter = true;
+						if (!FilterText.IsEmpty())
+						{
+							if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseID, ContextString))
+							{
+								const FString EffectiveNameStr = Row->GetEffectiveCardName(bIsUpgraded).ToString();
+								const FString CardNameStr = Row->CardName.ToString();
+								const FString DescStr = Row->Description.ToString();
+								const FString IDStr = BaseID.ToString();
+
+								if (!EffectiveNameStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
+									!CardNameStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
+									!DescStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
+									!IDStr.Contains(FilterText, ESearchCase::IgnoreCase))
+								{
+									bMatchesFilter = false;
+								}
+							}
+						}
+
+						CardWidget->SetVisibility(bMatchesFilter ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					}
+				}
+				return;
+			}
+		}
 	}
 
 	ScrollBox_Content->ClearChildren();
@@ -277,6 +322,8 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 	static const FString ContextString(TEXT("Codex_Cards"));
 	TArray<FName> RowNames = CardDataTable->GetRowNames();
 
+	const bool bViewUpgrade = CheckBox_ViewUpgrade && CheckBox_ViewUpgrade->IsChecked();
+
 	int32 LoadedCount = 0;
 	for (const FName& RowName : RowNames)
 	{
@@ -288,11 +335,15 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 
 		if (!FilterText.IsEmpty())
 		{
+			const FString EffectiveNameStr = Row->GetEffectiveCardName(bViewUpgrade).ToString();
 			const FString CardNameStr = Row->CardName.ToString();
 			const FString DescStr = Row->Description.ToString();
-			if (!CardNameStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
+			const FString RowNameStr = RowName.ToString();
+
+			if (!EffectiveNameStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
+				!CardNameStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
 				!DescStr.Contains(FilterText, ESearchCase::IgnoreCase) &&
-				!RowName.ToString().Contains(FilterText, ESearchCase::IgnoreCase))
+				!RowNameStr.Contains(FilterText, ESearchCase::IgnoreCase))
 			{
 				continue;
 			}
@@ -315,7 +366,6 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 		{
 			if (UCNF_CardWidget* CardWidget = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass))
 			{
-				const bool bViewUpgrade = CheckBox_ViewUpgrade && CheckBox_ViewUpgrade->IsChecked();
 				if (bViewUpgrade)
 				{
 					FString UpgradedCardIDStr = RowName.ToString();

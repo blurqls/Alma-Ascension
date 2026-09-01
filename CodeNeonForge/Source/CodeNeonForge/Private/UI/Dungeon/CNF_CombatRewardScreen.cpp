@@ -59,12 +59,12 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 
 	if (Text_Title)
 	{
-		Text_Title->SetText(FText::FromString(TEXT("전투 승리! (VICTORY)")));
+		Text_Title->SetText(FText::FromString(TEXT("전리품!")));
 	}
 
 	if (Text_Proceed)
 	{
-		Text_Proceed->SetText(FText::FromString(TEXT("계속 진행하기 (PROCEED) ➔")));
+		Text_Proceed->SetText(FText::FromString(TEXT("넘기기")));
 	}
 }
 
@@ -91,6 +91,11 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 	bRelicClaimed   = false;
 	bCardClaimed    = false;
 	bProceedClicked = false;
+
+	if (Text_Proceed)
+	{
+		Text_Proceed->SetText(FText::FromString(TEXT("넘기기")));
+	}
 
 	if (!RewardListContainer)
 	{
@@ -391,6 +396,10 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 	if (CardRewardButton)
 	{
 		CardRewardButton->SetIsEnabled(false);
+	}
+	if (Text_Proceed)
+	{
+		Text_Proceed->SetText(FText::FromString(TEXT("진행")));
 	}
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 수령 완료 처리됨"));
 }
