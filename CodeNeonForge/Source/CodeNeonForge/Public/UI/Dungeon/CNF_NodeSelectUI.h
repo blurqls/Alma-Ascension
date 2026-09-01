@@ -111,10 +111,14 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<UCNF_MapNodeButton>> AllNodeButtons;
 
-	// 지도를 화면에 표시하고 키보드 포커스를 줘서 ESC 입력을 받을 수 있게 한다.
+	// 지도를 화면에 표시하고 키보드 포커스를 줘서 ESC 입력을 받을 수 있게 한다. Btn_CloseMap의
+	// 활성/비활성도 여기서 bLocalAwaitingSelection에 맞춰 함께 갱신한다.
 	void ShowMapView();
 
-	// 지도를 숨긴다 (ESC, 노드 선택, Btn_Map 재클릭 등 모든 닫기 경로가 공유).
+	// 지도를 숨긴다 (ESC, 노드 선택, Btn_Map 재클릭, Btn_CloseMap 등 모든 닫기 경로가 공유하는
+	// 단일 진입점). bLocalAwaitingSelection이 true(반드시 다음 노드를 골라야 하는 상태)면
+	// 닫기를 거부한다 - 그냥 닫아버리면 다음 노드를 고를 방법이 없어져 진행이 완전히 막히기
+	// 때문이다. HandleMapNodeClicked는 실제 선택을 확정한 뒤(false로 바꾼 뒤) 호출하므로 영향 없다.
 	void HideMapView();
 
 	// CachedMap을 바탕으로 노드 버튼 + 연결선을 전부 새로 만든다.
