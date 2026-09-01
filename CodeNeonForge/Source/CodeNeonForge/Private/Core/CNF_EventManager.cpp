@@ -300,7 +300,11 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	if (ASC && Choice.MaxHealthDelta != 0.f)
 	{
 		const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), FMath::Max(CurMaxHP + Choice.MaxHealthDelta, 1.f));
+		const float NewMaxHP = FMath::Max(CurMaxHP + Choice.MaxHealthDelta, 1.f);
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMaxHP);
+
+		const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP, 0.f, NewMaxHP));
 	}
 
 	const float EffectiveHealthDelta = ComputeFloorScaledHealthDelta(Choice);
