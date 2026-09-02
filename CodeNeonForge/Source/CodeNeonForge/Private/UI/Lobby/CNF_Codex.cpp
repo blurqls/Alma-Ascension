@@ -21,6 +21,7 @@
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
 #include "Engine/DataTable.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UObject/ConstructorHelpers.h"
 
 UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
@@ -39,16 +40,14 @@ UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
 	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
 }
 
+void UCNF_Codex::ClosePopup()
+{
+	Super::ClosePopup();
+}
+
 void UCNF_Codex::NativeConstruct()
 {
 	Super::NativeConstruct();
-
-	// ─── 0. 배경 블러 & 딤 어둡기 자동 설정 ───
-	if (BackgroundBlur_Dim)
-	{
-		BackgroundBlur_Dim->SetBlurStrength(20.0f);
-		BackgroundBlur_Dim->SetApplyAlphaToBlur(true);
-	}
 
 	// ─── 1. 메인 허브 4대 카테고리 버튼 바인딩 ───
 	if (Btn_CategoryCards)

@@ -176,6 +176,7 @@ void UCNF_GameInstance::ResetSession()
 	// 플레이어 사망 시 회차 초기화. AscensionLevel 은 해금 상태이므로 유지.
 	CurrentBabelFloor = 1;
 	PlayerGold        = 100;
+	CardRemovalCount  = 0;
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();

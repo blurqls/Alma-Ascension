@@ -120,7 +120,14 @@ void UCNF_ShopUI::NativeConstruct()
 
 	if (Text_CardRemovalCost)
 	{
-		Text_CardRemovalCost->SetText(FText::AsNumber(CardRemovalCost));
+		if (UCNF_GameInstance* GI = GetCNFGameInstance())
+		{
+			Text_CardRemovalCost->SetText(FText::AsNumber(GI->GetCurrentCardRemovalCost()));
+		}
+		else
+		{
+			Text_CardRemovalCost->SetText(FText::AsNumber(CardRemovalCost));
+		}
 	}
 
 	RefreshGoldUI();
@@ -682,9 +689,11 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 		return;
 	}
 
-	if (GI->PlayerGold < CardRemovalCost)
+	const int32 CurrentCost = GI->GetCurrentCardRemovalCost();
+
+	if (GI->PlayerGold < CurrentCost)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족 (소지=%dG, 비용=%dG)"), GI->PlayerGold, CardRemovalCost);
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족 (소지=%dG, 비용=%dG)"), GI->PlayerGold, CurrentCost);
 		return;
 	}
 
@@ -720,7 +729,14 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 		return;
 	}
 
-	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - CardRemovalCost);
+	const int32 CostPaid = GI->GetCurrentCardRemovalCost();
+
+	// 1. 소지 골드 차감
+	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - CostPaid);
+
+	// 2. 회차 카드 제거 이용 횟수 +1 (다음 제거 시 +25G 누적 인상 적용!)
+	GI->CardRemovalCount++;
+
 	RefreshGoldUI();
 
 	if (Btn_CardRemoval)
@@ -732,8 +748,8 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 		Text_CardRemovalCost->SetText(FText::FromString(TEXT("제거 완료")));
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 서비스 완료: %s 영구 제거 (비용: -%dG, 남은 골드: %dG)"),
-		*RemovedCardID.ToString(), CardRemovalCost, GI->PlayerGold);
+	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 완료: %s 영구 제거 (차감: -%dG, 남은 골드: %dG, 다음 제거 비용: %dG)"),
+		*RemovedCardID.ToString(), CostPaid, GI->PlayerGold, GI->GetCurrentCardRemovalCost());
 }
 
 UCNF_GameInstance* UCNF_ShopUI::GetCNFGameInstance() const

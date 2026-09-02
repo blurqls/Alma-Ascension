@@ -53,6 +53,14 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	int32 PlayerGold = 100;
 
+	/* 회차 중 카드 제거 서비스 이용 횟수 (기본 75G에서 카드 제거할 때마다 +25G 누적 인상) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session")
+	int32 CardRemovalCount = 0;
+
+	/* 현재 카드 제거 비용 계산 헬퍼 함수 (75G + CardRemovalCount * 25G) */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	int32 GetCurrentCardRemovalCost() const { return 75 + (CardRemovalCount * 25); }
+
 	/* 현재 회차 플레이어 최대 체력 (캐릭터 선택 시 동적 반영) */
 	UPROPERTY(BlueprintReadWrite, Category = "Session|Stats")
 	float PlayerMaxHP = 80.0f;

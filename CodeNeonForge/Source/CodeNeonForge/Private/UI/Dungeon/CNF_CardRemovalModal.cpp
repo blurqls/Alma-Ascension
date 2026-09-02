@@ -12,6 +12,8 @@
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
 #include "Components/NamedSlot.h"
+#include "Components/Image.h"
+#include "Components/BackgroundBlur.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
@@ -34,6 +36,16 @@ void UCNF_CardRemovalModal::NativeConstruct()
 	Super::NativeConstruct();
 
 	SetVisibility(ESlateVisibility::Visible);
+
+	// ─── 배경 딤 & 반투명 검은색 오버레이 설정 ───
+	if (Image_DimBackground)
+	{
+		Image_DimBackground->SetColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f)); // 🖤 검은색 85% 디밍
+	}
+	if (BackgroundBlur_Dim)
+	{
+		BackgroundBlur_Dim->SetBlurStrength(0.0f); // 🖤 강제 블러 해제
+	}
 
 	if (!CardDataTable)
 	{
@@ -68,7 +80,7 @@ void UCNF_CardRemovalModal::NativeConstruct()
 
 	if (Text_ModalTitle)
 	{
-		Text_ModalTitle->SetText(FText::FromString(TEXT("카드 제거 서비스 (PURGE)")));
+		Text_ModalTitle->SetText(FText::FromString(TEXT("제거할 카드를 선택하세요.")));
 	}
 
 	RefreshDeckList();
@@ -126,6 +138,10 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 	if (WrapBox_DeckCards)
 	{
 		WrapBox_DeckCards->ClearChildren();
+		WrapBox_DeckCards->SetHorizontalAlignment(HAlign_Center);
+		WrapBox_DeckCards->SetInnerSlotPadding(FVector2D(16.f, 16.f));
+		WrapBox_DeckCards->SetWrapSize(1650.f);
+		WrapBox_DeckCards->SetExplicitWrapSize(true);
 		WrapBox_DeckCards->SetVisibility(ESlateVisibility::Visible);
 	}
 	else if (ScrollBox_DeckCards)

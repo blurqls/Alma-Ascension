@@ -37,6 +37,13 @@ protected:
 protected:
 	// ─── 1단계: 덱 카드 목록 뷰 ───────────────────────────────────────────────────
 
+	/* 배경 딤 어둡기 오버레이 위젯들 */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<class UImage> Image_DimBackground;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<class UBackgroundBlur> BackgroundBlur_Dim;
+
 	/* 1단계 덱 목록 메인 패널 */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UWidget> Panel_DeckView;
