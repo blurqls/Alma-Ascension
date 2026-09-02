@@ -34,10 +34,7 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
-private:
-	/* 도감 UI 오픈 시 자동으로 숨겼다가 닫힐 때 원복할 하위/배경 UI들 */
-	UPROPERTY()
-	TArray<TWeakObjectPtr<UUserWidget>> HiddenUIWidgets;
+
 
 protected:
 	// ─── 0. 배경 딤 & 가우시안 블러 위젯 (BindWidgetOptional) ─────────────────────

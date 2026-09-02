@@ -511,13 +511,6 @@ void UCNF_DebugCheatMenu::Cheat_ClearAllRelics()
 
 void UCNF_DebugCheatMenu::Cheat_FillPotions()
 {
-	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
-	if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
-	{
-		CNFPC->PotionSlots[0] = ECNFPotionType::HealthPotion;
-		CNFPC->PotionSlots[1] = ECNFPotionType::ManaPotion;
-		CNFPC->PotionSlots[2] = ECNFPotionType::BombPotion;
-	}
 
 	if (ACNF_CharacterBase* PlayerChar = GetPlayerCharacter())
 	{

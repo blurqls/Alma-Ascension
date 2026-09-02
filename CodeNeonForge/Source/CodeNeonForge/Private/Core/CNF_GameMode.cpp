@@ -55,11 +55,6 @@ ACNF_GameMode::ACNF_GameMode()
 
 	// 기본 전투 조우 풀 초기화
 	CombatBattleIDPool.Add(TEXT("Battle_001"));
-
-	// 스테이지별 기본 보스 조우 ID 연결
-	BossBattleIDByStage.Add(1, TEXT("Boss_Stage1"));
-	BossBattleIDByStage.Add(2, TEXT("Boss_Stage2"));
-	BossBattleIDByStage.Add(3, TEXT("Boss_Stage3"));
 }
 
 void ACNF_GameMode::BeginPlay()

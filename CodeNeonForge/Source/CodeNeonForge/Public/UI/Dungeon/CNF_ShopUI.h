@@ -97,9 +97,7 @@ protected:
 
 	// ─── 상점 기본 설정 ──────────────────────────────────────────────────────────────
 
-	/* 카드 제거 서비스 기본 비용 (기본값: 75G) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")
-	int32 CardRemovalCost = 75;
+
 
 	/* 판매할 카드 수량 (기본값: 5장) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")

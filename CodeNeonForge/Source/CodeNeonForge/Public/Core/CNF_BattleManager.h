@@ -23,16 +23,7 @@ enum class ECNFPotionType : uint8
 	BombPotion	 UMETA(DisplayName = "Bomb Potion"),
 };
 
-// ─── 카드 보상 데이터 테이블 행 ──────────────────────────────────────────────────
 
-USTRUCT(BlueprintType)
-struct FCNF_CardRewardRow : public FTableRowBase
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-	TSubclassOf<UCNF_Ability_CardBase> CardClass;
-};
 
 // ─── 전투 보상 구조체 ─────────────────────────────────────────────────────────
 

@@ -15,7 +15,6 @@
 #include "GameplayTagContainer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
 ACNF_PlayerController::ACNF_PlayerController()
@@ -25,7 +24,6 @@ ACNF_PlayerController::ACNF_PlayerController()
 void ACNF_PlayerController::BeginPlay()
 {
 	Super::BeginPlay();
-	PotionSlots.Init(ECNFPotionType::None, 3);
 
 	// UI(마우스 조작)를 유지하면서도 F12 디버그 메뉴 및 단축키 키보드 입력을 정상 수신하기 위해 GameAndUI 모드로 설정
 	FInputModeGameAndUI InputMode;
@@ -107,11 +105,7 @@ void ACNF_PlayerController::ToggleDebugMenu()
 	}
 }
 
-void ACNF_PlayerController::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
-{
-	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ACNF_PlayerController, PotionSlots);
-}
+
 
 ACNF_BattleManager* ACNF_PlayerController::GetBattleManager() const
 {

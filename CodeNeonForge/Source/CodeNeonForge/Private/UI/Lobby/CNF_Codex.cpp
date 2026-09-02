@@ -1,7 +1,6 @@
 #include "UI/Lobby/CNF_Codex.h"
 #include "CodeNeonForge.h"
 #include "UI/CNF_CardWidget.h"
-#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
 #include "Components/WrapBox.h"
@@ -15,13 +14,11 @@
 #include "Components/TextBlock.h"
 #include "Components/CheckBox.h"
 #include "Components/Image.h"
-#include "Components/BackgroundBlur.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
 #include "Engine/DataTable.h"
-#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UObject/ConstructorHelpers.h"
 
 UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)

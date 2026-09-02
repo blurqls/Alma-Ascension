@@ -17,9 +17,7 @@ class CODENEONFORGE_API ACNF_PlayerController : public APlayerController
 public:
 	ACNF_PlayerController();
 
-	/* 물약 슬롯 (인덱스 0~2). ECNFPotionType::None 이면 비어 있음. */
-	UPROPERTY(BlueprintReadWrite, Replicated, Category = "Potion")
-	TArray<ECNFPotionType> PotionSlots;
+
 
 	// ─── Server RPCs ─────────────────────────────────────────────────────────
 
@@ -73,7 +71,6 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;
-	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 private:
 	ACNF_BattleManager* GetBattleManager() const;

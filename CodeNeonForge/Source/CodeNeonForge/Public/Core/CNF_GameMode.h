@@ -107,9 +107,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TArray<FName> CombatBattleIDPool;
 
-	/* 스테이지 번호(1~StageCount) -> 그 스테이지 Boss 노드에서 사용할 BattleID. 없으면 TestBattleID로 대체. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
-	TMap<int32, FName> BossBattleIDByStage;
+
 
 	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
 	// 플레이어 정면 방향(Actor Forward) 축을 따라 몹을 한 줄로 세우는 배치(좌우 스프레드 없음).

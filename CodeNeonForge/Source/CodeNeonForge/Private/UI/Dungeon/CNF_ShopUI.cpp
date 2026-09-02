@@ -126,7 +126,7 @@ void UCNF_ShopUI::NativeConstruct()
 		}
 		else
 		{
-			Text_CardRemovalCost->SetText(FText::AsNumber(CardRemovalCost));
+			Text_CardRemovalCost->SetText(FText::AsNumber(75));
 		}
 	}
 
