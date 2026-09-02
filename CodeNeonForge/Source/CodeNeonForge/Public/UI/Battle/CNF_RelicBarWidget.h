@@ -10,6 +10,8 @@
 class UWrapBox;
 class UCNF_RelicSlotWidget;
 class UCNF_RelicComponent;
+class UCNF_EnemyIntentDescription;
+class UTexture2D;
 
 /**
  * 보유 성유물을 나열하는 바. 플레이어의 RelicComponent를 읽어
@@ -26,6 +28,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	void RefreshRelics();
 
+	/* 슬롯 hover 시 호출. 적 의도 설명과 같은 패널을 유물용으로 채워 슬롯 위에 띄운다. */
+	void ShowRelicDescription(const FGeometry& AnchorGeometry, const FText& Name, const FText& Description, UTexture2D* Icon);
+
+	/* 슬롯에서 커서가 벗어나면 설명 패널을 숨긴다. */
+	void HideRelicDescription();
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
@@ -37,6 +45,19 @@ protected:
 	/* 슬롯 하나를 만들 때 사용할 위젯 클래스(WBP_RelicSlot을 지정). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Relic")
 	TSubclassOf<UCNF_RelicSlotWidget> RelicSlotClass;
+
+	/* 유물 설명 패널로 쓸 위젯 클래스. 적 의도 설명 WBP(WBP_EnemyIntentDescription)나
+	   그 복제본을 지정하면 hover 시 같은 스타일 패널이 뜬다. 비어 있으면 설명 패널을 띄우지 않음. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Relic")
+	TSubclassOf<UCNF_EnemyIntentDescription> RelicDescriptionClass;
+
+	/* 지연 생성되는 설명 패널 런타임 인스턴스. */
+	UPROPERTY()
+	TObjectPtr<UCNF_EnemyIntentDescription> RelicDescription;
+
+	/* 슬롯 하단 왼쪽 기준에서 패널을 미세 조정할 화면(뷰포트) 오프셋. 양수 Y면 아래로. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Relic")
+	FVector2D RelicDescScreenOffset = FVector2D(0.0f, 6.0f);
 
 	/* 성유물을 얻으면 컴포넌트가 브로드캐스트 → 바를 자동 갱신. */
 	UFUNCTION()

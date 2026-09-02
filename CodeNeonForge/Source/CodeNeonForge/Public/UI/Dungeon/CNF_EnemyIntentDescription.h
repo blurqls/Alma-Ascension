@@ -24,6 +24,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "IntentDescription")
 	void UpdateFromEnemy(ACNF_CharacterBase* Enemy);
 
+	/* 같은 패널을 성유물 설명용으로 채운다. 아이콘/이름/설명을 표시하고
+	   적 전용 요소(수치, 상태효과 박스)는 숨긴다. 유물 전용 텍스트(RelicNameText/
+	   RelicDescText)가 WBP에 있으면 그걸 쓰고, 없으면 적 이름/설명 칸을 재사용한다. */
+	UFUNCTION(BlueprintCallable, Category = "IntentDescription")
+	void UpdateFromRelic(const FText& RelicName, const FText& RelicDescription, UTexture2D* RelicIcon);
+
 protected:
 	/* 의도 유형 아이콘 (공격/방어/강화/약화). 슬더스처럼 유형명 옆/위에 배치. */
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -48,6 +54,14 @@ protected:
 	/* 적이 보유한 상태효과(취약/약화/감전 등) 설명. 활성 효과가 없으면 숨김 처리. 행동 설명 아래에 배치. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusEffectText;
+
+	/* (선택) 성유물 전용 이름 텍스트. 없으면 IntentNameText를 재사용한다. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RelicNameText;
+
+	/* (선택) 성유물 전용 설명 텍스트. 없으면 IntentDescriptionText를 재사용한다. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> RelicDescText;
 
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|DescFormat")

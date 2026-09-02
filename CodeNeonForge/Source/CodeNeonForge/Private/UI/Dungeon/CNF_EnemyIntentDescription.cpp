@@ -172,4 +172,58 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 	}
 }
 
+void UCNF_EnemyIntentDescription::UpdateFromRelic(const FText& RelicName, const FText& RelicDescription, UTexture2D* RelicIcon)
+{
+	UE_LOG(LogTemp, Warning, TEXT("[RelicDesc] 바인딩 상태 - RelicNameText=%s, IntentNameText=%s, RelicDescText=%s, IntentDescriptionText=%s"),
+		RelicNameText ? TEXT("O") : TEXT("X"),
+		IntentNameText ? TEXT("O") : TEXT("X"),
+		RelicDescText ? TEXT("O") : TEXT("X"),
+		IntentDescriptionText ? TEXT("O") : TEXT("X"));
+
+	// 아이콘: 유물 아이콘이 있으면 표시, 없으면 숨김.
+	if (IntentIcon)
+	{
+		if (RelicIcon)
+		{
+			IntentIcon->SetBrushFromTexture(RelicIcon);
+			IntentIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			IntentIcon->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	// 이름: 전용 RelicNameText가 있으면 그걸, 없으면 적 유형명 칸(IntentNameText)을 재사용.
+	if (UTextBlock* NameTarget = RelicNameText ? RelicNameText.Get() : IntentNameText.Get())
+	{
+		NameTarget->SetText(RelicName);
+		NameTarget->SetColorAndOpacity(FSlateColor(TypeNameColor));
+		NameTarget->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+
+	// 수치 칸은 유물에 없으므로 숨긴다.
+	if (IntentValueText)
+	{
+		IntentValueText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	// 설명: 전용 RelicDescText가 있으면 그걸, 없으면 의도 설명 칸(IntentDescriptionText)을 재사용.
+	if (UTextBlock* DescTarget = RelicDescText ? RelicDescText.Get() : IntentDescriptionText.Get())
+	{
+		DescTarget->SetText(RelicDescription);
+		DescTarget->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+
+	// 적 전용 상태효과 박스/텍스트는 유물에서 숨긴다.
+	if (StatusBox)
+	{
+		StatusBox->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (StatusEffectText)
+	{
+		StatusEffectText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
 #undef LOCTEXT_NAMESPACE
