@@ -5,9 +5,9 @@
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "Engine/DataTable.h"
-#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_GameMode.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
@@ -21,77 +21,17 @@ ACNF_EventManager::ACNF_EventManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	static ConstructorHelpers::FClassFinder<UCNF_EventRoomUI> EventRoomFinder(TEXT("/Game/UI/Dungeon/WBP_EventRoomUI"));
-	if (EventRoomFinder.Succeeded())
-	{
-		EventRoomWidgetClass = EventRoomFinder.Class;
-	}
-
-	static ConstructorHelpers::FClassFinder<UUserWidget> CardRemovalFinder(TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal"));
-	if (CardRemovalFinder.Succeeded())
-	{
-		CardRemovalModalClass = CardRemovalFinder.Class;
-	}
-	else
-	{
-		CardRemovalModalClass = UCNF_CardRemovalModal::StaticClass();
-	}
-
-	static ConstructorHelpers::FClassFinder<UUserWidget> CardRewardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
-	if (CardRewardDraftFinder.Succeeded())
-	{
-		CardRewardDraftClass = CardRewardDraftFinder.Class;
-	}
-	else
-	{
-		CardRewardDraftClass = UCNF_CardRewardDraft::StaticClass();
-	}
-
-	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen"));
-	if (CombatRewardFinder.Succeeded())
-	{
-		CombatRewardScreenClass = CombatRewardFinder.Class;
-	}
-	else
-	{
-		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
-	}
-
-	static ConstructorHelpers::FObjectFinder<UDataTable> EventDTFinder(TEXT("/Game/Data/DT_EventData"));
-	if (EventDTFinder.Succeeded())
-	{
-		EventDataTable = EventDTFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
-	if (CardDTFinder.Succeeded())
-	{
-		CardDataTable = CardDTFinder.Object;
-	}
-
-	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
-	if (RelicDTFinder.Succeeded())
-	{
-		RelicDataTable = RelicDTFinder.Object;
-	}
+	// EventDataTable/EventRoomWidgetClass/CardRemovalModalClass/CardRewardDraftClass/
+	// CombatRewardScreenClass/CardDataTable/RelicDataTable 는 BP_EventManager Class Defaults 에서 지정한다.
 }
 
 void ACNF_EventManager::StartEvent(FName EventID)
 {
 	bChoiceHandled = false;
 
-	if (!EventDataTable)
-	{
-		EventDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_EventData")));
-	}
-
-	if (!EventRoomWidgetClass)
-	{
-		EventRoomWidgetClass = StaticLoadClass(UCNF_EventRoomUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_EventRoomUI.WBP_EventRoomUI_C"));
-	}
-
 	if (!EventDataTable || !EventRoomWidgetClass)
 	{
+		UE_LOG(LogCNF, Error, TEXT("[EventManager] StartEvent: EventDataTable/EventRoomWidgetClass 미설정 - BP_EventManager Class Defaults 확인 필요"));
 		return;
 	}
 
@@ -150,18 +90,16 @@ void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 
 void ACNF_EventManager::HandleEventResultConfirmed()
 {
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 결과 화면 확인 ➔ 이벤트 종료"));
 	EndEvent();
 }
 
 void ACNF_EventManager::HandleEventResultRetryRequested()
 {
-	// 회귀: 특정 선택지를 다시 굴리는 게 아니라, 선택지 화면 전체로 되돌아가 재선택을 허용한다.
+	// 회귀: 선택지 화면 전체로 되돌아가 재선택을 허용한다.
 	// ShowResult()가 ButtonBox를 "확인/재도전" 버튼으로 갈아치웠으므로, 원래 선택지 목록을
 	// 되살리려면 InitializeEvent를 다시 호출해 화면을 처음 상태로 재구성해야 한다.
 	// 각 선택지의 실패 누적치(ChoiceRetryAttemptCounts)는 그대로 유지되므로,
 	// 실패했던 선택지를 다시 고르면 RetrySuccessChancePenalty/RetryPenaltyMultiplier 가중치가 계속 나빠진다.
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 회귀 - 선택지 재선택 허용"));
 	bChoiceHandled = false;
 
 	if (ActiveEventWidget)
@@ -172,7 +110,6 @@ void ACNF_EventManager::HandleEventResultRetryRequested()
 
 void ACNF_EventManager::HandleEventLeaveRequested()
 {
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 골드 부족으로 선택 가능한 선택지 없음 - 보상/페널티 없이 이벤트 이탈"));
 	EndEvent();
 }
 
@@ -189,6 +126,13 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		*Choice.ChoiceName.ToString(), Choice.CardRemoveCount,
 		Choice.bPlayerChoosesCardRemoval ? TEXT("True") : TEXT("False"),
 		Choice.bPlayerChoosesCardReward ? TEXT("True") : TEXT("False"));
+
+	// ⭐️ 전투 발생 선택지: 바로 전투를 시작한다
+	if (!Choice.TriggerBattleID.IsNone())
+	{
+		StartChoiceBattle(Choice.TriggerBattleID);
+		return;
+	}
 
 	// ⭐️ 전재산 도박(bWagerAllGold): 선택 시점의 골드를 미리 읽어둔다 (성공/실패 계산과 결과 텍스트에서 재사용)
 	int32 WagerAmount = 0;
@@ -863,4 +807,30 @@ void ACNF_EventManager::EndEvent()
 
 	// 이벤트 방 종료 - NodeManager 가 이걸 구독해 다음 층으로 진행한다.
 	OnEventFinished.Broadcast();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StartChoiceBattle
+// EndEvent와 달리 OnEventFinished를 브로드캐스트하지 않는다 - 이 노드의 완료 통보는
+// GameMode::HandleBattleFinished(승리) → NodeManager::PresentRoomReward → ConfirmRoomReward →
+// NotifyNodeResolved 경로로 대신 이어지므로, 여기서 두 번 완료 처리를 하면 안 된다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_EventManager::StartChoiceBattle(FName BattleID)
+{
+	if (ActiveEventWidget)
+	{
+		ActiveEventWidget->RemoveFromParent();
+		ActiveEventWidget = nullptr;
+	}
+
+	CurrentEventRow = FCNF_EventDataRow();
+
+	if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+	{
+		GameMode->StartSpecificBattleEncounter(BattleID);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[EventManager] StartChoiceBattle: GameMode 캐스트 실패 (BattleID=%s)"), *BattleID.ToString());
+	}
 }

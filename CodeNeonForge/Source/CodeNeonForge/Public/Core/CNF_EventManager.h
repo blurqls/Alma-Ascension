@@ -104,6 +104,11 @@ private:
 	/* 선택지 실행 실제 로직 (최초 클릭과 재도전 모두 이 함수를 호출) */
 	void ResolveChoice(int32 ChoiceIndex);
 
+	/* Choice.TriggerBattleID가 지정된 경우 호출. 이벤트 UI만 닫고 OnEventFinished는 브로드캐스트하지
+	 * 않는다 - 전투 승리 후 GameMode가 일반 Combat 노드와 동일하게 보상 화면 → NotifyNodeResolved 로
+	 * 이어가므로, 이 이벤트 스크립트로는 돌아올 필요가 없다. */
+	void StartChoiceBattle(FName BattleID);
+
 	UFUNCTION()
 	void HandleEventCardRemovalCompleted(FName RemovedCardID);
 

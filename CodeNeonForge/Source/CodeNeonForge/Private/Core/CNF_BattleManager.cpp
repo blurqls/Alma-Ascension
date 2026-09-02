@@ -11,6 +11,7 @@
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_GameMode.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -535,6 +536,13 @@ bool ACNF_BattleManager::CheckWinCondition()
 
 	if (AliveEnemies == 0)
 	{
+		const ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this));
+		if (GameMode && GameMode->HasPendingMonsters())
+		{
+			// 필드 몹은 전멸했지만 대기열에 증원이 남아있음 - 승리 판정 보류
+			return false;
+		}
+
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 승리 ====="));
 		SetBattleState(ECNF_BattleState::Victory);
 

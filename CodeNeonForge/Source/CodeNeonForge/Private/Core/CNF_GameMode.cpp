@@ -139,10 +139,29 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIndex)
 {
-	PendingBattleID = ResolveBattleID(NodeType, InStageIndex);
-
+	const FName BattleID = ResolveBattleID(NodeType, InStageIndex);
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] 전투 노드 개시: NodeType=%d, Stage=%d, BattleID=%s"),
-		(int32)NodeType, InStageIndex, *PendingBattleID.ToString());
+		(int32)NodeType, InStageIndex, *BattleID.ToString());
+
+	// Boss 노드 승리 시에만 유물 드랍 대상(엘리트/보스 전투)으로 취급
+	StartBattleEncounterWithID(BattleID, NodeType == ECNF_NodeType::Boss, BattleDataTable);
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// StartSpecificBattleEncounter
+// EventManager 가 "전투 발생" 선택지를 확정했을 때 호출된다. ResolveBattleID(NodeType 기반 무작위 선정)를
+// 거치지 않고 데이터로 지정된 BattleID를 그대로 사용한다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::StartSpecificBattleEncounter(FName BattleID, bool bInIsEliteBattle)
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 이벤트발 전투 개시: BattleID=%s"), *BattleID.ToString());
+	StartBattleEncounterWithID(BattleID, bInIsEliteBattle, EventBattleDataTable);
+}
+
+void ACNF_GameMode::StartBattleEncounterWithID(FName BattleID, bool bInIsEliteBattle, UDataTable* SourceBattleDataTable)
+{
+	PendingBattleID = BattleID;
+	PendingBattleDataTable = SourceBattleDataTable;
 
 	// 새 전투 개시이므로 이전 전투의 종료 처리 플래그를 리셋
 	bBattleFinishedHandled = false;
@@ -167,9 +186,7 @@ void ACNF_GameMode::StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIn
 		return;
 	}
 	BattleManagerInstance->OnBattleFinished.AddDynamic(this, &ACNF_GameMode::HandleBattleFinished);
-
-	// Boss 노드 승리 시에만 유물 드랍 대상(엘리트/보스 전투)으로 취급
-	BattleManagerInstance->bIsEliteBattle = (NodeType == ECNF_NodeType::Boss);
+	BattleManagerInstance->bIsEliteBattle = bInIsEliteBattle;
 
 	// 캐릭터들의 BeginPlay(DeckComponent 덱 주입 포함)가 끝난 뒤 실행되도록 한 프레임 이상 지연시켜 전투를 개시한다.
 	GetWorldTimerManager().SetTimer(
@@ -588,62 +605,95 @@ void ACNF_GameMode::TickCameraShake()
 // BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 각 몬스터를 스폰하고
 // BattleManager 에 등록한다. 스폰된 몬스터는 다음 조우 시작 전 정리를 위해 SpawnedMonsters 에 기록된다.
 // ─────────────────────────────────────────────────────────────────────────────
+ACNF_CharacterBase* ACNF_GameMode::SpawnMonsterAtTransform(FName MonsterID, const FTransform& SpawnTransform)
+{
+	const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("SpawnMonsterAtTransform"));
+	if (!MonsterRow)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] SpawnMonsterAtTransform: MonsterID '%s' 를 찾을 수 없음"), *MonsterID.ToString());
+		return nullptr;
+	}
+
+	ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
+		DefaultMonsterClass, SpawnTransform.GetLocation(), SpawnTransform.Rotator());
+	if (!SpawnedMonster)
+	{
+		return nullptr;
+	}
+
+	ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
+	if (!AIController)
+	{
+		AIController = GetWorld()->SpawnActor<ACNF_AIController>();
+		AIController->Possess(SpawnedMonster);
+	}
+
+	SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
+	if (BattleManagerInstance)
+	{
+		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
+	}
+	SpawnedMonsters.Add(SpawnedMonster);
+
+	// 아카식 도감(Codex) 몬스터 자동 해금
+	if (UCNF_SaveGameSubsystem* SaveSub = GetGameInstance()->GetSubsystem<UCNF_SaveGameSubsystem>())
+	{
+		SaveSub->UnlockCodexItem(MonsterID, FName(TEXT("Monster")));
+	}
+
+	return SpawnedMonster;
+}
+
 bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 {
-	if (!HasAuthority() || !BattleManagerInstance || !BattleDataTable || !MonsterDataTable || !DefaultMonsterClass)
+	if (!HasAuthority() || !BattleManagerInstance || !PendingBattleDataTable || !MonsterDataTable || !DefaultMonsterClass)
 	{
 		return false;
 	}
 
-	const FCNF_BattleDataRow* BattleRow = BattleDataTable->FindRow<FCNF_BattleDataRow>(
+	const FCNF_BattleDataRow* BattleRow = PendingBattleDataTable->FindRow<FCNF_BattleDataRow>(
 		BattleID, TEXT("TryStartBattleEvent"));
 	if (!BattleRow)
 	{
-		UE_LOG(LogCNF, Error, TEXT("[GameMode] BattleDataTable에서 BattleID '%s' 를 찾을 수 없음"), *BattleID.ToString());
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] %s에서 BattleID '%s' 를 찾을 수 없음"),
+			*PendingBattleDataTable->GetName(), *BattleID.ToString());
 		return false;
 	}
 
-	// 몬스터 배치
+	PendingMonsterQueue.Empty();
+
+	// 몬스터 배치: 최초 MaxVisibleMonsters 마리만 즉시 스폰, 나머지는 대기열로
 	int32 SpawnIndex = 0;
 	for (const FName& MonsterID : BattleRow->MonsterComposition)
 	{
-		const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("TryStartBattleEvent"));
-		if (!MonsterRow)
+		if (SpawnIndex >= MaxVisibleMonsters)
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryStartBattleEvent: MonsterID '%s' 를 찾을 수 없음"), *MonsterID.ToString());
-			++SpawnIndex;
+			PendingMonsterQueue.Add(MonsterID);
 			continue;
 		}
 
-		const FTransform SpawnTransform = GetMonsterSpawnTransform(SpawnIndex);
+		SpawnMonsterAtTransform(MonsterID, GetMonsterSpawnTransform(SpawnIndex));
 		++SpawnIndex;
-
-		ACNF_CharacterBase* SpawnedMonster = GetWorld()->SpawnActor<ACNF_CharacterBase>(
-			DefaultMonsterClass, SpawnTransform.GetLocation(), SpawnTransform.Rotator());
-		if (!SpawnedMonster)
-		{
-			continue;
-		}
-
-		ACNF_AIController* AIController = Cast<ACNF_AIController>(SpawnedMonster->GetController());
-		if (!AIController)
-		{
-			AIController = GetWorld()->SpawnActor<ACNF_AIController>();
-			AIController->Possess(SpawnedMonster);
-		}
-
-		SpawnedMonster->InitializeFromMonsterData(*MonsterRow);
-		BattleManagerInstance->RegisterCombatant(SpawnedMonster);
-		SpawnedMonsters.Add(SpawnedMonster);
-
-		// 아카식 도감(Codex) 몬스터 자동 해금
-		if (UCNF_SaveGameSubsystem* SaveSub = GetGameInstance()->GetSubsystem<UCNF_SaveGameSubsystem>())
-		{
-			SaveSub->UnlockCodexItem(MonsterID, FName(TEXT("Monster")));
-		}
 	}
 
 	return true;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// TryRefillFromQueue
+// 몹 사망으로 빈 자리에 PendingMonsterQueue 맨 앞 몹을 스폰한다.
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
+{
+	if (!HasAuthority() || PendingMonsterQueue.IsEmpty() || !BattleManagerInstance || BattleManagerInstance->IsBattleFinished())
+	{
+		return;
+	}
+
+	const FName NextMonsterID = PendingMonsterQueue[0];
+	PendingMonsterQueue.RemoveAt(0);
+
+	SpawnMonsterAtTransform(NextMonsterID, SpawnTransform);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

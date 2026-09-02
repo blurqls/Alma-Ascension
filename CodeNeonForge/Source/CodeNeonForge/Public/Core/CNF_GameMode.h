@@ -63,6 +63,12 @@ public:
 	/* NodeManager 가 Combat/Boss 노드를 확정했을 때 호출. BattleID를 결정하고 조우를 개시한다. */
 	void StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIndex);
 
+	/* EventManager 가 "전투 발생" 선택지를 확정했을 때 호출. ResolveBattleID를 거치지 않고
+	   지정된 BattleID로 바로 조우를 개시한다. 승리 시 일반 Combat 노드와 동일하게
+	   보상 화면 → NotifyNodeResolved 로 이어지므로 이벤트 스크립트로 돌아가지 않는다. */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	void StartSpecificBattleEncounter(FName BattleID, bool bInIsEliteBattle = false);
+
 	/* NodeManager 가 Event 노드를 확정했을 때 호출. EventDataTable에서 무작위 이벤트를 골라 EventManager 로 시작시킨다. */
 	void StartEventNode();
 
@@ -75,7 +81,8 @@ public:
 	/* NodeManager 가 Reward 노드를 확정했을 때 호출. 전투 없이 BattleManager::GenerateBattleReward() 로직을 재사용해 보상을 생성한다. */
 	FCNF_BattleReward GenerateRoomReward();
 
-	/* BattleDataTable 에서 BattleID로 몹 구성(MonsterComposition)을 조회해 스폰 + BattleManager 에 등록한다. 실패 시 false. */
+	/* PendingBattleDataTable(StartBattleEncounterWithID가 세팅)에서 BattleID로 몹 구성(MonsterComposition)을
+	   조회해 스폰 + BattleManager 에 등록한다. 실패 시 false. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	bool TryStartBattleEvent(FName BattleID);
 
@@ -92,9 +99,15 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	FName TestBattleID = TEXT("Battle_001");
 
-	/* 몹 조우 구성 조회용 데이터 테이블 (FCNF_BattleDataRow). */
+	/* 몹 조우 구성 조회용 데이터 테이블 (FCNF_BattleDataRow). ResolveBattleID의 무작위 선정 대상 = 이 테이블뿐. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TObjectPtr<UDataTable> BattleDataTable;
+
+	/* 이벤트 선택지(TriggerBattleID) 전용 전투 데이터 테이블 (FCNF_BattleDataRow 재사용).
+	   BattleDataTable 과 완전히 분리되어 ResolveBattleID(일반 Combat/Boss 노드 무작위 선정)의
+	   대상이 되지 않는다 - 연속전투 같은 이벤트 전용 조우가 일반 노드로 새는 것을 구조적으로 방지. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
+	TObjectPtr<UDataTable> EventBattleDataTable;
 
 	/* 몹 개별 데이터 조회용 데이터 테이블 (FCNF_MonsterDataRow). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
@@ -108,6 +121,22 @@ public:
 	TArray<FName> CombatBattleIDPool;
 
 
+
+	/* 전투 시작 시 동시에 노출되는 몹 최대 마릿수. 초과분은 PendingMonsterQueue 로 대기. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
+	int32 MaxVisibleMonsters = 3;
+
+	/* MonsterComposition 중 MaxVisibleMonsters 를 초과하는 몹의 대기열(FIFO). 필드 몹이 죽으면 그 자리에 하나씩 스폰된다. */
+	UPROPERTY(BlueprintReadOnly, Category = "Battle|Encounter")
+	TArray<FName> PendingMonsterQueue;
+
+	/* 대기 중인 증원 몹이 남아있는지. BattleManager::CheckWinCondition 이 조기 승리 판정을 막는 데 사용. */
+	UFUNCTION(BlueprintPure, Category = "Battle|Encounter")
+	bool HasPendingMonsters() const { return !PendingMonsterQueue.IsEmpty(); }
+
+	/* 몹 사망으로 빈 자리(SpawnTransform)에 대기열 맨 앞 몹을 스폰한다. 대기열이 비어있으면 아무 일도 안 함. */
+	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
+	void TryRefillFromQueue(FTransform SpawnTransform);
 
 	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
 	// 플레이어 정면 방향(Actor Forward) 축을 따라 몹을 한 줄로 세우는 배치(좌우 스프레드 없음).
@@ -192,6 +221,16 @@ private:
 	/* NodeType/StageIndex 로부터 이번 조우에 사용할 BattleID를 결정한다. */
 	FName ResolveBattleID(ECNF_NodeType NodeType, int32 InStageIndex) const;
 
+	/* StartCombatEncounter/StartSpecificBattleEncounter 공용 몸체. BattleID가 이미 정해진 상태에서
+	   BattleManager 스폰 + 이전 조우 정리 + 전투 개시 타이머 예약까지 수행한다.
+	   SourceBattleDataTable은 TryStartBattleEvent가 실제 BattleID를 조회할 테이블(PendingBattleDataTable에 저장). */
+	void StartBattleEncounterWithID(FName BattleID, bool bInIsEliteBattle, UDataTable* SourceBattleDataTable);
+
+	/* StartBattleEncounterWithID가 세팅. TryStartBattleEvent가 PendingBattleID를 조회할 때 쓰는 테이블
+	   (일반 조우 = BattleDataTable, 이벤트 발 조우 = EventBattleDataTable). */
+	UPROPERTY()
+	TObjectPtr<UDataTable> PendingBattleDataTable;
+
 	/* 지연 이후 실제로 참전자를 등록하고(플레이어 먼저, 몹은 TryStartBattleEvent 내부에서) BattleManager::StartBattle() 을 호출한다. */
 	void RegisterCombatantsAndStartBattle();
 
@@ -200,6 +239,10 @@ private:
 
 	/* 플레이어 정면 방향 축 위에 몹을 한 줄로 세우는 스폰 위치/회전을 계산. */
 	FTransform GetMonsterSpawnTransform(int32 SpawnIndex) const;
+
+	/* 지정 트랜스폼에 몹 1마리 스폰 + BattleManager 등록 + 도감 해금 공용 헬퍼.
+	   TryStartBattleEvent(최초 배치)와 TryRefillFromQueue(증원) 양쪽에서 재사용. */
+	ACNF_CharacterBase* SpawnMonsterAtTransform(FName MonsterID, const FTransform& SpawnTransform);
 
 	/* TryStartBattleEvent 로 스폰된 몬스터 목록. 다음 조우 시작 전 정리 대상. */
 	UPROPERTY()

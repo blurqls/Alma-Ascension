@@ -14,8 +14,10 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_NodeManager.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_GameMode.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
@@ -338,6 +340,11 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	// 3. 몬스터(TeamID != 0) 사망 처리
 	if (TeamID != 0)
 	{
+		constexpr float MonsterDeathCleanupDelay = 0.8f;
+
+		// 소멸 즉시 리필 할 때, 같은 몬스터인 경우 구분이 안갈 때가 있어서 Delay 부여
+		constexpr float MonsterRefillDelay = 1.6f;
+
 		// AI 컨트롤러 정지 및 디태치
 		if (AController* Ctrl = GetController())
 		{
@@ -349,8 +356,21 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 			MeshComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		}
 
-		// 몬스터 액터 0.8초 뒤 월드에서 깔끔하게 자동 소멸
-		SetLifeSpan(0.8f);
+		// 몬스터 액터를 월드에서 깔끔하게 자동 소멸
+		SetLifeSpan(MonsterDeathCleanupDelay);
+
+		// 대기 중인 증원 몹이 있으면 시체가 사라지는 시점에 맞춰 이 자리에 하나 리필한다.
+		// 타이머는 this(죽는 몹)가 아니라 GameMode 에 바인딩한다 - this는 위 SetLifeSpan으로
+		// 먼저 파괴되는데, this에 바인딩하면 EndPlay에서 타이머가 같이 취소되는 레이스가 생긴다.
+		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+		{
+			FTimerHandle RefillTimerHandle;
+			GetWorldTimerManager().SetTimer(
+				RefillTimerHandle,
+				FTimerDelegate::CreateUObject(GameMode, &ACNF_GameMode::TryRefillFromQueue, GetActorTransform()),
+				MonsterRefillDelay,
+				false);
+		}
 	}
 	else
 	{

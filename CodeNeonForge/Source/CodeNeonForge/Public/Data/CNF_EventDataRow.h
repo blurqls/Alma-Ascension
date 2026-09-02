@@ -172,6 +172,12 @@ struct FCNF_EventChoice
 	/* 교환할 카드 장수의 최대값 (기본 3) - 매번 Min~Max 사이에서 무작위로 결정 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Exchange", meta = (EditCondition = "bIsCardExchange"))
 	int32 ExchangeMaxCount = 3;
+
+	/* ⭐️ None이 아니면 이 선택지는 보상/페널티 연산을 전부 건너뛰고 지정된 BattleID로 실제 전투를 시작한다
+	 * (예: "몬스터 게이트" 이벤트의 "몬스터와 전투한다" 선택지). 전투 승리 시 일반 Combat 노드와 동일하게
+	 * 보상 화면을 거쳐 다음 노드로 진행하므로, 전투가 끝난 뒤 이 이벤트 스크립트로 돌아오지 않는다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Battle")
+	FName TriggerBattleID = NAME_None;
 };
 
 /**
