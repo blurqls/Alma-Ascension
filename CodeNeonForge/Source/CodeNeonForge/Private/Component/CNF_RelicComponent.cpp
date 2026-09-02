@@ -6,6 +6,8 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_BattleManager.h"
+#include "Component/CNF_DeckComponent.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 #include "CodeNeonForge.h"
@@ -376,6 +378,17 @@ void UCNF_RelicComponent::OnBattleStart()
 			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetVulnerableAttribute(), Row->ApplyVulnerableToSelf);
 			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetWeakAttribute(), Row->ApplyWeakToSelf);
 			ApplyStatusToTargets(SelfTarget, UCNF_AttributeSet::GetShockAttribute(), Row->ApplyShockToSelf);
+
+			if (Row->bTempUpgradeAllCardsOnBattleStart)
+			{
+				if (UCNF_DeckComponent* DeckComp = OwnerActor->FindComponentByClass<UCNF_DeckComponent>())
+				{
+					for (FName& CardID : DeckComp->Deck)
+					{
+						CardID = FCNF_CardDataRow::MakeUpgradedCardID(CardID);
+					}
+				}
+			}
 		}
 	}
 

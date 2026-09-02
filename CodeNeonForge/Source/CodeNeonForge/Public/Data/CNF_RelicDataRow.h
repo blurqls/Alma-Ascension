@@ -188,6 +188,10 @@ struct CODENEONFORGE_API FCNF_RelicDataRow : public FTableRowBase
 	/* 지급 즉시 적용되는 최대 체력 증감(보통 음수 = 의식의 제물). 유물이 만료되어도 복구되지 않는 영구 소실. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Timed")
 	float SacrificeMaxHealthDelta = 0.f;
+
+	/* 전투 시작 시 자신의 덱(Deck) 카드 전체를 강화 버전으로 교체 (MasterDeck 은 건드리지 않음 → 전투 종료 후 자동 원복). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Timed")
+	bool bTempUpgradeAllCardsOnBattleStart = false;
 };
 
 
