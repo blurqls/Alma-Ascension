@@ -78,6 +78,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void EndEvent();
 
+	/* 이벤트 전투(Choice.TriggerBattleID) 승리 시 지급할 인챈트가 대기 중인지 여부.
+	 * GameMode::HandleBattleFinished 가 PresentRoomReward 호출 전에 확인한다. */
+	bool HasPendingBattleEnchantment() const { return PendingBattleEnchantment != ECNF_CardEnchantment::None; }
+
+	/* 대기 중인 전투 승리 인챈트를 카드 선택 모달로 지급 시작. 모달에서 카드 선택이 끝나면
+	 * OnComplete를 실행해 호출측(GameMode)이 이어서 기본 전투 보상 화면을 띄우게 한다. */
+	void GrantPendingBattleEnchantment(FSimpleDelegate OnComplete);
+
+	/* 이벤트 전투 패배 등, 인챈트를 지급하지 않고 대기 상태만 정리해야 할 때 호출. */
+	void ClearPendingBattleEnchantment() { PendingBattleEnchantment = ECNF_CardEnchantment::None; }
+
 private:
 	bool bChoiceHandled = false;
 
@@ -89,8 +100,24 @@ private:
 	UPROPERTY(BlueprintReadOnly, Category = "Event", meta = (AllowPrivateAccess = "true"))
 	ECNF_CardEnchantment PendingEnchantmentToApply = ECNF_CardEnchantment::None;
 
-	UFUNCTION()
-	void HandleEventCardEnchantmentCompleted(FName SelectedCardID);
+	/* Choice.TriggerBattleID + bPlayerChoosesCardEnchantment 조합인 선택지에서, 전투를 시작하기 직전에
+	 * 캡처해두는 "승리 시 지급할 인챈트". CurrentEventRow는 StartChoiceBattle에서 즉시 초기화되므로
+	 * 전투 종료 후(GameMode::HandleBattleFinished)에도 참조할 수 있도록 별도 멤버로 들고 있는다. */
+	ECNF_CardEnchantment PendingBattleEnchantment = ECNF_CardEnchantment::None;
+
+	/* GrantPendingBattleEnchantment로 시작된 인챈트 지급이 끝났을 때 호출할 콜백(기본 보상 화면 표시 재개용). */
+	FSimpleDelegate PendingBattleEnchantCompleteCallback;
+
+	/* HandleEventCardEnchanted가 "이벤트 선택지 직접 인챈트" 경로와
+	 * "이벤트 전투 승리 후 인챈트" 경로 중 무엇에서 왔는지 구분하기 위한 플래그. */
+	bool bResolvingPostBattleEnchant = false;
+
+	/* 카드 인챈트 대상 선택 모달(WBP_CardEnchantmentModal) 스폰 공통 로직.
+	 * ResolveChoice(즉시 지급)와 GrantPendingBattleEnchantment(전투 승리 후 지급) 양쪽에서 재사용. */
+	bool SpawnCardEnchantmentModal(ECNF_CardEnchantment EnchantmentToApply);
+
+	/* Choice.EnchantmentPool 중 하나를 무작위로 골라 반환한다(비어있으면 None). */
+	static ECNF_CardEnchantment ResolveEnchantmentChoice(const FCNF_EventChoice& Choice);
 
 	UFUNCTION()
 	void HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment);

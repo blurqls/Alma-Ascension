@@ -199,6 +199,10 @@ private:
 	UFUNCTION()
 	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
 
+	/* HandleBattleFinished의 승리 처리 후반부(NodeManager::PresentRoomReward 호출).
+	 * 이벤트 전투 승리 보너스 인챈트가 대기 중이면 그 카드 선택 모달이 끝난 뒤 콜백으로 호출된다. */
+	void PresentBattleVictoryReward(FCNF_BattleReward RewardData);
+
 	/* EventManagerInstance::OnEventFinished 구독 콜백. 이벤트방 종료를 NodeManager 에 전달한다. */
 	UFUNCTION()
 	void HandleEventFinished();

@@ -122,13 +122,16 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	bool bPlayerChoosesRelicRemoval = true;
 
-	/* ⭐️ true: 플레이어가 덱에서 카드를 1장 골라 마법 부여(인챈트) 적용 */
+	/* ⭐️ true: 플레이어가 덱에서 카드를 1장 골라 마법 부여(인챈트) 적용.
+	 * TriggerBattleID가 함께 지정된 경우, 즉시 적용이 아니라 "이 전투를 승리하면" 지급되는
+	 * 보너스로 취급된다 (EventManager::PendingBattleEnchantment / GameMode::HandleBattleFinished 참고). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
 	bool bPlayerChoosesCardEnchantment = false;
 
-	/* ⭐️ 카드에 부여할 인챈트 속성 종류 (Enum 기반) */
+	/* ⭐️ 카드에 부여할 인챈트 후보 목록. 지급 시점에 이 중 하나를 무작위로 골라 적용한다.
+	 * 단일 인챈트를 확정 지급하고 싶으면 항목을 하나만 등록하면 된다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
-	ECNF_CardEnchantment EnchantmentToApply = ECNF_CardEnchantment::None;
+	TArray<ECNF_CardEnchantment> EnchantmentPool;
 
 	/* ⭐️ 카드에 부여할 인챈트 GameplayTag (예: Enchantment.Venom, Enchantment.Engraved) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Enchantment")
@@ -175,7 +178,9 @@ struct FCNF_EventChoice
 
 	/* ⭐️ None이 아니면 이 선택지는 보상/페널티 연산을 전부 건너뛰고 지정된 BattleID로 실제 전투를 시작한다
 	 * (예: "몬스터 게이트" 이벤트의 "몬스터와 전투한다" 선택지). 전투 승리 시 일반 Combat 노드와 동일하게
-	 * 보상 화면을 거쳐 다음 노드로 진행하므로, 전투가 끝난 뒤 이 이벤트 스크립트로 돌아오지 않는다. */
+	 * 보상 화면을 거쳐 다음 노드로 진행하므로, 이벤트 선택 UI 자체(EventRoomUI)로는 돌아오지 않는다.
+	 * 단, bPlayerChoosesCardEnchantment/EnchantmentPool이 같이 지정되어 있으면 전투 승리 직후
+	 * (보상 화면이 뜨기 전) 카드 인챈트 선택 모달이 한 번 더 팝업되어 승리 보너스로 지급된다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Battle")
 	FName TriggerBattleID = NAME_None;
 };

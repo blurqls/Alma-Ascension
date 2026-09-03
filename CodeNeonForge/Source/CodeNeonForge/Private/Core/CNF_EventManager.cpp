@@ -128,9 +128,15 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		Choice.bPlayerChoosesCardRemoval ? TEXT("True") : TEXT("False"),
 		Choice.bPlayerChoosesCardReward ? TEXT("True") : TEXT("False"));
 
-	// ⭐️ 전투 발생 선택지: 바로 전투를 시작한다
+	// ⭐️ 전투 발생 선택지: 바로 전투를 시작한다.
+	// bPlayerChoosesCardEnchantment/EnchantmentPool이 같이 지정되어 있으면 "전투 승리 시 인챈트 지급"
+	// 의미로 취급 - CurrentEventRow가 StartChoiceBattle에서 초기화되기 전에 미리 캡처해둔다.
 	if (!Choice.TriggerBattleID.IsNone())
 	{
+		if (Choice.bPlayerChoosesCardEnchantment && Choice.EnchantmentPool.Num() > 0)
+		{
+			PendingBattleEnchantment = ResolveEnchantmentChoice(Choice);
+		}
 		StartChoiceBattle(Choice.TriggerBattleID);
 		return;
 	}
@@ -313,40 +319,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	// ⭐️ 1-B. 카드 마법 부여 (인챈트) 선택지 처리
 	if (!bPendingModalUI && Choice.bPlayerChoosesCardEnchantment)
 	{
-		PendingEnchantmentToApply = Choice.EnchantmentToApply;
-
-		UClass* ModalClassToSpawn = CardEnchantmentModalClass.Get();
-		if (!ModalClassToSpawn)
-		{
-			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardEnchantmentModal.WBP_CardEnchantmentModal_C"));
-			if (!ModalClassToSpawn)
-			{
-				ModalClassToSpawn = UCNF_CardEnchantmentModal::StaticClass();
-			}
-		}
-
-		if (OwningPlayer && ModalClassToSpawn)
-		{
-			if (UCNF_CardEnchantmentModal* Modal = CreateWidget<UCNF_CardEnchantmentModal>(OwningPlayer, ModalClassToSpawn))
-			{
-				if (Choice.EnchantmentToApply != ECNF_CardEnchantment::None)
-				{
-					Modal->SetFixedEnchantment(Choice.EnchantmentToApply);
-				}
-				Modal->OnCardEnchanted.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchanted);
-				Modal->AddToViewport(100);
-				Modal->SetVisibility(ESlateVisibility::Visible);
-				bPendingModalUI = true;
-
-				OwningPlayer->bShowMouseCursor = true;
-				FInputModeUIOnly InputMode;
-				InputMode.SetWidgetToFocus(Modal->TakeWidget());
-				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-				OwningPlayer->SetInputMode(InputMode);
-
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 모달(%s) 팝업 (Z=100)"), *ModalClassToSpawn->GetName());
-			}
-		}
+		bPendingModalUI = SpawnCardEnchantmentModal(ResolveEnchantmentChoice(Choice));
 	}
 
 	// ⭐️ 1-C. 카드 교환 ("노파의 교환"류): 마스터덱에서 무작위 N장 제거 + 무작위 N장 지급.
@@ -579,30 +552,122 @@ void ACNF_EventManager::HandleEventCardRemovalCompleted(FName RemovedCardID)
 	EndEvent();
 }
 
-void ACNF_EventManager::HandleEventCardEnchantmentCompleted(FName SelectedCardID)
+ECNF_CardEnchantment ACNF_EventManager::ResolveEnchantmentChoice(const FCNF_EventChoice& Choice)
 {
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 인챈트 대상 선택 완료: %s ➔ 인챈트 속성[%d] 부여!"),
-		*SelectedCardID.ToString(), (int32)PendingEnchantmentToApply);
+	const int32 PoolNum = Choice.EnchantmentPool.Num();
+	if (PoolNum == 0)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] ResolveEnchantmentChoice: EnchantmentPool이 비어있음 - None 반환"));
+		return ECNF_CardEnchantment::None;
+	}
 
-	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	const int32 PickedIndex = FMath::RandRange(0, PoolNum - 1);
+	const ECNF_CardEnchantment Picked = Choice.EnchantmentPool[PickedIndex];
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] ResolveEnchantmentChoice: PoolNum=%d, PickedIndex=%d, Picked=%d"),
+		PoolNum, PickedIndex, (int32)Picked);
+	return Picked;
+}
+
+bool ACNF_EventManager::SpawnCardEnchantmentModal(ECNF_CardEnchantment EnchantmentToApply)
+{
+	PendingEnchantmentToApply = EnchantmentToApply;
+
+	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+
+	UClass* ModalClassToSpawn = CardEnchantmentModalClass.Get();
+	if (!ModalClassToSpawn)
+	{
+		ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardEnchantmentModal.WBP_CardEnchantmentModal_C"));
+		if (!ModalClassToSpawn)
+		{
+			ModalClassToSpawn = UCNF_CardEnchantmentModal::StaticClass();
+		}
+	}
+
+	if (!OwningPlayer || !ModalClassToSpawn)
+	{
+		return false;
+	}
+
+	UCNF_CardEnchantmentModal* Modal = CreateWidget<UCNF_CardEnchantmentModal>(OwningPlayer, ModalClassToSpawn);
+	if (!Modal)
+	{
+		return false;
+	}
+
+	if (EnchantmentToApply != ECNF_CardEnchantment::None)
+	{
+		Modal->SetFixedEnchantment(EnchantmentToApply);
+	}
+	Modal->OnCardEnchanted.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchanted);
+	Modal->AddToViewport(100);
+	Modal->SetVisibility(ESlateVisibility::Visible);
+
+	OwningPlayer->bShowMouseCursor = true;
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(Modal->TakeWidget());
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	OwningPlayer->SetInputMode(InputMode);
+
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 모달(%s) 팝업 (Z=100, Enchantment=%d)"),
+		*ModalClassToSpawn->GetName(), (int32)EnchantmentToApply);
+
+	return true;
+}
+
+void ACNF_EventManager::GrantPendingBattleEnchantment(FSimpleDelegate OnComplete)
+{
+	if (!HasPendingBattleEnchantment())
+	{
+		OnComplete.ExecuteIfBound();
+		return;
+	}
+
+	const ECNF_CardEnchantment EnchantmentToApply = PendingBattleEnchantment;
+	PendingBattleEnchantment = ECNF_CardEnchantment::None;
+
+	if (!SpawnCardEnchantmentModal(EnchantmentToApply))
+	{
+		UE_LOG(LogCNF, Error, TEXT("[EventManager] GrantPendingBattleEnchantment: 모달 스폰 실패 - 인챈트 지급을 건너뛰고 보상 화면으로 진행"));
+		OnComplete.ExecuteIfBound();
+		return;
+	}
+
+	bResolvingPostBattleEnchant = true;
+	PendingBattleEnchantCompleteCallback = OnComplete;
+}
+
+void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment)
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 완료 수신: CardID=%s, Enchantment=%d"),
+		*SelectedCardID.ToString(), (int32)Enchantment);
+
+	if (SelectedCardID.IsNone() || Enchantment == ECNF_CardEnchantment::None)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여 취소됨 - 인챈트 미적용으로 진행"));
+	}
+	else if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 	{
 		if (ACNF_CharacterBase* PlayerChar = PC->GetPawn<ACNF_CharacterBase>())
 		{
 			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 			{
-				// 마스터 덱 카드에 인챈트 속성 반영 및 기록
+				// TODO: 마스터 덱 카드 인스턴스에 인챈트 속성을 실제로 반영/저장하는 로직은 추후 작성.
+				// (카드가 CardID 단위 DataTable 행에만 속성을 갖고 있어, 인스턴스 단위 저장소가 아직 없음)
 				UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 갱신 성공: %s"), *SelectedCardID.ToString());
 			}
 		}
 	}
 
-	EndEvent();
-}
-
-void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment)
-{
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 완료 수신: CardID=%s, Enchantment=%d ➔ 이벤트 완료 및 다음 층 진행"),
-		*SelectedCardID.ToString(), (int32)Enchantment);
+	if (bResolvingPostBattleEnchant)
+	{
+		// 이벤트 전투 승리 후 지급 경로: 이벤트 종료 처리(EndEvent)는 이미 StartChoiceBattle에서 스킵되었고
+		// 노드 완료는 전투 보상 화면 쪽에서 이어지므로, 여기서는 보상 화면 표시를 재개할 콜백만 실행한다.
+		bResolvingPostBattleEnchant = false;
+		PendingBattleEnchantCompleteCallback.ExecuteIfBound();
+		PendingBattleEnchantCompleteCallback.Unbind();
+		return;
+	}
 
 	EndEvent();
 }

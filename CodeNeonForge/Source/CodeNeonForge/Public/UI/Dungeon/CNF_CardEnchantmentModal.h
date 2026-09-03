@@ -146,5 +146,10 @@ private:
 	UFUNCTION()
 	void HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard);
 
+	/* 취소 버튼(및 1단계 Escape) 처리: 확정 때와 동일하게 OnCardEnchanted를 브로드캐스트해
+	 * 호출측(EventManager)이 콜백 대기 상태로 멈추지 않고 "인챈트 없음"으로 흐름을 이어가게 한다. */
+	UFUNCTION()
+	void HandleCancelButtonClicked();
+
 	void UpdatePreviewCards();
 };

@@ -35,8 +35,8 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 
 	if (Btn_Cancel)
 	{
-		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_PopupBaseUI::ClosePopup);
-		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_PopupBaseUI::ClosePopup);
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::HandleCancelButtonClicked);
+		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::HandleCancelButtonClicked);
 	}
 
 	if (Btn_BackToGrid)
@@ -68,6 +68,10 @@ FReply UCNF_CardEnchantmentModal::NativeOnKeyDown(const FGeometry& InGeometry, c
 			CancelCardSelection();
 			return FReply::Handled();
 		}
+
+		// 1단계(덱 목록) 상태에서 Escape는 취소 버튼과 동일하게 취급한다.
+		HandleCancelButtonClicked();
+		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
@@ -139,7 +143,7 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
 	}
 	if (!CardWidgetClass) return;
 
@@ -208,7 +212,7 @@ void UCNF_CardEnchantmentModal::UpdatePreviewCards()
 {
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
 	}
 	if (!CardWidgetClass) return;
 
@@ -263,5 +267,13 @@ void UCNF_CardEnchantmentModal::ConfirmEnchantment()
 	}
 
 	OnCardEnchanted.Broadcast(SelectedCardID, SelectedEnchantment);
+	ClosePopup();
+}
+
+void UCNF_CardEnchantmentModal::HandleCancelButtonClicked()
+{
+	UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 마법 부여 취소 - 인챈트 미적용으로 진행"));
+
+	OnCardEnchanted.Broadcast(NAME_None, ECNF_CardEnchantment::None);
 	ClosePopup();
 }

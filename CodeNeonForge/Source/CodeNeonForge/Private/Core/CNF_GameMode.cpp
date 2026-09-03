@@ -712,6 +712,7 @@ void ACNF_GameMode::StartEventNode()
 		return;
 	}
 
+
 	const TArray<FName> AllRowNames = EventManagerInstance->EventDataTable->GetRowNames();
 	if (AllRowNames.IsEmpty())
 	{
@@ -932,12 +933,31 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 	{
 		// 패배: 세션 리셋 후 Hall(스테이징 허브)로 복귀
 		UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 Hall(%s)로 이동"), *HallLevelName.ToString());
+		if (EventManagerInstance)
+		{
+			// 이벤트 전투에서 패배했다면 대기 중이던 승리 보너스 인챈트는 지급하지 않고 정리한다.
+			EventManagerInstance->ClearPendingBattleEnchantment();
+		}
 		GI->ResetSession();
 		TransitionToLevel(HallLevelName);
 		return;
 	}
 
-	// 승리 시 슬레이 더 스파이어 스타일 전투 보상 화면(CombatRewardScreen)으로 보상 데이터 전달
+	// 승리 시 슬레이 더 스파이어 스타일 전투 보상 화면(CombatRewardScreen)으로 보상 데이터 전달.
+	// 단, 이벤트 전투(TriggerBattleID) 승리에 인챈트 보너스가 걸려 있으면 카드 선택 모달을 먼저 띄우고,
+	// 그 선택이 끝난 뒤에 기본 보상 화면을 이어서 띄운다 (기본 보상은 그대로 유지, 인챈트는 추가 보너스).
+	if (EventManagerInstance && EventManagerInstance->HasPendingBattleEnchantment())
+	{
+		EventManagerInstance->GrantPendingBattleEnchantment(
+			FSimpleDelegate::CreateUObject(this, &ACNF_GameMode::PresentBattleVictoryReward, RewardData));
+		return;
+	}
+
+	PresentBattleVictoryReward(RewardData);
+}
+
+void ACNF_GameMode::PresentBattleVictoryReward(FCNF_BattleReward RewardData)
+{
 	if (NodeManagerInstance)
 	{
 		NodeManagerInstance->PresentRoomReward(RewardData);
