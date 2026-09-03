@@ -2,6 +2,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_CharacterDataRow.h"
+#include "Data/CNF_RelicDataRow.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
@@ -192,20 +193,38 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			GI->SelectCharacterID(CurrentlySelectedCharID);
 			GI->AscensionLevel = CurrentAscensionLevel;
 			GI->CurrentBabelFloor = 1;
+			GI->AcquiredRelicIDs.Empty();
 
-			// 데이터테이블에서 스타팅 골드 & 마스터 덱 로드
+			// 데이터테이블에서 스타팅 골드 & 마스터 덱 & 시작 유물 로드
 			bool bLoadedFromDT = false;
 			if (CharacterDataTable)
 			{
 				if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CurrentlySelectedCharID, TEXT("Embark")))
 				{
 					GI->PlayerGold = Row->StartingGold;
+
+					// ⭐️ 캐릭터 데이터테이블에 등록된 StartingRelicID 주입!
+					if (!Row->StartingRelicID.IsNone())
+					{
+						GI->AcquiredRelicIDs.Add(Row->StartingRelicID);
+						UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 캐릭터 데이터테이블 시작 유물(%s) 주입 완료!"), *Row->StartingRelicID.ToString());
+					}
+
 					if (!Row->StartingDeckCardIDs.IsEmpty())
 					{
 						GI->MasterDeckCardIDs = Row->StartingDeckCardIDs;
 						bLoadedFromDT = true;
 					}
 				}
+			}
+
+			// 폴백 시작 유물 안전장치
+			if (GI->AcquiredRelicIDs.IsEmpty())
+			{
+				FString CharStr = CurrentlySelectedCharID.ToString().ToUpper();
+				if (CharStr.Contains(TEXT("OB"))) GI->AcquiredRelicIDs.Add(FName("Relic_RingOfSnake"));
+				else if (CharStr.Contains(TEXT("OC"))) GI->AcquiredRelicIDs.Add(FName("Relic_CrackedCore"));
+				else GI->AcquiredRelicIDs.Add(FName("Relic_BurningBlood"));
 			}
 
 			// 2. 데이터테이블 미배치 또는 덱 비어있을 시 기본 스타팅 덱(SelectDeck(0)) 주입으로 안전 보장!
@@ -216,8 +235,8 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 
 			GI->SaveSession();
 
-			UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 오르마 탑 등반 시작! 캐릭터=%s, 승천레벨=%d, 골드=%d, 마스터덱=%d장"),
-				*CurrentlySelectedCharID.ToString(), CurrentAscensionLevel, GI->PlayerGold, GI->MasterDeckCardIDs.Num());
+			UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 오르마 탑 등반 시작! 캐릭터=%s, 승천레벨=%d, 골드=%d, 마스터덱=%d장, 시작유물=%d개"),
+				*CurrentlySelectedCharID.ToString(), CurrentAscensionLevel, GI->PlayerGold, GI->MasterDeckCardIDs.Num(), GI->AcquiredRelicIDs.Num());
 
 			// 3. 던전 레벨 로드 (DungeonLevelName 에디터 조절 가능, 기본값: "Dungeon")
 			const FName LevelToLoad = DungeonLevelName.IsNone() ? FName("Dungeon") : DungeonLevelName;
@@ -252,8 +271,43 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			if (Text_CharacterDescription) Text_CharacterDescription->SetText(Row->Description);
 			if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Row->BaseMaxHP, Row->BaseMaxHP)));
 			if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(FString::Printf(TEXT("%d"), Row->StartingGold)));
-			if (Text_StartingRelicName) Text_StartingRelicName->SetText(Row->StartingRelicName);
-			if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(Row->StartingRelicDescription);
+
+			// ⭐️ 유물 데이터 테이블 (DT_RelicData) 동적 연동하여 시작 유물 명칭, 설명, 아이콘 렌더링!
+			UDataTable* RelicDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			const FCNF_RelicDataRow* RelicRow = (RelicDT && !Row->StartingRelicID.IsNone()) ? RelicDT->FindRow<FCNF_RelicDataRow>(Row->StartingRelicID, TEXT("SelectUI")) : nullptr;
+
+			if (Text_StartingRelicName)
+			{
+				FText RelicNameStr = (!Row->StartingRelicName.IsEmpty()) ? Row->StartingRelicName : (RelicRow ? RelicRow->RelicName : FText::FromName(Row->StartingRelicID));
+				Text_StartingRelicName->SetText(RelicNameStr);
+			}
+
+			if (Text_StartingRelicDescription)
+			{
+				FText RelicDescStr = (!Row->StartingRelicDescription.IsEmpty()) ? Row->StartingRelicDescription : (RelicRow ? RelicRow->Description : FText::GetEmpty());
+				Text_StartingRelicDescription->SetText(RelicDescStr);
+			}
+
+			if (Image_StartingRelicIcon)
+			{
+				if (RelicRow && !RelicRow->RelicIcon.IsNull())
+				{
+					if (UTexture2D* RelicTex = RelicRow->RelicIcon.LoadSynchronous())
+					{
+						Image_StartingRelicIcon->SetBrushFromTexture(RelicTex, false);
+						Image_StartingRelicIcon->SetDesiredSizeOverride(FVector2D(64.0f, 64.0f));
+						Image_StartingRelicIcon->SetVisibility(ESlateVisibility::HitTestInvisible);
+					}
+					else
+					{
+						Image_StartingRelicIcon->SetVisibility(ESlateVisibility::Collapsed);
+					}
+				}
+				else
+				{
+					Image_StartingRelicIcon->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
 
 			if (Image_CharacterArtwork && !Row->FullArtworkTexture.IsNull())
 			{

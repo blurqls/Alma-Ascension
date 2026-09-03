@@ -1,0 +1,267 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "UI/Dungeon/CNF_CardEnchantmentModal.h"
+#include "Components/TextBlock.h"
+#include "Components/Button.h"
+#include "Components/ScrollBox.h"
+#include "Components/WrapBox.h"
+#include "Components/WrapBoxSlot.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/NamedSlot.h"
+#include "Components/Image.h"
+#include "Components/BackgroundBlur.h"
+#include "Blueprint/WidgetTree.h"
+#include "UI/CNF_CardWidget.h"
+#include "Core/CNF_GameInstance.h"
+#include "Component/CNF_DeckComponent.h"
+#include "Engine/DataTable.h"
+#include "Kismet/GameplayStatics.h"
+#include "Input/Reply.h"
+#include "CodeNeonForge.h"
+
+void UCNF_CardEnchantmentModal::NativeConstruct()
+{
+	Super::NativeConstruct();
+
+	if (Image_DimBackground)
+	{
+		Image_DimBackground->SetColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
+	}
+
+	if (Text_ModalTitle && FixedEnchantment == ECNF_CardEnchantment::None)
+	{
+		Text_ModalTitle->SetText(FText::FromString(TEXT("마법 부여할 카드를 선택하세요.")));
+	}
+
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_PopupBaseUI::ClosePopup);
+		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_PopupBaseUI::ClosePopup);
+	}
+
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::CancelCardSelection);
+		Btn_BackToGrid->OnClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::CancelCardSelection);
+	}
+
+	if (Btn_ConfirmEnchant)
+	{
+		Btn_ConfirmEnchant->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::ConfirmEnchantment);
+		Btn_ConfirmEnchant->OnClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::ConfirmEnchantment);
+	}
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	RefreshDeckList();
+}
+
+FReply UCNF_CardEnchantmentModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		if (ConfirmOverlay && ConfirmOverlay->GetVisibility() == ESlateVisibility::Visible)
+		{
+			CancelCardSelection();
+			return FReply::Handled();
+		}
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UCNF_CardEnchantmentModal::SetFixedEnchantment(ECNF_CardEnchantment InFixedEnc)
+{
+	FixedEnchantment = InFixedEnc;
+	SelectedEnchantment = InFixedEnc;
+
+	if (FixedEnchantment != ECNF_CardEnchantment::None && Text_ModalTitle)
+	{
+		const FText EncText = FCNF_CardDataRow::GetEnchantmentText(FixedEnchantment);
+		Text_ModalTitle->SetText(FText::Format(FText::FromString(TEXT("{0} 마법을 부여할 카드를 선택하세요.")), EncText));
+	}
+}
+
+void UCNF_CardEnchantmentModal::RefreshDeckList()
+{
+	if (!CardDataTable)
+	{
+		CardDataTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_CardData.DT_CardData"));
+	}
+
+	if (WidgetTree)
+	{
+		if (!ScrollBox_DeckCards)
+		{
+			ScrollBox_DeckCards = Cast<UScrollBox>(WidgetTree->FindWidget(FName("ScrollBox_DeckCards")));
+		}
+		if (!WrapBox_DeckCards)
+		{
+			WrapBox_DeckCards = Cast<UWrapBox>(WidgetTree->FindWidget(FName("WrapBox_DeckCards")));
+		}
+
+		if (!WrapBox_DeckCards && ScrollBox_DeckCards)
+		{
+			WrapBox_DeckCards = WidgetTree->ConstructWidget<UWrapBox>(UWrapBox::StaticClass(), FName("DynamicEnchantWrapBox"));
+			if (WrapBox_DeckCards)
+			{
+				if (UScrollBoxSlot* ScrollSlot = Cast<UScrollBoxSlot>(ScrollBox_DeckCards->AddChild(WrapBox_DeckCards)))
+				{
+					ScrollSlot->SetHorizontalAlignment(HAlign_Fill);
+					ScrollSlot->SetVerticalAlignment(VAlign_Fill);
+				}
+			}
+		}
+	}
+
+	if (WrapBox_DeckCards)
+	{
+		WrapBox_DeckCards->ClearChildren();
+		WrapBox_DeckCards->SetVisibility(ESlateVisibility::Visible);
+	}
+	else if (ScrollBox_DeckCards)
+	{
+		ScrollBox_DeckCards->ClearChildren();
+	}
+
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+
+	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
+	if (!GI) return;
+
+	if (!CardWidgetClass)
+	{
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+	}
+	if (!CardWidgetClass) return;
+
+	const TArray<FName>& MasterDeck = GI->MasterDeckCardIDs;
+
+	for (int32 i = 0; i < MasterDeck.Num(); ++i)
+	{
+		const FName CardID = MasterDeck[i];
+		if (CardID.IsNone()) continue;
+
+		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
+		if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(CreatedWidget))
+		{
+			CardWidget->CardID = CardID;
+			CardWidget->HandIndex = i;
+			CardWidget->UpdateCardUI(CardDataTable);
+
+			// 1단계 카드를 클릭하면 2단계 마법 부여 선택으로 진입하도록 바인딩
+			CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::HandleCardWidgetClicked);
+
+			if (WrapBox_DeckCards)
+			{
+				if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+				{
+					WrapSlot->SetPadding(FMargin(12.f, 15.f));
+					WrapSlot->SetHorizontalAlignment(HAlign_Center);
+					WrapSlot->SetVerticalAlignment(VAlign_Center);
+				}
+			}
+			else if (ScrollBox_DeckCards)
+			{
+				ScrollBox_DeckCards->AddChild(CardWidget);
+			}
+		}
+	}
+}
+
+void UCNF_CardEnchantmentModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard)
+{
+	if (!ClickedCard) return;
+	SelectCardForEnchantment(ClickedCard->HandIndex, ClickedCard->CardID);
+}
+
+void UCNF_CardEnchantmentModal::SelectCardForEnchantment(int32 DeckIndex, FName InCardID)
+{
+	SelectedDeckIndex = DeckIndex;
+	SelectedCardID = InCardID;
+	if (FixedEnchantment != ECNF_CardEnchantment::None)
+	{
+		SelectedEnchantment = FixedEnchantment;
+	}
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Visible);
+	}
+	if (Panel_DeckView)
+	{
+		Panel_DeckView->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+
+	UpdatePreviewCards();
+}
+
+void UCNF_CardEnchantmentModal::UpdatePreviewCards()
+{
+	if (!CardWidgetClass)
+	{
+		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+	}
+	if (!CardWidgetClass) return;
+
+	// 원본 카드 프리뷰
+	if (NamedSlot_OriginalCard)
+	{
+		UCNF_CardWidget* BeforeW = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass);
+		if (BeforeW)
+		{
+			BeforeW->CardID = SelectedCardID;
+			BeforeW->UpdateCardUI(CardDataTable);
+			NamedSlot_OriginalCard->SetContent(BeforeW);
+		}
+	}
+
+	// 마법 부여 적용 예상 카드 프리뷰
+	if (NamedSlot_EnchantedPreviewCard)
+	{
+		UCNF_CardWidget* AfterW = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass);
+		if (AfterW)
+		{
+			AfterW->CardID = SelectedCardID;
+			AfterW->PreviewEnchantment = SelectedEnchantment;
+			AfterW->UpdateCardUI(CardDataTable);
+			NamedSlot_EnchantedPreviewCard->SetContent(AfterW);
+		}
+	}
+}
+
+void UCNF_CardEnchantmentModal::CancelCardSelection()
+{
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+
+	if (ConfirmOverlay)
+	{
+		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UCNF_CardEnchantmentModal::ConfirmEnchantment()
+{
+	if (SelectedCardID.IsNone() || SelectedEnchantment == ECNF_CardEnchantment::None)
+	{
+		return;
+	}
+
+	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
+	if (GI)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 카드 %s 에 마법 부여 %d 확정 적용 완료!"), *SelectedCardID.ToString(), (int32)SelectedEnchantment);
+	}
+
+	OnCardEnchanted.Broadcast(SelectedCardID, SelectedEnchantment);
+	ClosePopup();
+}

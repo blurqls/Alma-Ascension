@@ -2,6 +2,7 @@
 #include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
+#include "UI/Dungeon/CNF_CardEnchantmentModal.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "Engine/DataTable.h"
@@ -310,21 +311,29 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	}
 
 	// ⭐️ 1-B. 카드 마법 부여 (인챈트) 선택지 처리
-	if (!bPendingModalUI && Choice.bPlayerChoosesCardEnchantment && Choice.EnchantmentToApply != ECNF_CardEnchantment::None)
+	if (!bPendingModalUI && Choice.bPlayerChoosesCardEnchantment)
 	{
 		PendingEnchantmentToApply = Choice.EnchantmentToApply;
 
-		UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+		UClass* ModalClassToSpawn = CardEnchantmentModalClass.Get();
 		if (!ModalClassToSpawn)
 		{
-			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardEnchantmentModal.WBP_CardEnchantmentModal_C"));
+			if (!ModalClassToSpawn)
+			{
+				ModalClassToSpawn = UCNF_CardEnchantmentModal::StaticClass();
+			}
 		}
 
 		if (OwningPlayer && ModalClassToSpawn)
 		{
-			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
+			if (UCNF_CardEnchantmentModal* Modal = CreateWidget<UCNF_CardEnchantmentModal>(OwningPlayer, ModalClassToSpawn))
 			{
-				Modal->OnCardRemoved.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchantmentCompleted);
+				if (Choice.EnchantmentToApply != ECNF_CardEnchantment::None)
+				{
+					Modal->SetFixedEnchantment(Choice.EnchantmentToApply);
+				}
+				Modal->OnCardEnchanted.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchanted);
 				Modal->AddToViewport(100);
 				Modal->SetVisibility(ESlateVisibility::Visible);
 				bPendingModalUI = true;
@@ -335,8 +344,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 				OwningPlayer->SetInputMode(InputMode);
 
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 인챈트 선택 모달(%s) 팝업 (Z=100, Enchantment=%d)"),
-					*ModalClassToSpawn->GetName(), (int32)PendingEnchantmentToApply);
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 모달(%s) 팝업 (Z=100)"), *ModalClassToSpawn->GetName());
 			}
 		}
 	}
@@ -587,6 +595,14 @@ void ACNF_EventManager::HandleEventCardEnchantmentCompleted(FName SelectedCardID
 			}
 		}
 	}
+
+	EndEvent();
+}
+
+void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment)
+{
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 완료 수신: CardID=%s, Enchantment=%d ➔ 이벤트 완료 및 다음 층 진행"),
+		*SelectedCardID.ToString(), (int32)Enchantment);
 
 	EndEvent();
 }

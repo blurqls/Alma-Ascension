@@ -499,21 +499,33 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 
     if (Row)
     {
+        const ECNF_CardEnchantment EffectiveEnchantment = (PreviewEnchantment != ECNF_CardEnchantment::None) ? PreviewEnchantment : Row->Enchantment;
+
         // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", 인챈트 상태면 "⚡ [전지] 타격+")
         if (CardNameText)
         {
-            CardNameText->SetText(Row->GetEffectiveCardName(UpgradeLevel));
-            if (bIsUpgradePreview && bIsUpgraded)
+            if (PreviewEnchantment != ECNF_CardEnchantment::None)
             {
-                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
-            }
-            else if (Row->Enchantment != ECNF_CardEnchantment::None)
-            {
-                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f))); // 인챈트 적용 카드는 고급 황금빛 테두리 강조
+                FString EncBadge = FCNF_CardDataRow::GetEnchantmentText(PreviewEnchantment).ToString();
+                FString FullName = FString::Printf(TEXT("%s %s"), *EncBadge, *Row->GetEffectiveCardName(UpgradeLevel).ToString());
+                CardNameText->SetText(FText::FromString(FullName));
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f)));
             }
             else
             {
-                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor::White)); // 평소에는 깔끔한 기본 흰색
+                CardNameText->SetText(Row->GetEffectiveCardName(UpgradeLevel));
+                if (bIsUpgradePreview && bIsUpgraded)
+                {
+                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
+                }
+                else if (Row->Enchantment != ECNF_CardEnchantment::None)
+                {
+                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f))); // 인챈트 적용 카드는 고급 황금빛 테두리 강조
+                }
+                else
+                {
+                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor::White)); // 평소에는 깔끔한 기본 흰색
+                }
             }
         }
         else
@@ -525,9 +537,9 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
         // 1-B. 카드 인챈트 배지 텍스트 갱신 (BindWidgetOptional)
         if (EnchantmentText)
         {
-            if (Row->Enchantment != ECNF_CardEnchantment::None)
+            if (EffectiveEnchantment != ECNF_CardEnchantment::None)
             {
-                EnchantmentText->SetText(FCNF_CardDataRow::GetEnchantmentText(Row->Enchantment));
+                EnchantmentText->SetText(FCNF_CardDataRow::GetEnchantmentText(EffectiveEnchantment));
                 EnchantmentText->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
             }
             else

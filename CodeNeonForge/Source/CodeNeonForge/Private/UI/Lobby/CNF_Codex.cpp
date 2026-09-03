@@ -471,23 +471,7 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 
 		UVerticalBox* SectionBox = NewObject<UVerticalBox>(this);
 
-		// 섹션 상하 여백 여유 확보
-		UHorizontalBox* HeaderHBox = NewObject<UHorizontalBox>(this);
-		UTextBlock* CatTitle = NewObject<UTextBlock>(this);
-		CatTitle->SetText(FText::FromString(FString::Printf(TEXT("%s: "), *Group.GroupTitle)));
-		FSlateFontInfo TFont = CatTitle->GetFont(); TFont.Size = 16; CatTitle->SetFont(TFont);
-		CatTitle->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.2f, 1.0f))); // 골드
-
-		UTextBlock* CatDesc = NewObject<UTextBlock>(this);
-		CatDesc->SetText(FText::FromString(Group.GroupDescription));
-		FSlateFontInfo DFont = CatDesc->GetFont(); DFont.Size = 13; CatDesc->SetFont(DFont);
-		CatDesc->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.88f, 0.92f, 1.0f)));
-
-		HeaderHBox->AddChildToHorizontalBox(CatTitle);
-		HeaderHBox->AddChildToHorizontalBox(CatDesc);
-		SectionBox->AddChildToVerticalBox(HeaderHBox);
-
-		// 유물 그리드 배치 (헤더 바로 아래 좌측 정렬!)
+		// 유물 그리드 배치 (순수 콤팩트 누끼 아이콘 좌측 정렬 배치)
 		UWrapBox* GridWrap = NewObject<UWrapBox>(this);
 		GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Left);
 		GridWrap->SetInnerSlotPadding(FVector2D(12.f, 12.f));
@@ -699,20 +683,7 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 
 		UVerticalBox* SectionBox = NewObject<UVerticalBox>(this);
 
-		UHorizontalBox* HeaderHBox = NewObject<UHorizontalBox>(this);
-		UTextBlock* CatTitle = NewObject<UTextBlock>(this);
-		CatTitle->SetText(FText::FromString(FString::Printf(TEXT("%s: "), *Group.GroupTitle)));
-		FSlateFontInfo TFont = CatTitle->GetFont(); TFont.Size = 16; CatTitle->SetFont(TFont);
-		CatTitle->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.2f, 1.0f))); // 골드
-
-		UTextBlock* CatDesc = NewObject<UTextBlock>(this);
-		CatDesc->SetText(FText::FromString(Group.GroupDescription));
-		FSlateFontInfo DFont = CatDesc->GetFont(); DFont.Size = 13; CatDesc->SetFont(DFont);
-		CatDesc->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.88f, 0.92f, 1.0f)));
-
-		HeaderHBox->AddChildToHorizontalBox(CatTitle);
-		HeaderHBox->AddChildToHorizontalBox(CatDesc);
-		SectionBox->AddChildToVerticalBox(HeaderHBox);
+		// 포션 그리드 배치 (순수 콤팩트 누끼 아이콘 좌측 정렬 배치)
 
 		UWrapBox* GridWrap = NewObject<UWrapBox>(this);
 		GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Left);

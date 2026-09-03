@@ -35,6 +35,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
 	TSubclassOf<UUserWidget> CardRemovalModalClass;
 
+	/* 카드 마법 부여 모달 위젯 클래스 (WBP_CardEnchantmentModal) */
+	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
+	TSubclassOf<UUserWidget> CardEnchantmentModalClass;
+
 	/* 카드 획득 드래프트 모달 위젯 클래스 (WBP_CardRewardDraft) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
 	TSubclassOf<UUserWidget> CardRewardDraftClass;
@@ -87,6 +91,9 @@ private:
 
 	UFUNCTION()
 	void HandleEventCardEnchantmentCompleted(FName SelectedCardID);
+
+	UFUNCTION()
+	void HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment);
 
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);

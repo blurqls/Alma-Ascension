@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Data/CNF_CardDataRow.h"
 #include "CNF_CardWidget.generated.h"
 
 /**
@@ -164,6 +165,10 @@ public:
 	/* 강화 미리보기 모드 설정 (true: 초록색 하이라이트, false: 일반 기본 흰색 텍스트) */
 	UFUNCTION(BlueprintCallable, Category = "Card|Upgrade")
 	void SetUpgradePreviewMode(bool bInPreview);
+
+	/* 🧪 카드 인챈트(마법 부여) 미리보기용 임시 지정 속성 (None이 아니면 DT_CardData 대신 이 속성으로 UI 표기) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Enchantment")
+	ECNF_CardEnchantment PreviewEnchantment = ECNF_CardEnchantment::None;
 
 	/* 🔇 이 카드가 침묵(Silence) 상태이상에 지정되었는지 여부 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Silence")
