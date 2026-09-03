@@ -268,7 +268,11 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 		if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CharacterID, TEXT("UpdateCharUI")))
 		{
 			if (Text_CharacterName) Text_CharacterName->SetText(Row->CharacterName);
-			if (Text_CharacterDescription) Text_CharacterDescription->SetText(Row->Description);
+			if (Text_CharacterDescription)
+			{
+				FString CleanDesc = Row->Description.ToString().Replace(TEXT("\\n"), TEXT("\n"));
+				Text_CharacterDescription->SetText(FText::FromString(CleanDesc));
+			}
 			if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Row->BaseMaxHP, Row->BaseMaxHP)));
 			if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(FString::Printf(TEXT("%d"), Row->StartingGold)));
 
@@ -285,7 +289,8 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			if (Text_StartingRelicDescription)
 			{
 				FText RelicDescStr = (!Row->StartingRelicDescription.IsEmpty()) ? Row->StartingRelicDescription : (RelicRow ? RelicRow->Description : FText::GetEmpty());
-				Text_StartingRelicDescription->SetText(RelicDescStr);
+				FString CleanRelicDesc = RelicDescStr.ToString().Replace(TEXT("\\n"), TEXT("\n"));
+				Text_StartingRelicDescription->SetText(FText::FromString(CleanRelicDesc));
 			}
 
 			if (Image_StartingRelicIcon)
