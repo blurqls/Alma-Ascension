@@ -78,6 +78,10 @@ protected:
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UNamedSlot> NamedSlot_EnchantedPreviewCard;
 
+	/* 2단계 중앙 화살표 이미지 (OptionalBindWidget) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UImage> Image_Arrow;
+
 	/* 마법 부여 확정 버튼 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_ConfirmEnchant;
