@@ -102,6 +102,7 @@ void ACNF_CharacterBase::BeginPlay()
 						FCNF_RelicItem Item;
 						Item.RelicID = RelicID;
 						RelicComponent->Relics.Add(Item);
+						RelicComponent->ProcessOnAcquireEffects(Item);
 					}
 				}
 
@@ -718,6 +719,24 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 {
 	ActiveTurnBuffs.Empty();
 	TimesDamagedThisCombat = 0;
-	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프 및 피격 카운터 초기화 완료"), *GetName());
+
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetDexterityAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), 0.0f);
+
+		if (AbilitySystemComponent->HasMatchingGameplayTag(CNFTags::CNFStates::Status::Status_Mark))
+		{
+			AbilitySystemComponent->RemoveLooseGameplayTag(CNFTags::CNFStates::Status::Status_Mark);
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 모든 턴 지속 파워 버프, 상태이상(Weak, Vuln, Str, Dex, Shock, Stun, Mark) 및 피격 카운터 초기화 완료"), *GetName());
 	UpdateStatusEffectWidget();
+	UpdateHealthBarWidget();
 }

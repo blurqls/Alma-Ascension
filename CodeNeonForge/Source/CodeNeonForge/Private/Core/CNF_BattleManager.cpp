@@ -329,6 +329,8 @@ void ACNF_BattleManager::StartPlayerTurn()
 				*Combatant->GetName(), CurHealth, MaxHealthVal, CurBlockVal,
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()),
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()));
+
+			Combatant->UpdateStatusEffectWidget();
 		}
 	}
 	
