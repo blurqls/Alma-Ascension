@@ -68,7 +68,7 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	ActiveEventWidget->OnEventResultRetryRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventResultRetryRequested);
 	ActiveEventWidget->OnEventLeaveRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventLeaveRequested);
 	ActiveEventWidget->InitializeEvent(CurrentEventRow);
-	ActiveEventWidget->AddToViewport(0);
+	ActiveEventWidget->AddToViewport(10);
 }
 
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)

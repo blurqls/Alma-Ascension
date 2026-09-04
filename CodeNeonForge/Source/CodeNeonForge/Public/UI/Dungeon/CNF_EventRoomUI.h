@@ -11,6 +11,7 @@ class UImage;
 class UTextBlock;
 class UVerticalBox;
 class UCNF_EventChoiceButton;
+class UCNF_DungeonStatusBar;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventChoiceSelected, int32, ChoiceIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultConfirmed);
@@ -23,6 +24,8 @@ class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	virtual void NativeConstruct() override;
+
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void InitializeEvent(const FCNF_EventDataRow& EventRow);
 
@@ -61,6 +64,12 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "Event")
 	TSubclassOf<UCNF_EventChoiceButton> ChoiceButtonClass;
+
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UCNF_DungeonStatusBar> WBP_DungeonStatusBar;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
+	TSubclassOf<UCNF_DungeonStatusBar> DungeonStatusBarClass;
 
 private:
 	UFUNCTION()
