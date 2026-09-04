@@ -20,6 +20,7 @@ enum class ECNF_StatusIconKind : uint8
 	Mark,
 	Strength,
 	Dexterity,
+	Poison,
 };
 
 USTRUCT(BlueprintType)
@@ -79,6 +80,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "StatusEffect|Icons")
 	TObjectPtr<UTexture2D> DexterityIconTexture;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "StatusEffect|Icons")
+	TObjectPtr<UTexture2D> PoisonIconTexture;
 
 private:
 	UTexture2D* GetIconTexture(ECNF_StatusIconKind Kind) const;

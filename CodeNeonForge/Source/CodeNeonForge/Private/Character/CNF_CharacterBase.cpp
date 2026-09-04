@@ -498,7 +498,7 @@ void ACNF_CharacterBase::UpdateStatusEffectWidget()
 	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Weak, AttributeSet->GetWeak(), true);
 	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Shock, AttributeSet->GetShock(), true);
 	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Stunned, AttributeSet->GetStunned(), true);
-
+	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Poison, AttributeSet->GetPoison(), true);
 	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Strength, AttributeSet->GetStrength(), true);
 	AddIconEntryIfActive(Entries, ECNF_StatusIconKind::Dexterity, AttributeSet->GetDexterity(), true);
 

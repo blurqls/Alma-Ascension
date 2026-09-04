@@ -264,7 +264,11 @@ TArray<ACNF_CharacterBase*> UCNF_Ability_CardBase::ResolveTargetEnemies(
 		}
 	}
 
-	if (bTargetAll)
+	// 🌀 [광풍 / Tempest]: 인챈트 적용 시 광역 전체 공격으로 전환
+	const bool bHasTempest = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Tempest) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Tempest);
+	const bool bEffectiveTargetAll = bTargetAll || bHasTempest || CurrentCardData.bTargetAllEnemies;
+
+	if (bEffectiveTargetAll)
 	{
 		Targets = GetAliveEnemies();
 	}
@@ -558,21 +562,41 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 
 void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* PrimaryTarget)
 {
+	ACNF_CharacterBase* TargetEnemy = PrimaryTarget;
+	if (!TargetEnemy)
+	{
+		if (ACNF_BattleManager* BM = GetBattleManager())
+		{
+			TargetEnemy = BM->PendingTargetCharacter.Get();
+			if (!TargetEnemy)
+			{
+				TargetEnemy = BM->GetDefaultEnemyTarget();
+			}
+		}
+	}
+
 	// Enum 및 GameplayTag 이중 판정 (하위 호환성 100% 보장)
 	const bool bHasVenom = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Venom) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Venom);
-	const bool bHasReflex = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Reflex) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Reflex);
 	const bool bHasFlex = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Flex) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Flex);
 	const bool bHasRegrowth = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Regrowth) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Regrowth);
 	const bool bHasAffluence = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Affluence) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Affluence);
 	const bool bHasManaInfuse = (CurrentCardData.Enchantment == ECNF_CardEnchantment::ManaInfuse) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_ManaInfuse);
-	const bool bHasBinding = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Binding) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Binding);
 	const bool bHasOrmaEmber = (CurrentCardData.Enchantment == ECNF_CardEnchantment::OrmaEmber) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_OrmaEmber);
 	const bool bHasEcho = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Echo) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Echo);
+	const bool bHasVitality = (CurrentCardData.Enchantment == ECNF_CardEnchantment::Vitality) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Vitality);
+	const bool bHasSoulAwaken = (CurrentCardData.Enchantment == ECNF_CardEnchantment::SoulAwaken) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_SoulAwaken);
 
-	// 🧪 [독소 / Venom]: 대상 적에게 중독 3 부여
-	if (bHasVenom && PrimaryTarget)
+	// 🧪 [독소 / Venom]: 대상 적에게 독소(Poison) +3스택 부여 (약화/취약 제외, 매 턴 시작 틱 대미지 발동)
+	if (bHasVenom && TargetEnemy)
 	{
-		ApplyDebuffsToTarget(PrimaryTarget, 3.0f, 0.0f, false, 0.0f);
+		if (UAbilitySystemComponent* TargetASC = TargetEnemy->GetAbilitySystemComponent())
+		{
+			const float CurPoison = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetPoisonAttribute());
+			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), CurPoison + 3.0f);
+			UE_LOG(LogCNF, Log, TEXT("[Enchantment] 독소 발동: %s에게 독소 +3스택 부여 (현재 독소: %.0f스택)"),
+				*TargetEnemy->GetName(), CurPoison + 3.0f);
+		}
+		TargetEnemy->UpdateStatusEffectWidget();
 	}
 
 	// 🛡️ Note: Reflex (+3 Block) is applied in ApplyCommonCardPayload via GetEffectiveBlock
@@ -591,6 +615,30 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 			const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Min(MaxHP, CurHP + 2.0f));
+		}
+	}
+
+	// 💥 [기혈 / Vitality]: 플레이어 힘 +4 획득
+	if (bHasVitality)
+	{
+		if (UAbilitySystemComponent* ASC = GetCasterASC())
+		{
+			const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + 4.0f);
+			UE_LOG(LogCNF, Log, TEXT("[Enchantment] 기혈 발동: 플레이어 힘 +4 획득 (현재 힘: %.1f)"), CurStr + 4.0f);
+		}
+	}
+
+	// 👻 [영혼 각성 / SoulAwaken]: 플레이어 Max HP +2 & 현재 체력 +2 획득
+	if (bHasSoulAwaken)
+	{
+		if (UAbilitySystemComponent* ASC = GetCasterASC())
+		{
+			const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), CurMaxHP + 2.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), CurHP + 2.0f);
+			UE_LOG(LogCNF, Log, TEXT("[Enchantment] 영혼 각성 발동: Max HP +2 획득 (현재 Max HP: %.1f)"), CurMaxHP + 2.0f);
 		}
 	}
 

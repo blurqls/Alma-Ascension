@@ -18,6 +18,7 @@ UCNF_AttributeSet::UCNF_AttributeSet()
 	InitWeak(0.0f);
 	InitShock(0.0f);
 	InitStunned(0.0f);
+	InitPoison(0.0f);
 }
 
 void UCNF_AttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -35,6 +36,7 @@ void UCNF_AttributeSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Weak,       COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Shock,      COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Stunned,    COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UCNF_AttributeSet, Poison,     COND_None, REPNOTIFY_Always);
 }
 
 void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -64,7 +66,8 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 	         Attribute == GetVulnerableAttribute() ||
 	         Attribute == GetWeakAttribute()       ||
 	         Attribute == GetShockAttribute()      ||
-	         Attribute == GetStunnedAttribute())
+	         Attribute == GetStunnedAttribute()    ||
+	         Attribute == GetPoisonAttribute())
 	{
 		NewValue = FMath::Max(0.0f, NewValue);
 	}
@@ -166,6 +169,11 @@ void UCNF_AttributeSet::OnRep_Shock(const FGameplayAttributeData& OldShock)
 void UCNF_AttributeSet::OnRep_Stunned(const FGameplayAttributeData& OldStunned)
 {
 	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Stunned, OldStunned);
+}
+
+void UCNF_AttributeSet::OnRep_Poison(const FGameplayAttributeData& OldPoison)
+{
+	GAMEPLAYATTRIBUTE_REPNOTIFY(UCNF_AttributeSet, Poison, OldPoison);
 }
 
 float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbilitySystemComponent* ASC)

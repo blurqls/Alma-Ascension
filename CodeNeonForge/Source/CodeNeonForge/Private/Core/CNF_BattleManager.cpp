@@ -322,13 +322,27 @@ void ACNF_BattleManager::StartPlayerTurn()
 				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
 			}
 
+			// 3. 🧪 독소/중독(Poison) 틱 대미지 처리 (현재 독소 스택만큼 방어도 무시 체력 피해 후 1스택 감소)
+			const float CurPoison = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetPoisonAttribute());
+			if (CurPoison > 0.0f)
+			{
+				const float CurHP = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+				const float NewHP = FMath::Max(0.0f, CurHP - CurPoison);
+				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), FMath::Max(0.0f, CurPoison - 1.0f));
+
+				UE_LOG(LogCNF, Warning, TEXT("[Battle] 🧪 %s 독소 틱 피해 발동! -%.0f 피해 (남은 체력: %.1f, 남은 독소: %.0f스택)"),
+					*Combatant->GetName(), CurPoison, NewHP, FMath::Max(0.0f, CurPoison - 1.0f));
+			}
+
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			const float MaxHealthVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 			const float CurBlockVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Block=%.0f, Weak=%.0f, Vuln=%.0f)"),
+			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Block=%.0f, Weak=%.0f, Vuln=%.0f, Poison=%.0f)"),
 				*Combatant->GetName(), CurHealth, MaxHealthVal, CurBlockVal,
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()),
-				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()));
+				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()),
+				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetPoisonAttribute()));
 
 			Combatant->UpdateStatusEffectWidget();
 		}

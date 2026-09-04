@@ -89,6 +89,11 @@ public:
 	FGameplayAttributeData Stunned;
 	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Stunned)
 
+	/* 중독/독소 스택. 매 턴 틱 대미지를 입히고 1스택 감소. */
+	UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_Poison, Category = "Attributes")
+	FGameplayAttributeData Poison;
+	ATTRIBUTE_ACCESSORS(UCNF_AttributeSet, Poison)
+
 	UPROPERTY(BlueprintAssignable, Category = "Events")
 	FOnOutOfHealth OnOutOfHealth;
 
@@ -126,4 +131,6 @@ protected:
 	void OnRep_Shock(const FGameplayAttributeData& OldShock);
 	UFUNCTION()
 	void OnRep_Stunned(const FGameplayAttributeData& OldStunned);
+	UFUNCTION()
+	void OnRep_Poison(const FGameplayAttributeData& OldPoison);
 };

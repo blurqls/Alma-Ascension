@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Battle/CNF_StatusEffectWidget.h"
+#include "Data/CNF_CardDataRow.h"
 #include "Components/PanelWidget.h"
 #include "Components/HorizontalBoxSlot.h"
 
@@ -15,6 +16,7 @@ UTexture2D* UCNF_StatusEffectWidget::GetIconTexture(ECNF_StatusIconKind Kind) co
 	case ECNF_StatusIconKind::Mark:         return MarkIconTexture;
 	case ECNF_StatusIconKind::Strength:      return StrengthIconTexture;
 	case ECNF_StatusIconKind::Dexterity:     return DexterityIconTexture;
+	case ECNF_StatusIconKind::Poison:        return PoisonIconTexture ? PoisonIconTexture.Get() : FCNF_CardDataRow::GetDefaultEnchantmentIcon(ECNF_CardEnchantment::Venom);
 	}
 	return nullptr;
 }

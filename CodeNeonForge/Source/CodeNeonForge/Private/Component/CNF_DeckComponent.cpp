@@ -117,6 +117,23 @@ void UCNF_DeckComponent::InitDeck()
 		Deck.Swap(i, j);
 	}
 
+	// ⚡ 전지(Omniscience/Innate) 카드는 1턴 손패 드로우 시 무조건 상단 드로우 되도록 배치 (Pop() 순서 고려)
+	TArray<FName> InnateCards;
+	TArray<FName> NormalCards;
+	for (const FName& CardID : Deck)
+	{
+		if (FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID) == ECNF_CardEnchantment::Omniscience)
+		{
+			InnateCards.Add(CardID);
+		}
+		else
+		{
+			NormalCards.Add(CardID);
+		}
+	}
+	Deck = NormalCards;
+	Deck.Append(InnateCards);
+
 	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] InitDeck 완료 (%s): 총 %d장 (고유 카드 어빌리티 검증 완료, 사전 캐싱 에셋 %d개)"),
 		GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"), Deck.Num(), PreloadedCardAssets.Num());
 }
@@ -304,6 +321,13 @@ void UCNF_DeckComponent::DiscardHand()
 	{
 		const FName CardID = Hand[i];
 		bool bEthereal = false;
+
+		// 📌 각인(Engraved/Retain) 카드는 턴 종료 시 버리지 않고 손패에 보존
+		if (FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID) == ECNF_CardEnchantment::Engraved)
+		{
+			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 각인(Engraved/Retain) 카드 턴 종료 손패 유지: %s"), *CardID.ToString());
+			continue;
+		}
 
 		if (CardDataTable && !CardID.IsNone())
 		{
