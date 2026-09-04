@@ -492,40 +492,31 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
     FName BaseCardID;
     bool bIsUpgraded = false;
     int32 UpgradeLevel = 0;
-    FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
+    ECNF_CardEnchantment ParsedEnchantment = ECNF_CardEnchantment::None;
+    FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnchantment);
 
     // BaseCardID로 데이터 테이블에서 해당 카드의 상세 정보(Row)를 찾습니다.
     const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("UpdateCardUI"));
 
     if (Row)
     {
-        const ECNF_CardEnchantment EffectiveEnchantment = (PreviewEnchantment != ECNF_CardEnchantment::None) ? PreviewEnchantment : Row->Enchantment;
+        const ECNF_CardEnchantment EffectiveEnchantment = (PreviewEnchantment != ECNF_CardEnchantment::None) ? PreviewEnchantment : (ParsedEnchantment != ECNF_CardEnchantment::None ? ParsedEnchantment : Row->Enchantment);
 
-        // 1. 카드 이름 텍스트 갱신 (강화 상태면 "타격+", 인챈트 상태면 "⚡ [전지] 타격+")
+        // 1. 카드 이름 텍스트 갱신 (이름 텍스트 오염 없이 "타격", "타격+" 순수 명칭만 유지)
         if (CardNameText)
         {
-            if (PreviewEnchantment != ECNF_CardEnchantment::None)
+            CardNameText->SetText(Row->GetBaseCardNameWithUpgrade(UpgradeLevel));
+            if (bIsUpgradePreview && bIsUpgraded)
             {
-                FString EncBadge = FCNF_CardDataRow::GetEnchantmentText(PreviewEnchantment).ToString();
-                FString FullName = FString::Printf(TEXT("%s %s"), *EncBadge, *Row->GetEffectiveCardName(UpgradeLevel).ToString());
-                CardNameText->SetText(FText::FromString(FullName));
-                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f)));
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
+            }
+            else if (EffectiveEnchantment != ECNF_CardEnchantment::None)
+            {
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f))); // 인챈트 적용 카드는 황금빛 글자 강조
             }
             else
             {
-                CardNameText->SetText(Row->GetEffectiveCardName(UpgradeLevel));
-                if (bIsUpgradePreview && bIsUpgraded)
-                {
-                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(0.25f, 1.0f, 0.45f, 1.0f))); // 강화 모달 미리보기 시 초록색
-                }
-                else if (Row->Enchantment != ECNF_CardEnchantment::None)
-                {
-                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.3f, 1.0f))); // 인챈트 적용 카드는 고급 황금빛 테두리 강조
-                }
-                else
-                {
-                    CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor::White)); // 평소에는 깔끔한 기본 흰색
-                }
+                CardNameText->SetColorAndOpacity(FSlateColor(FLinearColor::White)); // 평소에는 기본 흰색
             }
         }
         else
@@ -548,30 +539,45 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             }
         }
 
-        // 1-C. 카드 인챈트 아이콘 이미지 갱신 (BindWidgetOptional)
-        if (EnchantmentIconImage)
+        // 1-C. 카드 인챈트 아이콘 이미지 갱신 (BindWidgetOptional - 다중 이름 호환)
+        UImage* TargetEncImg = EnchantmentIconImage ? EnchantmentIconImage :
+                              (Image_EnchantmentIcon ? Image_EnchantmentIcon :
+                              (Image_Enchantment ? Image_Enchantment :
+                              (Image_EnchantIcon ? Image_EnchantIcon : Image_Enchant)));
+
+        if (TargetEncImg)
         {
-            if (Row->Enchantment != ECNF_CardEnchantment::None)
+            if (EffectiveEnchantment != ECNF_CardEnchantment::None)
             {
                 UTexture2D* IconTex = Row->CustomEnchantmentIcon.Get();
-                if (!IconTex && Row->CustomEnchantmentIcon.IsPending())
+                if (!IconTex && !Row->CustomEnchantmentIcon.IsNull())
                 {
                     IconTex = Row->CustomEnchantmentIcon.LoadSynchronous();
+                }
+                if (!IconTex)
+                {
+                    IconTex = FCNF_CardDataRow::GetDefaultEnchantmentIcon(EffectiveEnchantment);
                 }
 
                 if (IconTex)
                 {
-                    EnchantmentIconImage->SetBrushFromTexture(IconTex);
-                    EnchantmentIconImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+                    TargetEncImg->SetBrushFromTexture(IconTex, false);
+                    TargetEncImg->SetDesiredSizeOverride(FVector2D(36.0f, 36.0f));
+                    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(TargetEncImg->Slot))
+                    {
+                        CanvasSlot->SetSize(FVector2D(36.0f, 36.0f));
+                    }
+                    TargetEncImg->SetColorAndOpacity(FLinearColor::White);
+                    TargetEncImg->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
                 }
                 else
                 {
-                    EnchantmentIconImage->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+                    TargetEncImg->SetVisibility(ESlateVisibility::Collapsed);
                 }
             }
             else
             {
-                EnchantmentIconImage->SetVisibility(ESlateVisibility::Collapsed);
+                TargetEncImg->SetVisibility(ESlateVisibility::Collapsed);
             }
         }
 
@@ -595,10 +601,10 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 }
             }
 
-            const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
-            const int32 BaseCost = Row->GetEffectiveEnergyCost(bIsUpgraded, 0, 0);
+            const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnchantment);
+            const int32 BaseCost = Row->GetEffectiveEnergyCost(bIsUpgraded, 0, 0, EffectiveEnchantment);
 
-            if (Row->IsUnplayable(bIsUpgraded))
+            if (Row->IsUnplayable(bIsUpgraded, 0, 0, EffectiveEnchantment))
             {
                 EnergyCostText->SetText(FText::FromString(TEXT("X")));
                 EnergyCostText->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.25f, 0.25f, 1.0f))); // 빨간색 X 표시
@@ -635,7 +641,7 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             }
 
             float ArgValue = 0.0f;
-            float EffectiveBaseDmg = Row->GetEffectiveDamage(UpgradeLevel);
+            float EffectiveBaseDmg = Row->GetEffectiveDamage(UpgradeLevel, EffectiveEnchantment);
             const float Multiplier = Row->GetEffectiveScaleMultiplier(bIsUpgraded);
             float ScalingBonusDmg = 0.0f;
             int32 MatchCount = 0;
@@ -722,12 +728,12 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                 }
                 else
                 {
-                    ArgValue = (Row->BaseDamage > 0.0f) ? Row->GetEffectiveDamage(bIsUpgraded) : Row->GetEffectiveBlock(bIsUpgraded);
+                    ArgValue = (Row->BaseDamage > 0.0f) ? Row->GetEffectiveDamage(UpgradeLevel, EffectiveEnchantment) : Row->GetEffectiveBlock(UpgradeLevel, EffectiveEnchantment);
                 }
             }
             else if (Row->CardType == ECNF_CardType::Skill)
             {
-                ArgValue = UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC);
+                ArgValue = UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(UpgradeLevel, EffectiveEnchantment), OwnerASC);
             }
             else
             {
@@ -740,16 +746,16 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             Args.Add(TEXT("hit"), FText::AsNumber(Row->GetEffectiveHitCount(bIsUpgraded)));
             Args.Add(TEXT("dmg"), FText::AsNumber(FMath::RoundToInt(FinalPreviewDmg)));
             Args.Add(TEXT("damage"), FText::AsNumber(FMath::RoundToInt(FinalPreviewDmg)));
-            Args.Add(TEXT("base"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveDamage(bIsUpgraded))));
+            Args.Add(TEXT("base"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveDamage(UpgradeLevel, EffectiveEnchantment))));
             Args.Add(TEXT("scale"), FText::AsNumber(FMath::RoundToInt(Multiplier)));
             Args.Add(TEXT("bonus"), FText::AsNumber(FMath::RoundToInt(ScalingBonusDmg)));
             Args.Add(TEXT("count"), FText::AsNumber(MatchCount));
-            Args.Add(TEXT("block"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC))));
-            Args.Add(TEXT("guard"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(bIsUpgraded), OwnerASC))));
+            Args.Add(TEXT("block"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(UpgradeLevel, EffectiveEnchantment), OwnerASC))));
+            Args.Add(TEXT("guard"), FText::AsNumber(FMath::RoundToInt(UCNF_AttributeSet::CalculatePreviewBlock(Row->GetEffectiveBlock(UpgradeLevel, EffectiveEnchantment), OwnerASC))));
             Args.Add(TEXT("draw"), FText::AsNumber(Row->GetEffectiveDrawCount(bIsUpgraded)));
             Args.Add(TEXT("energy"), FText::AsNumber(Row->GetEffectiveGainEnergy(bIsUpgraded)));
             Args.Add(TEXT("mana"), FText::AsNumber(Row->GetEffectiveGainEnergy(bIsUpgraded)));
-            Args.Add(TEXT("weak"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveWeak(bIsUpgraded))));
+            Args.Add(TEXT("weak"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveWeak(UpgradeLevel, EffectiveEnchantment))));
             Args.Add(TEXT("vuln"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveVulnerable(bIsUpgraded))));
             Args.Add(TEXT("vulnerable"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveVulnerable(bIsUpgraded))));
             Args.Add(TEXT("buff"), FText::AsNumber(FMath::RoundToInt(Row->GetEffectiveTurnBuffValue(bIsUpgraded))));

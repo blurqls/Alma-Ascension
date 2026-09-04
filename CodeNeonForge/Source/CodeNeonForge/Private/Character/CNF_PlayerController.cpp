@@ -268,11 +268,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
 		{
 			FCNF_CardDataRow EffectiveRow = *Row;
-			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 포함) 원본 보존
-			EffectiveRow.BaseDamage = Row->GetEffectiveDamage(bIsUpgraded);
-			EffectiveRow.BaseBlock = Row->GetEffectiveBlock(bIsUpgraded);
-			EffectiveRow.EnergyCost = Row->EnergyCost + (bIsUpgraded ? Row->UpgradeCostBonus : 0);
-			EffectiveRow.TurnBuffValue = Row->GetEffectiveTurnBuffValue(bIsUpgraded);
+			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 및 인챈트 포함) 원본 보존
 			AbilityInstance->SetCardData(EffectiveRow);
 		}
 

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
+#include "Tags/CNFGameplayTags.h"
 #include "CNF_CardDataRow.generated.h"
 
 class UCNF_Ability_CardBase;
@@ -370,15 +371,23 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 
 	// ─── 6. 헬퍼 계산 및 ID 파싱 함수 (Helper Methods) ───────────────────────
 
-	/* 강화 상태/레벨을 반영한 최종 데미지 계산 (무한 강화 시 레벨 비례 누적) */
-	float GetEffectiveDamage(int32 UpgradeLevel) const
+	/* 강화 상태/레벨 및 인챈트(날카로움 등)를 반영한 최종 데미지 계산 (날카로움: +3) */
+	float GetEffectiveDamage(int32 UpgradeLevel, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return BaseDamage + (UpgradeLevel > 0 ? (static_cast<float>(UpgradeLevel) * UpgradeDamageBonus) : 0.0f);
+		float Dmg = BaseDamage + (UpgradeLevel > 0 ? (static_cast<float>(UpgradeLevel) * UpgradeDamageBonus) : 0.0f);
+
+		const ECNF_CardEnchantment EffectiveEnc = (InEnchantment != ECNF_CardEnchantment::None) ? InEnchantment : Enchantment;
+		if (EffectiveEnc == ECNF_CardEnchantment::Sharp || EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Sharp))
+		{
+			Dmg += 3.0f; // 🗡️ [날카로움]: 기본 공격력 +3
+		}
+
+		return Dmg;
 	}
 
-	float GetEffectiveDamage(bool bIsUpgraded) const
+	float GetEffectiveDamage(bool bIsUpgraded, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return GetEffectiveDamage(bIsUpgraded ? 1 : 0);
+		return GetEffectiveDamage(bIsUpgraded ? 1 : 0, InEnchantment);
 	}
 
 	/* 강화 상태를 반영한 최종 타격 횟수 계산 (최소 1회 보장) */
@@ -387,16 +396,42 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return FMath::Max(1, HitCount + (bIsUpgraded ? UpgradeHitCountBonus : 0));
 	}
 
-	/* 강화 상태를 반영한 최종 방어도 계산 */
-	float GetEffectiveBlock(bool bIsUpgraded) const
+	/* 강화 상태 및 인챈트(기민 등)를 반영한 최종 방어도 계산 (기민: +3) */
+	float GetEffectiveBlock(int32 UpgradeLevel, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return BaseBlock + (bIsUpgraded ? UpgradeBlockBonus : 0.0f);
+		float Blk = BaseBlock + (UpgradeLevel > 0 ? (static_cast<float>(UpgradeLevel) * UpgradeBlockBonus) : 0.0f);
+
+		const ECNF_CardEnchantment EffectiveEnc = (InEnchantment != ECNF_CardEnchantment::None) ? InEnchantment : Enchantment;
+		if (EffectiveEnc == ECNF_CardEnchantment::Reflex || EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Reflex))
+		{
+			Blk += 3.0f; // 🛡️ [기민]: 방어도 +3
+		}
+
+		return Blk;
 	}
 
-	/* 강화 상태를 반영한 최종 약화 턴 수 계산 */
-	float GetEffectiveWeak(bool bIsUpgraded) const
+	float GetEffectiveBlock(bool bIsUpgraded, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return ApplyWeak + (bIsUpgraded ? UpgradeWeakBonus : 0.0f);
+		return GetEffectiveBlock(bIsUpgraded ? 1 : 0, InEnchantment);
+	}
+
+	/* 강화 상태 및 인챈트(구속 등)를 반영한 최종 약화 턴 수 계산 (구속: +1) */
+	float GetEffectiveWeak(int32 UpgradeLevel, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
+	{
+		float WeakVal = ApplyWeak + (UpgradeLevel > 0 ? (static_cast<float>(UpgradeLevel) * UpgradeWeakBonus) : 0.0f);
+
+		const ECNF_CardEnchantment EffectiveEnc = (InEnchantment != ECNF_CardEnchantment::None) ? InEnchantment : Enchantment;
+		if (EffectiveEnc == ECNF_CardEnchantment::Binding || EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Binding))
+		{
+			WeakVal += 1.0f; // 🕸️ [구속]: 약화 +1턴
+		}
+
+		return WeakVal;
+	}
+
+	float GetEffectiveWeak(bool bIsUpgraded, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
+	{
+		return GetEffectiveWeak(bIsUpgraded ? 1 : 0, InEnchantment);
 	}
 
 	/* 강화 상태를 반영한 최종 취약 턴 수 계산 */
@@ -411,27 +446,34 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return ReduceTargetStrength + (bIsUpgraded ? UpgradeReduceTargetStrengthBonus : 0.0f);
 	}
 
-	/* 강화 및 동적 할인(피격 시 할인 등)을 반영한 최종 코스트 계산 (최소 0코스트 안전 보장) */
-	int32 GetEffectiveEnergyCost(bool bIsUpgraded, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0) const
+	/* 강화 및 동적 할인/인챈트(경량 등)를 반영한 최종 코스트 계산 (경량: -1, 최소 0코스트 안전 보장) */
+	int32 GetEffectiveEnergyCost(bool bIsUpgraded, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		int32 Cost = FMath::Max(0, EnergyCost + (bIsUpgraded ? UpgradeCostBonus : 0));
+		int32 Cost = EnergyCost + (bIsUpgraded ? UpgradeCostBonus : 0);
+
+		const ECNF_CardEnchantment EffectiveEnc = (InEnchantment != ECNF_CardEnchantment::None) ? InEnchantment : Enchantment;
+		if (EffectiveEnc == ECNF_CardEnchantment::Lightweight || EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Lightweight))
+		{
+			Cost -= 1; // 💡 [경량]: 마나 코스트 -1
+		}
+
 		if (CostModifierType == ECNF_CostModifierType::ReduceOnPlayerDamaged && CostModifierValue > 0)
 		{
 			const int32 Discount = TimesDamaged / CostModifierValue;
-			Cost = FMath::Max(0, Cost - Discount);
+			Cost -= Discount;
 		}
 		else if (CostModifierType == ECNF_CostModifierType::ReduceOnCardsPlayedTurn && CostModifierValue > 0)
 		{
 			const int32 Discount = TurnCardsPlayed / CostModifierValue;
-			Cost = FMath::Max(0, Cost - Discount);
+			Cost -= Discount;
 		}
-		return Cost;
+		return FMath::Max(0, Cost);
 	}
 
 	/* 시전 불가 여부 체크 (bUnplayable 플래그가 true이거나 최종 코스트가 0 미만(-1)인 카드) */
-	bool IsUnplayable(bool bIsUpgraded = false, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0) const
+	bool IsUnplayable(bool bIsUpgraded = false, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed) < 0;
+		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, InEnchantment) < 0;
 	}
 
 	/* 강화 상태를 반영한 최종 카드 드로우 장수 계산 */
@@ -477,23 +519,23 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	static FText GetEnchantmentTagText(const FGameplayTag& Tag)
 	{
 		const FName TagName = Tag.GetTagName();
-		if (TagName == FName("Enchantment.Venom"))       return FText::FromString(TEXT("🧪 [독소]"));
-		if (TagName == FName("Enchantment.Sharp"))       return FText::FromString(TEXT("🗡️ [날카로움]"));
-		if (TagName == FName("Enchantment.Reflex"))      return FText::FromString(TEXT("🛡️ [기민]"));
-		if (TagName == FName("Enchantment.Omniscience")) return FText::FromString(TEXT("⚡ [전지]"));
-		if (TagName == FName("Enchantment.Flex"))        return FText::FromString(TEXT("🍃 [유연]"));
-		if (TagName == FName("Enchantment.Regrowth"))    return FText::FromString(TEXT("🌿 [재생]"));
-		if (TagName == FName("Enchantment.Tempest"))     return FText::FromString(TEXT("🌀 [광풍]"));
-		if (TagName == FName("Enchantment.Engraved"))    return FText::FromString(TEXT("📌 [각인]"));
-		if (TagName == FName("Enchantment.Lightweight")) return FText::FromString(TEXT("💡 [경량]"));
-		if (TagName == FName("Enchantment.Vitality"))    return FText::FromString(TEXT("💥 [기혈]"));
-		if (TagName == FName("Enchantment.SoulAwaken"))  return FText::FromString(TEXT("👻 [영혼 각성]"));
-		if (TagName == FName("Enchantment.Affluence"))   return FText::FromString(TEXT("💎 [부유]"));
-		if (TagName == FName("Enchantment.ManaInfuse"))  return FText::FromString(TEXT("🔮 [마력 주입]"));
-		if (TagName == FName("Enchantment.Binding"))     return FText::FromString(TEXT("🕸️ [구속]"));
-		if (TagName == FName("Enchantment.Echo"))        return FText::FromString(TEXT("👥 [잔상]"));
-		if (TagName == FName("Enchantment.OrmaEmber"))   return FText::FromString(TEXT("🔥 [오르마의 화염]"));
-		if (TagName == FName("Enchantment.Instinct"))    return FText::FromString(TEXT("🎯 [직관]"));
+		if (TagName == FName("Enchantment.Venom"))       return FText::FromString(TEXT("[독소]"));
+		if (TagName == FName("Enchantment.Sharp"))       return FText::FromString(TEXT("[날카로움]"));
+		if (TagName == FName("Enchantment.Reflex"))      return FText::FromString(TEXT("[기민]"));
+		if (TagName == FName("Enchantment.Omniscience")) return FText::FromString(TEXT("[전지]"));
+		if (TagName == FName("Enchantment.Flex"))        return FText::FromString(TEXT("[유연]"));
+		if (TagName == FName("Enchantment.Regrowth"))    return FText::FromString(TEXT("[재생]"));
+		if (TagName == FName("Enchantment.Tempest"))     return FText::FromString(TEXT("[광풍]"));
+		if (TagName == FName("Enchantment.Engraved"))    return FText::FromString(TEXT("[각인]"));
+		if (TagName == FName("Enchantment.Lightweight")) return FText::FromString(TEXT("[경량]"));
+		if (TagName == FName("Enchantment.Vitality"))    return FText::FromString(TEXT("[기혈]"));
+		if (TagName == FName("Enchantment.SoulAwaken"))  return FText::FromString(TEXT("[영혼 각성]"));
+		if (TagName == FName("Enchantment.Affluence"))   return FText::FromString(TEXT("[부유]"));
+		if (TagName == FName("Enchantment.ManaInfuse"))  return FText::FromString(TEXT("[마력 주입]"));
+		if (TagName == FName("Enchantment.Binding"))     return FText::FromString(TEXT("[구속]"));
+		if (TagName == FName("Enchantment.Echo"))        return FText::FromString(TEXT("[잔상]"));
+		if (TagName == FName("Enchantment.OrmaEmber"))   return FText::FromString(TEXT("[오르마의 화염]"));
+		if (TagName == FName("Enchantment.Instinct"))    return FText::FromString(TEXT("[직관]"));
 
 		return FText::FromString(FString::Printf(TEXT("[%s]"), *Tag.ToString()));
 	}
@@ -502,24 +544,98 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	{
 		switch (Enchantment)
 		{
-		case ECNF_CardEnchantment::Venom:       return FText::FromString(TEXT("🧪 [독소]"));
-		case ECNF_CardEnchantment::Sharp:       return FText::FromString(TEXT("🗡️ [날카로움]"));
-		case ECNF_CardEnchantment::Reflex:      return FText::FromString(TEXT("🛡️ [기민]"));
-		case ECNF_CardEnchantment::Omniscience: return FText::FromString(TEXT("⚡ [전지]"));
-		case ECNF_CardEnchantment::Flex:        return FText::FromString(TEXT("🍃 [유연]"));
-		case ECNF_CardEnchantment::Regrowth:    return FText::FromString(TEXT("🌿 [재생]"));
-		case ECNF_CardEnchantment::Tempest:     return FText::FromString(TEXT("🌀 [광풍]"));
-		case ECNF_CardEnchantment::Engraved:    return FText::FromString(TEXT("📌 [각인]"));
-		case ECNF_CardEnchantment::Lightweight: return FText::FromString(TEXT("💡 [경량]"));
-		case ECNF_CardEnchantment::Vitality:    return FText::FromString(TEXT("💥 [기혈]"));
-		case ECNF_CardEnchantment::SoulAwaken:  return FText::FromString(TEXT("👻 [영혼 각성]"));
-		case ECNF_CardEnchantment::Affluence:   return FText::FromString(TEXT("💎 [부유]"));
-		case ECNF_CardEnchantment::ManaInfuse:  return FText::FromString(TEXT("🔮 [마력 주입]"));
-		case ECNF_CardEnchantment::Binding:     return FText::FromString(TEXT("🕸️ [구속]"));
-		case ECNF_CardEnchantment::Echo:        return FText::FromString(TEXT("👥 [잔상]"));
-		case ECNF_CardEnchantment::OrmaEmber:   return FText::FromString(TEXT("🔥 [오르마의 화염]"));
-		case ECNF_CardEnchantment::Instinct:    return FText::FromString(TEXT("🎯 [직관]"));
+		case ECNF_CardEnchantment::Venom:       return FText::FromString(TEXT("[독소]"));
+		case ECNF_CardEnchantment::Sharp:       return FText::FromString(TEXT("[날카로움]"));
+		case ECNF_CardEnchantment::Reflex:      return FText::FromString(TEXT("[기민]"));
+		case ECNF_CardEnchantment::Omniscience: return FText::FromString(TEXT("[전지]"));
+		case ECNF_CardEnchantment::Flex:        return FText::FromString(TEXT("[유연]"));
+		case ECNF_CardEnchantment::Regrowth:    return FText::FromString(TEXT("[재생]"));
+		case ECNF_CardEnchantment::Tempest:     return FText::FromString(TEXT("[광풍]"));
+		case ECNF_CardEnchantment::Engraved:    return FText::FromString(TEXT("[각인]"));
+		case ECNF_CardEnchantment::Lightweight: return FText::FromString(TEXT("[경량]"));
+		case ECNF_CardEnchantment::Vitality:    return FText::FromString(TEXT("[기혈]"));
+		case ECNF_CardEnchantment::SoulAwaken:  return FText::FromString(TEXT("[영혼 각성]"));
+		case ECNF_CardEnchantment::Affluence:   return FText::FromString(TEXT("[부유]"));
+		case ECNF_CardEnchantment::ManaInfuse:  return FText::FromString(TEXT("[마력 주입]"));
+		case ECNF_CardEnchantment::Binding:     return FText::FromString(TEXT("[구속]"));
+		case ECNF_CardEnchantment::Echo:        return FText::FromString(TEXT("[잔상]"));
+		case ECNF_CardEnchantment::OrmaEmber:   return FText::FromString(TEXT("[오르마의 화염]"));
+		case ECNF_CardEnchantment::Instinct:    return FText::FromString(TEXT("[직관]"));
 		default:                                return FText::GetEmpty();
+		}
+	}
+
+	/* 마법 부여(인챈트)별 17대 디폴트 아이콘 텍스처 에셋 정적 로드 헬퍼 (/Game/Art/Icons/Inchant_Icons/) */
+	static UTexture2D* GetDefaultEnchantmentIcon(ECNF_CardEnchantment Enchantment)
+	{
+		if (Enchantment == ECNF_CardEnchantment::None)
+		{
+			return nullptr;
+		}
+
+		FString IconName;
+		switch (Enchantment)
+		{
+		case ECNF_CardEnchantment::Venom:       IconName = TEXT("Venom_Icon"); break;
+		case ECNF_CardEnchantment::Sharp:       IconName = TEXT("Sharp_Icon"); break;
+		case ECNF_CardEnchantment::Reflex:      IconName = TEXT("Reflex_Icon"); break;
+		case ECNF_CardEnchantment::Omniscience: IconName = TEXT("Omniscience_Icon"); break;
+		case ECNF_CardEnchantment::Flex:        IconName = TEXT("Flex_Icon"); break;
+		case ECNF_CardEnchantment::Regrowth:    IconName = TEXT("Regrowth_Icon"); break;
+		case ECNF_CardEnchantment::Tempest:     IconName = TEXT("Tempest_Icon"); break;
+		case ECNF_CardEnchantment::Engraved:    IconName = TEXT("Engraved_Icon"); break;
+		case ECNF_CardEnchantment::Lightweight: IconName = TEXT("Lightweight_Icon"); break;
+		case ECNF_CardEnchantment::Vitality:    IconName = TEXT("Vitality_Icon"); break;
+		case ECNF_CardEnchantment::SoulAwaken:  IconName = TEXT("SoulAwaken_Icon"); break;
+		case ECNF_CardEnchantment::Affluence:   IconName = TEXT("Affluence_Icon"); break;
+		case ECNF_CardEnchantment::ManaInfuse:  IconName = TEXT("ManaInfuse_Icon"); break;
+		case ECNF_CardEnchantment::Binding:     IconName = TEXT("Binding_Icon"); break;
+		case ECNF_CardEnchantment::Echo:        IconName = TEXT("Echo_Icon"); break;
+		case ECNF_CardEnchantment::OrmaEmber:   IconName = TEXT("OrmaEmber_Icon"); break;
+		case ECNF_CardEnchantment::Instinct:    IconName = TEXT("Instinct_Icon"); break;
+		default:                                return nullptr;
+		}
+
+		const FString AssetPath = FString::Printf(TEXT("/Game/Art/Icons/Inchant_Icons/%s.%s"), *IconName, *IconName);
+		return Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, *AssetPath));
+	}
+
+	/* ⭐️ 인챈트 속성별 카드 유형(공격/방어/전체) 호환성 검증 정적 헬퍼 (카드 1장당 1개 인챈트 및 유형 호환 보장) */
+	static bool IsEnchantmentCompatibleWithCard(ECNF_CardEnchantment Enchantment, ECNF_CardType CardType)
+	{
+		if (Enchantment == ECNF_CardEnchantment::None)
+		{
+			return true;
+		}
+
+		switch (Enchantment)
+		{
+		// 🗡️ 공격 카드 전용 (Attack Cards Only)
+		case ECNF_CardEnchantment::Sharp:       // 날카로움 (기본 공격력 +3)
+		case ECNF_CardEnchantment::Venom:       // 독소 (중독 3)
+		case ECNF_CardEnchantment::Tempest:     // 광풍 (적 전체 타격)
+		case ECNF_CardEnchantment::OrmaEmber:   // 오르마의 화염 (적 전체 5 대미지)
+		case ECNF_CardEnchantment::Vitality:    // 기혈 (다음 공격 대미지 +4)
+			return (CardType == ECNF_CardType::Attack);
+
+		// 🛡️ 스킬 / 방어 카드 전용 (Skill Cards Only)
+		case ECNF_CardEnchantment::Reflex:      // 기민 (방어도 +3)
+		case ECNF_CardEnchantment::Binding:     // 구속 (약화 1턴)
+			return (CardType == ECNF_CardType::Skill);
+
+		// 🍃 공용 (Attack, Skill, Power)
+		case ECNF_CardEnchantment::Omniscience: // 전지 (첫 턴 무조건 드로우)
+		case ECNF_CardEnchantment::Flex:        // 유연 (카드 1장 드로우)
+		case ECNF_CardEnchantment::Regrowth:    // 재생 (체력 2 회복)
+		case ECNF_CardEnchantment::Engraved:    // 각인 (손패 유지)
+		case ECNF_CardEnchantment::Lightweight: // 경량 (마나 -1)
+		case ECNF_CardEnchantment::SoulAwaken:  // 영혼 각성 (Max HP +2)
+		case ECNF_CardEnchantment::Affluence:   // 부유 (골드 +10)
+		case ECNF_CardEnchantment::ManaInfuse:  // 마력 주입 (마나 +1)
+		case ECNF_CardEnchantment::Echo:        // 잔상 (복사본 1장 버린 더미)
+		case ECNF_CardEnchantment::Instinct:    // 직관 (0코스트 자동 시전)
+		default:
+			return (CardType == ECNF_CardType::Attack || CardType == ECNF_CardType::Skill || CardType == ECNF_CardType::Power);
 		}
 	}
 
@@ -553,15 +669,104 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return BaseName;
 	}
 
+	FText GetBaseCardNameWithUpgrade(int32 UpgradeLevel) const
+	{
+		if (UpgradeLevel > 1)
+		{
+			return FText::Format(NSLOCTEXT("Card", "MultiUpgradeNameFmt", "{0}+{1}"), CardName, FText::AsNumber(UpgradeLevel));
+		}
+		else if (UpgradeLevel == 1)
+		{
+			return FText::Format(NSLOCTEXT("Card", "UpgradeNameFmt", "{0}+"), CardName);
+		}
+		return CardName;
+	}
+
+	FText GetBaseCardNameWithUpgrade(bool bIsUpgraded) const
+	{
+		return GetBaseCardNameWithUpgrade(bIsUpgraded ? 1 : 0);
+	}
+
 	FText GetEffectiveCardName(bool bIsUpgraded) const
 	{
 		return GetEffectiveCardName(bIsUpgraded ? 1 : 0);
 	}
 
-	/* 카드 ID에서 기본 ID, 강화 여부, 강화 레벨을 분리 파싱하는 정적 헬퍼 */
-	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded, int32& OutUpgradeLevel)
+	/* 카드 ID에서 인챈트(마법 부여) 속성을 파싱하는 정적 헬퍼 */
+	static ECNF_CardEnchantment ParseEnchantmentFromCardID(FName InCardID)
 	{
 		const FString Str = InCardID.ToString();
+		const FString EncPrefix = TEXT("_Enc_");
+		const int32 EncIdx = Str.Find(EncPrefix, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+		if (EncIdx == INDEX_NONE)
+		{
+			return ECNF_CardEnchantment::None;
+		}
+
+		const FString EncName = Str.Mid(EncIdx + EncPrefix.Len());
+		if (EncName.IsNumeric())
+		{
+			return static_cast<ECNF_CardEnchantment>(FCString::Atoi(*EncName));
+		}
+
+		const UEnum* EnumPtr = StaticEnum<ECNF_CardEnchantment>();
+		if (EnumPtr)
+		{
+			for (int32 i = 0; i < EnumPtr->NumEnums(); ++i)
+			{
+				if (EnumPtr->GetNameStringByIndex(i).Equals(EncName, ESearchCase::IgnoreCase))
+				{
+					return static_cast<ECNF_CardEnchantment>(EnumPtr->GetValueByIndex(i));
+				}
+			}
+		}
+
+		return ECNF_CardEnchantment::None;
+	}
+
+	/* 마법 부여가 적용된 카드 ID 생성 정적 헬퍼 (예: Card_Strike -> Card_Strike_Enc_Venom) */
+	static FName MakeEnchantedCardID(FName InCardID, ECNF_CardEnchantment Enchantment)
+	{
+		if (Enchantment == ECNF_CardEnchantment::None || InCardID.IsNone())
+		{
+			return InCardID;
+		}
+
+		const FString Str = InCardID.ToString();
+		const FString EncPrefix = TEXT("_Enc_");
+		const int32 EncIdx = Str.Find(EncPrefix, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+
+		FString CleanID = Str;
+		if (EncIdx != INDEX_NONE)
+		{
+			CleanID = Str.Left(EncIdx);
+		}
+
+		const UEnum* EnumPtr = StaticEnum<ECNF_CardEnchantment>();
+		if (EnumPtr)
+		{
+			const FString EncEnumStr = EnumPtr->GetNameStringByValue((int64)Enchantment);
+			if (!EncEnumStr.IsEmpty())
+			{
+				return FName(*(CleanID + EncPrefix + EncEnumStr));
+			}
+		}
+
+		return FName(*(CleanID + FString::Printf(TEXT("_Enc_%d"), (int32)Enchantment)));
+	}
+
+	/* 카드 ID에서 기본 ID, 강화 여부, 강화 레벨, 인챈트 속성을 분리 파싱하는 정적 헬퍼 */
+	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded, int32& OutUpgradeLevel, ECNF_CardEnchantment& OutEnchantment)
+	{
+		OutEnchantment = ParseEnchantmentFromCardID(InCardID);
+
+		FString Str = InCardID.ToString();
+		const FString EncPrefix = TEXT("_Enc_");
+		const int32 EncIdx = Str.Find(EncPrefix, ESearchCase::IgnoreCase, ESearchDir::FromEnd);
+		if (EncIdx != INDEX_NONE)
+		{
+			Str = Str.Left(EncIdx);
+		}
 
 		// 1. "+" 기반 파싱 (예: "C_Strike+", "C_SearingBlow+2")
 		int32 PlusIdx = INDEX_NONE;
@@ -588,7 +793,13 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 
 		OutIsUpgraded = false;
 		OutUpgradeLevel = 0;
-		OutBaseCardID = InCardID;
+		OutBaseCardID = FName(*Str);
+	}
+
+	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded, int32& OutUpgradeLevel)
+	{
+		ECNF_CardEnchantment DummyEnc = ECNF_CardEnchantment::None;
+		ParseCardID(InCardID, OutBaseCardID, OutIsUpgraded, OutUpgradeLevel, DummyEnc);
 	}
 
 	static void ParseCardID(FName InCardID, FName& OutBaseCardID, bool& OutIsUpgraded)
@@ -603,17 +814,25 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		FName CleanBaseID;
 		bool bAlreadyUpgraded = false;
 		int32 CurrentLevel = 0;
-		ParseCardID(InCardID, CleanBaseID, bAlreadyUpgraded, CurrentLevel);
+		ECNF_CardEnchantment ExistingEnc = ECNF_CardEnchantment::None;
+		ParseCardID(InCardID, CleanBaseID, bAlreadyUpgraded, CurrentLevel, ExistingEnc);
 
 		const int32 NextLevel = CurrentLevel + 1;
+		FString UpgradedStr = CleanBaseID.ToString();
 		if (NextLevel <= 1)
 		{
-			return FName(*(CleanBaseID.ToString() + TEXT("+")));
+			UpgradedStr += TEXT("+");
 		}
 		else
 		{
-			return FName(*(CleanBaseID.ToString() + FString::Printf(TEXT("+%d"), NextLevel)));
+			UpgradedStr += FString::Printf(TEXT("+%d"), NextLevel);
 		}
+
+		if (ExistingEnc != ECNF_CardEnchantment::None)
+		{
+			return MakeEnchantedCardID(FName(*UpgradedStr), ExistingEnc);
+		}
+		return FName(*UpgradedStr);
 	}
 
 	/* 🎭 현재 선택된 캐릭터(OA, OB, OC) 및 공용 카드의 출현 호환성 검증 정적 헬퍼 */

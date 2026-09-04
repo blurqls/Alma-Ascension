@@ -580,6 +580,69 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 	return true;
 }
 
+// 덱에서 카드 마법 부여(인챈트) 적용
+bool UCNF_DeckComponent::EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment Enchantment)
+{
+	if (!MasterDeck.IsValidIndex(DeckIndex) || Enchantment == ECNF_CardEnchantment::None)
+	{
+		return false;
+	}
+
+	const FName CurrentCardID = MasterDeck[DeckIndex];
+	const FName EnchantedCardID = FCNF_CardDataRow::MakeEnchantedCardID(CurrentCardID, Enchantment);
+
+	MasterDeck[DeckIndex] = EnchantedCardID;
+
+	// 현재 인게임 덱(Deck)에도 교체 반영
+	for (int32 i = 0; i < Deck.Num(); ++i)
+	{
+		if (Deck[i] == CurrentCardID)
+		{
+			Deck[i] = EnchantedCardID;
+			break;
+		}
+	}
+
+	// Hand / DiscardPile / ExhaustPile에 있는 카드도 인챈트 반영
+	for (FName& CardID : Hand)
+	{
+		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+	}
+	for (FName& CardID : DiscardPile)
+	{
+		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+	}
+	for (FName& CardID : ExhaustPile)
+	{
+		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+	}
+
+	// GameInstance 동기화
+	if (AActor* OwnerActor = GetOwner())
+	{
+		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		{
+			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			{
+				const int32 GIIdx = CNFGI->MasterDeckCardIDs.IndexOfByKey(CurrentCardID);
+				if (GIIdx != INDEX_NONE)
+				{
+					CNFGI->MasterDeckCardIDs[GIIdx] = EnchantedCardID;
+				}
+				else
+				{
+					CNFGI->MasterDeckCardIDs.Add(EnchantedCardID);
+				}
+				CNFGI->SaveSession();
+			}
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 카드 마법 부여(인챈트) 적용 완료: %s -> %s"),
+		*CurrentCardID.ToString(), *EnchantedCardID.ToString());
+	return true;
+}
+
 // 피셔-예이트 방식
 void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 {

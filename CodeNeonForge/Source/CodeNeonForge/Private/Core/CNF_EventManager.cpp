@@ -652,9 +652,32 @@ void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_Card
 		{
 			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 			{
-				// TODO: 마스터 덱 카드 인스턴스에 인챈트 속성을 실제로 반영/저장하는 로직은 추후 작성.
-				// (카드가 CardID 단위 DataTable 행에만 속성을 갖고 있어, 인스턴스 단위 저장소가 아직 없음)
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 갱신 성공: %s"), *SelectedCardID.ToString());
+				const int32 TargetIdx = DeckComp->MasterDeck.IndexOfByKey(SelectedCardID);
+				if (TargetIdx != INDEX_NONE)
+				{
+					DeckComp->EnchantCardInDeck(TargetIdx, Enchantment);
+					UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 적용 성공: %s (Index=%d, Enchantment=%d)"),
+						*SelectedCardID.ToString(), TargetIdx, (int32)Enchantment);
+				}
+				else
+				{
+					// 인덱스 직접 매칭 실패 시 파싱 폴백 매칭
+					for (int32 i = 0; i < DeckComp->MasterDeck.Num(); ++i)
+					{
+						FName BaseID;
+						bool bUpgraded = false;
+						int32 UpLvl = 0;
+						ECNF_CardEnchantment DummyEnc = ECNF_CardEnchantment::None;
+						FCNF_CardDataRow::ParseCardID(DeckComp->MasterDeck[i], BaseID, bUpgraded, UpLvl, DummyEnc);
+						if (BaseID == SelectedCardID || DeckComp->MasterDeck[i] == SelectedCardID)
+						{
+							DeckComp->EnchantCardInDeck(i, Enchantment);
+							UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 폴백 적용 성공: %s (Index=%d, Enchantment=%d)"),
+								*SelectedCardID.ToString(), i, (int32)Enchantment);
+							break;
+						}
+					}
+				}
 			}
 		}
 	}

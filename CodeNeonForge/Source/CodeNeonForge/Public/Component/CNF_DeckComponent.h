@@ -105,6 +105,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	bool UpgradeCardInDeck(int32 DeckIndex);
 
+	/** MasterDeck[DeckIndex] 의 카드에 지정된 마법 부여(인챈트) 속성을 부여. */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	bool EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment Enchantment);
+
 	/* 전투 진입 시 마스터 덱 카드 에셋(VFX, SFX, 애니메이션, 텍스처)을 메모리에 사전 로드하여 첫 시전 시 끊김(Hitch)을 방지 */
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void PreloadDeckAssets();

@@ -24,6 +24,11 @@ UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 void UCNF_Ability_CardBase::SetCardData(const FCNF_CardDataRow& InRow)
 {
 	CurrentCardData = InRow;
+	ECNF_CardEnchantment ParsedEnc = FCNF_CardDataRow::ParseEnchantmentFromCardID(InRow.CardID);
+	if (ParsedEnc != ECNF_CardEnchantment::None)
+	{
+		CurrentCardData.Enchantment = ParsedEnc;
+	}
 }
 
 bool UCNF_Ability_CardBase::CanActivateAbility(
@@ -459,7 +464,7 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 	bool bIsUpgraded)
 {
 	// 1. 방어도 획득
-	ApplyBlockToSelf(CurrentCardData.GetEffectiveBlock(bIsUpgraded));
+	ApplyBlockToSelf(CurrentCardData.GetEffectiveBlock(bIsUpgraded, CurrentCardData.Enchantment));
 
 	// 2. 드로우
 	ApplyDrawCards(CurrentCardData.GetEffectiveDrawCount(bIsUpgraded));
@@ -468,7 +473,7 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 	ApplyGainEnergy(CurrentCardData.GetEffectiveGainEnergy(bIsUpgraded));
 
 	// 4. 디버프 (약화 / 취약 / 표식 / 힘 감소)
-	const float EffectiveWeak = CurrentCardData.GetEffectiveWeak(bIsUpgraded);
+	const float EffectiveWeak = CurrentCardData.GetEffectiveWeak(bIsUpgraded, CurrentCardData.Enchantment);
 	const float EffectiveVuln = CurrentCardData.GetEffectiveVulnerable(bIsUpgraded);
 	const float EffectiveReduceStr = CurrentCardData.GetEffectiveReduceTargetStrength(bIsUpgraded);
 
@@ -570,11 +575,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 		ApplyDebuffsToTarget(PrimaryTarget, 3.0f, 0.0f, false, 0.0f);
 	}
 
-	// 🛡️ [기민 / Reflex]: 시전 시 방어도 +3 가산
-	if (bHasReflex)
-	{
-		ApplyBlockToSelf(3.0f);
-	}
+	// 🛡️ Note: Reflex (+3 Block) is applied in ApplyCommonCardPayload via GetEffectiveBlock
 
 	// 🍃 [유연 / Flex]: 시전 시 카드 1장 추가 드로우
 	if (bHasFlex)
@@ -608,11 +609,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 		ApplyGainEnergy(1);
 	}
 
-	// 🕸️ [구속 / Binding]: 약화 1턴 부여
-	if (bHasBinding && PrimaryTarget)
-	{
-		ApplyDebuffsToTarget(PrimaryTarget, 1.0f, 0.0f, false, 0.0f);
-	}
+	// 🕸️ Note: Binding (+1 Weak) is applied in ApplyCommonCardPayload via GetEffectiveWeak
 
 	// 🔥 [오르마의 화염 / OrmaEmber]: 적 전체 5 대미지
 	if (bHasOrmaEmber)

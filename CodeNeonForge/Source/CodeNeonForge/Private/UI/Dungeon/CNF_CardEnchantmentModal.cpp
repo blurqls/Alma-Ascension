@@ -86,6 +86,11 @@ void UCNF_CardEnchantmentModal::SetFixedEnchantment(ECNF_CardEnchantment InFixed
 		const FText EncText = FCNF_CardDataRow::GetEnchantmentText(FixedEnchantment);
 		Text_ModalTitle->SetText(FText::Format(FText::FromString(TEXT("{0} 마법을 부여할 카드를 선택하세요.")), EncText));
 	}
+
+	if (IsConstructed())
+	{
+		RefreshDeckList();
+	}
 }
 
 void UCNF_CardEnchantmentModal::RefreshDeckList()
@@ -153,6 +158,36 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 	{
 		const FName CardID = MasterDeck[i];
 		if (CardID.IsNone()) continue;
+
+		// ⭐️ 1. 이미 마법 부여(인챈트)가 완료된 카드는 부여 대상 목록에서 제외
+		const ECNF_CardEnchantment ExistingEnc = FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID);
+		if (ExistingEnc != ECNF_CardEnchantment::None)
+		{
+			continue;
+		}
+
+		// ⭐️ 2. 인챈트 속성 카드 유형 호환성 검증 (공격 전용: Sharp, Venom, Tempest, OrmaEmber, Vitality / 방어 전용: Reflex, Binding)
+		if (CardDataTable)
+		{
+			FName BaseCardID;
+			bool bIsUpgraded = false;
+			int32 UpgradeLevel = 0;
+			ECNF_CardEnchantment DummyEnc = ECNF_CardEnchantment::None;
+			FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel, DummyEnc);
+
+			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("EnchantmentModalCheck")))
+			{
+				if (Row->Enchantment != ECNF_CardEnchantment::None)
+				{
+					continue; // 데이터 테이블 원본 행에 기본 인챈트가 부여되어 있는 카드도 제외
+				}
+
+				if (FixedEnchantment != ECNF_CardEnchantment::None && !FCNF_CardDataRow::IsEnchantmentCompatibleWithCard(FixedEnchantment, Row->CardType))
+				{
+					continue; // 호환되지 않는 카드는 모달 선택 그리드에서 비표시
+				}
+			}
+		}
 
 		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
 		if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(CreatedWidget))

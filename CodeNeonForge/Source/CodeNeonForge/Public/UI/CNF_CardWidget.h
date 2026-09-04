@@ -224,7 +224,19 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	UImage* CardNameImage;
 
-	/* ⭐️ 카드 인챈트(마법 부여) 아이콘 이미지 표시용 선택적 위젯 */
+	/* ⭐️ 카드 인챈트(마법 부여) 아이콘 이미지 표시용 선택적 위젯들 (다양한 UMG 블루프린트 이름 호환) */
 	UPROPERTY(meta = (BindWidgetOptional))
 	UImage* EnchantmentIconImage;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* Image_EnchantmentIcon;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* Image_Enchantment;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* Image_EnchantIcon;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	UImage* Image_Enchant;
 };
