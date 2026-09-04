@@ -63,6 +63,10 @@ protected:
 	UFUNCTION()
 	void HandleRelicObtained(FCNF_RelicItem NewRelic);
 
+	/* 유물 목록이 변경(시작 유물 주입/전투 개시 등)되면 컴포넌트가 브로드캐스트 → 바를 자동 갱신. */
+	UFUNCTION()
+	void HandleRelicsChanged();
+
 private:
 	UCNF_RelicComponent* GetRelicComponent() const;
 

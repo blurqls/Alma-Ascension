@@ -393,6 +393,9 @@ void UCNF_RelicComponent::OnBattleStart()
 	}
 
 	OnRelicBattleStartBonus.Broadcast(TotalBonus);
+
+	// 전투 개시 시점(폰 빙의·유물 주입·HUD 생성 모두 완료된 이후)에 UI 강제 갱신 → 시작 유물이 바에 안 뜨던 문제 해결
+	OnRelicsChanged.Broadcast();
 }
 
 

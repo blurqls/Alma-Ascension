@@ -19,6 +19,7 @@ void UCNF_RelicBarWidget::NativeConstruct()
 	{
 		CachedRelicComp = RelicComp;
 		RelicComp->OnRelicObtained.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicObtained);
+		RelicComp->OnRelicsChanged.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicsChanged);
 	}
 
 	RefreshRelics();
@@ -29,6 +30,7 @@ void UCNF_RelicBarWidget::NativeDestruct()
 	if (CachedRelicComp.IsValid())
 	{
 		CachedRelicComp->OnRelicObtained.RemoveDynamic(this, &UCNF_RelicBarWidget::HandleRelicObtained);
+		CachedRelicComp->OnRelicsChanged.RemoveDynamic(this, &UCNF_RelicBarWidget::HandleRelicsChanged);
 	}
 
 	if (RelicDescription)
@@ -185,6 +187,11 @@ void UCNF_RelicBarWidget::RefreshRelics()
 }
 
 void UCNF_RelicBarWidget::HandleRelicObtained(FCNF_RelicItem /*NewRelic*/)
+{
+	RefreshRelics();
+}
+
+void UCNF_RelicBarWidget::HandleRelicsChanged()
 {
 	RefreshRelics();
 }

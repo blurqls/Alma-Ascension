@@ -120,6 +120,9 @@ void ACNF_CharacterBase::BeginPlay()
 
 				RelicComponent->OnRelicBattleStartBonus.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleStartBonus);
 				RelicComponent->OnRelicBattleEndHeal.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleEndHeal);
+
+				// 시작 유물은 배열에 직접 주입되어 OnRelicObtained가 안 나가므로, 목록 변경 이벤트를 직접 방송해 바 초기 갱신을 보장
+				RelicComponent->OnRelicsChanged.Broadcast();
 				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 성유물 주입: %d개"), GI->AcquiredRelicIDs.Num());
 			}
 

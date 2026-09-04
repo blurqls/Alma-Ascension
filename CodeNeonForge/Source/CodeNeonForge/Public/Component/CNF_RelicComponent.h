@@ -21,6 +21,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRelicDamageMultiplier, FName, Re
 /* OnBattleEnd -> 보유 성유물 회복량 합산 결과 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRelicBattleEndHeal,    float, TotalHealAmount);
 
+/* 보유 성유물 목록이 변경(시작 유물 주입/전투 개시 등)될 때 방송. UI(RelicBar)가 수신해 전체 갱신. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRelicsChanged);
+
 UCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))
 class CODENEONFORGE_API UCNF_RelicComponent : public UActorComponent
 {
@@ -86,6 +89,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Relic|Delegates")
 	FOnRelicBattleEndHeal OnRelicBattleEndHeal;
+
+	/* 보유 성유물 목록이 바뀌면 방송 → UI 자동 갱신 (시작 유물 주입/전투 개시 포함). */
+	UPROPERTY(BlueprintAssignable, Category = "Relic|Delegates")
+	FOnRelicsChanged OnRelicsChanged;
 
 protected:
 	virtual void BeginPlay() override;
