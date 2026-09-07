@@ -135,7 +135,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			UCNF_AttributeSet* AS = GetOwnerAttributeSet();
 			if (AS)
 			{
-				AS->SetMana(FMath::Clamp(AS->GetMana() + Row->Value, 0.f, AS->GetMaxMana()));
+				AS->SetMana(FMath::Max(0.f, AS->GetMana() + Row->Value));
 				bEffectApplied = true;
 			}
 			break;

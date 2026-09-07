@@ -29,6 +29,13 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+#if UE_BUILD_SHIPPING
+	SetVisibility(ESlateVisibility::Collapsed);
+	SetIsEnabled(false);
+	RemoveFromParent();
+	return;
+#endif
+
 	#define BIND_CHEAT_BTN(Btn, Func) if (Btn) { Btn->OnClicked.RemoveAll(this); Btn->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Func); }
 
 	// ─── 탭 1: 전투 조작 바인딩 ───

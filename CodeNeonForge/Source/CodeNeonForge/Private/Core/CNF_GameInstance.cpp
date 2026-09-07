@@ -3,6 +3,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_MonsterDataRow.h"
+#include "Data/CNF_CharacterDataRow.h"
 #include "Animation/AnimMontage.h"
 #include "Blueprint/UserWidget.h"
 #include "CodeNeonForge.h"
@@ -65,8 +66,6 @@ void UCNF_GameInstance::Init()
 	// 씬 전환/전투 돌입 시 프레임 드랍(Hitch)을 방지하기 위해 공용 핵심 에셋을 백그라운드 사전 워밍업
 	PreloadCommonGameAssets();
 }
-
-#include "Data/CNF_CharacterDataRow.h"
 
 void UCNF_GameInstance::SelectCharacterID(FName InCharID)
 {

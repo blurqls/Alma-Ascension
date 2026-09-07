@@ -276,6 +276,11 @@ void ACNF_AIController::ExecuteCurrentIntent()
 						SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewEnemyHP);
 						UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사: 몬스터(%s)에 %.1f 반사 피해 적용! (남은 HP: %.1f)"),
 							*SelfChar->GetName(), Buff.Value, NewEnemyHP);
+
+						if (NewEnemyHP <= 0.0f)
+						{
+							break;
+						}
 					}
 				}
 			}

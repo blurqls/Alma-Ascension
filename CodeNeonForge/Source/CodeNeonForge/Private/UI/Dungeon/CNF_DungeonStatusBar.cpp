@@ -53,9 +53,9 @@ void UCNF_DungeonStatusBar::NativeConstruct()
         {
             if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
             {
-                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
+                HealthAttributeDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
                     .AddUObject(this, &UCNF_DungeonStatusBar::HandleHealthAttributeChanged);
-                ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
+                MaxHealthAttributeDelegateHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
                     .AddUObject(this, &UCNF_DungeonStatusBar::HandleMaxHealthAttributeChanged);
                 CachedCurrentHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
                 CachedMaxHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
@@ -80,6 +80,37 @@ void UCNF_DungeonStatusBar::NativeConstruct()
     RefreshGoldAndFloorText();
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] NativeConstruct 완료"));
+}
+
+void UCNF_DungeonStatusBar::NativeDestruct()
+{
+    if (Btn_Map)        Btn_Map->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnMapButtonClickedInternal);
+    if (Btn_Settings)   Btn_Settings->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnSettingsButtonClicked);
+    if (Btn_MasterDeck) Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnMasterDeckButtonClicked);
+
+    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+    {
+        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+        {
+            if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+            {
+                if (HealthAttributeDelegateHandle.IsValid())
+                {
+                    ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
+                        .Remove(HealthAttributeDelegateHandle);
+                    HealthAttributeDelegateHandle.Reset();
+                }
+                if (MaxHealthAttributeDelegateHandle.IsValid())
+                {
+                    ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute())
+                        .Remove(MaxHealthAttributeDelegateHandle);
+                    MaxHealthAttributeDelegateHandle.Reset();
+                }
+            }
+        }
+    }
+
+    Super::NativeDestruct();
 }
 
 void UCNF_DungeonStatusBar::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)

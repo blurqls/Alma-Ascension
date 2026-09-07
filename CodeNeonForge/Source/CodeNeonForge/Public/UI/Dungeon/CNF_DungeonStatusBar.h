@@ -39,6 +39,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	// 지도(노드맵) 보기 버튼. 실제 지도를 띄우는 로직은 DungeonHUD가 담당(OnMapButtonClicked 구독).
@@ -102,4 +103,8 @@ private:
 	int32 LastDisplayedGold = -1;
 	int32 LastDisplayedStageIndex = -1;
 	int32 LastDisplayedFloorInStage = -1;
+
+	// 어트리뷰트 변경 델리게이트 해제용 핸들
+	FDelegateHandle HealthAttributeDelegateHandle;
+	FDelegateHandle MaxHealthAttributeDelegateHandle;
 };

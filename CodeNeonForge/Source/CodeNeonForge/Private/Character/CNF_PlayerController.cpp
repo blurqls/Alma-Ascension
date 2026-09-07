@@ -272,15 +272,44 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 			AbilityInstance->SetCardData(EffectiveRow);
 		}
 
-		// 카드를 시전하기 직전 손패에서 제거하여 어빌리티 실행 중 자기자신 카드 참조 오류 차단
+		// 카드를 시전하기 위해 일단 손패에서 제거 (어빌리티 실행 중 손패 전수 참조 시 자기자신 중복 소멸 등 방지)
 		Deck->OnCardPlayed(TargetHandIndex);
 
 		bActivated = ASC->TriggerAbilityFromGameplayEvent(Spec->Handle, ASC->AbilityActorInfo.Get(), FGameplayTag(), &EventData, *ASC);
+
+		// 발동 실패 시 롤백: 버린 더미/소멸 더미에서 카드를 회수하여 원래 손패 위치로 복구
+		if (!bActivated)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 활성화 실패: %s ➔ 손패 복구(Rollback) 수행"), *CardID.ToString());
+			if (!Deck->DiscardPile.IsEmpty() && Deck->DiscardPile.Last() == CardID)
+			{
+				Deck->DiscardPile.Pop();
+			}
+			else
+			{
+				Deck->DiscardPile.RemoveSingle(CardID);
+				Deck->ExhaustPile.RemoveSingle(CardID);
+			}
+
+			const int32 SafeInsertIndex = FMath::Clamp(TargetHandIndex, 0, Deck->Hand.Num());
+			Deck->Hand.Insert(CardID, SafeInsertIndex);
+			Deck->OnCardDrawn.Broadcast(CardID);
+		}
 	}
 	else
 	{
-		Deck->OnCardPlayed(HandIndex);
+		Deck->OnCardPlayed(TargetHandIndex);
 		bActivated = ASC->TryActivateAbilityByClass(Row->AbilityClass);
+
+		if (!bActivated)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 활성화 실패 (Spec 없음): %s ➔ 손패 복구 수행"), *CardID.ToString());
+			Deck->DiscardPile.RemoveSingle(CardID);
+			Deck->ExhaustPile.RemoveSingle(CardID);
+			const int32 SafeInsertIndex = FMath::Clamp(TargetHandIndex, 0, Deck->Hand.Num());
+			Deck->Hand.Insert(CardID, SafeInsertIndex);
+			Deck->OnCardDrawn.Broadcast(CardID);
+		}
 	}
 
 	// 어빌리티 활성화 로깅 (유물 통보는 UCNF_Ability_CardBase::CommitAbility에서 일괄 처리)
