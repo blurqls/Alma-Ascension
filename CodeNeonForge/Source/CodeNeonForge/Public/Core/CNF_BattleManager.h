@@ -116,9 +116,6 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	bool bBattleFinished = false;
 
-	/* StartBattle 중복 호출 방지 플래그 */
-	bool bBattleStarted = false;
-
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Battle")
 	int32 CurrentRoundNumber = 0;
 
@@ -140,7 +137,7 @@ public:
 
 	// ─── 보상 설정 ──────────────────
 
-	/* 카드 드래프트 데이터 테이블. FCNF_CardRewardRow 행 타입 사용. */
+	/* 카드 드래프트 데이터 테이블. FCNF_CardDataRow 행 타입 사용. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Reward")
 	TObjectPtr<UDataTable> CardDataTable;
 

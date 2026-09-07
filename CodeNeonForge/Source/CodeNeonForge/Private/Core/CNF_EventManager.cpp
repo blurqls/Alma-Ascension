@@ -646,34 +646,77 @@ void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_Card
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여 취소됨 - 인챈트 미적용으로 진행"));
 	}
-	else if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	else
 	{
-		if (ACNF_CharacterBase* PlayerChar = PC->GetPawn<ACNF_CharacterBase>())
+		bool bEnchanted = false;
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
 		{
-			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+			if (ACNF_CharacterBase* PlayerChar = PC->GetPawn<ACNF_CharacterBase>())
 			{
-				const int32 TargetIdx = DeckComp->MasterDeck.IndexOfByKey(SelectedCardID);
-				if (TargetIdx != INDEX_NONE)
+				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 				{
-					DeckComp->EnchantCardInDeck(TargetIdx, Enchantment);
-					UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 적용 성공: %s (Index=%d, Enchantment=%d)"),
-						*SelectedCardID.ToString(), TargetIdx, (int32)Enchantment);
+					const int32 TargetIdx = DeckComp->MasterDeck.IndexOfByKey(SelectedCardID);
+					if (TargetIdx != INDEX_NONE)
+					{
+						DeckComp->EnchantCardInDeck(TargetIdx, Enchantment);
+						bEnchanted = true;
+						UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 적용 성공: %s (Index=%d, Enchantment=%d)"),
+							*SelectedCardID.ToString(), TargetIdx, (int32)Enchantment);
+					}
+					else
+					{
+						// 인덱스 직접 매칭 실패 시 파싱 폴백 매칭
+						for (int32 i = 0; i < DeckComp->MasterDeck.Num(); ++i)
+						{
+							FName BaseID;
+							bool bUpgraded = false;
+							int32 UpLvl = 0;
+							ECNF_CardEnchantment DummyEnc = ECNF_CardEnchantment::None;
+							FCNF_CardDataRow::ParseCardID(DeckComp->MasterDeck[i], BaseID, bUpgraded, UpLvl, DummyEnc);
+							if (BaseID == SelectedCardID || DeckComp->MasterDeck[i] == SelectedCardID)
+							{
+								DeckComp->EnchantCardInDeck(i, Enchantment);
+								bEnchanted = true;
+								UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 폴백 적용 성공: %s (Index=%d, Enchantment=%d)"),
+									*SelectedCardID.ToString(), i, (int32)Enchantment);
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		// 비전투 맵/이벤트 폰에 DeckComponent가 없거나 DeckComponent 적용 실패 시
+		// GameInstance->MasterDeckCardIDs를 직접 갱신하여 인챈트 정보 소실 방지
+		if (!bEnchanted)
+		{
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(UGameplayStatics::GetGameInstance(this)))
+			{
+				const FName EnchantedCardID = FCNF_CardDataRow::MakeEnchantedCardID(SelectedCardID, Enchantment);
+				const int32 GIIdx = GI->MasterDeckCardIDs.IndexOfByKey(SelectedCardID);
+				if (GIIdx != INDEX_NONE)
+				{
+					GI->MasterDeckCardIDs[GIIdx] = EnchantedCardID;
+					GI->SaveSession();
+					UE_LOG(LogCNF, Log, TEXT("[EventManager] GameInstance 폴백으로 카드 인챈트 직접 적용 성공: %s -> %s (Index=%d)"),
+						*SelectedCardID.ToString(), *EnchantedCardID.ToString(), GIIdx);
 				}
 				else
 				{
-					// 인덱스 직접 매칭 실패 시 파싱 폴백 매칭
-					for (int32 i = 0; i < DeckComp->MasterDeck.Num(); ++i)
+					for (int32 i = 0; i < GI->MasterDeckCardIDs.Num(); ++i)
 					{
 						FName BaseID;
 						bool bUpgraded = false;
 						int32 UpLvl = 0;
 						ECNF_CardEnchantment DummyEnc = ECNF_CardEnchantment::None;
-						FCNF_CardDataRow::ParseCardID(DeckComp->MasterDeck[i], BaseID, bUpgraded, UpLvl, DummyEnc);
-						if (BaseID == SelectedCardID || DeckComp->MasterDeck[i] == SelectedCardID)
+						FCNF_CardDataRow::ParseCardID(GI->MasterDeckCardIDs[i], BaseID, bUpgraded, UpLvl, DummyEnc);
+						if (BaseID == SelectedCardID || GI->MasterDeckCardIDs[i] == SelectedCardID)
 						{
-							DeckComp->EnchantCardInDeck(i, Enchantment);
-							UE_LOG(LogCNF, Log, TEXT("[EventManager] DeckComponent 카드 인챈트 폴백 적용 성공: %s (Index=%d, Enchantment=%d)"),
-								*SelectedCardID.ToString(), i, (int32)Enchantment);
+							GI->MasterDeckCardIDs[i] = EnchantedCardID;
+							GI->SaveSession();
+							UE_LOG(LogCNF, Log, TEXT("[EventManager] GameInstance 폴백 파싱 매칭으로 카드 인챈트 적용 성공: %s -> %s (Index=%d)"),
+								*SelectedCardID.ToString(), *EnchantedCardID.ToString(), i);
 							break;
 						}
 					}
