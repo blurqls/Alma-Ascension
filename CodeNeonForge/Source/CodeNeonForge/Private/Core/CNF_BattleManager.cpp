@@ -149,6 +149,8 @@ void ACNF_BattleManager::StartBattle()
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
+			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 0.0f);
 			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 힘/방어도/턴버프 0 초기화 완료"));
 		}
 
@@ -186,8 +188,24 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
-		// 기본 마나 3 완충
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 3.0f);
+		// MaxMana 기준 기본 마나 충전 (기본값 3.0f 이상 보장)
+		const float MaxManaVal = FMath::Max(3.0f, ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxManaAttribute()));
+
+		// 1라운드(전투 시작 첫 턴)에 성유물로부터 지급받은 보너스 마나(BonusMana)가 있다면 합산
+		float TurnStartMana = MaxManaVal;
+		if (CurrentRoundNumber == 1)
+		{
+			const float BattleStartBonusMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+			if (BattleStartBonusMana > 0.0f)
+			{
+				TurnStartMana += BattleStartBonusMana;
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 성유물 전투 개시 보너스 마나 합산: +%.0f (총 턴 시작 마나: %.0f)"),
+					BattleStartBonusMana, TurnStartMana);
+			}
+		}
+
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), TurnStartMana);
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 플레이어 턴 시작 마나 완충: %.0f (MaxMana=%.0f)"), TurnStartMana, MaxManaVal);
 
 		// 바리케이드 (Barricade) 영구 방어도 유지 여부 확인
 		bool bHasBarricade = false;
@@ -292,13 +310,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 	
 	PlayerCharacter->UpdateStatusEffectWidget();
 
-	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
-	{
-		const int32 TotalDraw = 5 + ExtraDrawCount;
-		DeckComp->DrawCards(TotalDraw);
-	}
-
-	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋
+	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋 및 독소(Poison) 틱 피해
 	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
 		if (!Combatant)
@@ -346,6 +358,19 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 			Combatant->UpdateStatusEffectWidget();
 		}
+	}
+
+	// ⭐️ 턴 시작 피해(독소 틱 / 파워 버프 전체 공격)로 인해 승패가 결정되었는지 즉각 판정!
+	if (CheckWinCondition())
+	{
+		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 시작 피해(독소 틱/파워 버프)로 전투 종료 ➔ 즉시 승리/패배 처리 및 손패 드로우 중단"));
+		return;
+	}
+
+	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
+	{
+		const int32 TotalDraw = 5 + ExtraDrawCount;
+		DeckComp->DrawCards(TotalDraw);
 	}
 	
 }
@@ -579,6 +604,7 @@ bool ACNF_BattleManager::CheckWinCondition()
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
 			}
 			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 			{
@@ -709,7 +735,8 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 					{
 					case ECNF_PotionEffectType::Heal:       Reward.PotionReward = ECNFPotionType::HealthPotion; break;
 					case ECNF_PotionEffectType::Energy:     Reward.PotionReward = ECNFPotionType::ManaPotion;   break;
-					case ECNF_PotionEffectType::DebuffWeak: Reward.PotionReward = ECNFPotionType::PoisonPotion; break;
+					case ECNF_PotionEffectType::DebuffWeak: Reward.PotionReward = ECNFPotionType::None;         break;
+					case ECNF_PotionEffectType::Poison:     Reward.PotionReward = ECNFPotionType::PoisonPotion; break;
 					case ECNF_PotionEffectType::BombDamage: Reward.PotionReward = ECNFPotionType::BombPotion;   break;
 					default:                                Reward.PotionReward = ECNFPotionType::HealthPotion; break;
 					}

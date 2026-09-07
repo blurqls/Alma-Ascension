@@ -29,8 +29,14 @@ void UCNF_GameInstance::Init()
 		AcquiredPotionIDs  = SaveData->SavedAcquiredPotionIDs;
 		SelectedDeckIndex  = SaveData->SavedSelectedDeckIndex;
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Gold=%d, Potions=%d)"),
-			CurrentBabelFloor, PlayerGold, AcquiredPotionIDs.Num());
+		if (SaveData->SavedPlayerMaxHealth > 0.0f)
+		{
+			PlayerMaxHP = SaveData->SavedPlayerMaxHealth;
+			PlayerCurrentHP = FMath::Clamp(SaveData->SavedPlayerHealth, 1.0f, PlayerMaxHP);
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Gold=%d, Potions=%d, HP=%.0f/%.0f)"),
+			CurrentBabelFloor, PlayerGold, AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
 	}
 	else
 	{
@@ -181,6 +187,7 @@ void UCNF_GameInstance::ResetSession()
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();
 	ActiveTimedRelics.Empty();
+	CachedShopStock = FCNF_CachedShopStock();
 
 	// 사망 후 스타팅 덱(0번) 재선택 주입
 	if (!DeckList.IsEmpty())
@@ -216,9 +223,9 @@ void UCNF_GameInstance::SaveRunProgress()
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
-		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex);
+		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex, PlayerCurrentHP, PlayerMaxHP);
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d 저장 완료 (Potions=%d)"), CurrentBabelFloor, AcquiredPotionIDs.Num());
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d 저장 완료 (Potions=%d, HP=%.0f/%.0f)"), CurrentBabelFloor, AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
 	}
 }
 
@@ -251,6 +258,7 @@ void UCNF_GameInstance::ResetAllProgress()
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();
 	ActiveTimedRelics.Empty();
+	CachedShopStock = FCNF_CachedShopStock();
 
 	if (!DeckList.IsEmpty())
 	{

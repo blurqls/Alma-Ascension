@@ -283,15 +283,10 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		bActivated = ASC->TryActivateAbilityByClass(Row->AbilityClass);
 	}
 
-	// 어빌리티가 실제로 활성화된 경우 유물 통보
+	// 어빌리티 활성화 로깅 (유물 통보는 UCNF_Ability_CardBase::CommitAbility에서 일괄 처리)
 	if (bActivated)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 활성화 성공: %s"), *CardID.ToString());
-
-		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
-		{
-			RelicComp->OnCardPlayed(Row->CardType == ECNF_CardType::Attack);
-		}
 	}
 	else
 	{

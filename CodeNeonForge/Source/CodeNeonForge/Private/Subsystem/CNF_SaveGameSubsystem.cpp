@@ -113,7 +113,8 @@ void UCNF_SaveGameSubsystem::UnlockNextAscensionForCharacter(FName CharacterID, 
 
 void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
 	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
-	const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex)
+	const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex,
+	float PlayerHealth, float PlayerMaxHealth)
 {
 	if (!CurrentSaveData)
 	{
@@ -130,6 +131,8 @@ void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, 
 		CurrentSaveData->SavedAcquiredRelicIDs  = AcquiredRelicIDs;
 		CurrentSaveData->SavedAcquiredPotionIDs = AcquiredPotionIDs;
 		CurrentSaveData->SavedSelectedDeckIndex = SelectedDeckIndex;
+		CurrentSaveData->SavedPlayerHealth     = PlayerHealth;
+		CurrentSaveData->SavedPlayerMaxHealth  = PlayerMaxHealth;
 
 		SaveGameToSlot();
 	}

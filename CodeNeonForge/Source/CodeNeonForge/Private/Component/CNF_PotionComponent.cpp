@@ -180,6 +180,39 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			break;
 		}
 
+		case ECNF_PotionEffectType::Poison:
+		{
+			AActor* ActualTarget = TargetActor;
+			if (!ActualTarget && GetWorld())
+			{
+				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				{
+					ActualTarget = BM->GetDefaultEnemyTarget();
+				}
+			}
+
+			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+			{
+				if (!TargetChar->IsAlive())
+				{
+					return false;
+				}
+			}
+
+			UCNF_AttributeSet* AS = GetTargetAttributeSet(ActualTarget);
+			if (AS && AS->GetHealth() > 0.0f)
+			{
+				AS->SetPoison(AS->GetPoison() + Row->Value);
+				bEffectApplied = true;
+			}
+
+			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+			{
+				TargetChar->UpdateStatusEffectWidget();
+			}
+			break;
+		}
+
 		case ECNF_PotionEffectType::BombDamage:
 		{
 			AActor* ActualTarget = TargetActor;

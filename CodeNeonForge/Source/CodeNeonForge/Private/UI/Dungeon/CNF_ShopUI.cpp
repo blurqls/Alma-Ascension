@@ -261,43 +261,136 @@ void UCNF_ShopUI::GenerateShopStock()
 		}
 	}
 
-	// ─── 1. 판매 카드 무작위 추출 및 WBP_CardWidget 기반 생성 ───────────────────────
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	const bool bHasCachedStock = GI && (GI->CachedShopStock.CachedFloor == GI->CurrentBabelFloor) && (GI->CachedShopStock.Cards.Num() > 0);
+
+	// 1. 캐시된 재고가 없거나 다른 층인 경우 새로 무작위 재고 생성 및 GameInstance에 보관
+	if (GI && !bHasCachedStock)
+	{
+		GI->CachedShopStock.CachedFloor = GI->CurrentBabelFloor;
+		GI->CachedShopStock.bCardRemovalPurchased = false;
+		GI->CachedShopStock.Cards.Empty();
+		GI->CachedShopStock.Relics.Empty();
+		GI->CachedShopStock.Potions.Empty();
+
+		// (1) 카드 무작위 추출
+		if (CardDataTable)
+		{
+			TArray<FName> RowNames = CardDataTable->GetRowNames();
+			RowNames.RemoveAll([this](const FName& RowName) {
+				if (const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("ShopCardFilter")))
+				{
+					if (CardRow->CardRarity == ECNF_CardRarity::Basic ||
+						CardRow->CardType == ECNF_CardType::Status ||
+						CardRow->CardType == ECNF_CardType::Curse)
+					{
+						return true;
+					}
+				}
+				return false;
+			});
+
+			for (int32 i = RowNames.Num() - 1; i > 0; --i)
+			{
+				const int32 j = FMath::RandRange(0, i);
+				RowNames.Swap(i, j);
+			}
+
+			const int32 SpawnCount = FMath::Min(CardStockCount, RowNames.Num());
+			for (int32 i = 0; i < SpawnCount; ++i)
+			{
+				const FName CardID = RowNames[i];
+				if (const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("ShopCardStock")))
+				{
+					FCNF_CachedShopItem Item;
+					Item.ItemID = CardID;
+					Item.Price = CalculateCardPrice(CardRow->CardRarity);
+					Item.bSoldOut = false;
+					GI->CachedShopStock.Cards.Add(Item);
+				}
+			}
+		}
+
+		// (2) 성유물 무작위 추출
+		if (RelicDataTable)
+		{
+			TArray<FName> RelicRowNames = RelicDataTable->GetRowNames();
+			TArray<FName> FilteredRelicNames;
+			for (const FName& RName : RelicRowNames)
+			{
+				if (!GI->AcquiredRelicIDs.Contains(RName))
+				{
+					FilteredRelicNames.Add(RName);
+				}
+			}
+
+			for (int32 i = FilteredRelicNames.Num() - 1; i > 0; --i)
+			{
+				const int32 j = FMath::RandRange(0, i);
+				FilteredRelicNames.Swap(i, j);
+			}
+
+			const int32 SpawnCount = FMath::Min(RelicStockCount, FilteredRelicNames.Num());
+			for (int32 i = 0; i < SpawnCount; ++i)
+			{
+				const FName RelicID = FilteredRelicNames[i];
+				if (const FCNF_RelicDataRow* RelicRow = RelicDataTable->FindRow<FCNF_RelicDataRow>(RelicID, TEXT("ShopRelicStock")))
+				{
+					FCNF_CachedShopItem Item;
+					Item.ItemID = RelicID;
+					Item.Price = CalculateRelicPrice(RelicRow->bIsRecipeExclusive);
+					Item.bSoldOut = false;
+					GI->CachedShopStock.Relics.Add(Item);
+				}
+			}
+		}
+
+		// (3) 물약 무작위 추출
+		if (PotionDataTable)
+		{
+			TArray<FName> PotionRowNames = PotionDataTable->GetRowNames();
+			for (int32 i = PotionRowNames.Num() - 1; i > 0; --i)
+			{
+				const int32 j = FMath::RandRange(0, i);
+				PotionRowNames.Swap(i, j);
+			}
+
+			const int32 PotionStockCount = 3;
+			const int32 SpawnCount = FMath::Min(PotionStockCount, PotionRowNames.Num());
+			for (int32 i = 0; i < SpawnCount; ++i)
+			{
+				const FName PotionID = PotionRowNames[i];
+				if (const FCNF_PotionDataRow* PotionRow = PotionDataTable->FindRow<FCNF_PotionDataRow>(PotionID, TEXT("ShopPotionStock")))
+				{
+					FCNF_CachedShopItem Item;
+					Item.ItemID = PotionID;
+					Item.Price = FMath::RandRange(40, 60);
+					Item.bSoldOut = false;
+					GI->CachedShopStock.Potions.Add(Item);
+				}
+			}
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[ShopUI] %d층 상점 신규 재고 생성 완료 (카드 %d개, 유물 %d개, 물약 %d개)"),
+			GI->CurrentBabelFloor, GI->CachedShopStock.Cards.Num(), GI->CachedShopStock.Relics.Num(), GI->CachedShopStock.Potions.Num());
+	}
+	else
+	{
+		UE_LOG(LogCNF, Log, TEXT("[ShopUI] %d층 캐시된 상점 재고 복원 (무한 리롤 방지 적용)"), GI ? GI->CurrentBabelFloor : 0);
+	}
+
+	// ─── 1. 판매 카드 UI 생성 ───────────────────────
 	if (CardContainer && CardDataTable)
 	{
 		CardContainer->ClearChildren();
 		ActiveCardEntries.Empty();
 
-		TArray<FName> RowNames = CardDataTable->GetRowNames();
-
-		// Basic 등급 및 상태이상/저주 카드는 상점 판매 목록에서 제외
-		RowNames.RemoveAll([this](const FName& RowName) {
-			if (const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(RowName, TEXT("ShopCardFilter")))
-			{
-				if (CardRow->CardRarity == ECNF_CardRarity::Basic ||
-					CardRow->CardType == ECNF_CardType::Status ||
-					CardRow->CardType == ECNF_CardType::Curse)
-				{
-					return true;
-				}
-			}
-			return false;
-		});
-
-		// Fisher-Yates 셔플
-		for (int32 i = RowNames.Num() - 1; i > 0; --i)
+		const TArray<FCNF_CachedShopItem>& CardsToSpawn = GI ? GI->CachedShopStock.Cards : TArray<FCNF_CachedShopItem>();
+		for (int32 i = 0; i < CardsToSpawn.Num(); ++i)
 		{
-			const int32 j = FMath::RandRange(0, i);
-			RowNames.Swap(i, j);
-		}
-
-		const int32 SpawnCount = FMath::Min(CardStockCount, RowNames.Num());
-		for (int32 i = 0; i < SpawnCount; ++i)
-		{
-			const FName CardID = RowNames[i];
-			const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(CardID, TEXT("ShopCardStock"));
+			const FCNF_CachedShopItem& CachedItem = CardsToSpawn[i];
+			const FCNF_CardDataRow* CardRow = CardDataTable->FindRow<FCNF_CardDataRow>(CachedItem.ItemID, TEXT("ShopCardStock"));
 			if (!CardRow) continue;
-
-			const int32 Price = CalculateCardPrice(CardRow->CardRarity);
 
 			// 각 카드를 카드 본체 + 하단 가격 버튼으로 구성된 슬롯 생성
 			UVerticalBox* SlotBox = NewObject<UVerticalBox>(this);
@@ -309,11 +402,17 @@ void UCNF_ShopUI::GenerateShopStock()
 				CardWidget = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass);
 				if (CardWidget)
 				{
-					CardWidget->CardID = CardID;
+					CardWidget->CardID = CachedItem.ItemID;
 					CardWidget->HandIndex = i;
 					CardWidget->UpdateCardUI(CardDataTable);
 					CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_ShopUI::HandleShopCardClicked);
 					CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_ShopUI::HandleShopCardClicked);
+
+					if (CachedItem.bSoldOut)
+					{
+						CardWidget->SetRenderOpacity(0.35f);
+						CardWidget->SetIsEnabled(false);
+					}
 
 					if (UVerticalBoxSlot* VSlot = SlotBox->AddChildToVerticalBox(CardWidget))
 					{
@@ -329,16 +428,25 @@ void UCNF_ShopUI::GenerateShopStock()
 			UTextBlock* PriceText = NewObject<UTextBlock>(this);
 			if (BuyBtn && PriceText)
 			{
-				PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFmt", "💰 {0} G"), FText::AsNumber(Price)));
-				PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
+				if (CachedItem.bSoldOut)
+				{
+					PriceText->SetText(NSLOCTEXT("Shop", "SoldOut", "품절 (SOLD)"));
+					PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
+					BuyBtn->SetIsEnabled(false);
+				}
+				else
+				{
+					PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFmt", "💰 {0} G"), FText::AsNumber(CachedItem.Price)));
+					PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
+					BuyBtn->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+					BuyBtn->OnClicked.AddUniqueDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+				}
 
 				FSlateFontInfo FontInfo = PriceText->GetFont();
 				FontInfo.Size = 13;
 				PriceText->SetFont(FontInfo);
 
 				BuyBtn->AddChild(PriceText);
-				BuyBtn->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
-				BuyBtn->OnClicked.AddUniqueDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
 
 				if (UVerticalBoxSlot* VSlot = SlotBox->AddChildToVerticalBox(BuyBtn))
 				{
@@ -349,12 +457,12 @@ void UCNF_ShopUI::GenerateShopStock()
 			}
 
 			FCNF_ShopCardEntry Entry;
-			Entry.CardID = CardID;
-			Entry.Price = Price;
+			Entry.CardID = CachedItem.ItemID;
+			Entry.Price = CachedItem.Price;
 			Entry.CardWidget = CardWidget;
 			Entry.BuyButton = BuyBtn;
 			Entry.PriceText = PriceText;
-			Entry.bSoldOut = false;
+			Entry.bSoldOut = CachedItem.bSoldOut;
 			ActiveCardEntries.Add(Entry);
 
 			if (UPanelSlot* ChildSlot = CardContainer->AddChild(SlotBox))
@@ -369,45 +477,28 @@ void UCNF_ShopUI::GenerateShopStock()
 					HSlot->SetVerticalAlignment(VAlign_Center);
 				}
 			}
-
-			UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 상품 등록 (WBP_CardWidget): %s (%d G)"), *CardID.ToString(), Price);
 		}
 	}
 
-	// ─── 2. 판매 성유물 무작위 추출 및 생성 ───────────────────────────────────────────
+	// ─── 2. 판매 성유물 UI 생성 ───────────────────────────────────────────
 	if (RelicContainer && RelicDataTable && ShopItemWidgetClass)
 	{
 		RelicContainer->ClearChildren();
-		TArray<FName> RelicRowNames = RelicDataTable->GetRowNames();
-		UCNF_GameInstance* GI = GetCNFGameInstance();
+		const TArray<FCNF_CachedShopItem>& RelicsToSpawn = GI ? GI->CachedShopStock.Relics : TArray<FCNF_CachedShopItem>();
 
-		TArray<FName> FilteredRelicNames;
-		for (const FName& RName : RelicRowNames)
+		for (const FCNF_CachedShopItem& CachedRelic : RelicsToSpawn)
 		{
-			if (!GI || !GI->AcquiredRelicIDs.Contains(RName))
-			{
-				FilteredRelicNames.Add(RName);
-			}
-		}
-
-		for (int32 i = FilteredRelicNames.Num() - 1; i > 0; --i)
-		{
-			const int32 j = FMath::RandRange(0, i);
-			FilteredRelicNames.Swap(i, j);
-		}
-
-		const int32 SpawnCount = FMath::Min(RelicStockCount, FilteredRelicNames.Num());
-		for (int32 i = 0; i < SpawnCount; ++i)
-		{
-			const FName RelicID = FilteredRelicNames[i];
-			const FCNF_RelicDataRow* RelicRow = RelicDataTable->FindRow<FCNF_RelicDataRow>(RelicID, TEXT("ShopRelicStock"));
+			const FCNF_RelicDataRow* RelicRow = RelicDataTable->FindRow<FCNF_RelicDataRow>(CachedRelic.ItemID, TEXT("ShopRelicStock"));
 			if (!RelicRow) continue;
 
 			if (UCNF_ShopItemWidget* ItemWidget = CreateWidget<UCNF_ShopItemWidget>(this, ShopItemWidgetClass))
 			{
-				const int32 Price = CalculateRelicPrice(RelicRow->bIsRecipeExclusive);
 				UTexture2D* Icon = RelicRow->RelicIcon.LoadSynchronous();
-				ItemWidget->SetupRelicItem(RelicID, Price, Icon, RelicRow->RelicName, RelicRow->Description, this);
+				ItemWidget->SetupRelicItem(CachedRelic.ItemID, CachedRelic.Price, Icon, RelicRow->RelicName, RelicRow->Description, this);
+				if (CachedRelic.bSoldOut)
+				{
+					ItemWidget->SetSoldOut(true);
+				}
 
 				if (UPanelSlot* ChildSlot = RelicContainer->AddChild(ItemWidget))
 				{
@@ -421,34 +512,23 @@ void UCNF_ShopUI::GenerateShopStock()
 						HSlot->SetVerticalAlignment(VAlign_Center);
 					}
 				}
-				UE_LOG(LogCNF, Log, TEXT("[ShopUI] 성유물 상품 등록: %s (%d G)"), *RelicID.ToString(), Price);
 			}
 		}
 	}
 
-	// ─── 3. 판매 물약 무작위 추출 및 생성 ───────────────────────────────────────────
+	// ─── 3. 판매 물약 UI 생성 ───────────────────────────────────────────
 	if (PotionContainer && PotionDataTable && ShopItemWidgetClass)
 	{
 		PotionContainer->ClearChildren();
-		TArray<FName> PotionRowNames = PotionDataTable->GetRowNames();
+		const TArray<FCNF_CachedShopItem>& PotionsToSpawn = GI ? GI->CachedShopStock.Potions : TArray<FCNF_CachedShopItem>();
 
-		for (int32 i = PotionRowNames.Num() - 1; i > 0; --i)
+		for (const FCNF_CachedShopItem& CachedPotion : PotionsToSpawn)
 		{
-			const int32 j = FMath::RandRange(0, i);
-			PotionRowNames.Swap(i, j);
-		}
-
-		const int32 PotionStockCount = 3;
-		const int32 SpawnCount = FMath::Min(PotionStockCount, PotionRowNames.Num());
-		for (int32 i = 0; i < SpawnCount; ++i)
-		{
-			const FName PotionID = PotionRowNames[i];
-			const FCNF_PotionDataRow* PotionRow = PotionDataTable->FindRow<FCNF_PotionDataRow>(PotionID, TEXT("ShopPotionStock"));
+			const FCNF_PotionDataRow* PotionRow = PotionDataTable->FindRow<FCNF_PotionDataRow>(CachedPotion.ItemID, TEXT("ShopPotionStock"));
 			if (!PotionRow) continue;
 
 			if (UCNF_ShopItemWidget* ItemWidget = CreateWidget<UCNF_ShopItemWidget>(this, ShopItemWidgetClass))
 			{
-				const int32 Price = FMath::RandRange(40, 60);
 				UTexture2D* Icon = PotionRow->PotionIcon.LoadSynchronous();
 
 				FText PotionDesc;
@@ -474,7 +554,11 @@ void UCNF_ShopUI::GenerateShopStock()
 					break;
 				}
 
-				ItemWidget->SetupPotionItem(PotionID, Price, Icon, PotionRow->PotionName, PotionDesc, this);
+				ItemWidget->SetupPotionItem(CachedPotion.ItemID, CachedPotion.Price, Icon, PotionRow->PotionName, PotionDesc, this);
+				if (CachedPotion.bSoldOut)
+				{
+					ItemWidget->SetSoldOut(true);
+				}
 
 				if (UPanelSlot* ChildSlot = PotionContainer->AddChild(ItemWidget))
 				{
@@ -488,8 +572,20 @@ void UCNF_ShopUI::GenerateShopStock()
 						HSlot->SetVerticalAlignment(VAlign_Center);
 					}
 				}
-				UE_LOG(LogCNF, Log, TEXT("[ShopUI] 물약 상품 등록: %s (%d G)"), *PotionID.ToString(), Price);
 			}
+		}
+	}
+
+	// ─── 4. 카드 제거 서비스 상태 복원 ───────────────────────────────────
+	if (GI && GI->CachedShopStock.bCardRemovalPurchased)
+	{
+		if (Btn_CardRemoval)
+		{
+			Btn_CardRemoval->SetIsEnabled(false);
+		}
+		if (Text_CardRemovalCost)
+		{
+			Text_CardRemovalCost->SetText(FText::FromString(TEXT("제거 완료")));
 		}
 	}
 }
@@ -560,6 +656,15 @@ bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 	GI->PlayerGold -= Price;
 	GI->AddCardToDeck(CardID);
 
+	for (FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
+	{
+		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
+		{
+			CachedCard.bSoldOut = true;
+			break;
+		}
+	}
+
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
@@ -593,6 +698,15 @@ bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 
 	GI->PlayerGold -= Price;
 	GI->AcquiredRelicIDs.AddUnique(RelicID);
+
+	for (FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
+	{
+		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
+		{
+			CachedRelic.bSoldOut = true;
+			break;
+		}
+	}
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
@@ -648,6 +762,16 @@ bool UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
 	}
 
 	GI->PlayerGold -= Price;
+
+	for (FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
+	{
+		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
+		{
+			CachedPotion.bSoldOut = true;
+			break;
+		}
+	}
+
 	RefreshGoldUI();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 물약 구매 성공: %s (남은 골드: %dG)"), *PotionID.ToString(), GI->PlayerGold);
@@ -675,9 +799,14 @@ int32 UCNF_ShopUI::CalculateRelicPrice(bool bIsRare) const
 	return bIsRare ? FMath::RandRange(250, 300) : FMath::RandRange(140, 160);
 }
 
-void UCNF_ShopUI::OnCloseClicked()
+void UCNF_ShopUI::ClosePopup()
 {
 	OnShopClosed.Broadcast();
+	Super::ClosePopup();
+}
+
+void UCNF_ShopUI::OnCloseClicked()
+{
 	ClosePopup();
 }
 
@@ -736,6 +865,7 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 
 	// 2. 회차 카드 제거 이용 횟수 +1 (다음 제거 시 +25G 누적 인상 적용!)
 	GI->CardRemovalCount++;
+	GI->CachedShopStock.bCardRemovalPurchased = true;
 
 	RefreshGoldUI();
 

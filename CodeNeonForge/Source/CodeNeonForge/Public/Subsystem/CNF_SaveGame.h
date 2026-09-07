@@ -81,4 +81,12 @@ public:
 	/* 저장 시점의 선택된 덱 인덱스. */
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
 	int32 SavedSelectedDeckIndex = 0;
+
+	/* 저장 시점의 플레이어 현재 체력. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	float SavedPlayerHealth = 80.0f;
+
+	/* 저장 시점의 플레이어 최대 체력. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	float SavedPlayerMaxHealth = 80.0f;
 };

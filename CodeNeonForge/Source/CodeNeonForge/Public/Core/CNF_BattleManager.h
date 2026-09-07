@@ -19,7 +19,7 @@ enum class ECNFPotionType : uint8
 	None		 UMETA(DisplayName = "None"),
 	HealthPotion UMETA(DisplayName = "Health Potion"),
 	ManaPotion	 UMETA(DisplayName = "Mana Potion"),
-	PoisonPotion UMETA(DisplayName = "Poison/Vulnerable Potion"),
+	PoisonPotion UMETA(DisplayName = "Poison Potion"),
 	BombPotion	 UMETA(DisplayName = "Bomb Potion"),
 };
 

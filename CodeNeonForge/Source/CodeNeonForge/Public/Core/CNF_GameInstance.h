@@ -33,6 +33,44 @@ struct FCNF_DeckSaveData
 	TArray<FDataTableRowHandle> CardHandles;
 };
 
+/* 상점 개별 상품 캐시 데이터 (층별 재진입 시 무한 리롤 악용 방지) */
+USTRUCT(BlueprintType)
+struct FCNF_CachedShopItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	FName ItemID = NAME_None;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	int32 Price = 0;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	bool bSoldOut = false;
+};
+
+/* 특정 층 상점 방문 시의 전체 재고 캐시 */
+USTRUCT(BlueprintType)
+struct FCNF_CachedShopStock
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	int32 CachedFloor = -1;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	TArray<FCNF_CachedShopItem> Cards;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	TArray<FCNF_CachedShopItem> Relics;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	TArray<FCNF_CachedShopItem> Potions;
+
+	UPROPERTY(BlueprintReadWrite, Category = "Shop")
+	bool bCardRemovalPurchased = false;
+};
+
 UCLASS()
 class CODENEONFORGE_API UCNF_GameInstance : public UGameInstance
 {
@@ -107,6 +145,10 @@ public:
 	 * RelicComponent::Relics 는 매 BeginPlay 마다 이 배열로부터 다시 채워진다. */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	TArray<FCNF_TimedRelicState> ActiveTimedRelics;
+
+	/* 방문 중인 상점의 상품 목록 캐시 (노드 재진입 시 무한 리롤 악용 방지) */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Shop")
+	FCNF_CachedShopStock CachedShopStock;
 
 	// 회차 세션
 

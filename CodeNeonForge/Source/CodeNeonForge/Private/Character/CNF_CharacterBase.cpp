@@ -315,6 +315,12 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		return;
 	}
 
+	if (bDeathHandled)
+	{
+		return;
+	}
+	bDeathHandled = true;
+
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);
 
 	// 1. 머리 위 체력바, 이름 레이블, 인텐트 위젯 즉시 숨김
@@ -647,7 +653,7 @@ void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
 
 bool ACNF_CharacterBase::IsAlive() const
 {
-	return AttributeSet && AttributeSet->GetHealth() > 0.f;
+	return !bDeathHandled && AttributeSet && AttributeSet->GetHealth() > 0.f;
 }
 
 float ACNF_CharacterBase::PlayAttackAnimation()
@@ -722,6 +728,7 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 {
 	ActiveTurnBuffs.Empty();
 	TimesDamagedThisCombat = 0;
+	bDeathHandled = false;
 
 	if (AbilitySystemComponent)
 	{
@@ -732,6 +739,7 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
 		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), 0.0f);
 		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), 0.0f);
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
 
 		if (AbilitySystemComponent->HasMatchingGameplayTag(CNFTags::CNFStates::Status::Status_Mark))
 		{

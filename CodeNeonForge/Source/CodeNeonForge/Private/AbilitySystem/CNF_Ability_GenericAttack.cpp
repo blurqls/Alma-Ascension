@@ -4,6 +4,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "AbilitySystemComponent.h"
 #include "Tags/CNFGameplayTags.h"
@@ -31,6 +32,16 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	const int32 CardsPlayed = BM ? BM->TurnCardsPlayedCount : 1;
 	const int32 EffectiveHitCount = CurrentCardData.GetEffectiveHitCount(bIsUpgraded);
 	UAbilitySystemComponent* SourceASC = GetCasterASC();
+
+	// 성유물 대미지 배율 소비 (예: 촉수 펜 10회 주기 2.0x, 아카베코 등)
+	float RelicMultiplier = 1.0f;
+	if (ACNF_CharacterBase* CasterChar = GetCasterCharacter())
+	{
+		if (UCNF_RelicComponent* RelicComp = CasterChar->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			RelicMultiplier = RelicComp->ConsumeAttackDamageMultiplier();
+		}
+	}
 
 	ACNF_CharacterBase* PrimaryTarget = nullptr;
 	TArray<ACNF_CharacterBase*> TargetList = ResolveTargetEnemies(TriggerEventData, CurrentCardData.bTargetAllEnemies, PrimaryTarget);
@@ -64,7 +75,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 				if (!PrimaryTarget || !PrimaryTarget->IsAlive()) break;
 
 				PlayCardEffects(PrimaryTarget->GetActorLocation());
-				const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed);
+				const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier);
 				ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
 			}
 
@@ -86,7 +97,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			if (Enemy && Enemy->IsAlive())
 			{
 				PlayCardEffects(Enemy->GetActorLocation());
-				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed);
+				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier);
 				const float UnblockedDmg = ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
 				TotalUnblockedDmgHealed += UnblockedDmg;
 			}
@@ -108,7 +119,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		if (PrimaryTarget && PrimaryTarget->IsAlive())
 		{
 			PlayCardEffects(PrimaryTarget->GetActorLocation());
-			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed);
+			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier);
 			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
 			ApplyShockToTarget(PrimaryTarget, 1.0f);
 			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀창뢰참(OniSoraizan) 시전: 대미지 및 감전 +1스택 부여"));
@@ -121,7 +132,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			if (Enemy && Enemy->IsAlive())
 			{
 				PlayCardEffects(Enemy->GetActorLocation());
-				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed);
+				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier);
 				ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
 				ApplyShockToTarget(Enemy, 1.0f);
 			}
@@ -135,7 +146,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			PlayCardEffects(PrimaryTarget->GetActorLocation());
 			const float ShockStacks = GetTargetShockStacks(PrimaryTarget);
 			const float StackMultiplier = 1.0f + ShockStacks;
-			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed) * StackMultiplier;
+			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
 			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
 			ConsumeShockFromTarget(PrimaryTarget);
 			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀쌍뢰섬(OniSoraisen) 시전: 감전 %.0f스택 비례 %.1fx 대미지 폭발! 감전 스택 소모 완료"), ShockStacks, StackMultiplier);
@@ -154,7 +165,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 					HitCount++;
 					PlayCardEffects(Enemy->GetActorLocation());
 					const float StackMultiplier = 1.0f + ShockStacks;
-					const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed) * StackMultiplier;
+					const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
 					ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
 					ConsumeShockFromTarget(Enemy);
 				}
@@ -179,7 +190,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			if (!HitTarget || !HitTarget->IsAlive()) break;
 
 			PlayCardEffects(HitTarget->GetActorLocation());
-			const float Dmg = CalculateDamage(HitTarget, SourceASC, CardsPlayed);
+			const float Dmg = CalculateDamage(HitTarget, SourceASC, CardsPlayed, RelicMultiplier);
 			ApplyDamageToTarget(HitTarget, Dmg, GenericDamageEffectClass);
 		}
 	}
@@ -216,7 +227,7 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 // CalculateDamage
 // ─────────────────────────────────────────────────────────────────────────────
 float UCNF_Ability_GenericAttack::CalculateDamage(
-	ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed) const
+	ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed, float RelicMultiplier) const
 {
 	FName BaseCardID;
 	bool bIsUpgraded = false;
@@ -298,6 +309,13 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 	}
 	default:
 		break;
+	}
+
+	// 3. 성유물 대미지 배율 적용 (촉수 펜 / 아카베코 등 공격 주기 증폭)
+	if (RelicMultiplier > 0.0f && !FMath::IsNearlyEqual(RelicMultiplier, 1.0f))
+	{
+		BaseDmg *= RelicMultiplier;
+		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 성유물 대미지 배율 적용: x%.2f ➔ 최종 BaseDmg=%.1f"), RelicMultiplier, BaseDmg);
 	}
 
 	return BaseDmg;

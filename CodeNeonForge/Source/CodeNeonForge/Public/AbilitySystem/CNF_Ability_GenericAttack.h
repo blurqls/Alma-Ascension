@@ -35,6 +35,6 @@ protected:
 		const FGameplayEventData* TriggerEventData) override;
 
 private:
-	/* ComboRole에 따른 최종 대미지 계산. MarkFinisher 명중 시 표식 태그를 소비한다. */
-	float CalculateDamage(ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed) const;
+	/* ComboRole에 따른 최종 대미지 계산. MarkFinisher 명중 시 표식 태그를 소비한다. 성유물 대미지 배율(RelicMultiplier)을 반영한다. */
+	float CalculateDamage(ACNF_CharacterBase* TargetChar, UAbilitySystemComponent* SourceASC, int32 TurnCardsPlayed, float RelicMultiplier = 1.0f) const;
 };

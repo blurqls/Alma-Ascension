@@ -314,6 +314,7 @@ void UCNF_RelicComponent::OnBattleStart()
 		SelfTarget.Add(SelfChar);
 	}
 
+	PendingAttackDamageMultiplier = 1.0f;
 	FCNF_RelicBattleBonus TotalBonus;
 
 	for (FCNF_RelicItem& Item : Relics)
@@ -399,6 +400,13 @@ void UCNF_RelicComponent::OnBattleStart()
 }
 
 
+float UCNF_RelicComponent::ConsumeAttackDamageMultiplier()
+{
+	const float Multiplier = PendingAttackDamageMultiplier;
+	PendingAttackDamageMultiplier = 1.0f;
+	return Multiplier;
+}
+
 void UCNF_RelicComponent::OnCardPlayed(bool bIsAttackCard)
 {
 	if (!bIsAttackCard)
@@ -425,7 +433,10 @@ void UCNF_RelicComponent::OnCardPlayed(bool bIsAttackCard)
 		if (Counter >= Row->CardTriggerInterval)
 		{
 			Counter = 0;
+			PendingAttackDamageMultiplier *= Row->AttackDamageMultiplier;
 			OnRelicDamageMultiplier.Broadcast(Item.RelicID, Row->AttackDamageMultiplier);
+			UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 공격 유물 발동: %s -> 배율 x%.2f (예약 배율: x%.2f)"),
+				*Item.RelicID.ToString(), Row->AttackDamageMultiplier, PendingAttackDamageMultiplier);
 		}
 	}
 }
@@ -434,6 +445,7 @@ void UCNF_RelicComponent::OnCardPlayed(bool bIsAttackCard)
 
 void UCNF_RelicComponent::OnBattleEnd()
 {
+	PendingAttackDamageMultiplier = 1.0f;
 	float TotalHeal = 0.f;
 
 	AActor* OwnerActor = GetOwner();

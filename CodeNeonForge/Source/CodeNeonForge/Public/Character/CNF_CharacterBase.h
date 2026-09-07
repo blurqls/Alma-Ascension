@@ -98,6 +98,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Character")
 	bool IsAlive() const;
 
+	/* 이미 사망 처리가 진행되었는지 여부 (중복 사망 호출 방어) */
+	UPROPERTY(BlueprintReadOnly, Category = "Character")
+	bool bDeathHandled = false;
+
 	/* 공격 애니메이션 몽타주 재생 (몽타주가 없으면 기본 0.6초 딜레이 반환) */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	float PlayAttackAnimation();

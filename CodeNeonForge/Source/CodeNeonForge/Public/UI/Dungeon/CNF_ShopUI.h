@@ -30,6 +30,8 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop|Delegates")
 	FOnShopClosed OnShopClosed;
 
+	virtual void ClosePopup() override;
+
 protected:
 	virtual void NativeConstruct() override;
 

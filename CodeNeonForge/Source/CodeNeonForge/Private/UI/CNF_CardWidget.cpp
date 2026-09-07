@@ -295,12 +295,16 @@ void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
                     }
                 }
             }
-            if (UWorld* World = GetWorld())
+            if (!CachedBattleManager.IsValid())
             {
-                if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+                if (UWorld* World = GetWorld())
                 {
-                    CurTurnCards = BM->TurnCardsPlayedCount;
+                    CachedBattleManager = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()));
                 }
+            }
+            if (CachedBattleManager.IsValid())
+            {
+                CurTurnCards = CachedBattleManager->TurnCardsPlayedCount;
             }
 
             if (!FMath::IsNearlyEqual(CurBlock, LastCachedBlock, 0.01f) ||

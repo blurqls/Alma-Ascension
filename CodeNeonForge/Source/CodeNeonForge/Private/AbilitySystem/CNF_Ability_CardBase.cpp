@@ -4,6 +4,7 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_GameInstance.h"
@@ -123,6 +124,15 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(),
 			CurrentMana - static_cast<float>(EffectiveCost));
+	}
+
+	// 유물(RelicComponent)에 카드 시전 통보 (공격 카드의 경우 카운터 증가 및 펜촉 등 대미지 배율 발동)
+	if (ACNF_CharacterBase* NonConstCaster = const_cast<ACNF_CharacterBase*>(Caster))
+	{
+		if (UCNF_RelicComponent* RelicComp = NonConstCaster->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			RelicComp->OnCardPlayed(CurrentCardData.CardType == ECNF_CardType::Attack);
+		}
 	}
 
 	return true;
@@ -295,7 +305,7 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
 	const float Weak = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 	const float Vulnerable = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-	const float WeakMult = (Weak > 0.0f) ? 0.5f : 1.0f;
+	const float WeakMult = (Weak > 0.0f) ? 0.75f : 1.0f;
 	const float VulnMult = (Vulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float EffectiveBase = FMath::Max(0.0f, InDamage + Strength);

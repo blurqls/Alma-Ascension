@@ -94,6 +94,18 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Relic|Delegates")
 	FOnRelicsChanged OnRelicsChanged;
 
+	/* 현재 예약된 공격 대미지 배율 (기본 1.0f, 유물 조건 달성 시 배율 세팅) */
+	UPROPERTY(BlueprintReadOnly, Category = "Relic")
+	float PendingAttackDamageMultiplier = 1.0f;
+
+	/* 예약된 대미지 배율을 가져오고 1.0f 로 초기화 */
+	UFUNCTION(BlueprintCallable, Category = "Relic")
+	float ConsumeAttackDamageMultiplier();
+
+	/* 현재 예약된 대미지 배율 조회 (소비하지 않음) */
+	UFUNCTION(BlueprintPure, Category = "Relic")
+	float GetPendingAttackDamageMultiplier() const { return PendingAttackDamageMultiplier; }
+
 protected:
 	virtual void BeginPlay() override;
 

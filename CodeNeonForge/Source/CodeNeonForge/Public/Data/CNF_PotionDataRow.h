@@ -25,6 +25,7 @@ enum class ECNF_PotionEffectType : uint8
 	Energy		UMETA(DisplayName = "Energy"),		// 마나 충전
 	Block		UMETA(DisplayName = "Block"),		// 방어도 획득
 	DebuffWeak	UMETA(DisplayName = "DebuffWeak"),	// 적에게 약화 부여
+	Poison		UMETA(DisplayName = "Poison"),		// 적에게 독소(Poison) 스택 부여
 	BombDamage	UMETA(DisplayName = "BombDamage")	// 적 직접 피해
 };
 

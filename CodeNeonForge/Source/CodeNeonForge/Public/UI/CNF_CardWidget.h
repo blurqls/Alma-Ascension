@@ -187,6 +187,9 @@ protected:
 	UPROPERTY()
 	UDataTable* CachedCardDataTable = nullptr;
 
+	UPROPERTY()
+	TWeakObjectPtr<class ACNF_BattleManager> CachedBattleManager;
+
 	float LastCachedBlock = -1.0f;
 	float LastCachedStrength = -1.0f;
 	float LastCachedMana = -1.0f;
