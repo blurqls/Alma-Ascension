@@ -4,6 +4,8 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Component/CNF_PotionComponent.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 
@@ -526,6 +528,8 @@ void ACNF_NodeManager::NotifyNodeResolved()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_NodeManager::OnNodeCompleted()
 {
+	SyncToGameInstance();
+
 	const bool bWasLastFloorOfStage = (FloorInStage >= FloorsPerStage);
 
 	if (bWasLastFloorOfStage)
@@ -643,5 +647,26 @@ void ACNF_NodeManager::SyncToGameInstance() const
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
 		GI->CurrentBabelFloor = GetAbsoluteFloor();
+
+		if (const UWorld* World = GetWorld())
+		{
+			if (const APlayerController* PC = World->GetFirstPlayerController())
+			{
+				if (const APawn* Pawn = PC->GetPawn())
+				{
+					if (const UAbilitySystemComponent* ASC = Pawn->FindComponentByClass<UAbilitySystemComponent>())
+					{
+						const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+						const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+						if (MaxHP > 0.0f)
+						{
+							GI->PlayerCurrentHP = FMath::Clamp(CurHP, 0.0f, MaxHP);
+							GI->PlayerMaxHP = MaxHP;
+							UE_LOG(LogCNF, Log, TEXT("[NodeManager] SyncToGameInstance: HP 동기화 %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
+						}
+					}
+				}
+			}
+		}
 	}
 }

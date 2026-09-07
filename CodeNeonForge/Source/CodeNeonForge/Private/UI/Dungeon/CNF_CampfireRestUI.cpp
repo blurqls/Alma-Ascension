@@ -224,6 +224,12 @@ void UCNF_CampfireRestUI::ExecuteRestOption()
 
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
 
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+		{
+			GI->PlayerCurrentHP = NewHP;
+			GI->PlayerMaxHP = MaxHP;
+		}
+
 		UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 휴식 실행 완료: HP %0.f → %0.f (회복량: +%0.f)"),
 			CurrentHP, NewHP, CalculatedHealAmount);
 	}

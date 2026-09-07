@@ -41,6 +41,17 @@ void UCNF_CardWidget::NativeConstruct()
     ResetHoverVisualState();
 }
 
+void UCNF_CardWidget::NativeDestruct()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(DragVisibilityFailsafeHandle);
+    }
+    ActiveDragVisualWidget.Reset();
+
+    Super::NativeDestruct();
+}
+
 void UCNF_CardWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
     Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
@@ -223,7 +234,7 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
     PlayReturnToHandAnimation();
 
     // 드래그가 정상적으로 끝났으므로(Slate가 고스트를 알아서 정리함) 참조를 비운다.
-    ActiveDragVisualWidget = nullptr;
+    ActiveDragVisualWidget.Reset();
 
     // 드래그 종료를 알려 하이라이트 해제 및 (DungeonWidget 쪽) 부채꼴 재배치 트리거
     OnCardDragEnded.Broadcast();
@@ -249,11 +260,11 @@ void UCNF_CardWidget::RestoreVisibilityFailsafe()
     }
 
     // 이미 정상적으로 드롭까지 끝난 뒤(서버 응답만 늦어지는 중) 케이스이므로, 여기서 직접 복구한다.
-    if (ActiveDragVisualWidget)
+    if (ActiveDragVisualWidget.IsValid())
     {
         ActiveDragVisualWidget->SetVisibility(ESlateVisibility::Collapsed);
-        ActiveDragVisualWidget = nullptr;
     }
+    ActiveDragVisualWidget.Reset();
 
     // 서버가 카드 사용을 거절한 경우이므로, 취소 때와 동일하게 손패로 되돌아가는 애니메이션을 재생한다.
     PlayReturnToHandAnimation();
@@ -451,11 +462,11 @@ void UCNF_CardWidget::ResetDragVisualState()
     ResetHoverVisualState();
 
     // 혹시 이전 드래그의 고스트가 아직 안 지워졌다면 숨기고 참조를 비운다.
-    if (ActiveDragVisualWidget)
+    if (ActiveDragVisualWidget.IsValid())
     {
         ActiveDragVisualWidget->SetVisibility(ESlateVisibility::Collapsed);
-        ActiveDragVisualWidget = nullptr;
     }
+    ActiveDragVisualWidget.Reset();
 }
 
 void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)

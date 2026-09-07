@@ -23,6 +23,7 @@ bool UCNF_CardDropZone::NativeOnDrop(const FGeometry& InGeometry, const FDragDro
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardDropZone] 카드 드롭 수신: HandIndex=%d → OnCardDroppedInZone 브로드캐스트"), DroppedCard->HandIndex);
+	DroppedCard->ResetDragVisualState();
 	OnCardDroppedInZone.Broadcast(DroppedCard);
 
 	return true;

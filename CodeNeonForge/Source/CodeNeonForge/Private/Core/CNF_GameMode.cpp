@@ -690,6 +690,11 @@ void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 		return;
 	}
 
+	if (SpawnTransform.GetLocation().IsNearlyZero())
+	{
+		SpawnTransform = GetMonsterSpawnTransform(0);
+	}
+
 	const FName NextMonsterID = PendingMonsterQueue[0];
 	PendingMonsterQueue.RemoveAt(0);
 

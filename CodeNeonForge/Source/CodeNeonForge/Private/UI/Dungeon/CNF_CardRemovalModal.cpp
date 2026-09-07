@@ -289,8 +289,19 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 	{
 		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			DeckComp->MasterDeck.RemoveSingle(RemovedID);
+			if (DeckComp->MasterDeck.IsValidIndex(TargetIndex) && DeckComp->MasterDeck[TargetIndex] == RemovedID)
+			{
+				DeckComp->MasterDeck.RemoveAt(TargetIndex);
+			}
+			else
+			{
+				DeckComp->MasterDeck.RemoveSingle(RemovedID);
+			}
 			DeckComp->Deck.RemoveSingle(RemovedID);
+			DeckComp->Hand.RemoveSingle(RemovedID);
+			DeckComp->DiscardPile.RemoveSingle(RemovedID);
+			DeckComp->ExhaustPile.RemoveSingle(RemovedID);
+
 			UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 현재 플레이어 DeckComponent 에서도 카드 제거 반영: %s"),
 				*RemovedID.ToString());
 		}

@@ -577,11 +577,14 @@ bool ACNF_BattleManager::CheckWinCondition()
 
 	if (AliveEnemies == 0)
 	{
-		const ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this));
-		if (GameMode && GameMode->HasPendingMonsters())
+		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 		{
-			// 필드 몹은 전멸했지만 대기열에 증원이 남아있음 - 승리 판정 보류
-			return false;
+			if (GameMode->HasPendingMonsters())
+			{
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 필드 적 전멸했으나 증원 몬스터 잔여 ➔ 즉시 대기열에서 스폰"));
+				GameMode->TryRefillFromQueue(FTransform::Identity);
+				return false;
+			}
 		}
 
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 승리 ====="));
@@ -605,6 +608,14 @@ bool ACNF_BattleManager::CheckWinCondition()
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
+
+				// 전투 승리 후 최종 체력을 GameInstance에 동기화 (다음 노드/세이브로 영구 보존)
+				if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+				{
+					GI->PlayerCurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+					GI->PlayerMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+					UE_LOG(LogCNF, Log, TEXT("[BattleManager] 전투 승리 후 플레이어 HP 동기화: %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
+				}
 			}
 			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 			{

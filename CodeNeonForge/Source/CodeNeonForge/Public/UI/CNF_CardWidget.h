@@ -51,6 +51,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	// 마우스 호버 및 클릭 이벤트 오버라이드
 	virtual void NativeOnMouseEnter(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
@@ -71,7 +72,7 @@ protected:
 	// 발동했을 때(=사용자가 아직 마우스를 놓지 않아 드래그가 계속 진행 중일 수 있는 상황) 이
 	// 고스트를 강제로 숨기기 위해 참조를 들고 있는다. 드래그가 정상 종료되면 비워진다.
 	UPROPERTY()
-	TObjectPtr<UCNF_CardWidget> ActiveDragVisualWidget;
+	TWeakObjectPtr<UCNF_CardWidget> ActiveDragVisualWidget;
 
 public:
 	// 부채꼴 배치가 이 카드가 도달해야 할 목표 위치/회전. DungeonWidget::UpdateCardLayout()이

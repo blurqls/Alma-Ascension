@@ -199,7 +199,14 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				{
 					const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 					const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + AppliedHealthDelta, 0.f, MaxHP));
+					const float NewHP = FMath::Clamp(CurHP + AppliedHealthDelta, 0.f, MaxHP);
+					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+					{
+						GI->PlayerCurrentHP = NewHP;
+						GI->PlayerMaxHP = MaxHP;
+					}
 				}
 			}
 
@@ -264,6 +271,16 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 		const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + EffectiveHealthDelta, 0.f, MaxHP));
+	}
+
+	if (ASC && (Choice.MaxHealthDelta != 0.f || EffectiveHealthDelta != 0.f))
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+		{
+			GI->PlayerCurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			GI->PlayerMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 체력 변동 후 GI 동기화: HP %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
+		}
 	}
 
 	bool bPendingModalUI = false;

@@ -104,16 +104,6 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	{
 		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
 	}
-	else if (Data.EvaluatedData.Attribute == GetShockAttribute())
-	{
-		float CurrentShock = GetShock();
-		if (CurrentShock >= 4.0f)
-		{
-			SetShock(CurrentShock - 1.0f);
-			SetStunned(GetStunned() + 1.0f);
-			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 4스택 달성! 다음 턴 확정 행동불가(Stun) 상태 부여! (남은 감전 스택: %.0f)"), GetShock());
-		}
-	}
 }
 
 void UCNF_AttributeSet::OnRep_Health(const FGameplayAttributeData& OldHealth)
@@ -184,7 +174,7 @@ float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbility
 	}
 	const float Strength = ASC->GetNumericAttribute(GetStrengthAttribute());
 	const float Weak = ASC->GetNumericAttribute(GetWeakAttribute());
-	const float WeakMult = (Weak > 0.f) ? 0.5f : 1.0f;
+	const float WeakMult = (Weak > 0.f) ? 0.75f : 1.0f;
 	return FMath::Max(0.f, (BaseDamage + Strength) * WeakMult);
 }
 

@@ -506,14 +506,14 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 // 덱에서 카드 제거
 bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 {
-	if (!Deck.IsValidIndex(DeckIndex))
+	if (!MasterDeck.IsValidIndex(DeckIndex))
 	{
 		return false;
 	}
 
-	const FName RemovedCardID = Deck[DeckIndex];
-	Deck.RemoveAt(DeckIndex);
-	MasterDeck.RemoveSingle(RemovedCardID);
+	const FName RemovedCardID = MasterDeck[DeckIndex];
+	MasterDeck.RemoveAt(DeckIndex);
+	Deck.RemoveSingle(RemovedCardID);
 
 	// Hand / DiscardPile / ExhaustPile에도 해당 카드가 남아있을 수 있으므로 모두 제거
 	Hand.RemoveSingle(RemovedCardID);
@@ -527,7 +527,14 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 		{
 			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
 			{
-				CNFGI->MasterDeckCardIDs.RemoveSingle(RemovedCardID);
+				if (CNFGI->MasterDeckCardIDs.IsValidIndex(DeckIndex) && CNFGI->MasterDeckCardIDs[DeckIndex] == RemovedCardID)
+				{
+					CNFGI->MasterDeckCardIDs.RemoveAt(DeckIndex);
+				}
+				else
+				{
+					CNFGI->MasterDeckCardIDs.RemoveSingle(RemovedCardID);
+				}
 			}
 		}
 	}
@@ -556,7 +563,7 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 		return false;
 	}
 
-	const FName UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(BaseCardID);
+	const FName UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(CurrentCardID);
 	MasterDeck[DeckIndex] = UpgradedCardID;
 
 	// 현재 인게임 덱(Deck)에도 교체 반영
@@ -569,12 +576,16 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 		}
 	}
 
-	// Hand / DiscardPile에 있는 카드도 강화 반영 (전투 중 캠프파이어 강화 대비)
+	// Hand / DiscardPile / ExhaustPile에 있는 카드도 강화 반영 (전투 중 캠프파이어 강화 대비)
 	for (FName& CardID : Hand)
 	{
 		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
 	}
 	for (FName& CardID : DiscardPile)
+	{
+		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
+	}
+	for (FName& CardID : ExhaustPile)
 	{
 		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
 	}

@@ -361,7 +361,7 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	const float SelfWeak = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()) : 0.0f;
 	const float TargetVulnerable = TargetASC ? TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()) : 0.0f;
 
-	const float WeakMult = (SelfWeak > 0.0f) ? 0.5f : 1.0f;
+	const float WeakMult = (SelfWeak > 0.0f) ? 0.75f : 1.0f;
 	const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float Strength = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
