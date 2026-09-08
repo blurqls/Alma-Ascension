@@ -3,6 +3,8 @@
 
 #include "UI/Lobby/CNF_LobbyWidget.h"
 #include "Components/Button.h"
+#include "Components/Image.h"
+#include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -15,29 +17,57 @@ void UCNF_LobbyWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	// 각 버튼이 유효한지 확인 후 클릭 이벤트 델리게이트 바인딩
+	// 1. 밑줄 이미지 자동 탐색 (BindWidgetOptional 미지정 또는 이름 불일치 시에도 하위 위젯 트리에서 자동 검색)
+	if (!Line_GameStart) Line_GameStart = FindChildUnderlineImage(Btn_GameStart);
+	if (!Line_Codex)     Line_Codex     = FindChildUnderlineImage(Btn_Codex);
+	if (!Line_Setting)   Line_Setting   = FindChildUnderlineImage(Btn_Setting);
+	if (!Line_Exit)      Line_Exit      = FindChildUnderlineImage(Btn_Exit);
+
+	// 2. 초기 상태: 밑줄 모두 숨김
+	if (Line_GameStart) Line_GameStart->SetVisibility(ESlateVisibility::Hidden);
+	if (Line_Codex)     Line_Codex->SetVisibility(ESlateVisibility::Hidden);
+	if (Line_Setting)   Line_Setting->SetVisibility(ESlateVisibility::Hidden);
+	if (Line_Exit)      Line_Exit->SetVisibility(ESlateVisibility::Hidden);
+
+	// 3. 각 버튼 클릭 및 호버/언호버 이벤트 델리게이트 바인딩
 	if (Btn_GameStart)
 	{
 		Btn_GameStart->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
 		Btn_GameStart->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnGameStartClicked);
+		Btn_GameStart->OnHovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnGameStartHovered);
+		Btn_GameStart->OnHovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnGameStartHovered);
+		Btn_GameStart->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnGameStartUnhovered);
+		Btn_GameStart->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnGameStartUnhovered);
 	}
     
 	if (Btn_Codex)
 	{
 		Btn_Codex->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
 		Btn_Codex->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCodexClicked);
+		Btn_Codex->OnHovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnCodexHovered);
+		Btn_Codex->OnHovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCodexHovered);
+		Btn_Codex->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnCodexUnhovered);
+		Btn_Codex->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnCodexUnhovered);
 	}
     
 	if (Btn_Setting)
 	{
 		Btn_Setting->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
 		Btn_Setting->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnSettingClicked);
+		Btn_Setting->OnHovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnSettingHovered);
+		Btn_Setting->OnHovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnSettingHovered);
+		Btn_Setting->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnSettingUnhovered);
+		Btn_Setting->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnSettingUnhovered);
 	}
     
 	if (Btn_Exit)
 	{
 		Btn_Exit->OnClicked.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
 		Btn_Exit->OnClicked.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitClicked);
+		Btn_Exit->OnHovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitHovered);
+		Btn_Exit->OnHovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitHovered);
+		Btn_Exit->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
+		Btn_Exit->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
 	}
 }
 
@@ -99,4 +129,102 @@ void UCNF_LobbyWidget::ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UI
 	{
 		UIInstance->AddToViewport(10); 
 	}
+}
+
+void UCNF_LobbyWidget::OnGameStartHovered()
+{
+	if (Line_GameStart)
+	{
+		Line_GameStart->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+void UCNF_LobbyWidget::OnGameStartUnhovered()
+{
+	if (Line_GameStart)
+	{
+		Line_GameStart->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+void UCNF_LobbyWidget::OnCodexHovered()
+{
+	if (Line_Codex)
+	{
+		Line_Codex->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+void UCNF_LobbyWidget::OnCodexUnhovered()
+{
+	if (Line_Codex)
+	{
+		Line_Codex->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+void UCNF_LobbyWidget::OnSettingHovered()
+{
+	if (Line_Setting)
+	{
+		Line_Setting->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+void UCNF_LobbyWidget::OnSettingUnhovered()
+{
+	if (Line_Setting)
+	{
+		Line_Setting->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+void UCNF_LobbyWidget::OnExitHovered()
+{
+	if (Line_Exit)
+	{
+		Line_Exit->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+void UCNF_LobbyWidget::OnExitUnhovered()
+{
+	if (Line_Exit)
+	{
+		Line_Exit->SetVisibility(ESlateVisibility::Hidden);
+	}
+}
+
+UImage* UCNF_LobbyWidget::FindChildUnderlineImage(UButton* TargetButton) const
+{
+	if (!TargetButton)
+	{
+		return nullptr;
+	}
+
+	TFunction<UImage*(UWidget*)> SearchWidget;
+	SearchWidget = [&SearchWidget](UWidget* Current) -> UImage*
+	{
+		if (!Current)
+		{
+			return nullptr;
+		}
+		if (UImage* FoundImage = Cast<UImage>(Current))
+		{
+			return FoundImage;
+		}
+		if (UPanelWidget* Panel = Cast<UPanelWidget>(Current))
+		{
+			for (int32 i = 0; i < Panel->GetChildrenCount(); ++i)
+			{
+				if (UImage* Child = SearchWidget(Panel->GetChildAt(i)))
+				{
+					return Child;
+				}
+			}
+		}
+		return nullptr;
+	};
+
+	return SearchWidget(TargetButton);
 }

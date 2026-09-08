@@ -33,10 +33,12 @@ void UCNF_NodeSelectUI::NativeConstruct()
 	// Draw As를 개별로 바꿔도 되지만, 여기서 확실히 꺼둔다.
 	if (MapScrollBox)
 	{
-		MapScrollBox->WidgetStyle.TopShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
-		MapScrollBox->WidgetStyle.BottomShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
-		MapScrollBox->WidgetStyle.LeftShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
-		MapScrollBox->WidgetStyle.RightShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		FScrollBoxStyle BoxStyle = MapScrollBox->GetWidgetStyle();
+		BoxStyle.TopShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		BoxStyle.BottomShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		BoxStyle.LeftShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		BoxStyle.RightShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		MapScrollBox->SetWidgetStyle(BoxStyle);
 	}
 
 	// 스테이지 시작 직후(1층 전투 중) 등 아직 선택할 게 없을 때는 숨겨져 있다가,

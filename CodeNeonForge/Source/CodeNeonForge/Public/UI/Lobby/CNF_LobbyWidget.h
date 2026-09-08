@@ -7,6 +7,8 @@
 #include "CNF_LobbyWidget.generated.h"
 
 class UButton;
+class UImage;
+
 /**
  * 
  */
@@ -37,6 +39,21 @@ protected:
 
 	UPROPERTY(meta = (BindWidget))
 	UButton* Btn_Exit;
+
+	// ---------------------------------------------------
+	// 버튼 밑줄 이미지 (WBP_MainLobbyUI에서 이름이 일치하면 자동 바인딩)
+	// ---------------------------------------------------
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Line_GameStart;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Line_Codex;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Line_Setting;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Line_Exit;
 	
 	// ---------------------------------------------------
 	// 띄울 UI 클래스 등록 (블루프린트 디테일 패널에서 할당)
@@ -73,6 +90,33 @@ private:
 
     UFUNCTION()
     void OnExitClicked();
+
+	// ---------------------------------------------------
+	// 버튼 마우스 호버 / 언호버 이벤트 처리 함수 (밑줄 표시/숨김)
+	// ---------------------------------------------------
+
+	UFUNCTION()
+	void OnGameStartHovered();
+	UFUNCTION()
+	void OnGameStartUnhovered();
+
+	UFUNCTION()
+	void OnCodexHovered();
+	UFUNCTION()
+	void OnCodexUnhovered();
+
+	UFUNCTION()
+	void OnSettingHovered();
+	UFUNCTION()
+	void OnSettingUnhovered();
+
+	UFUNCTION()
+	void OnExitHovered();
+	UFUNCTION()
+	void OnExitUnhovered();
+
+	/* 버튼 하위 트리의 밑줄용 UImage 자동 검색 헬퍼 */
+	UImage* FindChildUnderlineImage(UButton* TargetButton) const;
 	
 	// UI 인스턴스 생성 및 화면 출력
 	void ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UIInstance);
