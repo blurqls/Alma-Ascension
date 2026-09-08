@@ -4,6 +4,8 @@
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "CodeNeonForge.h"
 
 void UCNF_MapNodeButton::NativeConstruct()
@@ -17,6 +19,27 @@ void UCNF_MapNodeButton::NativeConstruct()
 	else
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[MapNodeButton] NativeConstruct: NodeButton이 null - BindWidget 실패 가능성"));
+	}
+
+	// 이펙트 머티리얼을 동적 인스턴스로 한 번만 만들어 이미지에 입혀둔다. 실제로 보였다 안
+	// 보였다 하는 건 SetupNode에서 Visibility 토글로만 처리(머티리얼을 매번 새로 만들 필요 없음).
+	if (CurrentNodeEffectImage)
+	{
+		if (CurrentNodeEffectMaterial)
+		{
+			CurrentNodeEffectMID = UMaterialInstanceDynamic::Create(CurrentNodeEffectMaterial, this);
+			if (CurrentNodeEffectMID)
+			{
+				CurrentNodeEffectImage->SetBrushFromMaterial(CurrentNodeEffectMID);
+			}
+		}
+		else
+		{
+			UE_LOG(LogCNF, Verbose, TEXT("[MapNodeButton] NativeConstruct: CurrentNodeEffectMaterial 미설정 - 현재 위치 이펙트 표시 안 됨"));
+		}
+
+		// 시작은 항상 꺼진 상태. 실제 표시 여부는 SetupNode(bIsCurrent)에서 결정한다.
+		CurrentNodeEffectImage->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
@@ -44,8 +67,13 @@ void UCNF_MapNodeButton::SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType In
 		NodeButton->SetIsEnabled(bSelectable);
 	}
 
-	const FLinearColor Tint = bIsCurrent ? CurrentTint : (bSelectable ? SelectableTint : LockedTint);
-	SetColorAndOpacity(Tint);
+	// 색조로 현재 위치를 표시하던 로직은 제거 - 이제 색은 전혀 건드리지 않고(WBP에 설정된
+	// 그대로), 대신 CurrentNodeEffectImage(이펙트 머티리얼)를 현재 위치일 때만 켜서 강조한다.
+	// HitTestInvisible이라 NodeButton 클릭에는 영향을 주지 않는다.
+	if (CurrentNodeEffectImage)
+	{
+		CurrentNodeEffectImage->SetVisibility(bIsCurrent ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 }
 
 void UCNF_MapNodeButton::HandleClicked()

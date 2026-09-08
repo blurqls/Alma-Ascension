@@ -98,6 +98,38 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	float LineThickness = 4.f;
 
+	// 배경 지도 이미지의 원본 세로/가로 비율 (Height ÷ Width). 예: 1440x2560 이미지면
+	// 2560/1440 ≈ 1.778. 0 이하로 두면 무시하고 기존처럼 순수 노드 레이아웃 높이만 사용한다.
+	// 지정하면 이 비율로 계산된 높이와 노드 레이아웃 최소 높이 중 더 큰 값을 실제 높이로 쓰고,
+	// 그 높이에 맞춰 노드 간격도 함께 늘려서 배경 위쪽에 노드 없는 빈 공간이 남지 않게 한다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float BackgroundImageAspectRatio = 0.f;
+
+	// 배경 비율로 높이를 역산할 때 기준으로 삼을 가로 폭(픽셀). 실제 런타임 해상도와 다를 수
+	// 있지만, Scale Box의 Scale To Fill이 그 차이를 알아서 흡수(크롭)해준다. 보통 주력
+	// 디자인 해상도(예: 1920)로 설정.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float ReferenceWidth = 1920.f;
+
+	// 노드가 배경 이미지 맨 위/아래 가장자리를 침범하지 않도록 남겨둘 여백(픽셀). 디자이너에서
+	// MapCanvas 자체에 패딩을 주는 방식은 코드가 그 값을 몰라서 노드가 그대로 뚫고 나온다 -
+	// 대신 여기 값을 지정하면 노드 배치 계산 자체가 이 여백을 피해서 그 안쪽에만 쌓인다.
+	// MapCanvas는 디자이너에서 패딩 없이 Scale Box와 동일한 전체 영역을 채우도록(Anchors Fill)
+	// 두고, 여백은 이 값으로만 조절할 것.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float TopPadding = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float BottomPadding = 0.f;
+
+	// 같은 행(층) 안에서 노드 사이 가로 간격(ColumnSpacing)에 더해줄 랜덤 편차의 최소/최대값
+	// (픽셀, X=최소 Y=최대). 예: (-30, 30)이면 노드 사이 간격이 매번 다시 그려질 때마다
+	// ColumnSpacing-30 ~ ColumnSpacing+30 사이에서 랜덤하게 정해져 노드들이 일직선이 아니라
+	// 자연스럽게 들쭉날쭉 배치된다. 1층(시작 노드)과 마지막 층(보스 노드)은 보통 노드가
+	// 하나뿐이라 흔들 필요가 없어 랜덤을 적용하지 않고 항상 중앙에 고정한다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	FVector2D ColumnSpacingRandomRange = FVector2D(-30.f, 30.f);
+
 private:
 	// 마지막으로 받은 지도 데이터. 선택 가능 상태를 다시 계산할 때(재생성 없이) 재사용.
 	TArray<FCNF_MapRow> CachedMap;
@@ -127,8 +159,11 @@ private:
 	// 각 노드 버튼의 활성/잠김/현재위치 상태를 다시 계산해서 반영한다(재생성 없이).
 	void RefreshSelectableState();
 
-	// RowIndex/ColumnIndex, 그 행의 전체 노드 수(NodesInRow)로부터 캔버스 상의 좌표를 계산한다.
-	FVector2D CalculateNodePosition(int32 RowIndex, int32 ColumnIndex, int32 NodesInRow) const;
+	// 한 행(RowIndex) 안에 있는 NodesInRow개 노드 각각이 사용할 X좌표를 한 번에 계산해 배열로
+	// 반환한다(배열 인덱스 = ColumnIndex). 1층(RowIndex==0)과 마지막 층(RowIndex==RowCount-1)은
+	// 랜덤을 적용하지 않고 항상 중앙 정렬하며, 그 외 행은 ColumnSpacingRandomRange 범위의 랜덤
+	// 편차를 노드 사이 간격마다 더한 뒤 전체를 다시 중앙 기준으로 맞춘다.
+	TArray<float> CalculateRowColumnPositions(int32 RowIndex, int32 RowCount, int32 NodesInRow) const;
 
 	// AllNodeButtons에서 RowIndex/ColumnIndex가 일치하는 버튼을 찾는다(없으면 nullptr).
 	UCNF_MapNodeButton* FindNodeButton(int32 RowIndex, int32 ColumnIndex) const;

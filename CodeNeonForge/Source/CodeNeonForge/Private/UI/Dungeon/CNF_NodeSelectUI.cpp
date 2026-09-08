@@ -11,6 +11,9 @@
 #include "Character/CNF_PlayerController.h"
 #include "Core/CNF_NodeManager.h"
 #include "Input/Reply.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+#include "Styling/SlateTypes.h"
 #include "CodeNeonForge.h"
 
 void UCNF_NodeSelectUI::NativeConstruct()
@@ -23,6 +26,17 @@ void UCNF_NodeSelectUI::NativeConstruct()
 	if (Btn_CloseMap)
 	{
 		Btn_CloseMap->OnClicked.AddUniqueDynamic(this, &UCNF_NodeSelectUI::HandleCloseButtonClicked);
+	}
+
+	// ScrollBox가 스크롤 중 위/아래 가장자리에 자동으로 그려주는 그림자(더 스크롤할 내용이
+	// 있다는 표시)를 제거한다. 디자이너에서 Style > Widget Style > Top/Bottom Shadow Brush의
+	// Draw As를 개별로 바꿔도 되지만, 여기서 확실히 꺼둔다.
+	if (MapScrollBox)
+	{
+		MapScrollBox->WidgetStyle.TopShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		MapScrollBox->WidgetStyle.BottomShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		MapScrollBox->WidgetStyle.LeftShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
+		MapScrollBox->WidgetStyle.RightShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
 	}
 
 	// 스테이지 시작 직후(1층 전투 중) 등 아직 선택할 게 없을 때는 숨겨져 있다가,
@@ -96,7 +110,18 @@ void UCNF_NodeSelectUI::ShowMapView()
 
 	// 지도가 화면보다 길어서 스크롤박스로 감싸져 있다면, 매번 맨 위(마지막 층)부터 보이는 대신
 	// 플레이어가 지금 있는 위치가 바로 보이도록 스크롤을 옮겨준다.
-	ScrollToCurrentNode();
+	// Collapsed → Visible로 막 전환된 직후라 이 위젯의 지오메트리가 아직 이번 프레임에는
+	// 갱신되지 않았을 수 있다 - 그 상태에서 바로 ScrollWidgetIntoView를 호출하면 스크롤박스가
+	// 낡은(0에 가까운) 크기 기준으로 위치를 계산해 엉뚱한 곳으로 스크롤되거나 안 움직일 수 있다.
+	// 한 틱 뒤로 미뤄서 레이아웃이 갱신된 뒤에 스크롤하도록 한다.
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &UCNF_NodeSelectUI::ScrollToCurrentNode));
+	}
+	else
+	{
+		ScrollToCurrentNode();
+	}
 }
 
 void UCNF_NodeSelectUI::HideMapView()
@@ -128,14 +153,34 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 
 	const int32 RowCount = CachedMap.Num();
 
-	// MapSizeBox가 있으면(스크롤 가능한 레이아웃) 행 수에 맞춰 매번 높이를 다시 계산해준다.
-	// CanvasPanel은 절대 좌표로 배치된 자식들의 범위를 스스로 보고하지 않으므로, 이걸 해주지
-	// 않으면 스크롤박스가 콘텐츠 크기를 몰라 스크롤이 생기지 않는다.
+	// 노드 레이아웃만 고려했을 때 필요한 최소 높이.
+	const float LayoutHeight = FMath::Max(0, RowCount - 1) * RowSpacing + NodeSize.Y;
+
+	// 배경 이미지 비율이 지정돼 있으면, 기준 폭(ReferenceWidth)에서 그 비율대로 나오는 높이와
+	// 노드 레이아웃 최소 높이 중 더 큰 값을 실제 높이로 쓴다. 이러면 배경 이미지가 원본 비율에
+	// 최대한 가깝게(크롭 최소화) 보이면서도, 노드가 배치될 공간은 항상 확보된다.
+	float TotalHeight = LayoutHeight;
+	if (BackgroundImageAspectRatio > 0.f && ReferenceWidth > 0.f)
+	{
+		TotalHeight = FMath::Max(LayoutHeight, ReferenceWidth * BackgroundImageAspectRatio);
+	}
+
+	// MapSizeBox가 있으면(스크롤 가능한 레이아웃) 행 수/배경 비율에 맞춰 매번 높이를 다시
+	// 계산해준다. CanvasPanel은 절대 좌표로 배치된 자식들의 범위를 스스로 보고하지 않으므로,
+	// 이걸 해주지 않으면 스크롤박스가 콘텐츠 크기를 몰라 스크롤이 생기지 않는다.
 	if (MapSizeBox)
 	{
-		const float TotalHeight = FMath::Max(0, RowCount - 1) * RowSpacing + NodeSize.Y;
 		MapSizeBox->SetHeightOverride(TotalHeight);
 	}
+
+	// 위/아래 여백을 뺀 "실제 노드가 차지할 수 있는" 높이. 디자이너 쪽 패딩은 코드가 모르므로
+	// 무시하고, 오직 이 값(TopPadding/BottomPadding)만으로 여백을 계산한다.
+	const float UsableHeight = FMath::Max(NodeSize.Y, TotalHeight - TopPadding - BottomPadding);
+
+	// 배경 비율 때문에 TotalHeight가 노드 레이아웃 최소 높이보다 커졌다면, 노드 간격도 그만큼
+	// 늘려서 여백을 뺀 높이를 끝까지 채운다 - 그렇지 않으면 배경 위쪽에 노드가 하나도 없는 빈
+	// 공간이 남아버린다.
+	const float EffectiveRowSpacing = (RowCount > 1) ? (UsableHeight - NodeSize.Y) / (RowCount - 1) : RowSpacing;
 
 	// 1. 각 노드 버튼을 먼저 생성/배치한다. 연결선은 모든 노드의 위치가 정해진 뒤(2단계에서) 그린다.
 	TMap<int64, FVector2D> NodePositions;
@@ -143,9 +188,16 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 	for (int32 Row = 0; Row < RowCount; ++Row)
 	{
 		const TArray<FCNF_MapNode>& Nodes = CachedMap[Row].Nodes;
+
+		// 이 행의 노드들이 쓸 X좌표를 한 번에 계산(ColumnIndex별 랜덤 간격 반영). Y는 행 전체가
+		// 공유하는 값이라 루프 밖에서 한 번만 계산한다.
+		const TArray<float> ColumnX = CalculateRowColumnPositions(Row, RowCount, Nodes.Num());
+		const float Y = -BottomPadding - (float)Row * EffectiveRowSpacing;
+
 		for (const FCNF_MapNode& Node : Nodes)
 		{
-			const FVector2D Pos = CalculateNodePosition(Row, Node.ColumnIndex, Nodes.Num());
+			const float X = ColumnX.IsValidIndex(Node.ColumnIndex) ? ColumnX[Node.ColumnIndex] : 0.f;
+			const FVector2D Pos(X, Y);
 			NodePositions.Add((int64)Row * 10000 + Node.ColumnIndex, Pos);
 
 			UCNF_MapNodeButton* Button = CreateWidget<UCNF_MapNodeButton>(GetOwningPlayer(), MapNodeButtonClass);
@@ -262,16 +314,42 @@ void UCNF_NodeSelectUI::RefreshSelectableState()
 	}
 }
 
-FVector2D UCNF_NodeSelectUI::CalculateNodePosition(int32 RowIndex, int32 ColumnIndex, int32 NodesInRow) const
+TArray<float> UCNF_NodeSelectUI::CalculateRowColumnPositions(int32 RowIndex, int32 RowCount, int32 NodesInRow) const
 {
-	const float CenterOffset = (NodesInRow - 1) / 2.0f;
-	const float X = (ColumnIndex - CenterOffset) * ColumnSpacing;
+	TArray<float> ColumnX;
+	ColumnX.SetNum(FMath::Max(0, NodesInRow));
 
-	// 앵커/정렬이 캔버스 하단 기준(0.5, 1.0)이므로, 위로 올라갈수록(RowIndex가 클수록) Y가 더
-	// 음수가 되어야 화면상 더 위에 그려진다. 1층(행 0)은 Y=0으로 앵커 바로 위에 위치한다.
-	const float Y = -(float)RowIndex * RowSpacing;
+	if (NodesInRow <= 0)
+	{
+		return ColumnX;
+	}
 
-	return FVector2D(X, Y);
+	// 1층(시작 노드)과 마지막 층(보스 노드)은 보통 노드가 하나뿐이라 흔들 이유가 없다 -
+	// 랜덤 없이 항상 중앙(ColumnSpacing 간격 그대로)에 고정한다.
+	const bool bIsFirstOrLastRow = (RowIndex == 0) || (RowIndex == RowCount - 1);
+
+	// 노드 사이 간격을 누적해가며 각 컬럼의 X좌표를 구한다. 마지막 층/1층이 아니면 매 간격마다
+	// ColumnSpacingRandomRange 범위의 랜덤 편차를 더해 노드들이 일직선이 아니게 만든다.
+	float RunningX = 0.f;
+	for (int32 Col = 0; Col < NodesInRow; ++Col)
+	{
+		if (Col > 0)
+		{
+			const float Jitter = bIsFirstOrLastRow ? 0.f : FMath::RandRange(ColumnSpacingRandomRange.X, ColumnSpacingRandomRange.Y);
+			RunningX += ColumnSpacing + Jitter;
+		}
+		ColumnX[Col] = RunningX;
+	}
+
+	// 누적으로 구한 좌표는 왼쪽 끝이 0이므로, 전체 폭의 중앙이 0이 되도록(기존처럼 행 중심이
+	// 캔버스 중앙에 오도록) 다시 이동시킨다.
+	const float Center = (ColumnX[0] + ColumnX[NodesInRow - 1]) / 2.0f;
+	for (float& X : ColumnX)
+	{
+		X -= Center;
+	}
+
+	return ColumnX;
 }
 
 void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)

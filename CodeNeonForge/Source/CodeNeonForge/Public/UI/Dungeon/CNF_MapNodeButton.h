@@ -10,6 +10,8 @@
 class UButton;
 class UImage;
 class UTexture2D;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
 class UCNF_MapNodeButton;
 
 /* 노드 버튼 클릭 시 브로드캐스트. UCNF_NodeSelectUI가 구독해 서버에 선택을 전달한다. */
@@ -18,7 +20,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMapNodeClicked, UCNF_MapNodeButto
 /**
  * 던전 노드맵(WBP_NodeSelectUI)에 표시되는 노드 하나(칸)의 버튼.
  * 노드 타입에 맞는 아이콘을 보여주고, 지금 선택 가능한(현재 위치와 연결된) 노드인지에 따라
- * 활성/잠김 상태와 색조를 다르게 표시한다.
+ * 활성 상태가 갱신된다. 플레이어가 현재 머무르는 노드는 색조 대신 별도의 이펙트 머티리얼
+ * 이미지(CurrentNodeEffectImage)를 켜서 강조한다.
  */
 UCLASS()
 class CODENEONFORGE_API UCNF_MapNodeButton : public UUserWidget
@@ -40,7 +43,7 @@ public:
 	ECNF_NodeType NodeType = ECNF_NodeType::None;
 
 	/* 노드 타입 아이콘/위치 정보와 현재 선택 가능 여부(bSelectable), 플레이어의 현재 위치인지
-	   (bIsCurrent)를 세팅해 버튼의 활성 상태와 색조를 갱신한다. */
+	   (bIsCurrent)를 세팅해 버튼의 활성 상태와 현재 위치 이펙트 표시 여부를 갱신한다. */
 	UFUNCTION(BlueprintCallable, Category = "Map")
 	void SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType InType, UTexture2D* IconTexture, bool bSelectable, bool bIsCurrent);
 
@@ -54,19 +57,24 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> NodeIcon;
 
-	// 선택 불가(연결되지 않음/이미 지나간 노드) 상태일 때 곱해질 색조.
-	UPROPERTY(EditDefaultsOnly, Category = "Map")
-	FLinearColor LockedTint = FLinearColor(0.35f, 0.35f, 0.35f, 1.f);
+	// 플레이어가 현재 머무르는 노드일 때만 보여줄 이펙트 이미지. CurrentNodeEffectMaterial로
+	// 만든 동적 머티리얼 인스턴스를 입혀서 사용(글로우/펄스 등 애니메이션 연출용) - 그 외에는
+	// Collapsed로 숨긴다. 없어도(구버전 레이아웃) 동작에는 지장 없음. 버튼 클릭을 가리지 않도록
+	// HitTestInvisible로 켜지므로, NodeButton 위/아래 어디에 겹쳐 놓아도 클릭에 영향 없다.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> CurrentNodeEffectImage;
 
-	// 지금 선택 가능한(현재 위치와 연결된) 노드일 때 곱해질 색조.
+	// CurrentNodeEffectImage에 입힐 이펙트 머티리얼. NativeConstruct에서 동적 인스턴스로 만들어
+	// 한 번만 입혀두고, 이후에는 SetupNode에서 Visibility만 토글한다.
 	UPROPERTY(EditDefaultsOnly, Category = "Map")
-	FLinearColor SelectableTint = FLinearColor::White;
-
-	// 플레이어가 현재 위치한 노드를 강조할 색조.
-	UPROPERTY(EditDefaultsOnly, Category = "Map")
-	FLinearColor CurrentTint = FLinearColor(0.3f, 0.9f, 1.f, 1.f);
+	TObjectPtr<UMaterialInterface> CurrentNodeEffectMaterial;
 
 private:
+	// CurrentNodeEffectMaterial로부터 만든 동적 인스턴스. 머티리얼 파라미터를 런타임에 바꿀 일이
+	// 생기면 이걸 통해 접근.
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> CurrentNodeEffectMID;
+
 	UFUNCTION()
 	void HandleClicked();
 };
