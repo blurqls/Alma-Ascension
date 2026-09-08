@@ -19,4 +19,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+
+	void StartSteamLogin();
+
+	UFUNCTION()
+	void HandleSteamLoginComplete(bool bSuccess, const FString& DisplayName, const FString& ErrorMessage);
 };
