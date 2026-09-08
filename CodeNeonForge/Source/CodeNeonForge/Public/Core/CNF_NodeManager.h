@@ -21,7 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRewardReady, FCNF_BattleReward, R
  * 총 StageCount(10) 개 스테이지 * FloorsPerStage(10) 개 층 구조.
  * 스테이지 시작(1층 진입) 시 전체 층의 노드 배치(지도, StageMap)를 한 번에 생성한다:
  * - 1층(행 0): 무조건 Combat 1개 노드 (선택 없이 자동 진행)
- * - 2~8층: 행마다 NodesPerMiddleRow개의 분기 노드 (Combat/Event/Campfire/Shop 가중치 랜덤)
+ * - 2~8층: 행마다 Min~MaxNodesPerMiddleRow개(랜덤) 분기 노드 (Combat/Event/Campfire/Shop 가중치 랜덤)
  * - 9층: 모닥불/상점/전투 3개 노드로 고정 (보스 직전 정비 갈림길)
  * - 10층(마지막 행): 무조건 Boss 1개 노드
  * 각 행의 노드는 다음 행의 1개 이상의 노드와 선(경로)으로 연결되며, 플레이어는 현재 위치한
@@ -63,9 +63,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
 	float ShopNodeChance = 0.10f;
 
-	/* 2~8층(분기 구간) 각 행에 배치할 노드(선택지) 수. */
+	/* 2~8층(분기 구간) 각 행에 배치할 노드(선택지) 수의 최솟값. 행마다 이 값과
+	   MaxNodesPerMiddleRow 사이에서 랜덤하게 정해진다(고정 개수가 아님). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
-	int32 NodesPerMiddleRow = 3;
+	int32 MinNodesPerMiddleRow = 2;
+
+	/* 2~8층(분기 구간) 각 행에 배치할 노드(선택지) 수의 최댓값. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
+	int32 MaxNodesPerMiddleRow = 4;
 
 	/* 현재 스테이지 (1~StageCount). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
@@ -206,7 +211,7 @@ private:
 
 	/* 스테이지 시작 시 전체 노드맵(StageMap)을 생성한다.
 	   행 0(1층)=Combat 1개, 행 FloorsPerStage-1(마지막 층)=Boss 1개,
-	   행 FloorsPerStage-2(9층)=모닥불/상점/전투 3개 고정, 그 사이 행들은 NodesPerMiddleRow개의
+	   행 FloorsPerStage-2(9층)=모닥불/상점/전투 3개 고정, 그 사이 행들은 Min~MaxNodesPerMiddleRow개의
 	   가중치 랜덤 분기 노드. 각 행은 다음 행과 최소 1개 이상 연결되도록 경로를 생성한다. */
 	TArray<FCNF_MapRow> GenerateStageMap();
 

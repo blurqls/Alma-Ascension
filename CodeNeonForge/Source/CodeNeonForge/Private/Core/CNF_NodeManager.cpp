@@ -131,7 +131,7 @@ void ACNF_NodeManager::EnterFloor(int32 InFloorInStage)
 // GenerateStageMap
 // 스테이지 전체(FloorsPerStage개 행) 노드맵을 한 번에 생성한다.
 // 행 0(1층)=Combat 1개, 행 FloorsPerStage-2(9층)=모닥불/상점/전투 3개 고정,
-// 마지막 행(보스 층)=Boss 1개, 그 사이는 NodesPerMiddleRow개의 가중치 랜덤 분기.
+// 마지막 행(보스 층)=Boss 1개, 그 사이는 행마다 Min~MaxNodesPerMiddleRow개(랜덤)의 가중치 랜덤 분기.
 // ─────────────────────────────────────────────────────────────────────────────
 TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 {
@@ -156,9 +156,12 @@ TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 	{
 		const int32 FloorNumber = Row + 1;
 
+		// 행마다 선택지 개수를 Min~MaxNodesPerMiddleRow 사이에서 랜덤으로 정한다(고정 3개가 아님).
+		const int32 NodeCountThisRow = FMath::RandRange(FMath::Min(MinNodesPerMiddleRow, MaxNodesPerMiddleRow), FMath::Max(MinNodesPerMiddleRow, MaxNodesPerMiddleRow));
+
 		TArray<ECNF_NodeType> RowTypes;
-		RowTypes.Reserve(NodesPerMiddleRow);
-		for (int32 Col = 0; Col < NodesPerMiddleRow; ++Col)
+		RowTypes.Reserve(NodeCountThisRow);
+		for (int32 Col = 0; Col < NodeCountThisRow; ++Col)
 		{
 			RowTypes.Add(PickWeightedMiddleNodeType());
 		}

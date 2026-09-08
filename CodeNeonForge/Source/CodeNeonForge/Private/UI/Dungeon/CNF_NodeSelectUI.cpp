@@ -14,6 +14,7 @@
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "Styling/SlateTypes.h"
+#include "Styling/SlateBrush.h"
 #include "CodeNeonForge.h"
 
 void UCNF_NodeSelectUI::NativeConstruct()
@@ -187,20 +188,28 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 	// 1. 각 노드 버튼을 먼저 생성/배치한다. 연결선은 모든 노드의 위치가 정해진 뒤(2단계에서) 그린다.
 	TMap<int64, FVector2D> NodePositions;
 
+	// 각 노드가 실제로 그려진 크기(보스는 더 큼). 연결선을 노드 크기만큼 안쪽에서 잘라내는 데 쓴다.
+	TMap<int64, FVector2D> NodeVisualSizes;
+
 	for (int32 Row = 0; Row < RowCount; ++Row)
 	{
 		const TArray<FCNF_MapNode>& Nodes = CachedMap[Row].Nodes;
 
-		// 이 행의 노드들이 쓸 X좌표를 한 번에 계산(ColumnIndex별 랜덤 간격 반영). Y는 행 전체가
-		// 공유하는 값이라 루프 밖에서 한 번만 계산한다.
+		// 이 행의 노드들이 쓸 X좌표를 한 번에 계산(ColumnIndex별 랜덤 간격 반영). BaseY는 행 전체가
+		// 공유하는 기준 높이이고, 노드마다 RowYRandomRange만큼의 세로 편차를 추가로 더한다.
 		const TArray<float> ColumnX = CalculateRowColumnPositions(Row, RowCount, Nodes.Num());
-		const float Y = -BottomPadding - (float)Row * EffectiveRowSpacing;
+		const float BaseY = -BottomPadding - (float)Row * EffectiveRowSpacing;
+
+		// 1층(시작 노드)과 마지막 층(보스 노드)은 ColumnSpacingRandomRange와 동일하게 흔들지 않는다.
+		const bool bIsFirstOrLastRow = (Row == 0) || (Row == RowCount - 1);
 
 		for (const FCNF_MapNode& Node : Nodes)
 		{
 			const float X = ColumnX.IsValidIndex(Node.ColumnIndex) ? ColumnX[Node.ColumnIndex] : 0.f;
-			const FVector2D Pos(X, Y);
-			NodePositions.Add((int64)Row * 10000 + Node.ColumnIndex, Pos);
+			const float YJitter = bIsFirstOrLastRow ? 0.f : FMath::RandRange(RowYRandomRange.X, RowYRandomRange.Y);
+			const FVector2D Pos(X, BaseY + YJitter);
+			const int64 NodeKey = (int64)Row * 10000 + Node.ColumnIndex;
+			NodePositions.Add(NodeKey, Pos);
 
 			UCNF_MapNodeButton* Button = CreateWidget<UCNF_MapNodeButton>(GetOwningPlayer(), MapNodeButtonClass);
 			if (!Button)
@@ -214,12 +223,17 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 			const TObjectPtr<UTexture2D>* IconPtr = NodeTypeIcons.Find(Node.NodeType);
 			Button->SetupNode(Row, Node.ColumnIndex, Node.NodeType, IconPtr ? IconPtr->Get() : nullptr, /*bSelectable=*/false, /*bIsCurrent=*/false);
 
+			// 보스 노드만 NodeSize의 BossNodeSizeMultiplier배로 키운다. Alignment가 (0.5, 0.5)라
+			// 중심(Pos)은 그대로 유지된 채 사방으로 고르게 확대된다.
+			const FVector2D ButtonSize = (Node.NodeType == ECNF_NodeType::Boss) ? NodeSize * BossNodeSizeMultiplier : NodeSize;
+			NodeVisualSizes.Add(NodeKey, ButtonSize);
+
 			if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(MapCanvas->AddChild(Button)))
 			{
 				CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
 				CanvasSlot->SetAlignment(FVector2D(0.5f, 0.5f));
 				CanvasSlot->SetPosition(Pos);
-				CanvasSlot->SetSize(NodeSize);
+				CanvasSlot->SetSize(ButtonSize);
 				CanvasSlot->SetZOrder(10); // 연결선(ZOrder 0)보다 위에 그려지도록
 			}
 
@@ -227,12 +241,26 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 		}
 	}
 
-	// 2. 연결선 그리기: 각 노드의 NextColumnIndices를 따라 다음 행 노드 위치까지 회전된 이미지를 배치.
+	// 연결선에 쓸 브러시는 연결선 개수만큼 반복 생성할 필요 없이 한 번만 만들어 매번 복사해 쓴다.
+	// Tiling을 Horizontal로 켜야 텍스처가 원본 해상도 그대로 반복되어(점선 텍스처라면 점선 간격이
+	// 조각 길이와 무관하게 항상 일정하게 유지된다), SetBrushFromTexture처럼 통째로 늘어나 보이지
+	// 않는다.
+	FSlateBrush ConnectorBrush;
+	if (ConnectionLineTexture)
+	{
+		ConnectorBrush.SetResourceObject(ConnectionLineTexture);
+		ConnectorBrush.ImageSize = FVector2D(ConnectionLineTexture->GetSizeX(), ConnectionLineTexture->GetSizeY());
+		ConnectorBrush.DrawAs = ESlateBrushDrawType::Image;
+		ConnectorBrush.Tiling = ESlateBrushTileType::Horizontal;
+	}
+
+	// 2. 연결선 그리기: 각 노드의 NextColumnIndices를 따라 다음 행 노드까지 곡선을 그린다.
 	for (int32 Row = 0; Row < RowCount - 1; ++Row)
 	{
 		for (const FCNF_MapNode& Node : CachedMap[Row].Nodes)
 		{
-			const FVector2D* FromPos = NodePositions.Find((int64)Row * 10000 + Node.ColumnIndex);
+			const int64 FromKey = (int64)Row * 10000 + Node.ColumnIndex;
+			const FVector2D* FromPos = NodePositions.Find(FromKey);
 			if (!FromPos)
 			{
 				continue;
@@ -240,43 +268,110 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 
 			for (int32 NextCol : Node.NextColumnIndices)
 			{
-				const FVector2D* ToPos = NodePositions.Find((int64)(Row + 1) * 10000 + NextCol);
+				const int64 ToKey = (int64)(Row + 1) * 10000 + NextCol;
+				const FVector2D* ToPos = NodePositions.Find(ToKey);
 				if (!ToPos)
 				{
 					continue;
 				}
 
-				UImage* Line = NewObject<UImage>(this);
-				if (!Line)
-				{
-					continue;
-				}
-				if (ConnectionLineTexture)
-				{
-					Line->SetBrushFromTexture(ConnectionLineTexture);
-				}
+				// 선이 두 노드의 아이콘 영역 위로 겹쳐 보이지 않도록, 각 노드 크기의 절반(+여유
+				// ConnectionLineNodeGap)만큼 양 끝을 안쪽으로 잘라낸다(곡선을 따라 잰 길이 기준).
+				// 노드 크기(보스는 더 큼)를 정확히 반영해야 커진 보스 노드 주변에서도 선이 안 보인다.
+				const FVector2D* FromSizePtr = NodeVisualSizes.Find(FromKey);
+				const FVector2D* ToSizePtr = NodeVisualSizes.Find(ToKey);
+				const float FromTrim = (FromSizePtr ? FromSizePtr->GetMax() : NodeSize.GetMax()) / 2.f + ConnectionLineNodeGap;
+				const float ToTrim = (ToSizePtr ? ToSizePtr->GetMax() : NodeSize.GetMax()) / 2.f + ConnectionLineNodeGap;
 
-				const FVector2D Delta = *ToPos - *FromPos;
-				const float Distance = Delta.Size();
-				const float AngleDegrees = FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X));
-
-				if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(MapCanvas->AddChild(Line)))
-				{
-					CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
-					// 정렬(0, 0.5)로 이미지의 왼쪽-중앙 지점이 FromPos에 위치하도록 하고,
-					// 회전 피벗도 동일한 지점(0, 0.5)으로 맞춰 FromPos를 축으로 ToPos 방향으로 회전시킨다.
-					CanvasSlot->SetAlignment(FVector2D(0.f, 0.5f));
-					CanvasSlot->SetPosition(*FromPos);
-					CanvasSlot->SetSize(FVector2D(Distance, LineThickness));
-					CanvasSlot->SetZOrder(0);
-				}
-				Line->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
-				Line->SetRenderTransformAngle(AngleDegrees);
+				DrawConnectorCurve(*FromPos, *ToPos, FromTrim, ToTrim, ConnectorBrush);
 			}
 		}
 	}
 
 	RefreshSelectableState();
+}
+
+void UCNF_NodeSelectUI::DrawConnectorCurve(const FVector2D& FromPos, const FVector2D& ToPos, float FromTrim, float ToTrim, const FSlateBrush& TemplateBrush)
+{
+	if (!MapCanvas)
+	{
+		return;
+	}
+
+	// 3차 베지어로 "블루프린트 핀 와이어"와 비슷한 S자 곡선을 만든다: 시작/끝 노드에서 곧장
+	// 수직으로 뻗어나간 뒤 서로를 향해 휘어지도록, 제어점을 세로 방향으로만 당긴다.
+	const FVector2D Delta = ToPos - FromPos;
+	const FVector2D VerticalPull(0.f, Delta.Y * ConnectionLineCurveStrength);
+	const FVector2D P0 = FromPos;
+	const FVector2D P1 = FromPos + VerticalPull;
+	const FVector2D P2 = ToPos - VerticalPull;
+	const FVector2D P3 = ToPos;
+
+	const int32 NumSegments = FMath::Max(1, ConnectionLineCurveSegments);
+	TArray<FVector2D> Points;
+	Points.SetNumUninitialized(NumSegments + 1);
+	for (int32 i = 0; i <= NumSegments; ++i)
+	{
+		const float T = (float)i / (float)NumSegments;
+		const float U = 1.f - T;
+		Points[i] = (U * U * U) * P0 + (3.f * U * U * T) * P1 + (3.f * U * T * T) * P2 + (T * T * T) * P3;
+	}
+
+	// 곡선을 따라 잰(직선 거리가 아닌) 누적 길이 - FromTrim/ToTrim으로 그릴 구간을 자르는 기준.
+	TArray<float> CumulativeLength;
+	CumulativeLength.SetNumUninitialized(NumSegments + 1);
+	CumulativeLength[0] = 0.f;
+	for (int32 i = 1; i <= NumSegments; ++i)
+	{
+		CumulativeLength[i] = CumulativeLength[i - 1] + (Points[i] - Points[i - 1]).Size();
+	}
+	const float TotalLength = CumulativeLength[NumSegments];
+	if (TotalLength <= FromTrim + ToTrim)
+	{
+		// 두 노드가 너무 가까워서 잘라낼 길이가 전체 곡선 길이보다 크면 아예 그리지 않는다.
+		return;
+	}
+	const float ToTrimStart = TotalLength - ToTrim;
+
+	for (int32 i = 0; i < NumSegments; ++i)
+	{
+		// 시작/끝 노드의 트림 구간에 걸치는 조각은 건너뛴다(근사 - 정확히 자르지 않고 조각
+		// 단위로만 자르지만, 조각이 충분히 짧아 시각적으로는 노드 경계에서 자연스럽게 끊긴다).
+		if (CumulativeLength[i + 1] <= FromTrim || CumulativeLength[i] >= ToTrimStart)
+		{
+			continue;
+		}
+
+		const FVector2D& A = Points[i];
+		const FVector2D& B = Points[i + 1];
+		const FVector2D SegmentDelta = B - A;
+		const float SegmentLength = SegmentDelta.Size();
+		if (SegmentLength <= KINDA_SMALL_NUMBER)
+		{
+			continue;
+		}
+		const float AngleDegrees = FMath::RadiansToDegrees(FMath::Atan2(SegmentDelta.Y, SegmentDelta.X));
+
+		UImage* Segment = NewObject<UImage>(this);
+		if (!Segment)
+		{
+			continue;
+		}
+		Segment->SetBrush(TemplateBrush);
+
+		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(MapCanvas->AddChild(Segment)))
+		{
+			CanvasSlot->SetAnchors(FAnchors(0.5f, 1.0f));
+			// 정렬(0, 0.5)로 이미지의 왼쪽-중앙 지점이 A에 위치하도록 하고, 회전 피벗도 동일한
+			// 지점(0, 0.5)으로 맞춰 A를 축으로 B 방향으로 회전시킨다.
+			CanvasSlot->SetAlignment(FVector2D(0.f, 0.5f));
+			CanvasSlot->SetPosition(A);
+			CanvasSlot->SetSize(FVector2D(SegmentLength, LineThickness));
+			CanvasSlot->SetZOrder(0);
+		}
+		Segment->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+		Segment->SetRenderTransformAngle(AngleDegrees);
+	}
 }
 
 void UCNF_NodeSelectUI::RefreshSelectableState()

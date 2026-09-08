@@ -15,6 +15,7 @@ class ACNF_NodeManager;
 class UScrollBox;
 class USizeBox;
 class UButton;
+struct FSlateBrush;
 
 /**
  * 스테이지 전체 노드맵을 지도 형태로 보여주는 UI (Slay the Spire류 던전 지도).
@@ -86,6 +87,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	FVector2D NodeSize = FVector2D(72.f, 72.f);
 
+	// 보스 노드의 크기를 NodeSize의 몇 배로 키울지. 1.0이면 다른 노드와 동일한 크기.
+	// 중심(Position)은 그대로 유지되므로(Alignment 0.5,0.5) 커진 만큼 사방으로 고르게 확대된다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float BossNodeSizeMultiplier = 2.f;
+
 	// 같은 행 안에서 노드 사이의 가로 간격(픽셀).
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	float ColumnSpacing = 140.f;
@@ -97,6 +103,27 @@ protected:
 	// 연결선의 두께(픽셀).
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	float LineThickness = 4.f;
+
+	// 연결선 양 끝을 노드 아이콘 영역 바깥까지 추가로 더 잘라낼 여백(픽셀). 선은 기본적으로
+	// 두 노드의 중심(center-to-center)이 아니라, 각 노드 크기의 절반만큼 안쪽으로 들어간
+	// 지점부터 시작/끝나도록 잘려서 그려지는데(그래야 노드 위에 선이 겹쳐 보이지 않음),
+	// 그 위에 여유를 더 두고 싶으면 이 값을 키운다. 보스 노드처럼 커진 노드는 자동으로 그만큼
+	// 더 많이 잘려난다(각 노드 실제 크기 기준으로 계산하기 때문).
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float ConnectionLineNodeGap = 8.f;
+
+	// 연결선을 직선이 아니라 부드러운 곡선(3차 베지어)으로 그릴 때, 시작/끝 노드에서 얼마나
+	// "수직으로 뻗어나간 뒤 휘어지는" 느낌을 줄지 (0 = 완전 직선, 1 = 두 노드의 세로 간격만큼
+	// 수직으로 쭉 뻗은 뒤 휘어짐 - 블루프린트 핀 와이어와 비슷한 S자 곡선). 보통 0.4~0.7 사이가
+	// 자연스럽다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ConnectionLineCurveStrength = 0.5f;
+
+	// 곡선 하나를 몇 개의 짧은 직선 조각으로 근사해서 그릴지. 많을수록 부드럽지만 위젯 수가
+	// 늘어난다(노드맵 하나당 연결선 개수 * 이 값 만큼 UImage가 생성됨). 12~16 정도면 충분히
+	// 매끄럽게 보인다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout", meta = (ClampMin = "1"))
+	int32 ConnectionLineCurveSegments = 12;
 
 	// 배경 지도 이미지의 원본 세로/가로 비율 (Height ÷ Width). 예: 1440x2560 이미지면
 	// 2560/1440 ≈ 1.778. 0 이하로 두면 무시하고 기존처럼 순수 노드 레이아웃 높이만 사용한다.
@@ -129,6 +156,14 @@ protected:
 	// 하나뿐이라 흔들 필요가 없어 랜덤을 적용하지 않고 항상 중앙에 고정한다.
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	FVector2D ColumnSpacingRandomRange = FVector2D(-30.f, 30.f);
+
+	// 노드 하나하나의 세로(Y) 위치에 더해줄 랜덤 편차의 최소/최대값(픽셀, X=최소 Y=최대). 같은
+	// 행 안에서도 노드마다 위아래로 살짝씩 어긋나 보이게 된다. 1층(시작 노드)과 마지막 층(보스
+	// 노드)은 ColumnSpacingRandomRange와 마찬가지로 흔들지 않고 항상 정확한 행 높이에 고정한다.
+	// 너무 큰 값을 넣으면 위/아래 행 노드와 세로로 겹쳐 보일 수 있으니, RowSpacing에서 NodeSize.Y를
+	// 뺀 여유 폭을 넘지 않는 선에서 조절할 것.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	FVector2D RowYRandomRange = FVector2D(-20.f, 20.f);
 
 private:
 	// 마지막으로 받은 지도 데이터. 선택 가능 상태를 다시 계산할 때(재생성 없이) 재사용.
@@ -167,6 +202,13 @@ private:
 
 	// AllNodeButtons에서 RowIndex/ColumnIndex가 일치하는 버튼을 찾는다(없으면 nullptr).
 	UCNF_MapNodeButton* FindNodeButton(int32 RowIndex, int32 ColumnIndex) const;
+
+	// FromPos~ToPos를 잇는 연결선을 직선이 아니라 3차 베지어 곡선으로 근사해 그린다.
+	// ConnectionLineCurveSegments개의 짧은 회전된 이미지 조각을 이어붙이는 방식. FromTrim/ToTrim은
+	// 각 끝을 노드 아이콘 영역만큼 안쪽으로 잘라내기 위한 거리(곡선을 따라 잰 길이 기준)이다.
+	// TemplateBrush는 매번 새로 만들지 않도록 RebuildMapVisual에서 한 번만 만들어 넘겨준다
+	// (ConnectionLineTexture가 없으면 빈 FSlateBrush를 넘기면 됨 - 그러면 기본 흰 사각형으로 표시됨).
+	void DrawConnectorCurve(const FVector2D& FromPos, const FVector2D& ToPos, float FromTrim, float ToTrim, const FSlateBrush& TemplateBrush);
 
 	// MapScrollBox가 있으면, 플레이어가 현재 위치한 노드가 보이도록 스크롤을 이동시킨다.
 	void ScrollToCurrentNode();
