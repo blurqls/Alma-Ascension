@@ -20,6 +20,7 @@
 #include "TimerManager.h"
 #include "Components/WidgetComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
 #include "UI/Battle/CNF_StatusEffectWidget.h"
 #include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
@@ -160,11 +161,22 @@ void ACNF_CharacterBase::BeginPlay()
 	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록
 	InitializeAbilities();
 
-	// HealthBarWidgetClass가 지정된 캐릭터(주로 몬스터)만 헤드 위 체력바를 띄운다.
-	// HealthBarHeightOffset은 BP 디폴트값이 적용된 이후인 여기서 반영해야 한다(생성자 시점엔 아직 BP 오버라이드 전).
+	// 자동 모드(기본값)에서는 캡슐 콜리전 높이 기준으로 머리 위/발밑 앵커를 계산해서 캐릭터 크기가
+	// 달라져도(3D 몬스터, 2D 스프라이트 등) 위젯이 알아서 맞는 위치에 뜨도록 한다. 수동 모드에서는
+	// 기존처럼 HeightOffset 값을 그대로 절대 위치로 사용한다.
+	const float TopAnchor = bUseManualWidgetOffsets ? HealthBarHeightOffset : GetAutoWidgetTopOffset();
+	const float BottomAnchor = bUseManualWidgetOffsets ? StatusEffectWidgetHeightOffset : GetAutoWidgetBottomOffset();
+
+	// 자동 모드에서는 위젯의 Pivot을 앵커 쪽 끝으로 밀어서(중앙 정렬이 아니라) 캐릭터 머리/발이
+	// 위젯 절반에 파묻히지 않게 한다. 수동 모드는 기존에 눈으로 맞춰둔 값이 깨지지 않도록 중앙 정렬 유지.
+	const FVector2D TopGroupPivot = bUseManualWidgetOffsets ? FVector2D(0.5f, 0.5f) : FVector2D(0.5f, 1.0f);
+	const FVector2D BottomGroupPivot = bUseManualWidgetOffsets ? FVector2D(0.5f, 0.5f) : FVector2D(0.5f, 0.0f);
+
+	// HealthBarWidgetClass가 지정된 캐릭터만 헤드 위 체력바를 띄운다.
 	if (HealthBarWidgetComponent && HealthBarWidgetClass)
 	{
-		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset));
+		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor));
+		HealthBarWidgetComponent->SetPivot(TopGroupPivot);
 		HealthBarWidgetComponent->SetDrawSize(HealthBarDrawSize);
 		HealthBarWidgetComponent->SetWidgetClass(HealthBarWidgetClass);
 		HealthBarWidgetComponent->SetVisibility(true);
@@ -174,7 +186,8 @@ void ACNF_CharacterBase::BeginPlay()
 
 	if (EnemyNameWidgetComponent && EnemyNameWidgetClass)
 	{
-		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + EnemyNameHeightOffset));
+		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + EnemyNameHeightOffset));
+		EnemyNameWidgetComponent->SetPivot(TopGroupPivot);
 		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
 		EnemyNameWidgetComponent->SetVisibility(true);
 		EnemyNameWidgetComponent->InitWidget();
@@ -182,22 +195,43 @@ void ACNF_CharacterBase::BeginPlay()
 
 	if (IntentWidgetComponent && IntentWidgetClass)
 	{
-		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + IntentWidgetHeightOffset));
+		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + IntentWidgetHeightOffset));
+		IntentWidgetComponent->SetPivot(TopGroupPivot);
 		IntentWidgetComponent->SetDrawSize(IntentWidgetDrawSize);
 		IntentWidgetComponent->SetWidgetClass(IntentWidgetClass);
 		IntentWidgetComponent->SetVisibility(true);
 		IntentWidgetComponent->InitWidget();
 	}
 
+	// StatusEffectWidgetClass가 지정된 캐릭터는 발밑에 상태이상바를 띄운다.
 	if (StatusEffectWidgetComponent && StatusEffectWidgetClass)
 	{
-		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, HealthBarHeightOffset + StatusEffectWidgetHeightOffset));
+		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, BottomAnchor));
+		StatusEffectWidgetComponent->SetPivot(BottomGroupPivot);
 		StatusEffectWidgetComponent->SetDrawSize(StatusEffectWidgetDrawSize);
 		StatusEffectWidgetComponent->SetWidgetClass(StatusEffectWidgetClass);
 		StatusEffectWidgetComponent->SetVisibility(true);
 		StatusEffectWidgetComponent->InitWidget();
 		UpdateStatusEffectWidget();
 	}
+}
+
+float ACNF_CharacterBase::GetAutoWidgetTopOffset() const
+{
+	if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		return Capsule->GetScaledCapsuleHalfHeight();
+	}
+	return HealthBarHeightOffset;
+}
+
+float ACNF_CharacterBase::GetAutoWidgetBottomOffset() const
+{
+	if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		return -Capsule->GetScaledCapsuleHalfHeight();
+	}
+	return StatusEffectWidgetHeightOffset;
 }
 
 
@@ -565,16 +599,6 @@ void ACNF_CharacterBase::HandleRelicBattleEndHeal(float TotalHeal)
 		TotalHeal, NewHP, MaxHP);
 }
 
-void ACNF_CharacterBase::Tick(float DeltaTime)
-{
-	Super::Tick(DeltaTime);
-}
-
-void ACNF_CharacterBase::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
-{
-	Super::SetupPlayerInputComponent(PlayerInputComponent);
-}
-
 void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow)
 {
 	int32 StageIndex = 1;
@@ -645,10 +669,16 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 
 void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
 {
-	if (USkeletalMeshComponent* MeshComp = GetMesh())
+	if (UPrimitiveComponent* TargetComp = GetHighlightTargetComponent())
 	{
-		MeshComp->SetOverlayMaterial(bHighlight ? HighlightOverlayMaterial.Get() : nullptr);
+		TargetComp->SetRenderCustomDepth(bHighlight);
+		TargetComp->SetCustomDepthStencilValue(bHighlight ? HighlightStencilValue : 0);
 	}
+}
+
+UPrimitiveComponent* ACNF_CharacterBase::GetHighlightTargetComponent() const
+{
+	return GetMesh();
 }
 
 bool ACNF_CharacterBase::IsAlive() const

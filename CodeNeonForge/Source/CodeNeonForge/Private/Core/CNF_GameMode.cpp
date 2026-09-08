@@ -17,9 +17,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Camera/CameraActor.h"
-#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
-#include "Math/RotationMatrix.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACNF_GameMode::ACNF_GameMode()
@@ -62,6 +60,8 @@ void ACNF_GameMode::BeginPlay()
 	Super::BeginPlay();
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] BeginPlay: 던전 레벨 진입"));
+
+	FindBattleCameraActorInLevel();
 
 	// 던전 진행(스테이지/층/노드) 전담 매니저는 레벨당 1회만 스폰
 	// TSubclassOf<->UClass* 양방향 암시적 변환 때문에 삼항연산자로 쓰면 "ambiguous conditional
@@ -386,6 +386,28 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 	});
 }
 
+// 맵에서 BattleCameraTag를 가진 CameraActor를 찾아 캐싱한다.
+void ACNF_GameMode::FindBattleCameraActorInLevel()
+{
+	TArray<AActor*> FoundCameras;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACameraActor::StaticClass(), FoundCameras);
+
+	for (AActor* FoundCamera : FoundCameras)
+	{
+		if (FoundCamera && FoundCamera->ActorHasTag(BattleCameraTag))
+		{
+			BattleCameraActor = Cast<ACameraActor>(FoundCamera);
+			break;
+		}
+	}
+
+	if (!BattleCameraActor)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] FindBattleCameraActorInLevel: 태그 '%s' 카메라를 맵에서 찾지 못함"),
+			*BattleCameraTag.ToString());
+	}
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // FadeToBattleCamera
 // 화면을 먼저 완전히 페이드아웃한 뒤, 암전된 상태에서만 몬스터를 스폰하고 배틀 카메라로 전환한다.
@@ -436,59 +458,9 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 		return;
 	}
 
-	const ACNF_CharacterBase* Player = BattleManagerInstance->PlayerCharacter;
-	const FVector PlayerLocation = Player->GetActorLocation();
-
-	FVector MonsterCenter = FVector::ZeroVector;
-	int32 ValidMonsterCount = 0;
-	for (const TObjectPtr<ACNF_CharacterBase>& Monster : SpawnedMonsters)
-	{
-		if (Monster)
-		{
-			MonsterCenter += Monster->GetActorLocation();
-			++ValidMonsterCount;
-		}
-	}
-	if (ValidMonsterCount == 0)
-	{
-		if (OnComplete)
-		{
-			OnComplete();
-		}
-		return;
-	}
-	MonsterCenter /= ValidMonsterCount;
-
-	// GetMonsterSpawnTransform이 몹을 나열할 때 쓴 축과 동일한 축(플레이어 Forward)을 그대로
-	// 재사용한다 - 몹 배치와 전투 카메라가 항상 같은 배틀 라인을 기준으로 삼는다.
-	FVector BattleAxis = Player->GetActorForwardVector();
-	BattleAxis.Z = 0.0f;
-	if (BattleAxis.IsNearlyZero())
-	{
-		BattleAxis = FVector::ForwardVector;
-	}
-	BattleAxis.Normalize();
-
-	// 배틀 라인(플레이어→몹)에 수직인 축을 구해 카메라를 그 옆으로 밀어낸다.
-	const FRotator BattleAxisRotation(0.0f, BattleAxis.Rotation().Yaw, 0.0f);
-	const FVector RightAxis = FRotationMatrix(BattleAxisRotation).GetUnitAxis(EAxis::Y);
-
-	const FVector FrameCenter = (PlayerLocation + MonsterCenter) * 0.5f;
-	const FVector LookAtTarget(FrameCenter.X, FrameCenter.Y, BattleCameraLookAtHeight);
-
-	FVector CameraLocation = FrameCenter + RightAxis * BattleCameraSideOffset;
-	CameraLocation.Z = BattleCameraHeight;
-
-	const FRotator CameraRotation = (LookAtTarget - CameraLocation).Rotation();
-
-	if (!BattleCameraActor)
-	{
-		FActorSpawnParameters SpawnParams;
-		SpawnParams.Owner = this;
-		BattleCameraActor = GetWorld()->SpawnActor<ACameraActor>(CameraLocation, CameraRotation, SpawnParams);
-	}
-
-	if (!BattleCameraActor)
+	const bool bHasValidMonster = SpawnedMonsters.ContainsByPredicate(
+		[](const TObjectPtr<ACNF_CharacterBase>& Monster) { return Monster != nullptr; });
+	if (!bHasValidMonster)
 	{
 		if (OnComplete)
 		{
@@ -497,16 +469,14 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 		return;
 	}
 
-	BattleCameraActor->SetActorLocationAndRotation(CameraLocation, CameraRotation);
-
-	if (UCameraComponent* CameraComp = BattleCameraActor->GetCameraComponent())
+	if (!BattleCameraActor)
 	{
-		CameraComp->bConstrainAspectRatio = false;
-
-		// 원근감(거리에 따른 크기 변화)이 없는 직교 카메라로 전환. 줌 정도는 OrthoWidth가 결정하므로
-		// 원근 카메라 때 쓰던 FOV는 더 이상 의미가 없다.
-		CameraComp->ProjectionMode = ECameraProjectionMode::Orthographic;
-		CameraComp->OrthoWidth = BattleCameraOrthoWidth;
+		UE_LOG(LogCNF, Error, TEXT("[GameMode] ActivateBattleCamera: BattleCameraActor가 없어 전투 카메라로 전환할 수 없음."));
+		if (OnComplete)
+		{
+			OnComplete();
+		}
+		return;
 	}
 
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);

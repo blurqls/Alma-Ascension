@@ -150,22 +150,15 @@ public:
 	float MonsterSpawnSpacing = 280.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
-	float MonsterSpawnHeight = 100.0f;
+	float MonsterSpawnHeight = 200.0f;
 
 	// ─── 전투 카메라 ─────────────────────────────────────────────────────────────
-	// 전투 시작 시 플레이어-몹 중심선을 옆에서 낮게 올려다보는 구도(로우앵글 사이드뷰)로 전환한다.
+	// 레벨에 미리 배치해 둔 CameraActor(이 태그를 단)를 그대로 쓴다. 위치/회전/줌은 코드가
+	// 건드리지 않으므로 레벨에서 배치한 그대로 전투 화면에 나간다.
 
-	/* 전투 카메라가 플레이어-몹 중심선에서 옆으로 떨어지는 거리. 부호를 바꾸면 반대쪽에서 비춘다. */
+	/* 전투 카메라로 쓸 CameraActor를 찾기 위한 Actor Tag. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float BattleCameraSideOffset = 800.0f;
-
-	/* 전투 카메라의 지면 기준 높이. 로우앵글 연출을 위해 낮게 설정. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float BattleCameraHeight = 60.0f;
-
-	/* 카메라가 바라보는 지점(전투 참여자 전원의 중심)의 지면 기준 높이. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float BattleCameraLookAtHeight = 120.0f;
+	FName BattleCameraTag = TEXT("BattleCamera");
 
 	/* 전투 카메라 전환 시 화면이 검게 덮이는(Fade Out) 데 걸리는 시간(초). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
@@ -174,10 +167,6 @@ public:
 	/* 카메라가 전환된 뒤(화면이 가려진 상태에서) 검은 화면이 걷히는(Fade In) 데 걸리는 시간(초). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
 	float BattleCameraFadeInTime = 0.3f;
-
-	/* 직교 투영 카메라의 화면 가로 폭(월드 유닛). 원근감이 사라지므로 이 값이 곧 "줌 정도"가 된다. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float BattleCameraOrthoWidth = 1600.0f;
 
 	/* 피격/타격 카메라 쉐이크 지속시간(초). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
@@ -256,9 +245,13 @@ private:
 	UPROPERTY()
 	TArray<FName> SeenEventIDs;
 
-	/* 전투 카메라로 쓰이는 CameraActor. 조우마다 재생성하지 않고 위치만 갱신해 재사용한다. */
+	/* 전투 카메라로 쓰이는 CameraActor. 레벨에 BattleCameraTag를 달아 배치해둬야 하며,
+	   BeginPlay에서 찾아 캐싱한다. */
 	UPROPERTY()
 	TObjectPtr<ACameraActor> BattleCameraActor;
+
+	/* 맵에서 BattleCameraTag를 가진 CameraActor를 찾아 BattleCameraActor에 캐싱한다. */
+	void FindBattleCameraActorInLevel();
 
 	/* 카메라 전환의 페이드아웃→전환→페이드인 시퀀스 진행용 타이머. */
 	FTimerHandle BattleCameraFadeTimerHandle;

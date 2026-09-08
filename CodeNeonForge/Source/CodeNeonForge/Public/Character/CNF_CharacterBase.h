@@ -22,6 +22,7 @@ class UCNF_HealthBarWidget;
 class UCNF_EnemyTooltipWidget;
 class UCNF_EnemyIntentWidget;
 class UCNF_StatusEffectWidget;
+class UPrimitiveComponent;
 struct FOnAttributeChangeData;
 
 UCLASS()
@@ -45,8 +46,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_HealthBarWidget> HealthBarWidgetClass;
 
-	/* 체력바 위젯을 캐릭터 루트 기준 위로 띄울 높이. */
+	/* 체크 해제 시(기본값) 캡슐 콜리전 높이를 기준으로 위젯 위치를 자동 계산한다.
+	   체크하면 아래 HeightOffset 값들을 직접 지정한 값 그대로 사용한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	bool bUseManualWidgetOffsets = false;
+
+	/* [수동 모드 전용] 체력바 위젯을 캐릭터 루트 기준 위로 띄울 높이. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
 	float HealthBarHeightOffset = 100.0f;
 
 	/* 체력바 위젯의 화면 픽셀 크기. 수치 텍스트가 바 밖으로 튀어나오면 Y(높이)를 늘린다. */
@@ -72,11 +78,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value);
 
-	/* 체력바 바로 아래에 띄울 상태이상(취약/약화/감전/스턴) 표시바 위젯 클래스. */
+	/* 캐릭터 발밑에 띄울 상태이상(취약/약화/감전/스턴) 표시바 위젯 클래스. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_StatusEffectWidget> StatusEffectWidgetClass;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	/* [수동 모드 전용] 상태이상바를 캐릭터 루트 기준 위로 띄울 높이(발밑 배치이므로 보통 음수). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
 	float StatusEffectWidgetHeightOffset = -20.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
@@ -85,12 +92,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateStatusEffectWidget();
 
-	/* 카드 드래그 중 타겟으로 선택됐을 때 메시에 씌울 오버레이 머티리얼.
-	   BP_Monster 디폴트에서 노란색 머티리얼을 지정해야 한다. */
+	/* 카드 드래그 중 타겟으로 선택됐을 때 CustomDepth에 씌우는 스텐실 값. 포스트프로세스
+	   아웃라인 머티리얼에서 이 값을 기준으로 윤곽선을 그린다 (0은 "하이라이트 없음"으로 예약). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	TObjectPtr<UMaterialInterface> HighlightOverlayMaterial;
+	int32 HighlightStencilValue = 2;
 
-	/* 메시 오버레이로 하이라이트를 켜거나 끈다. */
+	/* CustomDepth/Stencil로 하이라이트를 켜거나 끈다 (포스트프로세스 아웃라인 머티리얼과 연동).
+	   렌더링 컴포넌트 종류(3D 메시/2D 스프라이트)와 무관하게 동일하게 동작 - 대상 컴포넌트는
+	   GetHighlightTargetComponent()가 결정한다. */
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void SetEnemyHighlight(bool bHighlight);
 
@@ -152,9 +161,15 @@ protected:
 	void HandleMarkTagChanged(const FGameplayTag Tag, int32 NewCount);
 	void UpdateHealthBarWidget();
 
-public:
-	virtual void Tick(float DeltaTime) override;
-	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+	/* 자동 모드에서 머리 위/발밑 위젯 앵커(액터 원점 기준 로컬 Z)를 계산한다. 기본은 캡슐 콜리전 높이
+	   기준이며, 렌더링 방식이 다른 서브클래스(예: 2D 스프라이트)는 오버라이드해서 자체 기준을 쓸 수 있다. */
+	virtual float GetAutoWidgetTopOffset() const;
+	virtual float GetAutoWidgetBottomOffset() const;
+
+	/* SetEnemyHighlight가 CustomDepth/Stencil을 적용할 대상 컴포넌트. 기본은 GetMesh()이며,
+	   렌더링 방식이 다른 서브클래스(예: 2D 스프라이트)는 오버라이드해서 실제 보이는 컴포넌트를
+	   반환하면 된다. */
+	virtual UPrimitiveComponent* GetHighlightTargetComponent() const;
 
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))

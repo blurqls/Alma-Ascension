@@ -23,8 +23,10 @@ public class CodeNeonForge : ModuleRules
 			"Json", 
 			"JsonUtilities",
 			"Niagara",
-			"UMG", 
-			"AIModule"
+			"UMG",
+			"AIModule",
+			"Paper2D",
+			"PaperZD"
 		});
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 
