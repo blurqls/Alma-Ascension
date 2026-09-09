@@ -140,6 +140,28 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;
 
+	// ─── 8. 카드 도감 전용 그리드 레이아웃 설정 ───────────────────────────────────
+
+	/* 카드 도감 내 카드 축소 배율 (기본 0.78: 210x300 크기의 카드를 약 164x234로 축소하여 3개 행이 하단에 잘리지 않고 온전히 화면에 표시됨) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Codex|CardLayout", meta = (ClampMin = "0.4", ClampMax = "1.5"))
+	float CardScaleInCodex = 0.78f;
+
+	/* 한 줄(Row)에 배치할 카드 개수 (기본 6장. 0 이하일 경우 CardGridWrapSize 수동 지정값 사용) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Codex|CardLayout", meta = (ClampMin = "1", ClampMax = "12"))
+	int32 CardsPerRow = 6;
+
+	/* 카드 그리드 내부 간격 (가로, 세로) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Codex|CardLayout")
+	FVector2D CardGridInnerPadding = FVector2D(16.f, 14.f);
+
+	/* 각 카드 슬롯 외부 여백 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Codex|CardLayout")
+	FMargin CardSlotPadding = FMargin(4.f);
+
+	/* 카드 그리드 Wrap 가로 크기 (CardsPerRow <= 0 일 때 수동 지정용) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Codex|CardLayout")
+	float CardGridWrapSize = 1700.f;
+
 private:
 	enum class ECodexViewMode : uint8
 	{

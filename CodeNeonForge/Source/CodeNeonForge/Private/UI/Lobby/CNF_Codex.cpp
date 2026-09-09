@@ -7,6 +7,7 @@
 #include "Components/WrapBoxSlot.h"
 #include "Components/Border.h"
 #include "Components/SizeBox.h"
+#include "Components/ScaleBox.h"
 #include "Components/VerticalBox.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
@@ -184,6 +185,34 @@ void UCNF_Codex::OnSearchTextChanged(const FText& Text)
 	RefreshCurrentView();
 }
 
+namespace
+{
+	UCNF_CardWidget* GetCardWidgetFromGridChild(UWidget* ChildWidget)
+	{
+		if (!ChildWidget)
+		{
+			return nullptr;
+		}
+		if (UCNF_CardWidget* Direct = Cast<UCNF_CardWidget>(ChildWidget))
+		{
+			return Direct;
+		}
+		if (UPanelWidget* Panel = Cast<UPanelWidget>(ChildWidget))
+		{
+			while (Panel && Panel->GetChildrenCount() > 0)
+			{
+				UWidget* Inner = Panel->GetChildAt(0);
+				if (UCNF_CardWidget* Found = Cast<UCNF_CardWidget>(Inner))
+				{
+					return Found;
+				}
+				Panel = Cast<UPanelWidget>(Inner);
+			}
+		}
+		return nullptr;
+	}
+}
+
 void UCNF_Codex::OnUpgradeCheckStateChanged(bool bIsChecked)
 {
 	// 🚀 슬레이트 위젯을 전면 파괴 후 재배치하지 않고, 이미 존재하는 카드 위젯의 텍스트만 인플레이스(In-Place)로 갱신하여 1px 떨림/진동 100% 제거!
@@ -196,7 +225,7 @@ void UCNF_Codex::OnUpgradeCheckStateChanged(bool bIsChecked)
 			{
 				for (int32 i = 0; i < ChildNum; ++i)
 				{
-					if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(GridWrap->GetChildAt(i)))
+					if (UCNF_CardWidget* CardWidget = GetCardWidgetFromGridChild(GridWrap->GetChildAt(i)))
 					{
 						FName BaseID;
 						bool bIsUpgraded = false;
@@ -266,7 +295,8 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 				static const FString ContextString(TEXT("Codex_Cards_Filter"));
 				for (int32 i = 0; i < ChildNum; ++i)
 				{
-					if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(GridWrap->GetChildAt(i)))
+					UWidget* ChildSlotWidget = GridWrap->GetChildAt(i);
+					if (UCNF_CardWidget* CardWidget = GetCardWidgetFromGridChild(ChildSlotWidget))
 					{
 						FName BaseID;
 						bool bIsUpgraded = false;
@@ -292,7 +322,7 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 							}
 						}
 
-						CardWidget->SetVisibility(bMatchesFilter ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+						ChildSlotWidget->SetVisibility(bMatchesFilter ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 					}
 				}
 				return;
@@ -308,10 +338,23 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 		return;
 	}
 
+	const float EffectiveScale = FMath::Clamp(CardScaleInCodex, 0.4f, 1.5f);
+	const float BaseCardWidth = 210.0f;
+	const float BaseCardHeight = 300.0f;
+	const float CardSlotWidth = BaseCardWidth * EffectiveScale;
+	const float CardSlotHeight = BaseCardHeight * EffectiveScale;
+
 	UWrapBox* GridWrap = NewObject<UWrapBox>(this);
 	GridWrap->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Center);
-	GridWrap->SetInnerSlotPadding(FVector2D(20.f, 20.f));
-	GridWrap->SetWrapSize(1700.f);
+	GridWrap->SetInnerSlotPadding(CardGridInnerPadding);
+
+	float EffectiveWrapSize = CardGridWrapSize;
+	if (CardsPerRow > 0)
+	{
+		const float SingleItemTotalWidth = CardSlotWidth + CardSlotPadding.Left + CardSlotPadding.Right + CardGridInnerPadding.X;
+		EffectiveWrapSize = (SingleItemTotalWidth * CardsPerRow) + 10.0f;
+	}
+	GridWrap->SetWrapSize(EffectiveWrapSize);
 	GridWrap->SetExplicitWrapSize(true);
 	ScrollBox_Content->AddChild(GridWrap);
 
@@ -380,17 +423,31 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 
 				CardWidget->UpdateCardUI(CardDataTable);
 
-				UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(CardWidget);
+				// 🎨 도감 그리드 전용 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치
+				USizeBox* CardContainer = NewObject<USizeBox>(this);
+				CardContainer->SetWidthOverride(CardSlotWidth);
+				CardContainer->SetHeightOverride(CardSlotHeight);
+				CardContainer->SetClipping(EWidgetClipping::Inherit);
+
+				UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+				ScaleBox->SetStretch(EStretch::ScaleToFit);
+				ScaleBox->SetStretchDirection(EStretchDirection::Both);
+				ScaleBox->SetClipping(EWidgetClipping::Inherit);
+				ScaleBox->AddChild(CardWidget);
+
+				CardContainer->AddChild(ScaleBox);
+
+				UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(CardContainer);
 				if (WrapSlot)
 				{
-					WrapSlot->SetPadding(FMargin(8.f));
+					WrapSlot->SetPadding(CardSlotPadding);
 				}
 				++LoadedCount;
 			}
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[Codex] 카드 도감 %d장 로딩 및 그리드 배치 완료"), LoadedCount);
+	UE_LOG(LogCNF, Log, TEXT("[Codex] 카드 도감 %d장 로딩 및 그리드 배치 완료 (Scale: %.2f)"), LoadedCount, EffectiveScale);
 }
 
 void UCNF_Codex::PopulateRelics(const FString& FilterText)

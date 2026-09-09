@@ -610,12 +610,9 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
                     TimesDamaged = OwningChar->GetTimesDamagedThisCombat();
                 }
             }
-            if (UWorld* World = GetWorld())
+            if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
             {
-                if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
-                {
-                    TurnCardsPlayed = BM->TurnCardsPlayedCount;
-                }
+                TurnCardsPlayed = BM->TurnCardsPlayedCount;
             }
 
             const int32 EffectiveCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnchantment);
