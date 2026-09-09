@@ -78,7 +78,7 @@ void UCNF_DamageExecution::Execute_Implementation(
 	const float EffectivePower   = FMath::Max(0.f, BaseDamage + Strength);
 	const float WeakMult         = (Weak       > 0.f) ? 0.75f : 1.0f;
 	const float VulnerableMult   = (Vulnerable > 0.f) ? 1.5f  : 1.0f;
-	const float CalculatedDamage = FMath::Max(0.f, EffectivePower * WeakMult * VulnerableMult);
+	const float CalculatedDamage = FMath::FloorToFloat(FMath::Max(0.f, EffectivePower * WeakMult * VulnerableMult));
 
 	// FinalHealthDamage = max(0, CalculatedDamage - Block)
 	const float FinalHealthDamage = FMath::Max(0.f, CalculatedDamage - TargetBlock);

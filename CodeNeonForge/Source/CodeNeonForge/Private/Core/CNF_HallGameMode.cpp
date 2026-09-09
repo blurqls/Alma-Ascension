@@ -4,6 +4,7 @@
 #include "UI/Hall/CNF_HallHUD.h"
 #include "Character/CNF_HallCharacter.h"
 #include "Character/CNF_HallPlayerController.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
 
 ACNF_HallGameMode::ACNF_HallGameMode()
 {
@@ -18,4 +19,13 @@ ACNF_HallGameMode::ACNF_HallGameMode()
 void ACNF_HallGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UCNF_SettingsSubsystem* SettingsSub = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+		{
+			SettingsSub->ApplyFastModeSettings();
+			SettingsSub->ApplyAudioSettings();
+		}
+	}
 }

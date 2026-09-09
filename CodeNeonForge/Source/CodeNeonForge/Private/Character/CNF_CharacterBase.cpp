@@ -103,7 +103,6 @@ void ACNF_CharacterBase::BeginPlay()
 						FCNF_RelicItem Item;
 						Item.RelicID = RelicID;
 						RelicComponent->Relics.Add(Item);
-						RelicComponent->ProcessOnAcquireEffects(Item);
 					}
 				}
 

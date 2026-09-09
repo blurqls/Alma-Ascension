@@ -5,6 +5,7 @@
 #include "Core/CNF_EventManager.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
 #include "Data/CNF_EventDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
@@ -58,6 +59,15 @@ ACNF_GameMode::ACNF_GameMode()
 void ACNF_GameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UCNF_SettingsSubsystem* SettingsSub = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+		{
+			SettingsSub->ApplyFastModeSettings();
+			SettingsSub->ApplyAudioSettings();
+		}
+	}
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] BeginPlay: 던전 레벨 진입"));
 

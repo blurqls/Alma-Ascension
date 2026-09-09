@@ -60,7 +60,9 @@ public:
 	void SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
 		const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
 		const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex,
-		float PlayerHealth = 80.0f, float PlayerMaxHealth = 80.0f);
+		float PlayerHealth, float PlayerMaxHealth,
+		FName SelectedCharacterID,
+		const TArray<FCNF_TimedRelicState>& ActiveTimedRelics);
 
 	/* 진행 중인 런 체크포인트 삭제. 사망(ResetSession) 또는 전체 클리어 시 호출. */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")

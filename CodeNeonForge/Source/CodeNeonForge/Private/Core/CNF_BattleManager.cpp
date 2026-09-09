@@ -480,8 +480,21 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 		ACNF_CharacterBase* EnemyChar = CurrentEnemyPtr.Get();
 		if (EnemyChar && EnemyChar->IsAlive())
 		{
-			// 1. 공격 애니메이션 재생 (몽타주 없으면 기본 0.6초 반환)
-			ActionDuration = EnemyChar->PlayAttackAnimation();
+			bool bIsStunned = false;
+			if (UAbilitySystemComponent* ASC = EnemyChar->GetAbilitySystemComponent())
+			{
+				bIsStunned = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f;
+			}
+
+			// 1. 공격 애니메이션 재생 (스턴 상태면 공격 모션 생략 후 기본 대기 시간 적용)
+			if (!bIsStunned)
+			{
+				ActionDuration = EnemyChar->PlayAttackAnimation();
+			}
+			else
+			{
+				ActionDuration = 0.6f;
+			}
 
 			// 2. 의도(Intent) 행동 실행 및 다음 턴 의도 예고 갱신
 			if (ACNF_AIController* AI = Cast<ACNF_AIController>(EnemyChar->GetController()))

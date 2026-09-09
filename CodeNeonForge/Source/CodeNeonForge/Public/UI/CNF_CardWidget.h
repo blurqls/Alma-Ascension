@@ -95,6 +95,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
 	void ResetDragVisualState();
 
+	/* 외부 UI(상점 구매 버튼 등)에서 카드 클릭 이벤트를 직접 트리거 */
+	UFUNCTION(BlueprintCallable, Category = "Card")
+	void TriggerCardClicked();
+
 private:
 	// 호버 확대/들어올림/그리기 순서를 즉시(보간 없이) 평상시 상태로 되돌린다.
 	// 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 손패 복귀/재사용 시점에 안전하게 호출한다.

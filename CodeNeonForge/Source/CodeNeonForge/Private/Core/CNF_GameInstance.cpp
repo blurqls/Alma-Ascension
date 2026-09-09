@@ -29,6 +29,8 @@ void UCNF_GameInstance::Init()
 		AcquiredRelicIDs   = SaveData->SavedAcquiredRelicIDs;
 		AcquiredPotionIDs  = SaveData->SavedAcquiredPotionIDs;
 		SelectedDeckIndex  = SaveData->SavedSelectedDeckIndex;
+		SelectedCharacterID = !SaveData->SavedSelectedCharacterID.IsNone() ? SaveData->SavedSelectedCharacterID : FName("OA");
+		ActiveTimedRelics  = SaveData->SavedActiveTimedRelics;
 
 		if (SaveData->SavedPlayerMaxHealth > 0.0f)
 		{
@@ -36,8 +38,8 @@ void UCNF_GameInstance::Init()
 			PlayerCurrentHP = FMath::Clamp(SaveData->SavedPlayerHealth, 1.0f, PlayerMaxHP);
 		}
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Gold=%d, Potions=%d, HP=%.0f/%.0f)"),
-			CurrentBabelFloor, PlayerGold, AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Char=%s, Gold=%d, Potions=%d, HP=%.0f/%.0f)"),
+			CurrentBabelFloor, *SelectedCharacterID.ToString(), PlayerGold, AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
 	}
 	else
 	{
@@ -222,9 +224,9 @@ void UCNF_GameInstance::SaveRunProgress()
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
-		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex, PlayerCurrentHP, PlayerMaxHP);
+		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex, PlayerCurrentHP, PlayerMaxHP, SelectedCharacterID, ActiveTimedRelics);
 
-		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d 저장 완료 (Potions=%d, HP=%.0f/%.0f)"), CurrentBabelFloor, AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] SaveRunProgress: BabelFloor=%d, Character=%s 저장 완료 (Potions=%d, HP=%.0f/%.0f)"), CurrentBabelFloor, *SelectedCharacterID.ToString(), AcquiredPotionIDs.Num(), PlayerCurrentHP, PlayerMaxHP);
 	}
 }
 

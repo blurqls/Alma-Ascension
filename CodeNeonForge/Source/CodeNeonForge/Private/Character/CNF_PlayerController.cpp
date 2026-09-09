@@ -157,13 +157,17 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 	const FName CardID = Deck->Hand[ValidatedIndex];
 	FName BaseCardID;
 	bool bIsUpgraded = false;
-	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+	int32 UpgradeLevel = 0;
+	ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
 
 	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("Server_PlayCardAbility_Validate"));
 	if (!Row || !Row->AbilityClass)
 	{
 		return false;
 	}
+
+	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
 
 	UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent();
 	if (!ASC)
@@ -196,14 +200,14 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 		TurnCardsPlayed = BM->TurnCardsPlayedCount;
 	}
 
-	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed))
+	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 시전 불가 카드 (%s): bUnplayable=%s, Cost=%d"),
-			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed));
+			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc));
 		return false;
 	}
 
-	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 	return CurrentMana >= static_cast<float>(EnergyCost);
 }

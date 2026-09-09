@@ -438,8 +438,16 @@ void UCNF_ShopUI::GenerateShopStock()
 				{
 					PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFmt", "💰 {0} G"), FText::AsNumber(CachedItem.Price)));
 					PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
-					BuyBtn->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
-					BuyBtn->OnClicked.AddUniqueDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+					if (CardWidget)
+					{
+						BuyBtn->OnClicked.RemoveDynamic(CardWidget, &UCNF_CardWidget::TriggerCardClicked);
+						BuyBtn->OnClicked.AddUniqueDynamic(CardWidget, &UCNF_CardWidget::TriggerCardClicked);
+					}
+					else
+					{
+						BuyBtn->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+						BuyBtn->OnClicked.AddUniqueDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+					}
 				}
 
 				FSlateFontInfo FontInfo = PriceText->GetFont();
@@ -717,6 +725,9 @@ bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 				FCNF_RelicItem Item;
 				Item.RelicID = RelicID;
 				RelicComp->Relics.Add(Item);
+				RelicComp->ProcessOnAcquireEffects(Item);
+				RelicComp->OnRelicObtained.Broadcast(Item);
+				RelicComp->OnRelicsChanged.Broadcast();
 			}
 		}
 	}

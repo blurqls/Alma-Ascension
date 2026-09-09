@@ -129,6 +129,11 @@ FReply UCNF_CardWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
     return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 
+void UCNF_CardWidget::TriggerCardClicked()
+{
+    OnCardWidgetClicked.Broadcast(this);
+}
+
 void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent, UDragDropOperation*& OutOperation)
 {
     Super::NativeOnDragDetected(InGeometry, InMouseEvent, OutOperation);

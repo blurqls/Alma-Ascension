@@ -78,7 +78,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Settings")
 	void ApplyAndSaveSettings();
 
-private:
+public:
 	void ApplyAudioSettings();
 	void ApplyFastModeSettings();
 };

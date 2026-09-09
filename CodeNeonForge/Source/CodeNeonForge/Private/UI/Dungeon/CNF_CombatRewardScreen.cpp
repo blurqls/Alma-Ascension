@@ -361,6 +361,7 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 			FCNF_RelicItem Item;
 			Item.RelicID = RelicID;
 			RelicComp->Relics.Add(Item);
+			RelicComp->ProcessOnAcquireEffects(Item);
 			RelicComp->OnRelicObtained.Broadcast(Item);
 		}
 	}

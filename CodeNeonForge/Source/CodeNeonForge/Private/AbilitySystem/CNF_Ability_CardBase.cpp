@@ -67,12 +67,15 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 
 	FName BaseCardID;
 	bool bIsUpgraded = false;
-	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
+	int32 UpgradeLevel = 0;
+	ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
+	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : CurrentCardData.Enchantment;
 
 	const ACNF_CharacterBase* Caster = Cast<ACNF_CharacterBase>(ActorInfo->AvatarActor.Get());
 	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
 	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
-	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
 
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 	return CurrentMana >= static_cast<float>(EffectiveCost);
@@ -91,20 +94,23 @@ bool UCNF_Ability_CardBase::CommitAbility(
 
 	ACNF_BattleManager* BM = GetBattleManager();
 
-	// 이번 턴 카드 사용 횟수 가산
-	if (BM)
-	{
-		++BM->TurnCardsPlayedCount;
-	}
-
 	FName BaseCardID;
 	bool bIsUpgraded = false;
-	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
+	int32 UpgradeLevel = 0;
+	ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
+	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : CurrentCardData.Enchantment;
 
 	const ACNF_CharacterBase* Caster = GetCasterCharacter();
 	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
 	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
-	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed);
+	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+
+	// 이번 턴 카드 사용 횟수 가산 (코스트 계산 후 가산하여 CheckCost와의 일관성 보장)
+	if (BM)
+	{
+		++BM->TurnCardsPlayedCount;
+	}
 
 	// 마나 차감: GE_ManaCost 사용 (SetByCaller "Data.ManaCost")
 	UAbilitySystemComponent* ASC = ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr;

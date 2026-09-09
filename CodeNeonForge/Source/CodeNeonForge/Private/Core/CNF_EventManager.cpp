@@ -830,7 +830,32 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 
 	if (bPlayerChooses)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemoveCount: 직접 선택 UI 미구현 - 랜덤 제거로 대체"));
+		APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+		UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+		if (!ModalClassToSpawn)
+		{
+			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+		}
+
+		if (OwningPlayer && ModalClassToSpawn)
+		{
+			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
+			{
+				Modal->AddToViewport(100);
+				Modal->SetVisibility(ESlateVisibility::Visible);
+
+				OwningPlayer->bShowMouseCursor = true;
+				FInputModeUIOnly InputMode;
+				InputMode.SetWidgetToFocus(Modal->TakeWidget());
+				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+				OwningPlayer->SetInputMode(InputMode);
+
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 선택 제거 모달(%s) 팝업 띄움"), *ModalClassToSpawn->GetName());
+				return;
+			}
+		}
+
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemoveCount: 모달 생성 실패로 랜덤 제거 폴백 실행"));
 	}
 
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);

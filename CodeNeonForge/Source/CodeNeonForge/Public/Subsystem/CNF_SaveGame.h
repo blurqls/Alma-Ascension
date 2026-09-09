@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/SaveGame.h"
+#include "Data/CNF_RelicDataRow.h"
 #include "CNF_SaveGame.generated.h"
 
 /**
@@ -89,4 +90,12 @@ public:
 	/* 저장 시점의 플레이어 최대 체력. */
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
 	float SavedPlayerMaxHealth = 80.0f;
+
+	/* 저장 시점의 선택된 플레이어 캐릭터 ID ("OA", "OB", "OC"). */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	FName SavedSelectedCharacterID = FName("OA");
+
+	/* 저장 시점의 진행 중인 저주 유물 상태 목록. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Run")
+	TArray<FCNF_TimedRelicState> SavedActiveTimedRelics;
 };

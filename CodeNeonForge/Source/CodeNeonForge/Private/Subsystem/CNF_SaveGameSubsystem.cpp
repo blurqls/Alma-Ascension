@@ -114,7 +114,9 @@ void UCNF_SaveGameSubsystem::UnlockNextAscensionForCharacter(FName CharacterID, 
 void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, int32 Gold,
 	const TArray<FName>& MasterDeckCardIDs, const TArray<FName>& AcquiredRelicIDs,
 	const TArray<FName>& AcquiredPotionIDs, int32 SelectedDeckIndex,
-	float PlayerHealth, float PlayerMaxHealth)
+	float PlayerHealth, float PlayerMaxHealth,
+	FName SelectedCharacterID,
+	const TArray<FCNF_TimedRelicState>& ActiveTimedRelics)
 {
 	if (!CurrentSaveData)
 	{
@@ -133,6 +135,8 @@ void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, 
 		CurrentSaveData->SavedSelectedDeckIndex = SelectedDeckIndex;
 		CurrentSaveData->SavedPlayerHealth     = PlayerHealth;
 		CurrentSaveData->SavedPlayerMaxHealth  = PlayerMaxHealth;
+		CurrentSaveData->SavedSelectedCharacterID = SelectedCharacterID.IsNone() ? FName("OA") : SelectedCharacterID;
+		CurrentSaveData->SavedActiveTimedRelics  = ActiveTimedRelics;
 
 		SaveGameToSlot();
 	}
@@ -151,6 +155,8 @@ void UCNF_SaveGameSubsystem::ClearRunProgress()
 		CurrentSaveData->SavedMasterDeckCardIDs.Empty();
 		CurrentSaveData->SavedAcquiredRelicIDs.Empty();
 		CurrentSaveData->SavedAcquiredPotionIDs.Empty();
+		CurrentSaveData->SavedActiveTimedRelics.Empty();
+		CurrentSaveData->SavedSelectedCharacterID = FName("OA");
 
 		SaveGameToSlot();
 	}

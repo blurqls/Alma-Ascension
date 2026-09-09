@@ -124,10 +124,10 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 		return;
 	}
 
-	const float EffectiveBGM = GetEffectiveBGMVolume();
-	const float EffectiveSFX = GetEffectiveSFXVolume();
+	const float NormalizedBGM = BGMVolume;
+	const float NormalizedSFX = SFXVolume;
 
-	// 2. 🎶 월드에 현재 재생 중인 오디오 컴포넌트 실시간 음량 멀티플라이어 조절 (Master * BGM / Master * SFX)
+	// 2. 🎶 월드에 현재 재생 중인 오디오 컴포넌트 실시간 음량 멀티플라이어 조절
 	for (TObjectIterator<UAudioComponent> It; It; ++It)
 	{
 		if (UAudioComponent* AudioComp = *It)
@@ -137,11 +137,11 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 				const FString SoundName = AudioComp->Sound ? AudioComp->Sound->GetName().ToLower() : TEXT("");
 				if (SoundName.Contains(TEXT("bgm")) || SoundName.Contains(TEXT("music")) || SoundName.Contains(TEXT("theme")))
 				{
-					AudioComp->SetVolumeMultiplier(EffectiveBGM);
+					AudioComp->SetVolumeMultiplier(NormalizedBGM);
 				}
 				else
 				{
-					AudioComp->SetVolumeMultiplier(EffectiveSFX);
+					AudioComp->SetVolumeMultiplier(NormalizedSFX);
 				}
 			}
 		}
@@ -161,8 +161,8 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 	if (SoundMix)
 	{
 		if (SC_Master) UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_Master, MasterVolume, 1.0f, 0.05f, true);
-		if (SC_BGM)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_BGM, EffectiveBGM, 1.0f, 0.05f, true);
-		if (SC_SFX)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_SFX, EffectiveSFX, 1.0f, 0.05f, true);
+		if (SC_BGM)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_BGM, NormalizedBGM, 1.0f, 0.05f, true);
+		if (SC_SFX)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_SFX, NormalizedSFX, 1.0f, 0.05f, true);
 		UGameplayStatics::PushSoundMixModifier(World, SoundMix);
 	}
 
