@@ -31,5 +31,16 @@ public class CodeNeonForge : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 
 		PrivateDependencyModuleNames.AddRange(new string[] { "OnlineSubsystem", "OnlineSubsystemUtils" });
+
+		// Steamworks SDK 직접 호출(업적 SetAchievement/StoreStats)용. Win64 에서만 연결.
+		if (Target.Platform == UnrealTargetPlatform.Win64)
+		{
+			AddEngineThirdPartyPrivateStaticDependencies(Target, "Steamworks");
+			PublicDefinitions.Add("CNF_WITH_STEAM_DIRECT=1");
+		}
+		else
+		{
+			PublicDefinitions.Add("CNF_WITH_STEAM_DIRECT=0");
+		}
 	}
 }

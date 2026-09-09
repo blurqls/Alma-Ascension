@@ -129,6 +129,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Deck")
 	TArray<FCNF_DeckSaveData> DeckList;
 
+	/* 업적 조건 정의 DataTable (RowStruct = FCNF_AchievementDataRow). BP_GameInstance 기본값에서 지정하며 AchievementSubsystem 이 참조. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Achievement")
+	TObjectPtr<UDataTable> AchievementDataTable;
+
 	/* 전투에서 사용할려고 선택한 덱 목록*/
 	UPROPERTY(BlueprintReadWrite, Category = "Deck")
 	int32 SelectedDeckIndex = 0;

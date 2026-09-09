@@ -48,6 +48,14 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Ascension")
 	TMap<FName, int32> HighestAscensionByCharacter;
 
+	/* 🏆 업적용 스탯 누적값 (StatId -> 값). 수치형(StatThreshold) 업적 판정의 원천. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Achievement")
+	TMap<FName, int32> AchievementStats;
+
+	/* 🏆 이미 해제된 업적 RowName 목록. 재해제/재알림 방지 및 조회용. */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Achievement")
+	TArray<FName> UnlockedAchievements;
+
 	// ─── 진행 중인 런 체크포인트 ────────────────────────────────────────────────
 	// 스테이지 클리어 후 "저장 후 Hall 복귀" 선택 시 기록되고, 사망/전체 클리어 시 초기화된다.
 

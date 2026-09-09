@@ -6,6 +6,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Subsystem/CNF_SettingsSubsystem.h"
+#include "Subsystem/CNF_AchievementSubsystem.h"
 #include "Data/CNF_EventDataRow.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_PlayerController.h"
@@ -70,6 +71,14 @@ void ACNF_GameMode::BeginPlay()
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] BeginPlay: 던전 레벨 진입"));
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UCNF_AchievementSubsystem* Achievements = GI->GetSubsystem<UCNF_AchievementSubsystem>())
+		{
+			Achievements->UnlockAchievement(FName("FirstDungeon"));
+		}
+	}
 
 	FindBattleCameraActorInLevel();
 
