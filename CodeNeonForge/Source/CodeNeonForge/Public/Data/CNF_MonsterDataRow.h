@@ -9,6 +9,7 @@
 class USkeletalMesh;
 class UAnimInstance;
 class UTexture2D;
+class UPaperFlipbook;
 
 // 몬스터 분류
 UENUM(BlueprintType)
@@ -127,4 +128,9 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	/* 몬스터 공격 애니메이션 몽타주 소프트 참조 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UAnimMontage> AttackMontage;
+
+	/* 몬스터 2D 대기(Idle) 스프라이트 플립북 비동기 소프트 참조. 2D 렌더링 캐릭터
+	   (ACNF_CharacterPlayer2D)에서만 사용되며, 몬스터마다 다른 스프라이트를 데이터 기반으로 지정한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<UPaperFlipbook> IdleFlipbook;
 };

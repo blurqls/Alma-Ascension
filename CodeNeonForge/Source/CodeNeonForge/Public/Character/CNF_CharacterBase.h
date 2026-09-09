@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "GameFramework/Character.h"
 #include "Data/CNF_MonsterDataRow.h"
+#include "Data/CNF_CharacterDataRow.h"
 #include "Data/CNF_CardDataRow.h"
 #include "CNF_CharacterBase.generated.h"
 
@@ -41,6 +42,10 @@ public:
 	/* 몬스터 DataTable 행으로 체력 및 AI Intent 패턴 초기화. */
 	UFUNCTION(BlueprintCallable, Category = "Monster")
 	void InitializeFromMonsterData(const FCNF_MonsterDataRow& MonsterRow);
+
+	/* 선택된 플레이어 캐릭터 DataTable 행으로 스프라이트 등 비주얼 초기화. */
+	UFUNCTION(BlueprintCallable, Category = "Character")
+	void InitializeFromCharacterData(const FCNF_CharacterDataRow& CharacterRow);
 
 	/* 헤드 위에 띄울 체력바 위젯 클래스. 지정된 캐릭터(주로 몬스터)에만 표시된다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
@@ -170,6 +175,8 @@ protected:
 	   렌더링 방식이 다른 서브클래스(예: 2D 스프라이트)는 오버라이드해서 실제 보이는 컴포넌트를
 	   반환하면 된다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const;
+
+	virtual void ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook);
 
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))

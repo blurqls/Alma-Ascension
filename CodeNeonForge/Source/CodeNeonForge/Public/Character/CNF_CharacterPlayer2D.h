@@ -27,6 +27,9 @@ protected:
 	/* 하이라이트(CustomDepth) 대상을 3D 메시(숨겨져 있음) 대신 FlipbookComponent로 재정의한다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const override;
 
+	/* 몬스터/캐릭터 데이터의 IdleFlipbook을 FlipbookComponent에 비동기로 반영한다. */
+	virtual void ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook) override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperFlipbookComponent> FlipbookComponent;
 

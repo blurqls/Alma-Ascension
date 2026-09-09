@@ -27,6 +27,7 @@
 #include "UI/Dungeon/CNF_EnemyIntentWidget.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
+#include "Engine/DataTable.h"
 #include "Animation/AnimMontage.h"
 
 ACNF_CharacterBase::ACNF_CharacterBase()
@@ -249,6 +250,22 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	}
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	if (Cast<APlayerController>(NewController))
+	{
+		if (UCNF_GameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance<UCNF_GameInstance>() : nullptr)
+		{
+			if (UDataTable* CharacterDataTable = Cast<UDataTable>(
+				StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData"))))
+			{
+				if (const FCNF_CharacterDataRow* CharacterRow = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(
+					GI->SelectedCharacterID, TEXT("PossessedBy")))
+				{
+					InitializeFromCharacterData(*CharacterRow);
+				}
+			}
+		}
+	}
 
 	// 체력 소진 시 HandleDeath 바인딩
 	if (AttributeSet)
@@ -664,6 +681,17 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 			NameWidget->InitializeFromEnemy(this);
 		}
 	}
+
+	ApplySpriteFlipbook(MonsterRow.IdleFlipbook);
+}
+
+void ACNF_CharacterBase::InitializeFromCharacterData(const FCNF_CharacterDataRow& CharacterRow)
+{
+	ApplySpriteFlipbook(CharacterRow.IdleFlipbook);
+}
+
+void ACNF_CharacterBase::ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook)
+{
 }
 
 void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)

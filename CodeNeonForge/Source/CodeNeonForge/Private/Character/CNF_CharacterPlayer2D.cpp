@@ -3,8 +3,11 @@
 #include "Character/CNF_CharacterPlayer2D.h"
 #include "PaperFlipbookComponent.h"
 #include "PaperZDAnimationComponent.h"
+#include "PaperFlipbook.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 
 ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 {
@@ -42,4 +45,31 @@ float ACNF_CharacterPlayer2D::GetAutoWidgetBottomOffset() const
 UPrimitiveComponent* ACNF_CharacterPlayer2D::GetHighlightTargetComponent() const
 {
 	return FlipbookComponent;
+}
+
+void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const TSoftObjectPtr<UPaperFlipbook>& InIdleFlipbook)
+{
+	if (!FlipbookComponent)
+	{
+		return;
+	}
+
+	if (InIdleFlipbook.IsValid())
+	{
+		FlipbookComponent->SetFlipbook(InIdleFlipbook.Get());
+	}
+	else if (!InIdleFlipbook.IsNull())
+	{
+		// 비동기 스트리밍 에셋 로딩 적용 (히치/프레임드랍 방지)
+		UAssetManager::GetStreamableManager().RequestAsyncLoad(
+			InIdleFlipbook.ToSoftObjectPath(),
+			FStreamableDelegate::CreateWeakLambda(this, [this, SoftFlipbook = InIdleFlipbook]()
+			{
+				if (FlipbookComponent && SoftFlipbook.IsValid())
+				{
+					FlipbookComponent->SetFlipbook(SoftFlipbook.Get());
+				}
+			})
+		);
+	}
 }
