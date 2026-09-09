@@ -253,6 +253,7 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 				// 시전 후 무조건 소멸(Exhaust) 덱으로 이동
 				DeckComp->ExhaustPile.Add(TopCardID);
 				DeckComp->HandleCardExhaustedEffects(TopCardID);
+				DeckComp->OnCardExhausted.Broadcast(TopCardID);
 
 				UE_LOG(LogCNF, Log, TEXT("[GenericSkill] 아수라장(Havoc) 성공: 덱 맨 위 카드(%s) 무료 시전 후 소멸!"), *TopCardID.ToString());
 			}

@@ -313,10 +313,7 @@ void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
             }
             if (!CachedBattleManager.IsValid())
             {
-                if (UWorld* World = GetWorld())
-                {
-                    CachedBattleManager = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()));
-                }
+                CachedBattleManager = ACNF_BattleManager::Get(this);
             }
             if (CachedBattleManager.IsValid())
             {
@@ -703,12 +700,9 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
             else if (Row->ScalingType == ECNF_DamageScalingType::TurnCardsPlayed)
             {
                 int32 TurnCardsCount = 0;
-                if (UWorld* World = GetWorld())
+                if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
                 {
-                    if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
-                    {
-                        TurnCardsCount = BM->TurnCardsPlayedCount;
-                    }
+                    TurnCardsCount = BM->TurnCardsPlayedCount;
                 }
                 ScalingBonusDmg = (static_cast<float>(TurnCardsCount) * Multiplier);
                 EffectiveBaseDmg += ScalingBonusDmg;

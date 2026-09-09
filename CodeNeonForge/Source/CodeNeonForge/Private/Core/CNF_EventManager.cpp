@@ -899,11 +899,16 @@ void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) cons
 	ACNF_CharacterBase* PlayerChar = OwningPlayer ? OwningPlayer->GetPawn<ACNF_CharacterBase>() : nullptr;
 	UCNF_RelicComponent* RelicComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_RelicComponent>() : nullptr;
 
+	bool bAnyRemoved = false;
 	for (int32 i = 0; i < Count && GameInstance->AcquiredRelicIDs.Num() > 0; ++i)
 	{
 		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->AcquiredRelicIDs.Num() - 1);
 		const FName RemovedRelicID = GameInstance->AcquiredRelicIDs[RemoveIndex];
 		GameInstance->AcquiredRelicIDs.RemoveAt(RemoveIndex);
+
+		GameInstance->ActiveTimedRelics.RemoveAll([RemovedRelicID](const FCNF_TimedRelicState& State) {
+			return State.RelicID == RemovedRelicID;
+		});
 
 		if (RelicComp)
 		{
@@ -912,11 +917,17 @@ void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) cons
 				if (RelicComp->Relics[r].RelicID == RemovedRelicID)
 				{
 					RelicComp->Relics.RemoveAt(r);
+					bAnyRemoved = true;
 					break;
 				}
 			}
 			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 성유물 제거 라이브 반영: %s"), *RemovedRelicID.ToString());
 		}
+	}
+
+	if (bAnyRemoved && RelicComp)
+	{
+		RelicComp->OnRelicsChanged.Broadcast();
 	}
 }
 

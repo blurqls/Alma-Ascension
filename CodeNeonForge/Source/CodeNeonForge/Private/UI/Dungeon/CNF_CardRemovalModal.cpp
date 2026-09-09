@@ -212,8 +212,9 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료 (ScrollBox 자식 수=%d)"),
-		MasterDeck.Num(), ScrollBox_DeckCards->GetChildrenCount());
+	const int32 DisplayedChildCount = WrapBox_DeckCards ? WrapBox_DeckCards->GetChildrenCount() : (ScrollBox_DeckCards ? ScrollBox_DeckCards->GetChildrenCount() : 0);
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료 (전시된 자식 수=%d)"),
+		MasterDeck.Num(), DisplayedChildCount);
 }
 
 void UCNF_CardRemovalModal::SelectCardForRemoval(int32 DeckIndex, FName InCardID)

@@ -675,7 +675,7 @@ ACNF_CharacterBase* UCNF_DebugCheatMenu::GetPlayerCharacter() const
 
 ACNF_BattleManager* UCNF_DebugCheatMenu::GetBattleManager() const
 {
-	return Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass()));
+	return ACNF_BattleManager::Get(this);
 }
 
 ACNF_NodeManager* UCNF_DebugCheatMenu::GetNodeManager() const

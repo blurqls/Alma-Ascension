@@ -89,6 +89,10 @@ class CODENEONFORGE_API ACNF_BattleManager : public AInfo
 public:
 	ACNF_BattleManager();
 
+	/* ⚡ 활성 배틀 매니저 인스턴스 O(1) 고속 조회 (GetActorOfClass 전수 검색 제거) */
+	UFUNCTION(BlueprintPure, Category = "Battle", meta = (WorldContext = "WorldContextObject"))
+	static ACNF_BattleManager* Get(const UObject* WorldContextObject = nullptr);
+
 	// ─── 전투 상태 머신 (FSM) ─────────────────────────────────────────────────
 
 	/* 단일 진실 공급원(Single Source of Truth) 전투 상태 */
@@ -213,6 +217,8 @@ public:
 	FOnBattleStateChanged OnBattleStateChanged;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	/* 적 턴 순차 진행 타이머 및 대기 큐 */

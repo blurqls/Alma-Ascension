@@ -109,9 +109,7 @@ void ACNF_PlayerController::ToggleDebugMenu()
 
 ACNF_BattleManager* ACNF_PlayerController::GetBattleManager() const
 {
-	return Cast<ACNF_BattleManager>(
-		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())
-	);
+	return ACNF_BattleManager::Get(this);
 }
 
 ACNF_NodeManager* ACNF_PlayerController::GetNodeManager() const

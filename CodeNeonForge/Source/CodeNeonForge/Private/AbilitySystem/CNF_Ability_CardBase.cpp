@@ -169,10 +169,11 @@ void UCNF_Ability_CardBase::EndAbility(
 
 ACNF_BattleManager* UCNF_Ability_CardBase::GetBattleManager() const
 {
-	UWorld* World = (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
-		? CurrentActorInfo->OwnerActor->GetWorld()
-		: nullptr;
-	return World ? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())) : nullptr;
+	if (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
+	{
+		return ACNF_BattleManager::Get(CurrentActorInfo->OwnerActor.Get());
+	}
+	return ACNF_BattleManager::Get(this);
 }
 
 ACNF_CharacterBase* UCNF_Ability_CardBase::GetCasterCharacter() const

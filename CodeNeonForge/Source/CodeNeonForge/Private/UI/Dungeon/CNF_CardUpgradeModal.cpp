@@ -288,16 +288,8 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	{
 		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			if (DeckComp->MasterDeck.IsValidIndex(SelectedDeckIndex))
-			{
-				DeckComp->MasterDeck[SelectedDeckIndex] = UpgradedCardID;
-			}
-			const int32 FoundIdx = DeckComp->Deck.Find(SelectedCardID);
-			if (FoundIdx != INDEX_NONE)
-			{
-				DeckComp->Deck[FoundIdx] = UpgradedCardID;
-			}
-			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 현재 플레이어 DeckComponent에도 강화 즉시 반영: %s → %s"),
+			DeckComp->UpgradeCardInDeck(SelectedDeckIndex);
+			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent::UpgradeCardInDeck 호출로 전체 더미(Deck/Hand/Discard/Exhaust) 강화 즉시 반영 완료: %s → %s"),
 				*SelectedCardID.ToString(), *UpgradedCardID.ToString());
 		}
 	}

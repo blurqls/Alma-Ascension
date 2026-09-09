@@ -16,6 +16,48 @@
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/Engine.h"
+
+static TWeakObjectPtr<ACNF_BattleManager> ActiveBattleManagerInstance = nullptr;
+
+ACNF_BattleManager* ACNF_BattleManager::Get(const UObject* WorldContextObject)
+{
+	if (ActiveBattleManagerInstance.IsValid())
+	{
+		return ActiveBattleManagerInstance.Get();
+	}
+
+	if (WorldContextObject)
+	{
+		if (const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr)
+		{
+			if (ACNF_GameMode* GM = World->GetAuthGameMode<ACNF_GameMode>())
+			{
+				if (GM->BattleManagerInstance)
+				{
+					ActiveBattleManagerInstance = GM->BattleManagerInstance;
+					return GM->BattleManagerInstance;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
+
+void ACNF_BattleManager::BeginPlay()
+{
+	Super::BeginPlay();
+	ActiveBattleManagerInstance = this;
+}
+
+void ACNF_BattleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ActiveBattleManagerInstance.Get() == this)
+	{
+		ActiveBattleManagerInstance.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
+}
 
 ACNF_BattleManager::ACNF_BattleManager()
 {
