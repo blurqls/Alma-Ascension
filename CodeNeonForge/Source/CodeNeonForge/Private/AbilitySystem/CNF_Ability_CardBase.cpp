@@ -51,8 +51,7 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 		return false;
 	}
 
-	const ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass()));
+	const ACNF_BattleManager* BM = ACNF_BattleManager::Get(World);
 	if (!BM || !BM->bIsPlayerTurn)
 	{
 		return false;

@@ -307,7 +307,7 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 				CachedReward.bHasPotionReward = false;
 				CachedReward.PotionIDReward = NAME_None;
 
-				if (ACNF_NodeManager* NM = Cast<ACNF_NodeManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass())))
+				if (ACNF_NodeManager* NM = ACNF_NodeManager::Get(this))
 				{
 					NM->PendingRoomReward.bHasPotionReward = false;
 					NM->PendingRoomReward.PotionIDReward = NAME_None;
@@ -427,6 +427,11 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 계속 진행하기 (PROCEED) 클릭 ➔ 다음 층 전이"));
 	OnCombatRewardProceeded.Broadcast();
+
+	if (UCNF_GameInstance* GI = GetCNFGameInstance())
+	{
+		GI->SaveSession();
+	}
 
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{

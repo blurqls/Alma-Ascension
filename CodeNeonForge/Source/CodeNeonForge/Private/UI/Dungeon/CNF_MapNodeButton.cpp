@@ -43,6 +43,16 @@ void UCNF_MapNodeButton::NativeConstruct()
 	}
 }
 
+void UCNF_MapNodeButton::NativeDestruct()
+{
+	if (NodeButton)
+	{
+		NodeButton->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_MapNodeButton::SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType InType, UTexture2D* IconTexture, bool bSelectable, bool bIsCurrent)
 {
 	RowIndex = InRow;

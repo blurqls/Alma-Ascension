@@ -27,6 +27,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
 	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────

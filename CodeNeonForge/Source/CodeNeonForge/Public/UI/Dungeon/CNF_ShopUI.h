@@ -34,6 +34,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
 	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────
@@ -108,6 +109,10 @@ protected:
 	/* 판매할 성유물 수량 (기본값: 3개) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Shop")
 	int32 RelicStockCount = 3;
+
+	/* 상점 내 카드 축소 배율 (기본값: 0.78f - 210x300 크기 카드를 약 164x234로 축소하여 하단 가격 버튼과 함께 배치 시 상하단/여백 잘림 없이 완벽히 표시) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop|Layout", meta = (ClampMin = "0.4", ClampMax = "1.5"))
+	float CardScaleInShop = 0.78f;
 
 public:
 	/* 카드 희귀도별 가격 계산 함수 */

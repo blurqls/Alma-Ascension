@@ -11,6 +11,8 @@
 #include "Components/ScrollBoxSlot.h"
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Components/NamedSlot.h"
 #include "Components/Image.h"
 #include "Components/BackgroundBlur.h"
@@ -70,6 +72,7 @@ void UCNF_CardRemovalModal::NativeConstruct()
 	}
 	if (Btn_Cancel)
 	{
+		Btn_Cancel->SetVisibility(bAllowCancel ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		Btn_Cancel->OnClicked.AddUniqueDynamic(this, &UCNF_CardRemovalModal::OnCancelButtonClicked);
 	}
 
@@ -86,6 +89,24 @@ void UCNF_CardRemovalModal::NativeConstruct()
 	RefreshDeckList();
 }
 
+void UCNF_CardRemovalModal::NativeDestruct()
+{
+	if (Btn_ConfirmRemoval)
+	{
+		Btn_ConfirmRemoval->OnClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::OnConfirmButtonClicked);
+	}
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::OnBackToGridButtonClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::OnCancelButtonClicked);
+	}
+
+	Super::NativeDestruct();
+}
+
 FReply UCNF_CardRemovalModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == EKeys::Escape)
@@ -94,6 +115,12 @@ FReply UCNF_CardRemovalModal::NativeOnKeyDown(const FGeometry& InGeometry, const
 		if (ConfirmOverlay && ConfirmOverlay->IsVisible())
 		{
 			CancelCardSelection();
+			return FReply::Handled();
+		}
+
+		if (!bAllowCancel)
+		{
+			// 강제 제거/희생 이벤트에서는 ESC로 취소할 수 없음
 			return FReply::Handled();
 		}
 
@@ -143,6 +170,7 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 		WrapBox_DeckCards->SetWrapSize(1650.f);
 		WrapBox_DeckCards->SetExplicitWrapSize(true);
 		WrapBox_DeckCards->SetVisibility(ESlateVisibility::Visible);
+		WrapBox_DeckCards->SetClipping(EWidgetClipping::Inherit);
 	}
 	else if (ScrollBox_DeckCards)
 	{
@@ -183,19 +211,39 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 				CardWidget->HandIndex = i; // 덱 슬롯 번호 저장
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
+
+				// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
+				const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);
+				const float BaseCardWidth = 210.0f;
+				const float BaseCardHeight = 300.0f;
+				const float CardSlotWidth = BaseCardWidth * EffectiveScale;
+				const float CardSlotHeight = BaseCardHeight * EffectiveScale;
+
+				USizeBox* CardContainer = NewObject<USizeBox>(this);
+				CardContainer->SetWidthOverride(CardSlotWidth);
+				CardContainer->SetHeightOverride(CardSlotHeight);
+				CardContainer->SetClipping(EWidgetClipping::Inherit);
+
+				UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+				ScaleBox->SetStretch(EStretch::ScaleToFit);
+				ScaleBox->SetStretchDirection(EStretchDirection::Both);
+				ScaleBox->SetClipping(EWidgetClipping::Inherit);
+				ScaleBox->AddChild(CardWidget);
+
+				CardContainer->AddChild(ScaleBox);
 				
 				if (WrapBox_DeckCards)
 				{
-					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardContainer)))
 					{
-						WrapSlot->SetPadding(FMargin(12.f, 15.f));
+						WrapSlot->SetPadding(CardSlotPadding);
 						WrapSlot->SetHorizontalAlignment(HAlign_Center);
 						WrapSlot->SetVerticalAlignment(VAlign_Center);
 					}
 				}
 				else if (ScrollBox_DeckCards)
 				{
-					ScrollBox_DeckCards->AddChild(CardWidget);
+					ScrollBox_DeckCards->AddChild(CardContainer);
 				}
 			}
 			else if (CreatedWidget)
@@ -213,8 +261,8 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 	}
 
 	const int32 DisplayedChildCount = WrapBox_DeckCards ? WrapBox_DeckCards->GetChildrenCount() : (ScrollBox_DeckCards ? ScrollBox_DeckCards->GetChildrenCount() : 0);
-	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료 (전시된 자식 수=%d)"),
-		MasterDeck.Num(), DisplayedChildCount);
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 마스터 덱 총 %d장 전시 완료 (전시된 자식 수=%d, Scale=%.2f)"),
+		MasterDeck.Num(), DisplayedChildCount, CardScaleInDeckView);
 }
 
 void UCNF_CardRemovalModal::SelectCardForRemoval(int32 DeckIndex, FName InCardID)
@@ -245,7 +293,15 @@ void UCNF_CardRemovalModal::UpdatePreviewCard()
 	{
 		CardWidget->CardID = SelectedCardID;
 		CardWidget->UpdateCardUI(CardDataTable);
-		NamedSlot_SelectedCard->SetContent(CardWidget);
+
+		// 🎨 2단계 확인창 프리뷰 전용 ScaleBox: 슬롯 경계에 맞춰 카드 비율을 완벽히 유지하며 잘림 방지
+		UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+		ScaleBox->SetStretch(EStretch::ScaleToFit);
+		ScaleBox->SetStretchDirection(EStretchDirection::Both);
+		ScaleBox->SetClipping(EWidgetClipping::Inherit);
+		ScaleBox->AddChild(CardWidget);
+
+		NamedSlot_SelectedCard->SetContent(ScaleBox);
 	}
 }
 
@@ -308,7 +364,10 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 카드 영구 제거 확정: %s (남은 덱=%d장)"),
+	// 3. 세이브 데이터 즉시 영구 저장
+	GI->SaveSession();
+
+	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 카드 영구 제거 확정 및 세이브 저장 완료: %s (남은 덱=%d장)"),
 		*RemovedID.ToString(), GI->MasterDeckCardIDs.Num());
 
 	OnCardRemoved.Broadcast(RemovedID);
@@ -335,6 +394,10 @@ void UCNF_CardRemovalModal::OnBackToGridButtonClicked()
 
 void UCNF_CardRemovalModal::OnCancelButtonClicked()
 {
+	if (!bAllowCancel)
+	{
+		return;
+	}
 	ClosePopup();
 }
 

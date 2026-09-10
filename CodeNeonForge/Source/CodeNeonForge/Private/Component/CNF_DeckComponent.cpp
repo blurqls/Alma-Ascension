@@ -95,8 +95,15 @@ void UCNF_DeckComponent::InitDeck()
 		}
 	}
 
+	// 마스터 덱에서 혹시 모를 빈(None) ID 사전 필터링
+	MasterDeck.RemoveAll([](const FName& Id) { return Id.IsNone(); });
+
 	if (MasterDeck.IsEmpty())
 	{
+		Deck.Empty();
+		DiscardPile.Empty();
+		ExhaustPile.Empty();
+		Hand.Empty();
 		UE_LOG(LogCNF, Verbose, TEXT("[DeckComponent] InitDeck 스킵: MasterDeck이 비어있음 (%s)"),
 			GetOwner() ? *GetOwner()->GetName() : TEXT("Owner없음"));
 		return;
@@ -220,7 +227,7 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 	// 🏆 전투 승리/패배로 이미 전투가 종료된 시점이면 추가 카드 드로우 즉시 차단!
 	if (UWorld* World = GetWorld())
 	{
-		if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+		if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(World))
 		{
 			if (BM->CurrentBattleState == ECNF_BattleState::Victory ||
 				BM->CurrentBattleState == ECNF_BattleState::Defeat ||
@@ -250,9 +257,18 @@ void UCNF_DeckComponent::DrawCards(int32 Count)
 				break;
 			}
 			ShuffleDiscardPileIntoDeck();
+			if (Deck.IsEmpty())
+			{
+				break;
+			}
 		}
 
 		const FName DrawnCardID = Deck.Pop();
+		if (DrawnCardID.IsNone())
+		{
+			continue;
+		}
+
 		Hand.Add(DrawnCardID);
 		bAnyDrawn = true;
 	}
@@ -276,6 +292,12 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 
 	const FName PlayedCardID = Hand[HandIndex];
 	Hand.RemoveAt(HandIndex);
+
+	if (PlayedCardID.IsNone())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DeckComponent] OnCardPlayed: 유효하지 않은(None) 카드가 사용되어 처리 중단 (HandIndex=%d)"), HandIndex);
+		return;
+	}
 
 	bool bShouldExhaust = false;
 	if (CardDataTable && !PlayedCardID.IsNone())
@@ -352,16 +374,22 @@ void UCNF_DeckComponent::DiscardHand()
 		if (bEthereal)
 		{
 			Hand.RemoveAt(i);
-			ExhaustPile.Add(CardID);
-			HandleCardExhaustedEffects(CardID);
-			bAnyDiscarded = true;
-			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
+			if (!CardID.IsNone())
+			{
+				ExhaustPile.Add(CardID);
+				HandleCardExhaustedEffects(CardID);
+				bAnyDiscarded = true;
+				UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
+			}
 			continue;
 		}
 
 		Hand.RemoveAt(i);
-		DiscardPile.Add(CardID);
-		bAnyDiscarded = true;
+		if (!CardID.IsNone())
+		{
+			DiscardPile.Add(CardID);
+			bAnyDiscarded = true;
+		}
 	}
 
 	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려지거나 소멸된 게 있을 때 한 번만 알립니다.
@@ -384,13 +412,21 @@ void UCNF_DeckComponent::ExhaustCard(int32 HandIndex)
 
 	const FName CardID = Hand[HandIndex];
 	Hand.RemoveAt(HandIndex);
-	ExhaustPile.Add(CardID);
-	HandleCardExhaustedEffects(CardID);
+	if (!CardID.IsNone())
+	{
+		ExhaustPile.Add(CardID);
+		HandleCardExhaustedEffects(CardID);
+	}
 }
 
 // 🌟 소멸 연계 처리 중앙 제어 메서드 (무감각 버프 방어도 획득 및 델리게이트 알림)
 void UCNF_DeckComponent::HandleCardExhaustedEffects(FName ExhaustedCardID)
 {
+	if (ExhaustedCardID.IsNone())
+	{
+		return;
+	}
+
 	OnCardExhausted.Broadcast(ExhaustedCardID);
 
 	if (ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner()))
@@ -535,6 +571,7 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 				{
 					CNFGI->MasterDeckCardIDs.RemoveSingle(RemovedCardID);
 				}
+				CNFGI->SaveSession();
 			}
 		}
 	}
@@ -606,6 +643,7 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 					CNFGI->MasterDeckCardIDs.RemoveSingle(CurrentCardID);
 					CNFGI->MasterDeckCardIDs.Add(UpgradedCardID);
 				}
+				CNFGI->SaveSession();
 			}
 		}
 	}
@@ -681,6 +719,9 @@ bool UCNF_DeckComponent::EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment
 // 피셔-예이트 방식
 void UCNF_DeckComponent::ShuffleDiscardPileIntoDeck()
 {
+	// DiscardPile 내 NAME_None 제거 필터링
+	DiscardPile.RemoveAll([](const FName& Id) { return Id.IsNone(); });
+
 	if (DiscardPile.IsEmpty())
 	{
 		return;

@@ -185,8 +185,7 @@ void ACNF_DungeonHUD::HandleMapButtonClicked()
 
 void ACNF_DungeonHUD::BindToNodeManager()
 {
-	ACNF_NodeManager* NodeManager = Cast<ACNF_NodeManager>(
-		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass()));
+	ACNF_NodeManager* NodeManager = ACNF_NodeManager::Get(this);
 
 	if (!NodeManager)
 	{

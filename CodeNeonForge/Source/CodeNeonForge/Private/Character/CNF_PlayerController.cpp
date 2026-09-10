@@ -114,9 +114,7 @@ ACNF_BattleManager* ACNF_PlayerController::GetBattleManager() const
 
 ACNF_NodeManager* ACNF_PlayerController::GetNodeManager() const
 {
-	return Cast<ACNF_NodeManager>(
-		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass())
-	);
+	return ACNF_NodeManager::Get(this);
 }
 
 // ─── Server_PlayCardAbility ─────────────────────
@@ -242,13 +240,17 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	const FName CardID = Deck->Hand[TargetHandIndex];
 	FName BaseCardID;
 	bool bIsUpgraded = false;
-	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+	int32 UpgradeLevel = 0;
+	ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
 
 	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("Server_PlayCardAbility_Impl"));
 	if (!Row || !Row->AbilityClass)
 	{
 		return;
 	}
+
+	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
 
 	// FGameplayEventData 페이로드에 TargetChar를 담아 스레드 안전하게 전달
 	FGameplayEventData EventData;
@@ -271,6 +273,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		{
 			FCNF_CardDataRow EffectiveRow = *Row;
 			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 및 인챈트 포함) 원본 보존
+			EffectiveRow.Enchantment = EffectiveEnc;
 			AbilityInstance->SetCardData(EffectiveRow);
 		}
 
@@ -472,7 +475,8 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 
 bool ACNF_PlayerController::Server_ConfirmRelicPopup_Validate()
 {
-	return GetNodeManager() != nullptr;
+	ACNF_NodeManager* NM = GetNodeManager();
+	return NM != nullptr && NM->IsAwaitingRelicPopup();
 }
 
 void ACNF_PlayerController::Server_ConfirmRelicPopup_Implementation()
@@ -481,6 +485,7 @@ void ACNF_PlayerController::Server_ConfirmRelicPopup_Implementation()
 
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
+		NM->SetAwaitingRelicPopup(false);
 		NM->NotifyNodeResolved();
 	}
 }

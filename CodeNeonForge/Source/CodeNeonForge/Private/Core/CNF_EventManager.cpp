@@ -29,6 +29,7 @@ ACNF_EventManager::ACNF_EventManager()
 void ACNF_EventManager::StartEvent(FName EventID)
 {
 	bChoiceHandled = false;
+	bEventPlayerDied = false;
 
 	if (!EventDataTable || !EventRoomWidgetClass)
 	{
@@ -207,7 +208,28 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 						GI->PlayerCurrentHP = NewHP;
 						GI->PlayerMaxHP = MaxHP;
 					}
+
+					if (NewHP <= 0.f)
+					{
+						bEventPlayerDied = true;
+						UE_LOG(LogCNF, Warning, TEXT("[EventManager] 이벤트 실패 페널티로 플레이어 사망 (HP: %.1f -> 0)"), CurHP);
+					}
 				}
+			}
+
+			if (bEventPlayerDied)
+			{
+				if (ActiveEventWidget)
+				{
+					ActiveEventWidget->ShowResult(
+						FText::FromString(TEXT("치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다.")),
+						false /* bAllowRetry = false */);
+				}
+				else
+				{
+					EndEvent();
+				}
+				return;
 			}
 
 			if (ActiveEventWidget)
@@ -270,7 +292,14 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	{
 		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 		const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + EffectiveHealthDelta, 0.f, MaxHP));
+		const float NewHP = FMath::Clamp(CurHP + EffectiveHealthDelta, 0.f, MaxHP);
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+
+		if (NewHP <= 0.f)
+		{
+			bEventPlayerDied = true;
+			UE_LOG(LogCNF, Warning, TEXT("[EventManager] 이벤트 체력 소모로 플레이어 사망 (HP: %.1f -> 0)"), CurHP);
+		}
 	}
 
 	if (ASC && (Choice.MaxHealthDelta != 0.f || EffectiveHealthDelta != 0.f))
@@ -281,6 +310,21 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			GI->PlayerMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 체력 변동 후 GI 동기화: HP %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
 		}
+	}
+
+	if (bEventPlayerDied)
+	{
+		if (ActiveEventWidget)
+		{
+			ActiveEventWidget->ShowResult(
+				FText::FromString(TEXT("치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다.")),
+				false /* bAllowRetry = false */);
+		}
+		else
+		{
+			EndEvent();
+		}
+		return;
 	}
 
 	bool bPendingModalUI = false;
@@ -841,6 +885,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 		{
 			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
 			{
+				Modal->bAllowCancel = false; // 이벤트방 강제 카드 제거/희생: 취소 불가
 				Modal->AddToViewport(100);
 				Modal->SetVisibility(ESlateVisibility::Visible);
 
@@ -1004,6 +1049,16 @@ void ACNF_EventManager::EndEvent()
 	}
 
 	CurrentEventRow = FCNF_EventDataRow();
+
+	if (bEventPlayerDied)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 중 플레이어 사망 확인 ➔ GameMode 패배 처리 루틴 호출"));
+		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+		{
+			GameMode->HandlePlayerDefeat();
+		}
+		return;
+	}
 
 	// 이벤트 방 종료 - NodeManager 가 이걸 구독해 다음 층으로 진행한다.
 	OnEventFinished.Broadcast();

@@ -60,6 +60,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Level")
 	void TransitionToLevel(FName LevelName);
 
+	/* 플레이어 사망/패배 처리 (전투 패배 또는 이벤트 중 사망 시 세션 리셋 후 Hall 복귀) */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	void HandlePlayerDefeat();
+
 	/* NodeManager 가 Combat/Boss 노드를 확정했을 때 호출. BattleID를 결정하고 조우를 개시한다. */
 	void StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIndex);
 

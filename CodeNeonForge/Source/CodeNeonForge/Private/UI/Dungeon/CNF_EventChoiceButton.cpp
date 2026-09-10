@@ -10,8 +10,19 @@ void UCNF_EventChoiceButton::NativeConstruct()
 
 	if (ChoiceButton)
 	{
+		ChoiceButton->OnClicked.RemoveAll(this);
 		ChoiceButton->OnClicked.AddDynamic(this, &UCNF_EventChoiceButton::HandleClicked);
 	}
+}
+
+void UCNF_EventChoiceButton::NativeDestruct()
+{
+	if (ChoiceButton)
+	{
+		ChoiceButton->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
 }
 
 void UCNF_EventChoiceButton::SetChoiceText(const FText& InText)
@@ -34,5 +45,10 @@ void UCNF_EventChoiceButton::SetChoiceDescription(const FText& InText)
 
 void UCNF_EventChoiceButton::HandleClicked()
 {
+	if (ChoiceButton)
+	{
+		ChoiceButton->SetIsEnabled(false);
+	}
+
 	OnEventChoicePicked.Broadcast(ChoiceIndex);
 }

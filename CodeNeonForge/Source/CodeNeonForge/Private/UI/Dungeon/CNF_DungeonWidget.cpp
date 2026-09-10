@@ -127,23 +127,36 @@ void UCNF_DungeonWidget::NativeDestruct()
     if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
     if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
 
-    if (ManaAttributeDelegateHandle.IsValid())
+    if (APlayerController* PC = GetOwningPlayer())
     {
-        if (APlayerController* PC = GetOwningPlayer())
+        if (APawn* Pawn = PC->GetPawn())
         {
-            if (APawn* Pawn = PC->GetPawn())
+            if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(Pawn))
             {
-                if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(Pawn))
+                if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+                {
+                    DeckComp->OnCardDrawn.RemoveDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
+                    DeckComp->OnCardDiscarded.RemoveDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
+                    DeckComp->OnCardExhausted.RemoveDynamic(this, &UCNF_DungeonWidget::OnCardStateChanged);
+                }
+
+                if (ManaAttributeDelegateHandle.IsValid())
                 {
                     if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
                     {
                         ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
                             .Remove(ManaAttributeDelegateHandle);
                     }
+                    ManaAttributeDelegateHandle.Reset();
                 }
             }
         }
-        ManaAttributeDelegateHandle.Reset();
+    }
+
+    if (CachedBattleManager.IsValid())
+    {
+        CachedBattleManager->OnBattleFinished.RemoveDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
+        CachedBattleManager.Reset();
     }
 
     if (EnemyIntentDescription)
@@ -472,8 +485,7 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
         ACNF_CharacterBase* TargetChar = CurrentDragTarget;
         if (!TargetChar)
         {
-            if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-                UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+            if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
             {
                 TargetChar = BM->GetDefaultEnemyTarget();
             }
@@ -740,8 +752,7 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
 
     if (!CachedBattleManager.IsValid())
     {
-        if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-            UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+        if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
         {
             CachedBattleManager = BM;
             BM->OnBattleFinished.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);

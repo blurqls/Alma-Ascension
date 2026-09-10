@@ -6,6 +6,8 @@
 #include "Components/ScrollBox.h"
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Components/ScrollBoxSlot.h"
 #include "Components/NamedSlot.h"
 #include "Components/Image.h"
@@ -57,6 +59,24 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 	}
 
 	RefreshDeckList();
+}
+
+void UCNF_CardEnchantmentModal::NativeDestruct()
+{
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::HandleCancelButtonClicked);
+	}
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::CancelCardSelection);
+	}
+	if (Btn_ConfirmEnchant)
+	{
+		Btn_ConfirmEnchant->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::ConfirmEnchantment);
+	}
+
+	Super::NativeDestruct();
 }
 
 FReply UCNF_CardEnchantmentModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
@@ -199,18 +219,38 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 			// 1단계 카드를 클릭하면 2단계 마법 부여 선택으로 진입하도록 바인딩
 			CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::HandleCardWidgetClicked);
 
+			// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
+			const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);
+			const float BaseCardWidth = 210.0f;
+			const float BaseCardHeight = 300.0f;
+			const float CardSlotWidth = BaseCardWidth * EffectiveScale;
+			const float CardSlotHeight = BaseCardHeight * EffectiveScale;
+
+			USizeBox* CardContainer = NewObject<USizeBox>(this);
+			CardContainer->SetWidthOverride(CardSlotWidth);
+			CardContainer->SetHeightOverride(CardSlotHeight);
+			CardContainer->SetClipping(EWidgetClipping::Inherit);
+
+			UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+			ScaleBox->SetStretch(EStretch::ScaleToFit);
+			ScaleBox->SetStretchDirection(EStretchDirection::Both);
+			ScaleBox->SetClipping(EWidgetClipping::Inherit);
+			ScaleBox->AddChild(CardWidget);
+
+			CardContainer->AddChild(ScaleBox);
+
 			if (WrapBox_DeckCards)
 			{
-				if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+				if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardContainer)))
 				{
-					WrapSlot->SetPadding(FMargin(12.f, 15.f));
+					WrapSlot->SetPadding(CardSlotPadding);
 					WrapSlot->SetHorizontalAlignment(HAlign_Center);
 					WrapSlot->SetVerticalAlignment(VAlign_Center);
 				}
 			}
 			else if (ScrollBox_DeckCards)
 			{
-				ScrollBox_DeckCards->AddChild(CardWidget);
+				ScrollBox_DeckCards->AddChild(CardContainer);
 			}
 		}
 	}
@@ -251,7 +291,7 @@ void UCNF_CardEnchantmentModal::UpdatePreviewCards()
 	}
 	if (!CardWidgetClass) return;
 
-	// 원본 카드 프리뷰
+	// 원본 카드 프리뷰 (슬롯 경계에 맞춰 잘림 방지)
 	if (NamedSlot_OriginalCard)
 	{
 		UCNF_CardWidget* BeforeW = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass);
@@ -259,11 +299,18 @@ void UCNF_CardEnchantmentModal::UpdatePreviewCards()
 		{
 			BeforeW->CardID = SelectedCardID;
 			BeforeW->UpdateCardUI(CardDataTable);
-			NamedSlot_OriginalCard->SetContent(BeforeW);
+
+			UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+			ScaleBox->SetStretch(EStretch::ScaleToFit);
+			ScaleBox->SetStretchDirection(EStretchDirection::Both);
+			ScaleBox->SetClipping(EWidgetClipping::Inherit);
+			ScaleBox->AddChild(BeforeW);
+
+			NamedSlot_OriginalCard->SetContent(ScaleBox);
 		}
 	}
 
-	// 마법 부여 적용 예상 카드 프리뷰
+	// 마법 부여 적용 예상 카드 프리뷰 (슬롯 경계에 맞춰 잘림 방지)
 	if (NamedSlot_EnchantedPreviewCard)
 	{
 		UCNF_CardWidget* AfterW = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass);
@@ -272,7 +319,14 @@ void UCNF_CardEnchantmentModal::UpdatePreviewCards()
 			AfterW->CardID = SelectedCardID;
 			AfterW->PreviewEnchantment = SelectedEnchantment;
 			AfterW->UpdateCardUI(CardDataTable);
-			NamedSlot_EnchantedPreviewCard->SetContent(AfterW);
+
+			UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+			ScaleBox->SetStretch(EStretch::ScaleToFit);
+			ScaleBox->SetStretchDirection(EStretchDirection::Both);
+			ScaleBox->SetClipping(EWidgetClipping::Inherit);
+			ScaleBox->AddChild(AfterW);
+
+			NamedSlot_EnchantedPreviewCard->SetContent(ScaleBox);
 		}
 	}
 }

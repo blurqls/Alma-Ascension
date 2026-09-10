@@ -6,6 +6,9 @@
 #include "Data/CNF_CharacterDataRow.h"
 #include "Animation/AnimMontage.h"
 #include "Blueprint/UserWidget.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "GameFramework/PlayerController.h"
 #include "CodeNeonForge.h"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -173,6 +176,8 @@ void UCNF_GameInstance::AddCardToDeck(FName CardID)
 		{
 			SaveSub->UnlockCodexItem(CardID, FName(TEXT("Card")));
 		}
+
+		SaveSession();
 	}
 }
 
@@ -213,6 +218,10 @@ void UCNF_GameInstance::SaveSession()
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
+		if (SaveSub->HasSavedRun())
+		{
+			SaveRunProgress();
+		}
 	}
 }
 
@@ -223,6 +232,26 @@ void UCNF_GameInstance::SaveRunProgress()
 {
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
+		if (const UWorld* World = GetWorld())
+		{
+			if (const APlayerController* PC = World->GetFirstPlayerController())
+			{
+				if (const APawn* Pawn = PC->GetPawn())
+				{
+					if (const UAbilitySystemComponent* ASC = Pawn->FindComponentByClass<UAbilitySystemComponent>())
+					{
+						const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+						const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+						if (MaxHP > 0.0f)
+						{
+							PlayerCurrentHP = FMath::Clamp(CurHP, 0.0f, MaxHP);
+							PlayerMaxHP = MaxHP;
+						}
+					}
+				}
+			}
+		}
+
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
 		SaveSub->SaveRunProgress(CurrentBabelFloor, AscensionLevel, PlayerGold, MasterDeckCardIDs, AcquiredRelicIDs, AcquiredPotionIDs, SelectedDeckIndex, PlayerCurrentHP, PlayerMaxHP, SelectedCharacterID, ActiveTimedRelics);
 

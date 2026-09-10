@@ -91,6 +91,48 @@ void UCNF_OptionsMenu::NativeConstruct()
 	}
 }
 
+void UCNF_OptionsMenu::NativeDestruct()
+{
+	if (Slider_Master)
+	{
+		Slider_Master->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnMasterVolumeChanged);
+	}
+	if (Slider_BGM)
+	{
+		Slider_BGM->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnBGMVolumeChanged);
+	}
+	if (Slider_SFX)
+	{
+		Slider_SFX->OnValueChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnSFXVolumeChanged);
+	}
+	if (CheckBox_FastMode)
+	{
+		CheckBox_FastMode->OnCheckStateChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnFastModeCheckChanged);
+	}
+	if (CheckBox_AICorrectionMode)
+	{
+		CheckBox_AICorrectionMode->OnCheckStateChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnAICorrectionModeCheckChanged);
+	}
+	if (ComboBox_Resolution)
+	{
+		ComboBox_Resolution->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnResolutionSelected);
+	}
+	if (ComboBox_WindowMode)
+	{
+		ComboBox_WindowMode->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
+	}
+	if (Btn_Apply)
+	{
+		Btn_Apply->OnClicked.RemoveDynamic(this, &UCNF_OptionsMenu::OnApplyButtonClicked);
+	}
+	if (Btn_Close)
+	{
+		Btn_Close->OnClicked.RemoveDynamic(this, &UCNF_OptionsMenu::OnCloseButtonClicked);
+	}
+
+	Super::NativeDestruct();
+}
+
 UCNF_SettingsSubsystem* UCNF_OptionsMenu::GetSettingsSubsystem() const
 {
 	UGameInstance* GI = GetGameInstance();

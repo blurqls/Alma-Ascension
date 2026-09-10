@@ -64,6 +64,41 @@ void UCNF_RelicFusionModal::NativeConstruct()
 	RefreshOwnedRelics();
 }
 
+void UCNF_RelicFusionModal::NativeDestruct()
+{
+	if (Btn_Slot_1)
+	{
+		Btn_Slot_1->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot1Clicked);
+	}
+	if (Btn_Slot_2)
+	{
+		Btn_Slot_2->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot2Clicked);
+	}
+	if (Btn_Slot_3)
+	{
+		Btn_Slot_3->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSlot3Clicked);
+	}
+	if (Btn_Synthesize)
+	{
+		Btn_Synthesize->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnSynthesizeButtonClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::OnCancelButtonClicked);
+	}
+
+	for (const FCNF_RelicFusionEntry& Entry : ActiveRelicEntries)
+	{
+		if (Entry.ItemButton)
+		{
+			Entry.ItemButton->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::HandleRelicItemClicked);
+		}
+	}
+	ActiveRelicEntries.Empty();
+
+	Super::NativeDestruct();
+}
+
 void UCNF_RelicFusionModal::RefreshOwnedRelics()
 {
 	if (!ScrollBox_OwnedRelics)
@@ -71,6 +106,13 @@ void UCNF_RelicFusionModal::RefreshOwnedRelics()
 		return;
 	}
 
+	for (const FCNF_RelicFusionEntry& Entry : ActiveRelicEntries)
+	{
+		if (Entry.ItemButton)
+		{
+			Entry.ItemButton->OnClicked.RemoveDynamic(this, &UCNF_RelicFusionModal::HandleRelicItemClicked);
+		}
+	}
 	ScrollBox_OwnedRelics->ClearChildren();
 	ActiveRelicEntries.Empty();
 
@@ -312,6 +354,8 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 성유물 합성 연성 완료! 획득: %s"), *SynthesizedResultID.ToString());
+
+	GI->SaveSession();
 
 	OnRelicFusionCompleted.Broadcast(SynthesizedResultID);
 	ClosePopup();

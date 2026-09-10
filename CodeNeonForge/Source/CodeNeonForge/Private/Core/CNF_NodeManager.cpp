@@ -8,6 +8,48 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/Engine.h"
+
+static TWeakObjectPtr<ACNF_NodeManager> ActiveNodeManagerInstance = nullptr;
+
+ACNF_NodeManager* ACNF_NodeManager::Get(const UObject* WorldContextObject)
+{
+	if (ActiveNodeManagerInstance.IsValid())
+	{
+		return ActiveNodeManagerInstance.Get();
+	}
+
+	if (WorldContextObject)
+	{
+		if (const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr)
+		{
+			if (ACNF_GameMode* GM = World->GetAuthGameMode<ACNF_GameMode>())
+			{
+				if (GM->NodeManagerInstance)
+				{
+					ActiveNodeManagerInstance = GM->NodeManagerInstance;
+					return GM->NodeManagerInstance;
+				}
+			}
+		}
+	}
+	return nullptr;
+}
+
+void ACNF_NodeManager::BeginPlay()
+{
+	Super::BeginPlay();
+	ActiveNodeManagerInstance = this;
+}
+
+void ACNF_NodeManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (ActiveNodeManagerInstance.Get() == this)
+	{
+		ActiveNodeManagerInstance.Reset();
+	}
+	Super::EndPlay(EndPlayReason);
+}
 
 ACNF_NodeManager::ACNF_NodeManager()
 {
@@ -25,6 +67,7 @@ void ACNF_NodeManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ACNF_NodeManager, StageMap);
 	DOREPLIFETIME(ACNF_NodeManager, CurrentMapColumn);
 	DOREPLIFETIME(ACNF_NodeManager, PendingRoomReward);
+	DOREPLIFETIME(ACNF_NodeManager, bAwaitingRelicPopup);
 }
 
 void ACNF_NodeManager::Multicast_OnStageMapReady_Implementation(const TArray<FCNF_MapRow>& InMap)
@@ -519,6 +562,13 @@ void ACNF_NodeManager::NotifyNodeResolved()
 {
 	if (!HasAuthority())
 	{
+		return;
+	}
+
+	if (bAwaitingMapSelection || bAwaitingStageClearChoice)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[NodeManager] 이미 대기 중인 상태(MapSelection=%d, StageClear=%d)에서 NotifyNodeResolved 무시"),
+			bAwaitingMapSelection, bAwaitingStageClearChoice);
 		return;
 	}
 

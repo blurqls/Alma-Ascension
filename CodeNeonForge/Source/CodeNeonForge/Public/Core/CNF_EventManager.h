@@ -92,6 +92,9 @@ public:
 private:
 	bool bChoiceHandled = false;
 
+	/* 이벤트 도중 플레이어가 체력 소모 또는 페널티로 사망했는지 여부 */
+	bool bEventPlayerDied = false;
+
 	/* 선택지별 실패 누적 횟수 (CurrentEventRow.Choices와 1:1 대응, StartEvent 시 전부 0으로 리셋).
 	 * 회귀 후 다른 선택지를 골랐다가 다시 이 선택지로 돌아와도 이전 실패 횟수가 유지되어
 	 * RetrySuccessChancePenalty/RetryPenaltyMultiplier 가중치가 계속 나빠진다. */

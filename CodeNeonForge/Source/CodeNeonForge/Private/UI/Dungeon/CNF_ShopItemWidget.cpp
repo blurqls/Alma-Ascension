@@ -66,6 +66,16 @@ void UCNF_ShopItemWidget::NativeConstruct()
 	}
 }
 
+void UCNF_ShopItemWidget::NativeDestruct()
+{
+	if (Btn_BuyItem)
+	{
+		Btn_BuyItem->OnClicked.RemoveDynamic(this, &UCNF_ShopItemWidget::OnBuyButtonClicked);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_ShopItemWidget::SetupCardItem(FName InCardID, int32 InPrice, UTexture2D* InIcon, FText InName, FText InDesc, UCNF_ShopUI* InParentShop)
 {
 	ItemType = ECNF_ShopItemType::Card;
@@ -204,6 +214,11 @@ void UCNF_ShopItemWidget::OnBuyButtonClicked()
 		return;
 	}
 
+	if (Btn_BuyItem)
+	{
+		Btn_BuyItem->SetIsEnabled(false);
+	}
+
 	bool bPurchaseSuccess = false;
 
 	if (ItemType == ECNF_ShopItemType::Card)
@@ -223,5 +238,12 @@ void UCNF_ShopItemWidget::OnBuyButtonClicked()
 	{
 		SetSoldOut(true);
 		UE_LOG(LogCNF, Log, TEXT("[ShopItemWidget] 구매 완료 및 품절 처리: %s (%d G)"), *ItemID.ToString(), Price);
+	}
+	else
+	{
+		if (Btn_BuyItem)
+		{
+			Btn_BuyItem->SetIsEnabled(true);
+		}
 	}
 }

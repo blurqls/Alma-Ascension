@@ -303,8 +303,7 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	UpdateStatusEffectWidget();
 
 	// BattleManager에 전투 참여자로 등록
-	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-		UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
 	{
 		BM->RegisterCombatant(this);
 	}
@@ -454,8 +453,7 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	{
 		return;
 	}
-	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(
-		UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())))
+	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(World))
 	{
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 승패 판정 트리거"));
 		BM->CheckWinCondition();

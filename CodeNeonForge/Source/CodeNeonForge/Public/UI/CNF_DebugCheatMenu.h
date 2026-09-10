@@ -31,6 +31,7 @@ class CODENEONFORGE_API UCNF_DebugCheatMenu : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 public:

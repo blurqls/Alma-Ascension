@@ -18,6 +18,8 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
@@ -382,7 +384,23 @@ void UCNF_ShopUI::GenerateShopStock()
 	// ─── 1. 판매 카드 UI 생성 ───────────────────────
 	if (CardContainer && CardDataTable)
 	{
+		for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)
+		{
+			if (Entry.CardWidget.IsValid())
+			{
+				Entry.CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_ShopUI::HandleShopCardClicked);
+			}
+			if (Entry.BuyButton.IsValid())
+			{
+				if (Entry.CardWidget.IsValid())
+				{
+					Entry.BuyButton->OnClicked.RemoveDynamic(Entry.CardWidget.Get(), &UCNF_CardWidget::TriggerCardClicked);
+				}
+				Entry.BuyButton->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+			}
+		}
 		CardContainer->ClearChildren();
+		CardContainer->SetClipping(EWidgetClipping::Inherit);
 		ActiveCardEntries.Empty();
 
 		const TArray<FCNF_CachedShopItem>& CardsToSpawn = GI ? GI->CachedShopStock.Cards : TArray<FCNF_CachedShopItem>();
@@ -395,6 +413,7 @@ void UCNF_ShopUI::GenerateShopStock()
 			// 각 카드를 카드 본체 + 하단 가격 버튼으로 구성된 슬롯 생성
 			UVerticalBox* SlotBox = NewObject<UVerticalBox>(this);
 			if (!SlotBox) continue;
+			SlotBox->SetClipping(EWidgetClipping::Inherit);
 
 			UCNF_CardWidget* CardWidget = nullptr;
 			if (CardWidgetClass)
@@ -414,11 +433,29 @@ void UCNF_ShopUI::GenerateShopStock()
 						CardWidget->SetIsEnabled(false);
 					}
 
-					if (UVerticalBoxSlot* VSlot = SlotBox->AddChildToVerticalBox(CardWidget))
+					// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 하단 가격 버튼과 함께 배치 시 잘림 방지
+					const float EffectiveScale = FMath::Clamp(CardScaleInShop, 0.4f, 1.5f);
+					const float CardWidth = 210.0f * EffectiveScale;
+					const float CardHeight = 300.0f * EffectiveScale;
+
+					USizeBox* CardContainerBox = NewObject<USizeBox>(this);
+					CardContainerBox->SetWidthOverride(CardWidth);
+					CardContainerBox->SetHeightOverride(CardHeight);
+					CardContainerBox->SetClipping(EWidgetClipping::Inherit);
+
+					UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+					ScaleBox->SetStretch(EStretch::ScaleToFit);
+					ScaleBox->SetStretchDirection(EStretchDirection::Both);
+					ScaleBox->SetClipping(EWidgetClipping::Inherit);
+					ScaleBox->AddChild(CardWidget);
+
+					CardContainerBox->AddChild(ScaleBox);
+
+					if (UVerticalBoxSlot* VSlot = SlotBox->AddChildToVerticalBox(CardContainerBox))
 					{
 						VSlot->SetHorizontalAlignment(HAlign_Center);
 						VSlot->SetVerticalAlignment(VAlign_Center);
-						VSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 6.f));
+						VSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 4.f));
 					}
 				}
 			}
@@ -626,6 +663,11 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				return;
 			}
 
+			if (Entry.BuyButton.IsValid())
+			{
+				Entry.BuyButton->SetIsEnabled(false);
+			}
+
 			if (TryPurchaseCard(Entry.CardID, Entry.Price))
 			{
 				Entry.bSoldOut = true;
@@ -640,6 +682,13 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				if (Entry.BuyButton.IsValid())
 				{
 					Entry.BuyButton->SetIsEnabled(false);
+				}
+			}
+			else
+			{
+				if (Entry.BuyButton.IsValid())
+				{
+					Entry.BuyButton->SetIsEnabled(true);
 				}
 			}
 			break;
@@ -685,6 +734,7 @@ bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 	}
 
 	RefreshGoldUI();
+	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 구매 성공: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
 	return true;
@@ -733,6 +783,7 @@ bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 	}
 
 	RefreshGoldUI();
+	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 성유물 구매 성공: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
 	return true;
@@ -784,6 +835,7 @@ bool UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
 	}
 
 	RefreshGoldUI();
+	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 물약 구매 성공: %s (남은 골드: %dG)"), *PotionID.ToString(), GI->PlayerGold);
 	return true;
@@ -812,8 +864,51 @@ int32 UCNF_ShopUI::CalculateRelicPrice(bool bIsRare) const
 
 void UCNF_ShopUI::ClosePopup()
 {
+	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicShopDungeonStatusBar")))
+	{
+		WBP_DungeonStatusBar->RemoveFromParent();
+		WBP_DungeonStatusBar = nullptr;
+	}
+
 	OnShopClosed.Broadcast();
 	Super::ClosePopup();
+}
+
+void UCNF_ShopUI::NativeDestruct()
+{
+	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicShopDungeonStatusBar")))
+	{
+		WBP_DungeonStatusBar->RemoveFromParent();
+		WBP_DungeonStatusBar = nullptr;
+	}
+
+	if (Btn_Close)
+	{
+		Btn_Close->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnCloseClicked);
+	}
+	if (Btn_CardRemoval)
+	{
+		Btn_CardRemoval->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnCardRemovalClicked);
+	}
+
+	for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)
+	{
+		if (Entry.CardWidget.IsValid())
+		{
+			Entry.CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_ShopUI::HandleShopCardClicked);
+		}
+		if (Entry.BuyButton.IsValid())
+		{
+			if (Entry.CardWidget.IsValid())
+			{
+				Entry.BuyButton->OnClicked.RemoveDynamic(Entry.CardWidget.Get(), &UCNF_CardWidget::TriggerCardClicked);
+			}
+			Entry.BuyButton->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnShopCardButtonClicked);
+		}
+	}
+	ActiveCardEntries.Empty();
+
+	Super::NativeDestruct();
 }
 
 void UCNF_ShopUI::OnCloseClicked()
@@ -879,6 +974,7 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 	GI->CachedShopStock.bCardRemovalPurchased = true;
 
 	RefreshGoldUI();
+	GI->SaveSession();
 
 	if (Btn_CardRemoval)
 	{

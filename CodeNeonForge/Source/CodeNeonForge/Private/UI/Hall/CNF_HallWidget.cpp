@@ -22,6 +22,20 @@ void UCNF_HallWidget::NativeConstruct()
 	}
 }
 
+void UCNF_HallWidget::NativeDestruct()
+{
+	if (Btn_DungeonStart)
+	{
+		Btn_DungeonStart->OnClicked.RemoveAll(this);
+	}
+	if (Btn_ResetSave)
+	{
+		Btn_ResetSave->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_HallWidget::OnDungeonStartClicked()
 {
 	if (APlayerController* PC = GetOwningPlayer())

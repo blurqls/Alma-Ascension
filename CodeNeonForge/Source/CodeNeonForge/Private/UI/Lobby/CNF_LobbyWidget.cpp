@@ -71,6 +71,39 @@ void UCNF_LobbyWidget::NativeConstruct()
 	}
 }
 
+void UCNF_LobbyWidget::NativeDestruct()
+{
+	if (Btn_GameStart)
+	{
+		Btn_GameStart->OnClicked.RemoveAll(this);
+		Btn_GameStart->OnHovered.RemoveAll(this);
+		Btn_GameStart->OnUnhovered.RemoveAll(this);
+	}
+
+	if (Btn_Codex)
+	{
+		Btn_Codex->OnClicked.RemoveAll(this);
+		Btn_Codex->OnHovered.RemoveAll(this);
+		Btn_Codex->OnUnhovered.RemoveAll(this);
+	}
+
+	if (Btn_Setting)
+	{
+		Btn_Setting->OnClicked.RemoveAll(this);
+		Btn_Setting->OnHovered.RemoveAll(this);
+		Btn_Setting->OnUnhovered.RemoveAll(this);
+	}
+
+	if (Btn_Exit)
+	{
+		Btn_Exit->OnClicked.RemoveAll(this);
+		Btn_Exit->OnHovered.RemoveAll(this);
+		Btn_Exit->OnUnhovered.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_LobbyWidget::OnGameStartClicked()
 {
 	// Hall 레벨(마을/스테이징 허브)로 전환

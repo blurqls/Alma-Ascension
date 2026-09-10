@@ -47,6 +47,25 @@ void UCNF_NodeSelectUI::NativeConstruct()
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
+void UCNF_NodeSelectUI::NativeDestruct()
+{
+	if (Btn_CloseMap)
+	{
+		Btn_CloseMap->OnClicked.RemoveAll(this);
+	}
+
+	for (const TObjectPtr<UCNF_MapNodeButton>& NodeBtn : AllNodeButtons)
+	{
+		if (NodeBtn)
+		{
+			NodeBtn->OnMapNodeClicked.RemoveAll(this);
+		}
+	}
+	AllNodeButtons.Empty();
+
+	Super::NativeDestruct();
+}
+
 FReply UCNF_NodeSelectUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == EKeys::Escape && GetVisibility() != ESlateVisibility::Collapsed)
@@ -152,6 +171,13 @@ void UCNF_NodeSelectUI::RebuildMapVisual()
 	}
 
 	MapCanvas->ClearChildren();
+	for (const TObjectPtr<UCNF_MapNodeButton>& NodeBtn : AllNodeButtons)
+	{
+		if (NodeBtn)
+		{
+			NodeBtn->OnMapNodeClicked.RemoveAll(this);
+		}
+	}
 	AllNodeButtons.Empty();
 
 	const int32 RowCount = CachedMap.Num();

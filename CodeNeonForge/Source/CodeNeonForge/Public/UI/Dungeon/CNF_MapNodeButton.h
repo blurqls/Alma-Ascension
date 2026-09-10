@@ -49,6 +49,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	// 없으면 노드를 클릭할 방법이 없어 지도에서 진행이 완전히 막히므로 필수 바인딩으로 지정.
 	UPROPERTY(meta = (BindWidget))

@@ -16,8 +16,19 @@ void UCNF_RelicPopup::NativeConstruct()
 
 	if (Btn_Confirm)
 	{
+		Btn_Confirm->OnClicked.RemoveAll(this);
 		Btn_Confirm->OnClicked.AddDynamic(this, &UCNF_RelicPopup::OnConfirmButtonClicked);
 	}
+}
+
+void UCNF_RelicPopup::NativeDestruct()
+{
+	if (Btn_Confirm)
+	{
+		Btn_Confirm->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
 }
 
 void UCNF_RelicPopup::ShowRelic(FName RelicID)

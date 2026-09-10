@@ -94,6 +94,7 @@ void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
 						CNFGI->AcquiredPotionIDs.Add(Slot.PotionID);
 					}
 				}
+				CNFGI->SaveSession();
 			}
 		}
 	}
@@ -157,7 +158,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			AActor* ActualTarget = TargetActor;
 			if (!ActualTarget && GetWorld())
 			{
-				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
 				{
 					ActualTarget = BM->GetDefaultEnemyTarget();
 				}
@@ -185,7 +186,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			AActor* ActualTarget = TargetActor;
 			if (!ActualTarget && GetWorld())
 			{
-				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
 				{
 					ActualTarget = BM->GetDefaultEnemyTarget();
 				}
@@ -218,7 +219,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			AActor* ActualTarget = TargetActor;
 			if (!ActualTarget && GetWorld())
 			{
-				if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+				if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
 				{
 					ActualTarget = BM->GetDefaultEnemyTarget();
 				}
@@ -286,6 +287,7 @@ bool UCNF_PotionComponent::EquipPotion(FName PotionID)
 								CNFGI->AcquiredPotionIDs.Add(Slot.PotionID);
 							}
 						}
+						CNFGI->SaveSession();
 					}
 				}
 			}

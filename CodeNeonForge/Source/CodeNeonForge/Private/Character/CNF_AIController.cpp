@@ -68,8 +68,15 @@ void ACNF_AIController::SelectNextIntent()
 	{
 		const FCNF_EnemyIntent& Candidate = MonsterData.IntentPattern[i];
 
-		// 특정 턴 주기 조건 (예: 3 = 3턴마다 회복/버프 발동)
-		if (Candidate.TriggerTurnInterval > 0 && (TurnCount % Candidate.TriggerTurnInterval == 0))
+		// 연속 사용 제한 판정: HP/주기 조건부 스킬이 무한 반복 실행되는 현상 방지
+		const int32 EffectiveMaxConsecutive = Candidate.MaxConsecutiveUses > 0 ? Candidate.MaxConsecutiveUses : 1;
+		if (LastUsedIntentIndex == i && ConsecutiveUseCount >= EffectiveMaxConsecutive)
+		{
+			continue;
+		}
+
+		// 특정 턴 주기 조건 (예: 3 = 3턴마다 회복/버프 발동, 전투 시작 첫 턴 오발동 방지)
+		if (Candidate.TriggerTurnInterval > 0 && TurnCount > 1 && (TurnCount % Candidate.TriggerTurnInterval == 0))
 		{
 			SelectedIndex = i;
 			UE_LOG(LogCNF, Log, TEXT("[AIController] %s: 3번 조건부 턴 주기(%d턴) 패턴 발동! (인덱스 %d)"),
@@ -195,7 +202,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	}
 
 	UWorld* World = GetWorld();
-	ACNF_BattleManager* BM = World ? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())) : nullptr;
+	ACNF_BattleManager* BM = ACNF_BattleManager::Get(World);
 	ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
 
 	UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();
@@ -351,7 +358,7 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	}
 
 	const UWorld* World = GetWorld();
-	const ACNF_BattleManager* BM = World ? Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(World, ACNF_BattleManager::StaticClass())) : nullptr;
+	const ACNF_BattleManager* BM = ACNF_BattleManager::Get(World);
 	const ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
 
 	const UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();

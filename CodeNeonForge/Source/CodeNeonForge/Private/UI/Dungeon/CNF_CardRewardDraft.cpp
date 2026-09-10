@@ -67,6 +67,16 @@ void UCNF_CardRewardDraft::NativeConstruct()
 	}
 }
 
+void UCNF_CardRewardDraft::NativeDestruct()
+{
+	if (Btn_Skip)
+	{
+		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 {
 	if (!CardDraftContainer && WidgetTree)

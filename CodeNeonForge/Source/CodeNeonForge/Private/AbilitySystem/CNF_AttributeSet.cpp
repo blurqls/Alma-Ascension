@@ -79,7 +79,7 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 
 	if (Attribute == GetHealthAttribute())
 	{
-		if (NewValue <= 0.0f)
+		if (OldValue > 0.0f && NewValue <= 0.0f)
 		{
 			AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
 			OnOutOfHealth.Broadcast(TargetActor);
@@ -89,9 +89,10 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 	{
 		if (NewValue >= 4.0f)
 		{
-			SetShock(NewValue - 1.0f);
+			const float RemainingShock = FMath::Max(0.0f, NewValue - 4.0f);
+			SetShock(RemainingShock);
 			SetStunned(GetStunned() + 1.0f);
-			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 4스택 달성! 다음 턴 확정 행동불가(Stun) 상태 부여! (남은 감전 스택: %.0f)"), GetShock());
+			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 4스택 달성! 다음 턴 확정 행동불가(Stun) 상태 부여! (남은 감전 스택: %.0f)"), RemainingShock);
 		}
 	}
 }

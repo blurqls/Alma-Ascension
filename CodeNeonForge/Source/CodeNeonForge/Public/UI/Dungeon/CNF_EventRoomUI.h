@@ -25,6 +25,7 @@ class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
 
 public:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void InitializeEvent(const FCNF_EventDataRow& EventRow);

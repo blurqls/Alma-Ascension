@@ -21,6 +21,7 @@ class CODENEONFORGE_API UCNF_CharacterSelectUI : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	/* 📊 캐릭터 마스터 데이터 테이블 (DT_CharacterData 연동) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Data")

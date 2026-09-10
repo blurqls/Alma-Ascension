@@ -24,6 +24,8 @@ public:
 	void HandleStageCleared(int32 ClearedStageIndex, bool bIsFinalStage);
 
 protected:
+	virtual void NativeDestruct() override;
+
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UVerticalBox> ButtonBox;
 

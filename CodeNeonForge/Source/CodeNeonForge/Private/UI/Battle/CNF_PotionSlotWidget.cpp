@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Battle/CNF_PotionSlotWidget.h"
+#include "Character/CNF_PlayerController.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
@@ -14,6 +15,16 @@ void UCNF_PotionSlotWidget::NativeConstruct()
 	{
 		Btn_Potion->OnClicked.AddUniqueDynamic(this, &UCNF_PotionSlotWidget::OnSlotClicked);
 	}
+}
+
+void UCNF_PotionSlotWidget::NativeDestruct()
+{
+	if (Btn_Potion)
+	{
+		Btn_Potion->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
 }
 
 void UCNF_PotionSlotWidget::SetupSlot(int32 InSlotIndex, FName InPotionID, UTexture2D* InIcon)
@@ -54,14 +65,18 @@ void UCNF_PotionSlotWidget::OnSlotClicked()
 		return;
 	}
 
-	APawn* Pawn = GetOwningPlayerPawn();
-	UCNF_PotionComponent* PotionComp = Pawn ? Pawn->FindComponentByClass<UCNF_PotionComponent>() : nullptr;
-	if (!PotionComp)
+	// 1. 플레이어 컨트롤러를 통한 Server RPC 라우팅 (서버 턴 검증, 생존 검증 및 네트워크 동기화)
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
+		PC->Server_UsePotion(SlotIndex, nullptr);
 		return;
 	}
 
-	// 타겟은 nullptr → UsePotion 내부에서 BattleManager 기본 적 대상을 자동으로 사용한다.
-	// 사용에 성공하면 컴포넌트가 OnPotionUsed를 브로드캐스트해 PotionBar가 자동 갱신된다.
-	PotionComp->UsePotion(SlotIndex, nullptr);
+	// 2. 컨트롤러가 없는 에디터/독립 환경 폴백
+	APawn* Pawn = GetOwningPlayerPawn();
+	UCNF_PotionComponent* PotionComp = Pawn ? Pawn->FindComponentByClass<UCNF_PotionComponent>() : nullptr;
+	if (PotionComp)
+	{
+		PotionComp->UsePotion(SlotIndex, nullptr);
+	}
 }

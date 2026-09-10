@@ -17,6 +17,7 @@ class CODENEONFORGE_API UCNF_HallWidget : public UUserWidget
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
 	// ---------------------------------------------------

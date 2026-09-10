@@ -11,6 +11,8 @@
 #include "Components/ScrollBoxSlot.h"
 #include "Components/WrapBox.h"
 #include "Components/WrapBoxSlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/SizeBox.h"
 #include "Components/NamedSlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
@@ -43,6 +45,24 @@ void UCNF_CardUpgradeModal::NativeConstruct()
 	}
 
 	RefreshDeckList();
+}
+
+void UCNF_CardUpgradeModal::NativeDestruct()
+{
+	if (Btn_ConfirmUpgrade)
+	{
+		Btn_ConfirmUpgrade->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
+	}
+	if (Btn_BackToGrid)
+	{
+		Btn_BackToGrid->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnBackToGridButtonClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnCancelButtonClicked);
+	}
+
+	Super::NativeDestruct();
 }
 
 FReply UCNF_CardUpgradeModal::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
@@ -162,18 +182,38 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
 				
+				// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
+				const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);
+				const float BaseCardWidth = 210.0f;
+				const float BaseCardHeight = 300.0f;
+				const float CardSlotWidth = BaseCardWidth * EffectiveScale;
+				const float CardSlotHeight = BaseCardHeight * EffectiveScale;
+
+				USizeBox* CardContainer = NewObject<USizeBox>(this);
+				CardContainer->SetWidthOverride(CardSlotWidth);
+				CardContainer->SetHeightOverride(CardSlotHeight);
+				CardContainer->SetClipping(EWidgetClipping::Inherit);
+
+				UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+				ScaleBox->SetStretch(EStretch::ScaleToFit);
+				ScaleBox->SetStretchDirection(EStretchDirection::Both);
+				ScaleBox->SetClipping(EWidgetClipping::Inherit);
+				ScaleBox->AddChild(CardWidget);
+
+				CardContainer->AddChild(ScaleBox);
+
 				if (WrapBox_DeckCards)
 				{
-					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardWidget)))
+					if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_DeckCards->AddChildToWrapBox(CardContainer)))
 					{
-						WrapSlot->SetPadding(FMargin(12.f, 15.f));
+						WrapSlot->SetPadding(CardSlotPadding);
 						WrapSlot->SetHorizontalAlignment(HAlign_Center);
 						WrapSlot->SetVerticalAlignment(VAlign_Center);
 					}
 				}
 				else if (ScrollBox_DeckCards)
 				{
-					ScrollBox_DeckCards->AddChild(CardWidget);
+					ScrollBox_DeckCards->AddChild(CardContainer);
 				}
 
 				++UpgradeableCardCount;
@@ -193,7 +233,8 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 미강화 카드 %d / %d장 전시 완료"), UpgradeableCardCount, MasterDeck.Num());
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 미강화 카드 %d / %d장 전시 완료 (Scale=%.2f)"),
+		UpgradeableCardCount, MasterDeck.Num(), CardScaleInDeckView);
 }
 
 void UCNF_CardUpgradeModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCardWidget)
@@ -233,7 +274,7 @@ void UCNF_CardUpgradeModal::UpdatePreviewCards()
 		return;
 	}
 
-	// 1. Before 카드 생성 및 장착
+	// 1. Before 카드 생성 및 장착 (슬롯 경계에 맞추어 잘림 방지)
 	if (NamedSlot_BeforeCard)
 	{
 		UUserWidget* BeforeWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
@@ -241,11 +282,18 @@ void UCNF_CardUpgradeModal::UpdatePreviewCards()
 		{
 			CardWidget->CardID = SelectedCardID;
 			CardWidget->UpdateCardUI(CardDataTable);
-			NamedSlot_BeforeCard->SetContent(CardWidget);
+
+			UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+			ScaleBox->SetStretch(EStretch::ScaleToFit);
+			ScaleBox->SetStretchDirection(EStretchDirection::Both);
+			ScaleBox->SetClipping(EWidgetClipping::Inherit);
+			ScaleBox->AddChild(CardWidget);
+
+			NamedSlot_BeforeCard->SetContent(ScaleBox);
 		}
 	}
 
-	// 2. After 강화 카드 생성 및 장착
+	// 2. After 강화 카드 생성 및 장착 (슬롯 경계에 맞추어 잘림 방지)
 	if (NamedSlot_AfterCard)
 	{
 		UUserWidget* AfterWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
@@ -253,7 +301,14 @@ void UCNF_CardUpgradeModal::UpdatePreviewCards()
 		{
 			CardWidget->CardID = UpgradedCardID;
 			CardWidget->UpdateCardUI(CardDataTable);
-			NamedSlot_AfterCard->SetContent(CardWidget);
+
+			UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+			ScaleBox->SetStretch(EStretch::ScaleToFit);
+			ScaleBox->SetStretchDirection(EStretchDirection::Both);
+			ScaleBox->SetClipping(EWidgetClipping::Inherit);
+			ScaleBox->AddChild(CardWidget);
+
+			NamedSlot_AfterCard->SetContent(ScaleBox);
 		}
 	}
 }
@@ -294,7 +349,10 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정: %s → %s (덱 %d번)"),
+	// 세이브 데이터 즉시 영구 저장
+	GI->SaveSession();
+
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정 및 세이브 저장 완료: %s → %s (덱 %d번)"),
 		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), SelectedDeckIndex);
 
 	OnCardUpgraded.Broadcast(UpgradedCardID);

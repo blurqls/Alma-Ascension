@@ -127,6 +127,8 @@ void UCNF_Codex::NativeDestruct()
 	if (Btn_TabMonsters)      Btn_TabMonsters->OnClicked.RemoveAll(this);
 	if (Btn_TabPotions)       Btn_TabPotions->OnClicked.RemoveAll(this);
 	if (Btn_Close)            Btn_Close->OnClicked.RemoveAll(this);
+	if (SearchTextBox)        SearchTextBox->OnTextChanged.RemoveAll(this);
+	if (CheckBox_ViewUpgrade) CheckBox_ViewUpgrade->OnCheckStateChanged.RemoveAll(this);
 
 	Super::NativeDestruct();
 }

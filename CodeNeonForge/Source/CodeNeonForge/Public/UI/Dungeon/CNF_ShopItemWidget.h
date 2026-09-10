@@ -29,6 +29,7 @@ class CODENEONFORGE_API UCNF_ShopItemWidget : public UUserWidget
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
 	// ─── UI BindWidget 매핑 ───────────────────────────────────────────────────

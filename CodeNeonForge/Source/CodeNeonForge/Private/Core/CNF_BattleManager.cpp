@@ -355,7 +355,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋 및 독소(Poison) 틱 피해
 	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
-		if (!Combatant)
+		if (!Combatant || !Combatant->IsAlive())
 		{
 			continue;
 		}
@@ -542,7 +542,12 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 			if (ACNF_AIController* AI = Cast<ACNF_AIController>(EnemyChar->GetController()))
 			{
 				AI->ExecuteCurrentIntent();
-				AI->SelectNextIntent();
+
+				// 공격 반사 피해 등으로 이번 행동 도중 몬스터가 사망했을 수 있으므로 생존 여부 및 컨트롤러 소유 재확인
+				if (EnemyChar && EnemyChar->IsAlive() && EnemyChar->GetController() == AI)
+				{
+					AI->SelectNextIntent();
+				}
 			}
 
 			// 플레이어가 이번 공격으로 사망했는지 중간 점검
@@ -636,8 +641,9 @@ bool ACNF_BattleManager::CheckWinCondition()
 		{
 			if (GameMode->HasPendingMonsters())
 			{
-				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 필드 적 전멸했으나 증원 몬스터 잔여 ➔ 즉시 대기열에서 스폰"));
-				GameMode->TryRefillFromQueue(FTransform::Identity);
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 필드 적 전멸했으나 대기열 증원 몬스터 잔여(%d마리) ➔ 즉시 증원 리필 및 승패 판정 보류"),
+					GameMode->PendingMonsterQueue.Num());
+				GameMode->TryRefillFromQueue(FTransform());
 				return false;
 			}
 		}
@@ -670,6 +676,7 @@ bool ACNF_BattleManager::CheckWinCondition()
 					GI->PlayerCurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 					GI->PlayerMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 					UE_LOG(LogCNF, Log, TEXT("[BattleManager] 전투 승리 후 플레이어 HP 동기화: %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
+					GI->SaveSession();
 				}
 			}
 			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())

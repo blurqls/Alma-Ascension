@@ -7,6 +7,7 @@
 #include "CNF_CharacterDataRow.generated.h"
 
 class UTexture2D;
+class UPaperFlipbook;
 
 /**
  * 캐릭터 데이터테이블 행 구조체 (DT_CharacterData 전용)
@@ -44,6 +45,10 @@ public:
 	/* 하단 선택 썸네일 초상화 아이콘 에셋 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UTexture2D> PortraitTexture;
+
+	/* 2D 스프라이트 사용 시 Idle 플립북 에셋 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	TSoftObjectPtr<UPaperFlipbook> IdleFlipbook;
 
 	/* 시작 고유 유물 ID (예: "Relic_BurningBlood", "Relic_RingOfSnake") */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Starting Equipment")

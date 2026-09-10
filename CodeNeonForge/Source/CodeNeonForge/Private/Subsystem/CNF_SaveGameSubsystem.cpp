@@ -51,6 +51,13 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 			CurrentSaveData->SavedGold             = FMath::Clamp(CurrentSaveData->SavedGold, 0, 999999);
 			CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
 			CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
+			CurrentSaveData->SavedPlayerMaxHealth  = FMath::Max(1.0f, CurrentSaveData->SavedPlayerMaxHealth);
+			CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 1.0f, CurrentSaveData->SavedPlayerMaxHealth);
+
+			if (CurrentSaveData->SavedSelectedCharacterID.IsNone())
+			{
+				CurrentSaveData->SavedSelectedCharacterID = FName("OA");
+			}
 
 			// 빈/유효하지 않은 카드/유물/물약 ID 항목 정돈
 			CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
@@ -99,10 +106,10 @@ void UCNF_SaveGameSubsystem::UnlockNextAscensionForCharacter(FName CharacterID, 
 		const FName CleanID = CharacterID.IsNone() ? FName("OA") : CharacterID;
 		const int32 CurUnlocked = GetHighestUnlockedAscensionForCharacter(CleanID);
 
-		// 클리어한 승천 레벨이 현재 해금 레벨 이상이면 다음 레벨 해금! (최대 20)
+		// 클리어한 승천 레벨이 현재 해금 레벨 이상이면 순차적으로 다음 레벨 해금! (최대 20, 단계 건너뛰기 방지)
 		if (ClearedAscension >= CurUnlocked && CurUnlocked < 20)
 		{
-			const int32 NewUnlocked = FMath::Clamp(ClearedAscension + 1, 0, 20);
+			const int32 NewUnlocked = FMath::Clamp(CurUnlocked + 1, 0, 20);
 			CurrentSaveData->HighestAscensionByCharacter.Add(CleanID, NewUnlocked);
 			SaveGameToSlot();
 			UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] 🏆 캐릭터(%s) 승천 %d단계 클리어! ➔ 다음 승천 %d단계 해금 완료!"),

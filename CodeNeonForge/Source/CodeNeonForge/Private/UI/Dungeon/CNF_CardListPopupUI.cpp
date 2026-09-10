@@ -154,6 +154,18 @@ void UCNF_CardListPopupUI::NativeDestruct()
 		Btn_CloseDetailInspect->OnClicked.RemoveDynamic(this, &UCNF_CardListPopupUI::OnCloseDetailInspectClicked);
 	}
 
+	if (WrapBox_CardList)
+	{
+		for (UWidget* Child : WrapBox_CardList->GetAllChildren())
+		{
+			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child))
+			{
+				CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardListPopupUI::OnCardWidgetClickedInGrid);
+			}
+		}
+		WrapBox_CardList->ClearChildren();
+	}
+
 	if (ActiveCardListPopupInstance.Get() == this)
 	{
 		ActiveCardListPopupInstance = nullptr;
@@ -528,6 +540,13 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 
 	if (WrapBox_CardList)
 	{
+		for (UWidget* Child : WrapBox_CardList->GetAllChildren())
+		{
+			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child))
+			{
+				CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardListPopupUI::OnCardWidgetClickedInGrid);
+			}
+		}
 		WrapBox_CardList->ClearChildren();
 	}
 	if (ScrollBox_CardList)

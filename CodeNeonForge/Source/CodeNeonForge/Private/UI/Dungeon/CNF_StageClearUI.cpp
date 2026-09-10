@@ -7,6 +7,23 @@
 #include "Character/CNF_PlayerController.h"
 #include "CodeNeonForge.h"
 
+void UCNF_StageClearUI::NativeDestruct()
+{
+	if (ButtonBox)
+	{
+		for (UWidget* Child : ButtonBox->GetAllChildren())
+		{
+			if (UCNF_EventChoiceButton* ChoiceBtn = Cast<UCNF_EventChoiceButton>(Child))
+			{
+				ChoiceBtn->OnEventChoicePicked.RemoveDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
+			}
+		}
+		ButtonBox->ClearChildren();
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_StageClearUI::HandleStageCleared(int32 ClearedStageIndex, bool bIsFinalStage)
 {
 	// 전체 클리어(마지막 스테이지)는 선택지 없이 GameMode/NodeManager 가 자동으로 Hall 로 이동시키므로
@@ -27,7 +44,15 @@ void UCNF_StageClearUI::HandleStageCleared(int32 ClearedStageIndex, bool bIsFina
 		return;
 	}
 
+	for (UWidget* Child : ButtonBox->GetAllChildren())
+	{
+		if (UCNF_EventChoiceButton* ChoiceBtn = Cast<UCNF_EventChoiceButton>(Child))
+		{
+			ChoiceBtn->OnEventChoicePicked.RemoveDynamic(this, &UCNF_StageClearUI::HandleButtonPicked);
+		}
+	}
 	ButtonBox->ClearChildren();
+	ButtonBox->SetIsEnabled(true);
 
 	AddChoiceButton(0, NextStageLabel);
 	AddChoiceButton(1, ReturnToHallLabel);
@@ -58,6 +83,11 @@ void UCNF_StageClearUI::AddChoiceButton(int32 Index, const FText& Label)
 void UCNF_StageClearUI::HandleButtonPicked(int32 ChoiceIndex)
 {
 	UE_LOG(LogCNF, Log, TEXT("[StageClearUI] 선택: Index=%d"), ChoiceIndex);
+
+	if (ButtonBox)
+	{
+		ButtonBox->SetIsEnabled(false);
+	}
 
 	SetVisibility(ESlateVisibility::Collapsed);
 

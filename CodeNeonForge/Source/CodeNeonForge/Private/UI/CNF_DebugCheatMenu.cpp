@@ -25,6 +25,12 @@
 #include "Engine/DataTable.h"
 #include "CodeNeonForge.h"
 
+#if UE_BUILD_SHIPPING
+#define CNF_CHEAT_GUARD() return;
+#else
+#define CNF_CHEAT_GUARD()
+#endif
+
 void UCNF_DebugCheatMenu::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -104,6 +110,54 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 	}
 }
 
+void UCNF_DebugCheatMenu::NativeDestruct()
+{
+	#define UNBIND_CHEAT_BTN(Btn) if (Btn) { Btn->OnClicked.RemoveAll(this); }
+	UNBIND_CHEAT_BTN(Btn_KillAllEnemies);
+	UNBIND_CHEAT_BTN(Btn_FullHeal);
+	UNBIND_CHEAT_BTN(Btn_SetHP1);
+	UNBIND_CHEAT_BTN(Btn_AddMana3);
+	UNBIND_CHEAT_BTN(Btn_DrawCards5);
+	UNBIND_CHEAT_BTN(Btn_DiscardHand);
+	UNBIND_CHEAT_BTN(Btn_ApplyVulnerable);
+	UNBIND_CHEAT_BTN(Btn_ApplyWeak);
+	UNBIND_CHEAT_BTN(Btn_AddStrength10);
+	UNBIND_CHEAT_BTN(Btn_AddDexterity10);
+	UNBIND_CHEAT_BTN(Btn_AddBlock50);
+	UNBIND_CHEAT_BTN(Btn_CleanseAll);
+	UNBIND_CHEAT_BTN(Btn_SpawnMonster);
+	UNBIND_CHEAT_BTN(Btn_SpawnDummy);
+	UNBIND_CHEAT_BTN(Btn_ClearAllMonsters);
+	UNBIND_CHEAT_BTN(Btn_AddCardToHand);
+	UNBIND_CHEAT_BTN(Btn_AddCardToDeck);
+	UNBIND_CHEAT_BTN(Btn_ExhaustHand);
+	UNBIND_CHEAT_BTN(Btn_RecycleExhaust);
+	UNBIND_CHEAT_BTN(Btn_ShuffleDiscard);
+	UNBIND_CHEAT_BTN(Btn_LoadStarterDeck);
+	UNBIND_CHEAT_BTN(Btn_LoadMarkBurstDeck);
+	UNBIND_CHEAT_BTN(Btn_AddRelic);
+	UNBIND_CHEAT_BTN(Btn_ClearAllRelics);
+	UNBIND_CHEAT_BTN(Btn_FillPotions);
+	UNBIND_CHEAT_BTN(Btn_AddGold1000);
+	UNBIND_CHEAT_BTN(Btn_ResetGold);
+	UNBIND_CHEAT_BTN(Btn_ForceCombatNode);
+	UNBIND_CHEAT_BTN(Btn_ForceBossNode);
+	UNBIND_CHEAT_BTN(Btn_ForceRewardNode);
+	UNBIND_CHEAT_BTN(Btn_ForceEventNode);
+	UNBIND_CHEAT_BTN(Btn_ClearCurrentStage);
+	UNBIND_CHEAT_BTN(Btn_SaveGame);
+	UNBIND_CHEAT_BTN(Btn_LoadGame);
+	UNBIND_CHEAT_BTN(Btn_ApplySessionData);
+	UNBIND_CHEAT_BTN(Btn_Speed05x);
+	UNBIND_CHEAT_BTN(Btn_Speed10x);
+	UNBIND_CHEAT_BTN(Btn_Speed20x);
+	UNBIND_CHEAT_BTN(Btn_Speed30x);
+	UNBIND_CHEAT_BTN(Btn_Close);
+	#undef UNBIND_CHEAT_BTN
+
+	Super::NativeDestruct();
+}
+
 FReply UCNF_DebugCheatMenu::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F12)
@@ -147,6 +201,8 @@ void UCNF_DebugCheatMenu::PopulateComboBoxes()
 		if (Combo_RelicList->GetOptionCount() > 0) Combo_RelicList->SetSelectedIndex(0);
 	}
 }
+
+#if !UE_BUILD_SHIPPING
 
 void UCNF_DebugCheatMenu::Cheat_KillAllEnemies()
 {
@@ -662,6 +718,76 @@ void UCNF_DebugCheatMenu::OnSpeed10xClicked() { Cheat_SetGameSpeed(1.0f); }
 void UCNF_DebugCheatMenu::OnSpeed20xClicked() { Cheat_SetGameSpeed(2.0f); }
 void UCNF_DebugCheatMenu::OnSpeed30xClicked() { Cheat_SetGameSpeed(3.0f); }
 
+#else
+
+// 🛡️ 상용화 패키징 빌드(Shipping)용 빈 스텁 함수 (바이너리 심볼 보존 및 치트 로직 100% 완전 제거)
+void UCNF_DebugCheatMenu::Cheat_KillAllEnemies() {}
+void UCNF_DebugCheatMenu::Cheat_FullHeal() {}
+void UCNF_DebugCheatMenu::Cheat_SetHP1() {}
+void UCNF_DebugCheatMenu::Cheat_AddMana(float Amount) {}
+void UCNF_DebugCheatMenu::Cheat_DrawCards(int32 Count) {}
+void UCNF_DebugCheatMenu::Cheat_DiscardHand() {}
+void UCNF_DebugCheatMenu::Cheat_ApplyVulnerable(float Stacks) {}
+void UCNF_DebugCheatMenu::Cheat_ApplyWeak(float Stacks) {}
+void UCNF_DebugCheatMenu::Cheat_AddStrength(float Amount) {}
+void UCNF_DebugCheatMenu::Cheat_AddDexterity(float Amount) {}
+void UCNF_DebugCheatMenu::Cheat_AddBlock(float Amount) {}
+void UCNF_DebugCheatMenu::Cheat_CleanseAll() {}
+void UCNF_DebugCheatMenu::Cheat_SpawnMonster(FName MonsterID) {}
+void UCNF_DebugCheatMenu::Cheat_SpawnTrainingDummy() {}
+void UCNF_DebugCheatMenu::Cheat_ClearAllMonsters() {}
+void UCNF_DebugCheatMenu::Cheat_AddCardToHand(FName CardID) {}
+void UCNF_DebugCheatMenu::Cheat_AddCardToDeck(FName CardID) {}
+void UCNF_DebugCheatMenu::Cheat_ExhaustHand() {}
+void UCNF_DebugCheatMenu::Cheat_RecycleExhaust() {}
+void UCNF_DebugCheatMenu::Cheat_ShuffleDiscard() {}
+void UCNF_DebugCheatMenu::Cheat_LoadStarterDeck() {}
+void UCNF_DebugCheatMenu::Cheat_LoadMarkBurstDeck() {}
+void UCNF_DebugCheatMenu::Cheat_AddRelic(FName RelicID) {}
+void UCNF_DebugCheatMenu::Cheat_ClearAllRelics() {}
+void UCNF_DebugCheatMenu::Cheat_FillPotions() {}
+void UCNF_DebugCheatMenu::Cheat_AddGold(int32 Amount) {}
+void UCNF_DebugCheatMenu::Cheat_SetFloor(int32 NewFloor) {}
+void UCNF_DebugCheatMenu::Cheat_SetAscension(int32 NewAscension) {}
+void UCNF_DebugCheatMenu::Cheat_ForceNodeType(ECNF_NodeType TargetNodeType) {}
+void UCNF_DebugCheatMenu::Cheat_ClearStage() {}
+void UCNF_DebugCheatMenu::Cheat_SaveGame() {}
+void UCNF_DebugCheatMenu::Cheat_LoadGame() {}
+void UCNF_DebugCheatMenu::Cheat_SetGameSpeed(float Speed) {}
+
+void UCNF_DebugCheatMenu::OnAddMana3Clicked() {}
+void UCNF_DebugCheatMenu::OnDrawCards5Clicked() {}
+void UCNF_DebugCheatMenu::OnApplyVulnerableClicked() {}
+void UCNF_DebugCheatMenu::OnApplyWeakClicked() {}
+void UCNF_DebugCheatMenu::OnAddStrength10Clicked() {}
+void UCNF_DebugCheatMenu::OnAddDexterity10Clicked() {}
+void UCNF_DebugCheatMenu::OnAddBlock50Clicked() {}
+void UCNF_DebugCheatMenu::OnSpawnMonsterClicked() {}
+void UCNF_DebugCheatMenu::OnAddCardToHandClicked() {}
+void UCNF_DebugCheatMenu::OnAddCardToDeckClicked() {}
+void UCNF_DebugCheatMenu::OnExhaustHandClicked() {}
+void UCNF_DebugCheatMenu::OnRecycleExhaustClicked() {}
+void UCNF_DebugCheatMenu::OnShuffleDiscardClicked() {}
+void UCNF_DebugCheatMenu::OnAddRelicClicked() {}
+void UCNF_DebugCheatMenu::OnClearAllRelicsClicked() {}
+void UCNF_DebugCheatMenu::OnFillPotionsClicked() {}
+void UCNF_DebugCheatMenu::OnAddGold1000Clicked() {}
+void UCNF_DebugCheatMenu::OnResetGoldClicked() {}
+void UCNF_DebugCheatMenu::OnApplySessionDataClicked() {}
+void UCNF_DebugCheatMenu::OnForceCombatNodeClicked() {}
+void UCNF_DebugCheatMenu::OnForceBossNodeClicked() {}
+void UCNF_DebugCheatMenu::OnForceRewardNodeClicked() {}
+void UCNF_DebugCheatMenu::OnForceEventNodeClicked() {}
+void UCNF_DebugCheatMenu::OnClearCurrentStageClicked() {}
+void UCNF_DebugCheatMenu::OnSaveGameClicked() {}
+void UCNF_DebugCheatMenu::OnLoadGameClicked() {}
+void UCNF_DebugCheatMenu::OnSpeed05xClicked() {}
+void UCNF_DebugCheatMenu::OnSpeed10xClicked() {}
+void UCNF_DebugCheatMenu::OnSpeed20xClicked() {}
+void UCNF_DebugCheatMenu::OnSpeed30xClicked() {}
+
+#endif
+
 UCNF_GameInstance* UCNF_DebugCheatMenu::GetCNFGameInstance() const
 {
 	return Cast<UCNF_GameInstance>(GetGameInstance());
@@ -680,5 +806,5 @@ ACNF_BattleManager* UCNF_DebugCheatMenu::GetBattleManager() const
 
 ACNF_NodeManager* UCNF_DebugCheatMenu::GetNodeManager() const
 {
-	return Cast<ACNF_NodeManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_NodeManager::StaticClass()));
+	return ACNF_NodeManager::Get(this);
 }

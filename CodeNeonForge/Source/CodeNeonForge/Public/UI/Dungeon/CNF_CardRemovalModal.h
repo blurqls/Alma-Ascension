@@ -32,6 +32,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 protected:
@@ -96,6 +97,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UUserWidget> CardWidgetClass;
 
+	// ─── 레이아웃 설정 ──────────────────────────────────────────────────────────────
+
+	/* 모달 내 덱 카드 축소 배율 (기본 0.78f: 210x300 크기의 카드를 약 164x234로 축소하여 스크롤 박스 및 그리드에서 테두리/여백 잘림 없이 온전히 표시) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardRemoval|Layout", meta = (ClampMin = "0.4", ClampMax = "1.5"))
+	float CardScaleInDeckView = 0.78f;
+
+	/* 각 카드 슬롯 외부 여백 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardRemoval|Layout")
+	FMargin CardSlotPadding = FMargin(8.f, 10.f);
+
 public:
 	// ─── 델리게이트 & 선택 상태 ───────────────────────────────────────────────────
 
@@ -107,6 +118,10 @@ public:
 
 	UPROPERTY(BlueprintReadOnly, Category = "CardRemoval")
 	FName SelectedCardID = NAME_None;
+
+	/* 1단계 취소(닫기/ESC) 허용 여부. 강제 카드 제거/희생 이벤트 시 false로 설정 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardRemoval")
+	bool bAllowCancel = true;
 
 public:
 	// ─── 제거 상호작용 인터페이스 ─────────────────────────────────────────────────

@@ -25,6 +25,7 @@ class CODENEONFORGE_API UCNF_OptionsMenu : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	// ─── UI BindWidget 매핑 ───────────────────────────────────────────────────
 

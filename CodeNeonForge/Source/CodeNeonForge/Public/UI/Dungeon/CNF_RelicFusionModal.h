@@ -37,6 +37,7 @@ class CODENEONFORGE_API UCNF_RelicFusionModal : public UCNF_PopupBaseUI
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 protected:
 	// ─── UI 위젯 바인딩 ─────────────────────────────────────────────────────────────

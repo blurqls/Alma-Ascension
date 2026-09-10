@@ -77,6 +77,40 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 	UpdateAscensionUI();
 }
 
+void UCNF_CharacterSelectUI::NativeDestruct()
+{
+	if (Btn_Char_OA)
+	{
+		Btn_Char_OA->OnClicked.RemoveAll(this);
+	}
+	if (Btn_Char_OB)
+	{
+		Btn_Char_OB->OnClicked.RemoveAll(this);
+	}
+	if (Btn_Char_OC)
+	{
+		Btn_Char_OC->OnClicked.RemoveAll(this);
+	}
+	if (Btn_AscensionPrev)
+	{
+		Btn_AscensionPrev->OnClicked.RemoveAll(this);
+	}
+	if (Btn_AscensionNext)
+	{
+		Btn_AscensionNext->OnClicked.RemoveAll(this);
+	}
+	if (Btn_Back)
+	{
+		Btn_Back->OnClicked.RemoveAll(this);
+	}
+	if (Btn_Embark)
+	{
+		Btn_Embark->OnClicked.RemoveAll(this);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
 {
 	if (!CharacterDataTable)

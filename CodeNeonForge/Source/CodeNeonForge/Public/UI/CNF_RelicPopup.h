@@ -21,6 +21,7 @@ class CODENEONFORGE_API UCNF_RelicPopup : public UCNF_PopupBaseUI
 	
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 	
 	//유물 이름
 	UPROPERTY(meta = (BindWidget, OptionalWidget= true))

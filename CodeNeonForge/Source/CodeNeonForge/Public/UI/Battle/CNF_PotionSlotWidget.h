@@ -26,6 +26,7 @@ public:
 
 protected:
 	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
 
 	/* 클릭용 버튼 (WBP에서 이 이름으로 배치). */
 	UPROPERTY(meta = (BindWidgetOptional))

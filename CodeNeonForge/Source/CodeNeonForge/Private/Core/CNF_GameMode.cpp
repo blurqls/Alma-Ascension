@@ -687,7 +687,12 @@ void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 	const FName NextMonsterID = PendingMonsterQueue[0];
 	PendingMonsterQueue.RemoveAt(0);
 
-	SpawnMonsterAtTransform(NextMonsterID, SpawnTransform);
+	ACNF_CharacterBase* Spawned = SpawnMonsterAtTransform(NextMonsterID, SpawnTransform);
+	if (!Spawned && BattleManagerInstance)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 몬스터(%s) 스폰 실패 ➔ 승패 재판정 수행"), *NextMonsterID.ToString());
+		BattleManagerInstance->CheckWinCondition();
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -925,15 +930,7 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 
 	if (!bIsPlayerVictory)
 	{
-		// 패배: 세션 리셋 후 Hall(스테이징 허브)로 복귀
-		UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 Hall(%s)로 이동"), *HallLevelName.ToString());
-		if (EventManagerInstance)
-		{
-			// 이벤트 전투에서 패배했다면 대기 중이던 승리 보너스 인챈트는 지급하지 않고 정리한다.
-			EventManagerInstance->ClearPendingBattleEnchantment();
-		}
-		GI->ResetSession();
-		TransitionToLevel(HallLevelName);
+		HandlePlayerDefeat();
 		return;
 	}
 
@@ -973,3 +970,20 @@ void ACNF_GameMode::TransitionToLevel(FName LevelName)
 	// TODO: UMG 화면 페이드아웃 연출 후 OpenLevel 호출
 	UGameplayStatics::OpenLevel(this, LevelName);
 }
+
+void ACNF_GameMode::HandlePlayerDefeat()
+{
+	UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 Hall(%s)로 이동"), *HallLevelName.ToString());
+	DeactivateBattleCamera();
+	if (EventManagerInstance)
+	{
+		// 이벤트 전투에서 패배했거나 이벤트 도중 사망했다면 대기 중이던 승리 보너스 인챈트는 정리한다.
+		EventManagerInstance->ClearPendingBattleEnchantment();
+	}
+	if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+	{
+		GI->ResetSession();
+	}
+	TransitionToLevel(HallLevelName);
+}
+

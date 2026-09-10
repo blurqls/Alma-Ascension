@@ -106,6 +106,34 @@ void UCNF_CampfireRestUI::NativeConstruct()
 	UpdateRestUI();
 }
 
+void UCNF_CampfireRestUI::NativeDestruct()
+{
+	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicDungeonStatusBar")))
+	{
+		WBP_DungeonStatusBar->RemoveFromParent();
+		WBP_DungeonStatusBar = nullptr;
+	}
+
+	if (Btn_Rest)
+	{
+		Btn_Rest->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
+	}
+	if (Btn_Forge)
+	{
+		Btn_Forge->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnForgeButtonClicked);
+	}
+	if (Btn_Fusion)
+	{
+		Btn_Fusion->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnFusionButtonClicked);
+	}
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_CampfireRestUI::UpdateRestUI()
 {
 	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();

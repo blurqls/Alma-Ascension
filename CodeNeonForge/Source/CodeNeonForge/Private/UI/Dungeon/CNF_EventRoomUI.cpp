@@ -12,6 +12,10 @@
 #include "Components/OverlaySlot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystem/CNF_AttributeSet.h"
+#include "GameFramework/Pawn.h"
 
 namespace
 {
@@ -21,28 +25,44 @@ namespace
 	constexpr int32 ResultRetryChoiceIndex = -2;
 	constexpr int32 LeaveEventChoiceIndex = -3;
 
-	// 선택지의 고정 골드 비용을 감당할 수 있는지 확인.
+	// 선택지의 고정 골드 및 체력 비용을 감당할 수 있는지 확인.
 	// - bWagerAllGold(전재산 도박)는 있는 만큼만 거는 방식이라 항상 선택 가능(0골드면 EventManager가 자동 실패 처리).
 	// - 그 외에는 GoldDelta(확정 지불형)와 FailureOutcome.GoldDelta(도박형 실패 시 손실)중 음수인 쪽의
 	//   절댓값을 "필요 금액"으로 보고, 현재 골드가 그보다 적으면 선택 불가로 취급한다.
-	bool CanAffordChoice(const FCNF_EventChoice& Choice, int32 CurrentGold)
+	// - 확정 체력 소모(HealthDelta < 0)의 경우, 소모 후 체력이 0 이하로 떨어지면(사망) 선택 불가(최소 1 HP 생존 필요).
+	// - 최대 체력 감소(MaxHealthDelta < 0)의 경우, 최대 체력이 0 이하가 되면 선택 불가.
+	bool CanAffordChoice(const FCNF_EventChoice& Choice, int32 CurrentGold, float CurrentHealth, int32 CurrentFloor)
 	{
-		if (Choice.bWagerAllGold)
+		if (!Choice.bWagerAllGold)
 		{
-			return true;
+			int32 RequiredGold = 0;
+			if (Choice.GoldDelta < 0)
+			{
+				RequiredGold = FMath::Max(RequiredGold, -Choice.GoldDelta);
+			}
+			if (Choice.FailureOutcome.GoldDelta < 0)
+			{
+				RequiredGold = FMath::Max(RequiredGold, -Choice.FailureOutcome.GoldDelta);
+			}
+
+			if (CurrentGold < RequiredGold)
+			{
+				return false;
+			}
 		}
 
-		int32 RequiredGold = 0;
-		if (Choice.GoldDelta < 0)
+		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentFloor - 1);
+		if (FloorScaledHealthDelta < 0.f && CurrentHealth <= -FloorScaledHealthDelta)
 		{
-			RequiredGold = FMath::Max(RequiredGold, -Choice.GoldDelta);
-		}
-		if (Choice.FailureOutcome.GoldDelta < 0)
-		{
-			RequiredGold = FMath::Max(RequiredGold, -Choice.FailureOutcome.GoldDelta);
+			return false;
 		}
 
-		return CurrentGold >= RequiredGold;
+		if (Choice.MaxHealthDelta < 0.f && CurrentHealth + Choice.MaxHealthDelta <= 0.f)
+		{
+			return false;
+		}
+
+		return true;
 	}
 
 	// 데이터테이블 그리드 에디터에서 실제 개행을 입력하기 어려워, 리터럴 "\n"(백슬래시+n 두 글자)으로
@@ -106,6 +126,29 @@ void UCNF_EventRoomUI::NativeConstruct()
 	}
 }
 
+void UCNF_EventRoomUI::NativeDestruct()
+{
+	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicEventDungeonStatusBar")))
+	{
+		WBP_DungeonStatusBar->RemoveFromParent();
+		WBP_DungeonStatusBar = nullptr;
+	}
+
+	if (ButtonBox)
+	{
+		for (UWidget* Child : ButtonBox->GetAllChildren())
+		{
+			if (UCNF_EventChoiceButton* ChoiceBtn = Cast<UCNF_EventChoiceButton>(Child))
+			{
+				ChoiceBtn->OnEventChoicePicked.RemoveAll(this);
+			}
+		}
+		ButtonBox->ClearChildren();
+	}
+
+	Super::NativeDestruct();
+}
+
 void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 {
 	if (EventNameTextBlock)
@@ -146,10 +189,22 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 	int32 CurrentPlayerGold = 0;
 	int32 CurrentBabelFloor = 1;
+	float CurrentPlayerHealth = 100.0f;
 	if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 	{
 		CurrentPlayerGold = GI->PlayerGold;
 		CurrentBabelFloor = GI->CurrentBabelFloor;
+		CurrentPlayerHealth = GI->PlayerCurrentHP;
+	}
+	if (APawn* Pawn = GetOwningPlayerPawn())
+	{
+		if (ACNF_CharacterBase* Char = Cast<ACNF_CharacterBase>(Pawn))
+		{
+			if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
+			{
+				CurrentPlayerHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+			}
+		}
 	}
 
 	bool bAnyAffordableChoice = false;
@@ -163,7 +218,7 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		}
 
 		const FCNF_EventChoice& Choice = EventRow.Choices[i];
-		const bool bAffordable = CanAffordChoice(Choice, CurrentPlayerGold);
+		const bool bAffordable = CanAffordChoice(Choice, CurrentPlayerGold, CurrentPlayerHealth, CurrentBabelFloor);
 		bAnyAffordableChoice |= bAffordable;
 
 		// 카드 설명({damage}/{block} 등)과 동일한 방식: {chance}/{gold}/{hp} 등을 선택지 데이터 값으로 자동 치환

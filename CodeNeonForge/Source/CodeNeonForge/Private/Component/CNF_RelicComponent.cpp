@@ -296,7 +296,7 @@ void UCNF_RelicComponent::OnBattleStart()
 
 	// 저주 유물의 "적에게 취약 부여" 처럼 적을 대상으로 하는 효과에 쓸 생존 적 목록을 미리 수집
 	TArray<ACNF_CharacterBase*> AliveEnemies;
-	if (ACNF_BattleManager* BM = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
+	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
 	{
 		for (const TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
 		{
