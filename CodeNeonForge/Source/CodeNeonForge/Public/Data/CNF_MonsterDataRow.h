@@ -4,12 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Data/CNF_SpriteFlipbookSet.h"
 #include "CNF_MonsterDataRow.generated.h"
 
 class USkeletalMesh;
 class UAnimInstance;
 class UTexture2D;
-class UPaperFlipbook;
 
 // 몬스터 분류
 UENUM(BlueprintType)
@@ -129,8 +129,18 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UAnimMontage> AttackMontage;
 
-	/* 몬스터 2D 대기(Idle) 스프라이트 플립북 비동기 소프트 참조. 2D 렌더링 캐릭터
-	   (ACNF_CharacterPlayer2D)에서만 사용되며, 몬스터마다 다른 스프라이트를 데이터 기반으로 지정한다. */
+	/* 상태별(Idle/Attack/Hit/Death) 스프라이트 플립북 비동기 소프트 참조. 2D 렌더링 캐릭터
+	   (ACNF_CharacterPlayer2D)에서만 사용되며, 몬스터마다 다른 스프라이트를 데이터 기반으로 지정한다.
+	   DataTable에 이미 이 이름으로 에셋이 채워져 있어 필드명을 그대로 유지한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<UPaperFlipbook> IdleFlipbook;
+	TSoftObjectPtr<class UPaperFlipbook> IdleFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<class UPaperFlipbook> AttackFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<class UPaperFlipbook> HitFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<class UPaperFlipbook> DeathFlipbook;
 };

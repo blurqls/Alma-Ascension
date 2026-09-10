@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "Data/CNF_SpriteFlipbookSet.h"
 #include "CNF_CharacterDataRow.generated.h"
 
 class UTexture2D;
@@ -46,9 +47,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UTexture2D> PortraitTexture;
 
-	/* 2D 스프라이트 사용 시 Idle 플립북 에셋 */
+	/* 상태별(Idle/Attack/Hit/Death) 스프라이트 플립북 비동기 소프트 참조. 캐릭터마다 다른
+	   스프라이트를 데이터 기반으로 지정하며, 2D 렌더링 캐릭터(ACNF_CharacterPlayer2D)에서만 사용된다.
+	   DataTable에 이미 이 이름으로 에셋이 채워져 있어 필드명을 그대로 유지한다 (FCNF_SpriteFlipbookSet은
+	   내부 코드 쪽 파라미터 묶음 용도로만 쓰고, DataTable 행 스키마는 기존 평면 필드를 유지한다). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UPaperFlipbook> IdleFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	TSoftObjectPtr<UPaperFlipbook> AttackFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	TSoftObjectPtr<UPaperFlipbook> HitFlipbook;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	TSoftObjectPtr<UPaperFlipbook> DeathFlipbook;
 
 	/* 시작 고유 유물 ID (예: "Relic_BurningBlood", "Relic_RingOfSnake") */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Starting Equipment")

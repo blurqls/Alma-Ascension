@@ -30,6 +30,7 @@ void UCNF_Ability_CardBase::SetCardData(const FCNF_CardDataRow& InRow)
 	{
 		CurrentCardData.Enchantment = ParsedEnc;
 	}
+	bAttackAnimationPlayedThisActivation = false;
 }
 
 bool UCNF_Ability_CardBase::CanActivateAbility(
@@ -196,15 +197,23 @@ UCNF_DeckComponent* UCNF_Ability_CardBase::GetCasterDeckComponent() const
 
 void UCNF_Ability_CardBase::PlayCardCastMontage() const
 {
-	if (!CurrentCardData.CastAnimation.IsNull())
+	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
 	{
-		if (UAnimMontage* Montage = CurrentCardData.CastAnimation.LoadSynchronous())
-		{
-			if (ACharacter* AvatarChar = Cast<ACharacter>(GetAvatarActorFromActorInfo()))
-			{
-				AvatarChar->PlayAnimMontage(Montage);
-			}
-		}
+		Caster->PlayAttackAnimation(CurrentCardData.CastAnimation);
+	}
+}
+
+void UCNF_Ability_CardBase::PlayAttackAnimationOnce()
+{
+	if (bAttackAnimationPlayedThisActivation || CurrentCardData.CardType != ECNF_CardType::Attack)
+	{
+		return;
+	}
+	bAttackAnimationPlayedThisActivation = true;
+
+	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+	{
+		Caster->PlayAttackAnimation(CurrentCardData.CastAnimation);
 	}
 }
 
@@ -306,6 +315,9 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	UAbilitySystemComponent* SourceASC = GetCasterASC();
 	UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
 	if (!SourceASC || !TargetASC) return 0.0f;
+
+	PlayAttackAnimationOnce();
+	TargetChar->NotifyHitReceived();
 
 	// C++ 대미지 연산 (막히지 않고 적 체력에 직접 들어가는 실제 피해 계산)
 	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());

@@ -23,8 +23,6 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 		return;
 	}
 
-	PlayCardCastMontage();
-
 	ACNF_CharacterBase* AvatarChar = GetCasterCharacter();
 	if (AvatarChar)
 	{

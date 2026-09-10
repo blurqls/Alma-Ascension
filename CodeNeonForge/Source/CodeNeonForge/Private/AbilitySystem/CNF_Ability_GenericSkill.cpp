@@ -25,8 +25,6 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 		return;
 	}
 
-	PlayCardCastMontage();
-
 	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
 	{
 		PlayCardEffects(Caster->GetActorLocation());

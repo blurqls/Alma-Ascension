@@ -130,7 +130,11 @@ public:
 
 	/* 공격 애니메이션 몽타주 재생 (몽타주가 없으면 기본 0.6초 딜레이 반환) */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
-	float PlayAttackAnimation();
+	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage = nullptr);
+
+	/* 공격을 받는 시점(방어도로 완전히 막혔어도)에 호출한다. PlayHitVisual 가상 훅으로 위임한다. */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	void NotifyHitReceived();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<class UAnimMontage> DefaultAttackMontage;
@@ -188,7 +192,13 @@ protected:
 	   반환하면 된다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const;
 
-	virtual void ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook);
+	virtual void ApplySpriteFlipbook(const struct FCNF_SpriteFlipbookSet& InSprites);
+
+	/* 피격 시 스프라이트 전환 훅. 렌더링 방식이 다른 서브클래스만 오버라이드한다. */
+	virtual void PlayHitVisual();
+
+	/* 사망 시 스프라이트 전환 훅. 실제로 재생한 길이(초)를 반환해 사망 처리 지연 시간에 반영한다. */
+	virtual float ApplyDeathVisual();
 
 private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))

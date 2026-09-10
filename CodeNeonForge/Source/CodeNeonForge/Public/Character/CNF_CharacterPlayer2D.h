@@ -27,12 +27,32 @@ protected:
 	/* 하이라이트(CustomDepth) 대상을 3D 메시(숨겨져 있음) 대신 FlipbookComponent로 재정의한다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const override;
 
-	/* 몬스터/캐릭터 데이터의 IdleFlipbook을 FlipbookComponent에 비동기로 반영한다. */
-	virtual void ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook) override;
+	/* 몬스터/캐릭터 데이터의 상태별 플립북을 캐싱하고 Idle로 초기화한다. */
+	virtual void ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites) override;
+
+	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage) override;
+	virtual void PlayHitVisual() override;
+	virtual float ApplyDeathVisual() override;
+
+	void SetFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook);
+
+	/* ForGeneration이 예약 시점 이후로도 여전히 SpriteStateGeneration과 같을 때만 Idle로 되돌린다.
+	   호출마다 로컬 FTimerHandle을 쓰므로 Attack/Hit/Death 서로가 서로의 타이머를 알 필요가 없다. */
+	void RevertToIdleAfter(float Duration, int32 ForGeneration);
+
+	/* InFlipbook으로 전환하고, 재생 길이(GetTotalDuration, 없으면 FallbackDuration)만큼 뒤 bRevertToIdle이면
+	   Idle로 되돌린다. Attack/Hit/Death 세 훅이 공유하는 공통 처리. */
+	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration, bool bRevertToIdle);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperFlipbookComponent> FlipbookComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperZDAnimationComponent> PaperZDAnimComponent;
+
+	FCNF_SpriteFlipbookSet CachedSprites;
+
+	/* Attack/Hit/Death 호출마다 증가. 예약된 Idle 복귀 델리게이트는 발동 시점에 이 값이 자신이
+	   예약될 때와 같은지만 확인하므로, 서로 다른 타이머를 직접 참조하거나 취소할 필요가 없다. */
+	int32 SpriteStateGeneration = 0;
 };

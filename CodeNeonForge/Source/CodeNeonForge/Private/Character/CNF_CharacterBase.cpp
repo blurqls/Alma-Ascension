@@ -467,13 +467,15 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 
+	const float DeathVisualDuration = ApplyDeathVisual();
+
 	// 3. 몬스터(TeamID != 0) 사망 처리
 	if (TeamID != 0)
 	{
-		constexpr float MonsterDeathCleanupDelay = 0.8f;
+		const float MonsterDeathCleanupDelay = FMath::Max(0.8f, DeathVisualDuration);
 
 		// 소멸 즉시 리필 할 때, 같은 몬스터인 경우 구분이 안갈 때가 있어서 Delay 부여
-		constexpr float MonsterRefillDelay = 1.6f;
+		const float MonsterRefillDelay = MonsterDeathCleanupDelay * 2.0f;
 
 		// AI 컨트롤러 정지 및 디태치
 		if (AController* Ctrl = GetController())
@@ -541,6 +543,11 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 	{
 		++TimesDamagedThisCombat;
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 피격 횟수 누적: %d회"), *GetName(), TimesDamagedThisCombat);
+
+		if (Data.NewValue > 0.0f && Data.Attribute == UCNF_AttributeSet::GetHealthAttribute())
+		{
+			PlayHitVisual();
+		}
 	}
 
 	UpdateHealthBarWidget();
@@ -751,16 +758,32 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 		}
 	}
 
-	ApplySpriteFlipbook(MonsterRow.IdleFlipbook);
+	ApplySpriteFlipbook(FCNF_SpriteFlipbookSet{
+		MonsterRow.IdleFlipbook, MonsterRow.AttackFlipbook, MonsterRow.HitFlipbook, MonsterRow.DeathFlipbook });
 }
 
 void ACNF_CharacterBase::InitializeFromCharacterData(const FCNF_CharacterDataRow& CharacterRow)
 {
-	ApplySpriteFlipbook(CharacterRow.IdleFlipbook);
+	ApplySpriteFlipbook(FCNF_SpriteFlipbookSet{
+		CharacterRow.IdleFlipbook, CharacterRow.AttackFlipbook, CharacterRow.HitFlipbook, CharacterRow.DeathFlipbook });
 }
 
-void ACNF_CharacterBase::ApplySpriteFlipbook(const TSoftObjectPtr<class UPaperFlipbook>& InIdleFlipbook)
+void ACNF_CharacterBase::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites)
 {
+}
+
+void ACNF_CharacterBase::PlayHitVisual()
+{
+}
+
+void ACNF_CharacterBase::NotifyHitReceived()
+{
+	PlayHitVisual();
+}
+
+float ACNF_CharacterBase::ApplyDeathVisual()
+{
+	return 0.0f;
 }
 
 void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
@@ -782,11 +805,16 @@ bool ACNF_CharacterBase::IsAlive() const
 	return !bDeathHandled && AttributeSet && AttributeSet->GetHealth() > 0.f;
 }
 
-float ACNF_CharacterBase::PlayAttackAnimation()
+float ACNF_CharacterBase::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>& OverrideMontage)
 {
 	float Duration = 0.6f;
 
-	UAnimMontage* MontageToPlay = DefaultAttackMontage;
+	UAnimMontage* MontageToPlay = OverrideMontage.IsNull() ? nullptr : OverrideMontage.LoadSynchronous();
+
+	if (!MontageToPlay)
+	{
+		MontageToPlay = DefaultAttackMontage;
+	}
 	if (!MontageToPlay)
 	{
 		if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))

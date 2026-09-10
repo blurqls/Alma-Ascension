@@ -71,6 +71,10 @@ protected:
 	void PlayCardCastMontage() const;
 	void PlayCardEffects(const FVector& Location) const;
 
+	/* CardType이 Attack인 카드가 실제로 데미지를 적용할 때(0데미지 포함) ApplyDamageToTarget에서 호출한다.
+	   한 번의 카드 시전(Activation)당 한 번만 재생되도록 내부에서 자체적으로 가드한다. */
+	void PlayAttackAnimationOnce();
+
 	/* 생존 적 목록 조회 */
 	TArray<class ACNF_CharacterBase*> GetAliveEnemies() const;
 
@@ -126,4 +130,7 @@ protected:
 
 	/* ⭐️ 카드 인챈트(마법 부여) 17종 트리거 일괄 실행 */
 	void ExecuteCardEnchantmentEffects(class ACNF_CharacterBase* PrimaryTarget);
+
+private:
+	bool bAttackAnimationPlayedThisActivation = false;
 };

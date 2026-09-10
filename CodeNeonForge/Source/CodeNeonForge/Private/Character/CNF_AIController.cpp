@@ -263,6 +263,11 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
 			if (TotalDamage > 0.0f)
 			{
+				if (PlayerTarget)
+				{
+					PlayerTarget->NotifyHitReceived();
+				}
+
 				if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
 				{
 					const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);

@@ -22,8 +22,6 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		return;
 	}
 
-	PlayCardCastMontage();
-
 	FName BaseCardID;
 	bool bIsUpgraded = false;
 	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
