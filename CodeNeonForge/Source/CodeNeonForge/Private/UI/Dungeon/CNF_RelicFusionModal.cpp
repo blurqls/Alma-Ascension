@@ -18,6 +18,15 @@
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
+void UCNF_RelicFusionModal::ClosePopup()
+{
+	if (!bFusionCompleted)
+	{
+		OnFusionCancelled.Broadcast();
+	}
+	Super::ClosePopup();
+}
+
 void UCNF_RelicFusionModal::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -314,10 +323,23 @@ void UCNF_RelicFusionModal::UpdateSlotVisuals()
 
 void UCNF_RelicFusionModal::ExecuteRelicFusion()
 {
+	if (bIsSynthesizing || bFusionCompleted)
+	{
+		return;
+	}
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI || !RelicDataTable)
 	{
 		return;
+	}
+
+	bIsSynthesizing = true;
+	bFusionCompleted = true;
+
+	if (Btn_Synthesize)
+	{
+		Btn_Synthesize->SetIsEnabled(false);
 	}
 
 	// 1. 소지 성유물에서 3개 재료 제거

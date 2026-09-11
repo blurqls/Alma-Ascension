@@ -87,10 +87,19 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Shop")
 	void SetSoldOut(bool bSoldOut);
 
+	/* 구매 실패 피드백 메시지 표시 및 복구 타이머 가동 */
+	void ShowFeedbackMessage(const FText& MessageText, const FLinearColor& TextColor = FLinearColor(1.0f, 0.2f, 0.2f, 1.0f));
+
+	/* 가격 텍스트 및 버튼 활성화 복구 */
+	UFUNCTION()
+	void ResetPriceText();
+
 private:
 	UPROPERTY()
 	TWeakObjectPtr<UCNF_ShopUI> ParentShopUI;
 
 	UFUNCTION()
 	void OnBuyButtonClicked();
+
+	FTimerHandle FeedbackTimerHandle;
 };

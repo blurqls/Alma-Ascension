@@ -16,6 +16,7 @@ class UCNF_GameInstance;
 class UCNF_CardWidget;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardUpgraded, FName, UpgradedCardID);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardUpgradeCancelled);
 
 /**
  * 슬레이 더 스파이어 정통 2단계 제련 모달 UI:
@@ -26,6 +27,9 @@ UCLASS()
 class CODENEONFORGE_API UCNF_CardUpgradeModal : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
+
+public:
+	virtual void ClosePopup() override;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -103,6 +107,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Upgrade")
 	FOnCardUpgraded OnCardUpgraded;
 
+	UPROPERTY(BlueprintAssignable, Category = "Upgrade")
+	FOnCardUpgradeCancelled OnUpgradeCancelled;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Upgrade")
 	int32 SelectedDeckIndex = INDEX_NONE;
 
@@ -146,4 +153,6 @@ private:
 
 	void UpdatePreviewCards();
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+	bool bUpgraded = false;
 };

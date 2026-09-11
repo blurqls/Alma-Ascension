@@ -26,6 +26,8 @@ class UCNF_StatusEffectWidget;
 class UPrimitiveComponent;
 struct FOnAttributeChangeData;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCharacterResurrected, ACNF_CharacterBase*, Character, float, RestoredHealth, FName, SourceID);
+
 UCLASS()
 class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilitySystemInterface
 {
@@ -33,6 +35,16 @@ class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilityS
 
 public:
 	ACNF_CharacterBase();
+
+	/* 캐릭터 부활 시 방송되는 델리게이트 (UI 연출, 사운드, 비주얼 이펙트 바인딩용) */
+	UPROPERTY(BlueprintAssignable, Category = "Combat|Death")
+	FOnCharacterResurrected OnCharacterResurrected;
+
+	/* 치명상(체력 0 이하) 도달 시 사망 직전 호출되는 가상 훅.
+	 * 서브클래스, 유물 컴포넌트, 포션 컴포넌트 등에서 사망을 무효화하고 체력을 회복시킬 수 있음.
+	 * true 반환 시 HandleDeath 진행을 즉시 중단하고 캐릭터를 생존시킴. */
+	UFUNCTION(BlueprintCallable, Category = "Combat|Death")
+	virtual bool TryInterceptFatalDamage();
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 

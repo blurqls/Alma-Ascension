@@ -14,6 +14,7 @@ class UDataTable;
 class UCNF_GameInstance;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRelicFusionCompleted, FName, SynthesizedRelicID);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRelicFusionCancelled);
 
 USTRUCT()
 struct FCNF_RelicFusionEntry
@@ -34,6 +35,9 @@ UCLASS()
 class CODENEONFORGE_API UCNF_RelicFusionModal : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
+
+public:
+	virtual void ClosePopup() override;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -97,6 +101,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Fusion")
 	FOnRelicFusionCompleted OnRelicFusionCompleted;
 
+	UPROPERTY(BlueprintAssignable, Category = "Fusion")
+	FOnRelicFusionCancelled OnFusionCancelled;
+
 	/* 현재 3개 슬롯에 등록된 성유물 ID 배열 */
 	UPROPERTY(BlueprintReadOnly, Category = "Fusion")
 	TArray<FName> SelectedRelicIDs;
@@ -144,4 +151,7 @@ private:
 
 	void UpdateSlotVisuals();
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+	bool bIsSynthesizing = false;
+	bool bFusionCompleted = false;
 };

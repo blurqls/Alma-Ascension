@@ -26,7 +26,8 @@ enum class ECNF_PotionEffectType : uint8
 	Block		UMETA(DisplayName = "Block"),		// 방어도 획득
 	DebuffWeak	UMETA(DisplayName = "DebuffWeak"),	// 적에게 약화 부여
 	Poison		UMETA(DisplayName = "Poison"),		// 적에게 독소(Poison) 스택 부여
-	BombDamage	UMETA(DisplayName = "BombDamage")	// 적 직접 피해
+	BombDamage	UMETA(DisplayName = "BombDamage"),	// 적 직접 피해
+	Resurrect	UMETA(DisplayName = "Resurrect")	// 치명상 시 자동 소모 및 부활 (예: 요정의 병)
 };
 
 // PotionID == NAME_None 이면 빈 슬롯.

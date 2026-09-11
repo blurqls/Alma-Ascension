@@ -68,6 +68,11 @@ void UCNF_ShopItemWidget::NativeConstruct()
 
 void UCNF_ShopItemWidget::NativeDestruct()
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FeedbackTimerHandle);
+	}
+
 	if (Btn_BuyItem)
 	{
 		Btn_BuyItem->OnClicked.RemoveDynamic(this, &UCNF_ShopItemWidget::OnBuyButtonClicked);
@@ -219,31 +224,77 @@ void UCNF_ShopItemWidget::OnBuyButtonClicked()
 		Btn_BuyItem->SetIsEnabled(false);
 	}
 
-	bool bPurchaseSuccess = false;
+	ECNF_ShopPurchaseResult PurchaseResult = ECNF_ShopPurchaseResult::Failed;
 
 	if (ItemType == ECNF_ShopItemType::Card)
 	{
-		bPurchaseSuccess = ParentShopUI->TryPurchaseCard(ItemID, Price);
+		PurchaseResult = ParentShopUI->TryPurchaseCard(ItemID, Price);
 	}
 	else if (ItemType == ECNF_ShopItemType::Relic)
 	{
-		bPurchaseSuccess = ParentShopUI->TryPurchaseRelic(ItemID, Price);
+		PurchaseResult = ParentShopUI->TryPurchaseRelic(ItemID, Price);
 	}
 	else if (ItemType == ECNF_ShopItemType::Potion)
 	{
-		bPurchaseSuccess = ParentShopUI->TryPurchasePotion(ItemID, Price);
+		PurchaseResult = ParentShopUI->TryPurchasePotion(ItemID, Price);
 	}
 
-	if (bPurchaseSuccess)
+	if (PurchaseResult == ECNF_ShopPurchaseResult::Success)
 	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(FeedbackTimerHandle);
+		}
 		SetSoldOut(true);
 		UE_LOG(LogCNF, Log, TEXT("[ShopItemWidget] 구매 완료 및 품절 처리: %s (%d G)"), *ItemID.ToString(), Price);
 	}
+	else if (PurchaseResult == ECNF_ShopPurchaseResult::NotEnoughGold)
+	{
+		ShowFeedbackMessage(NSLOCTEXT("Shop", "NotEnoughGold", "골드 부족!"));
+	}
+	else if (PurchaseResult == ECNF_ShopPurchaseResult::PotionSlotsFull)
+	{
+		ShowFeedbackMessage(NSLOCTEXT("Shop", "PotionSlotsFull", "슬롯 가득 참!"));
+	}
 	else
 	{
-		if (Btn_BuyItem)
-		{
-			Btn_BuyItem->SetIsEnabled(true);
-		}
+		ShowFeedbackMessage(NSLOCTEXT("Shop", "PurchaseFailed", "구매 불가"));
+	}
+}
+
+void UCNF_ShopItemWidget::ShowFeedbackMessage(const FText& MessageText, const FLinearColor& TextColor)
+{
+	if (Text_Price)
+	{
+		Text_Price->SetText(MessageText);
+		Text_Price->SetColorAndOpacity(FSlateColor(TextColor));
+	}
+	if (Btn_BuyItem)
+	{
+		Btn_BuyItem->SetIsEnabled(false);
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(FeedbackTimerHandle);
+		World->GetTimerManager().SetTimer(FeedbackTimerHandle, this, &UCNF_ShopItemWidget::ResetPriceText, 1.3f, false);
+	}
+}
+
+void UCNF_ShopItemWidget::ResetPriceText()
+{
+	if (bIsSoldOut)
+	{
+		return;
+	}
+
+	if (Text_Price)
+	{
+		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(Price)));
+		Text_Price->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
+	}
+	if (Btn_BuyItem)
+	{
+		Btn_BuyItem->SetIsEnabled(true);
 	}
 }

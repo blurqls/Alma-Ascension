@@ -245,6 +245,13 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			}
 			break;
 		}
+
+		case ECNF_PotionEffectType::Resurrect:
+		{
+			// 부활 물약은 수동 사용 불가 — 플레이어가 치명상을 입었을 때 자동 발동
+			UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] 부활 물약은 직접 마실 수 없습니다. 치명상을 입었을 때 자동으로 발동됩니다."));
+			return false;
+		}
 	}
 
 	if (bEffectApplied)
@@ -311,6 +318,43 @@ void UCNF_PotionComponent::DiscardPotion(int32 SlotIndex)
 	ClearSlot(SlotIndex);
 }
 
+bool UCNF_PotionComponent::TryConsumeResurrectPotion(float MaxHealth, float& OutHealAmount, FName& OutPotionID)
+{
+	if (!PotionDataTable)
+	{
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			PotionDataTable = GI->GetPotionDataTable();
+		}
+	}
+
+	for (int32 i = 0; i < PotionSlots.Num(); ++i)
+	{
+		const FName SlotPotionID = PotionSlots[i].PotionID;
+		if (SlotPotionID.IsNone())
+		{
+			continue;
+		}
+
+		const FCNF_PotionDataRow* Row = PotionDataTable ? PotionDataTable->FindRow<FCNF_PotionDataRow>(SlotPotionID, TEXT("TryConsumeResurrectPotion")) : nullptr;
+		const bool bIsResurrect = (Row && Row->EffectType == ECNF_PotionEffectType::Resurrect) || SlotPotionID.ToString().Contains(TEXT("Fairy"));
+
+		if (bIsResurrect)
+		{
+			OutPotionID = SlotPotionID;
+			const float Ratio = (Row && Row->Value > 0.0f) ? Row->Value : 0.3f;
+			OutHealAmount = FMath::Max(1.0f, MaxHealth * Ratio);
+
+			UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] 부활 물약(%s) 자동 발동! 슬롯=%d, 회복량=%.0f (최대 체력의 %.0f%%)"),
+				*SlotPotionID.ToString(), i, OutHealAmount, Ratio * 100.0f);
+
+			ClearSlot(i);
+			return true;
+		}
+	}
+
+	return false;
+}
 
 bool UCNF_PotionComponent::IsSlotEmpty(int32 SlotIndex) const
 {

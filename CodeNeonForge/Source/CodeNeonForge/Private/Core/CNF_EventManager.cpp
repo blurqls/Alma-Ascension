@@ -935,6 +935,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영: %s"), *RemovedCardID.ToString());
 		}
 	}
+	GameInstance->SaveSession();
 }
 
 void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) const
@@ -989,6 +990,7 @@ void ACNF_EventManager::ApplyRelicRemoval(int32 Count, bool bPlayerChooses) cons
 	{
 		RelicComp->OnRelicsChanged.Broadcast();
 	}
+	GameInstance->SaveSession();
 }
 
 FName ACNF_EventManager::PickRandomUnownedRelic()
@@ -1071,6 +1073,11 @@ void ACNF_EventManager::EndEvent()
 	}
 
 	CurrentEventRow = FCNF_EventDataRow();
+
+	if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+	{
+		GI->SaveSession();
+	}
 
 	if (bEventPlayerDied)
 	{

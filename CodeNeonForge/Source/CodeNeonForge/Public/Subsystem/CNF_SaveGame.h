@@ -16,6 +16,20 @@ class CODENEONFORGE_API UCNF_SaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
+	/* 🛡️ 세이브 파일 무결성 검증용 해시 (변조 및 데이터 손상 감지) */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Security")
+	FString ChecksumHash;
+
+	/* 🛡️ 세이브 데이터 스키마 버전 (추후 데이터 마이그레이션 호환성 보장) */
+	UPROPERTY(VisibleAnywhere, Category = "SaveData|Security")
+	int32 SaveDataVersion = 1;
+
+	/* 🛡️ 현재 세이브 데이터의 무결성 체크섬(MD5 해시) 생성 */
+	FString GenerateChecksum() const;
+
+	/* 🛡️ 현재 저장된 ChecksumHash와 데이터 기반 계산 해시가 일치하는지 검증 */
+	bool ValidateChecksum() const;
+
 	/* 최고 도달 층수 (1~15) */
 	UPROPERTY(VisibleAnywhere, Category = "SaveData")
 	int32 HighestBabelFloor = 1;

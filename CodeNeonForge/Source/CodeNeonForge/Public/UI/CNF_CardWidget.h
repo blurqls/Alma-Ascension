@@ -99,10 +99,30 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card")
 	void TriggerCardClicked();
 
+	/* ⚡️ 카드 UI 재갱신 더티 플래그 마킹 (다음 틱에서 1회만 UpdateCardUI 실행) */
+	UFUNCTION(BlueprintCallable, Category = "Card|UI")
+	void MarkCardUIDirty();
+
 private:
 	// 호버 확대/들어올림/그리기 순서를 즉시(보간 없이) 평상시 상태로 되돌린다.
 	// 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 손패 복귀/재사용 시점에 안전하게 호출한다.
 	void ResetHoverVisualState();
+
+	/* ⚡️ ASC 어트리뷰트 바인딩 및 이벤트 드리븐 갱신 관리 */
+	void BindOwnerAttributes();
+	void UnbindOwnerAttributes();
+	void HandleOwnerAttributeChanged(const struct FOnAttributeChangeData& ChangeData);
+
+	/* 어트리뷰트 변동 감지용 델리게이트 핸들 */
+	FDelegateHandle StrengthChangedHandle;
+	FDelegateHandle DexterityChangedHandle;
+	FDelegateHandle BlockChangedHandle;
+	FDelegateHandle WeakChangedHandle;
+	FDelegateHandle ManaChangedHandle;
+	FDelegateHandle HealthChangedHandle;
+
+	TWeakObjectPtr<class UAbilitySystemComponent> BoundASC;
+	bool bCardUIDirty = false;
 
 protected:
 	// --- 부채꼴 배치 보간용 상태 (NativeTick에서 Current를 Target으로 서서히 보간) ---
@@ -188,18 +208,12 @@ public:
 	void SetSilenceState(bool bInSilenced, bool bInSilenceLocked);
 
 protected:
-	// 드래그 시 데이터 유지 및 실시간 수치 갱신용 캐시
+	// 드래그 시 데이터 유지 및 수치 갱신용 캐시
 	UPROPERTY()
 	UDataTable* CachedCardDataTable = nullptr;
 
 	UPROPERTY()
 	TWeakObjectPtr<class ACNF_BattleManager> CachedBattleManager;
-
-	float LastCachedBlock = -1.0f;
-	float LastCachedStrength = -1.0f;
-	float LastCachedMana = -1.0f;
-	int32 LastCachedTurnCards = -1;
-	int32 LastCachedTimesDamaged = -1;
 
 protected:
 	// 카드에 들어갈 텍스트

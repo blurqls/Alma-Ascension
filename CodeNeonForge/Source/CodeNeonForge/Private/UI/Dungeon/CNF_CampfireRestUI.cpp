@@ -45,6 +45,7 @@ void UCNF_CampfireRestUI::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	bActionInProgress = false;
 	SetVisibility(ESlateVisibility::Visible);
 
 	if (!CardUpgradeModalClass)
@@ -103,7 +104,7 @@ void UCNF_CampfireRestUI::NativeConstruct()
 		Btn_Proceed->OnClicked.AddUniqueDynamic(this, &UCNF_CampfireRestUI::OnProceedButtonClicked);
 	}
 
-	UpdateRestUI();
+	SetCampfireButtonsEnabled(true);
 }
 
 void UCNF_CampfireRestUI::NativeDestruct()
@@ -239,8 +240,30 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 	}
 }
 
+void UCNF_CampfireRestUI::SetCampfireButtonsEnabled(bool bEnabled)
+{
+	if (Btn_Rest)    Btn_Rest->SetIsEnabled(bEnabled);
+	if (Btn_Proceed) Btn_Proceed->SetIsEnabled(bEnabled);
+	if (!bEnabled)
+	{
+		if (Btn_Forge)  Btn_Forge->SetIsEnabled(false);
+		if (Btn_Fusion) Btn_Fusion->SetIsEnabled(false);
+	}
+	else
+	{
+		UpdateRestUI();
+	}
+}
+
 void UCNF_CampfireRestUI::ExecuteRestOption()
 {
+	if (bActionInProgress)
+	{
+		return;
+	}
+	bActionInProgress = true;
+	SetCampfireButtonsEnabled(false);
+
 	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();
 	if (!PlayerChar)
 	{
@@ -271,6 +294,13 @@ void UCNF_CampfireRestUI::ExecuteRestOption()
 
 void UCNF_CampfireRestUI::ExecuteForgeOption()
 {
+	if (bActionInProgress)
+	{
+		return;
+	}
+	bActionInProgress = true;
+	SetCampfireButtonsEnabled(false);
+
 	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 카드 제련 모달 스폰 시도"));
 
 	if (CardUpgradeModalClass)
@@ -279,6 +309,7 @@ void UCNF_CampfireRestUI::ExecuteForgeOption()
 		if (UCNF_CardUpgradeModal* UpgradeModal = Cast<UCNF_CardUpgradeModal>(CreatedWidget))
 		{
 			UpgradeModal->OnCardUpgraded.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
+			UpgradeModal->OnUpgradeCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
 			UpgradeModal->AddToViewport(15);
 			return;
 		}
@@ -289,11 +320,19 @@ void UCNF_CampfireRestUI::ExecuteForgeOption()
 		}
 	}
 
-	CompleteAndProceed();
+	bActionInProgress = false;
+	SetCampfireButtonsEnabled(true);
 }
 
 void UCNF_CampfireRestUI::ExecuteFusionOption()
 {
+	if (bActionInProgress)
+	{
+		return;
+	}
+	bActionInProgress = true;
+	SetCampfireButtonsEnabled(false);
+
 	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 성유물 연금술 모달 스폰 시도"));
 
 	if (RelicFusionModalClass)
@@ -302,6 +341,7 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 		if (UCNF_RelicFusionModal* FusionModal = Cast<UCNF_RelicFusionModal>(CreatedWidget))
 		{
 			FusionModal->OnRelicFusionCompleted.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
+			FusionModal->OnFusionCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
 			FusionModal->AddToViewport(15);
 			return;
 		}
@@ -312,7 +352,8 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 		}
 	}
 
-	CompleteAndProceed();
+	bActionInProgress = false;
+	SetCampfireButtonsEnabled(true);
 }
 
 void UCNF_CampfireRestUI::HandleChildModalCompleted(FName ResultID)
@@ -321,8 +362,17 @@ void UCNF_CampfireRestUI::HandleChildModalCompleted(FName ResultID)
 	CompleteAndProceed();
 }
 
+void UCNF_CampfireRestUI::HandleChildModalCancelled()
+{
+	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 서브 모달 취소 수신 ➔ 휴식터 상태 복원"));
+	bActionInProgress = false;
+	SetCampfireButtonsEnabled(true);
+}
+
 void UCNF_CampfireRestUI::CompleteAndProceed()
 {
+	SetCampfireButtonsEnabled(false);
+
 	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicDungeonStatusBar")))
 	{
 		WBP_DungeonStatusBar->RemoveFromParent();
@@ -350,6 +400,12 @@ void UCNF_CampfireRestUI::OnFusionButtonClicked()
 
 void UCNF_CampfireRestUI::OnProceedButtonClicked()
 {
+	if (bActionInProgress)
+	{
+		return;
+	}
+	bActionInProgress = true;
+	SetCampfireButtonsEnabled(false);
 	CompleteAndProceed();
 }
 

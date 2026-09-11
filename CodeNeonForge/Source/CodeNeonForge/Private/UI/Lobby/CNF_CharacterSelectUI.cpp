@@ -14,6 +14,12 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	bIsEmbarking = false;
+	if (Btn_Embark)
+	{
+		Btn_Embark->SetIsEnabled(true);
+	}
+
 	if (!CharacterDataTable)
 	{
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
@@ -229,11 +235,26 @@ void UCNF_CharacterSelectUI::OnAscensionNextClicked()
 
 void UCNF_CharacterSelectUI::OnBackClicked()
 {
+	if (bIsEmbarking)
+	{
+		return;
+	}
 	SetVisibility(ESlateVisibility::Collapsed);
 }
 
 void UCNF_CharacterSelectUI::OnEmbarkClicked()
 {
+	if (bIsEmbarking)
+	{
+		return;
+	}
+	bIsEmbarking = true;
+
+	if (Btn_Embark)
+	{
+		Btn_Embark->SetIsEnabled(false);
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))

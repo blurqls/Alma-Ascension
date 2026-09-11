@@ -22,7 +22,10 @@ void UCNF_SaveGameSubsystem::SaveGameToSlot()
 
 	if (CurrentSaveData)
 	{
+		// 🛡️ 디스크 저장 직전 최신 체크섬 해시 계산 및 갱신
+		CurrentSaveData->ChecksumHash = CurrentSaveData->GenerateChecksum();
 		UGameplayStatics::SaveGameToSlot(CurrentSaveData, SaveSlotName, UserIndex);
+		UE_LOG(LogCNF, Verbose, TEXT("[SaveGameSubsystem] 세이브 데이터 저장 완료 (체크섬: %s)"), *CurrentSaveData->ChecksumHash);
 	}
 }
 
@@ -40,9 +43,35 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 	}
 	else
 	{
+		// 🛡️ 세이브 파일 무결성 및 변조 검증
+		const bool bIsValid = CurrentSaveData->ValidateChecksum();
+
+		if (!bIsValid)
+		{
+			if (CurrentSaveData->ChecksumHash.IsEmpty())
+			{
+				UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] ℹ️ 이전 버전(레거시) 세이브 데이터 감지. 안전성 검증 및 신규 체크섬을 발급합니다."));
+			}
+			else
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[SaveGameSubsystem] ⚠️ 세이브 파일 무결성 검증 실패 (외부 변조 또는 파일 손상 감지)! 데이터 보호 및 안전 복구 모드를 가동합니다. (저장된 해시: %s vs 계산된 해시: %s)"),
+					*CurrentSaveData->ChecksumHash, *CurrentSaveData->GenerateChecksum());
+
+				// 변조 가능성이 높은 진행 중 런 체크포인트 즉각 격리/초기화
+				if (CurrentSaveData->bHasSavedRun)
+				{
+					CurrentSaveData->bHasSavedRun = false;
+					CurrentSaveData->SavedMasterDeckCardIDs.Empty();
+					CurrentSaveData->SavedAcquiredRelicIDs.Empty();
+					CurrentSaveData->SavedAcquiredPotionIDs.Empty();
+					CurrentSaveData->SavedActiveTimedRelics.Empty();
+				}
+			}
+		}
+
 		// ⭐️ 세이브 데이터 무결성 & 바운더리 보호 검증 (외부 변조/손상 방지)
-		CurrentSaveData->HighestBabelFloor     = FMath::Clamp(CurrentSaveData->HighestBabelFloor, 0, 101);
-		CurrentSaveData->HighestScore          = FMath::Max(0, CurrentSaveData->HighestScore);
+		CurrentSaveData->HighestBabelFloor     = FMath::Clamp(CurrentSaveData->HighestBabelFloor, 1, 101);
+		CurrentSaveData->HighestScore          = FMath::Clamp(CurrentSaveData->HighestScore, 0, 10000000);
 		CurrentSaveData->HighestAscensionLevel = FMath::Clamp(CurrentSaveData->HighestAscensionLevel, 0, 20);
 
 		if (CurrentSaveData->bHasSavedRun)
@@ -51,7 +80,7 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 			CurrentSaveData->SavedGold             = FMath::Clamp(CurrentSaveData->SavedGold, 0, 999999);
 			CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
 			CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
-			CurrentSaveData->SavedPlayerMaxHealth  = FMath::Max(1.0f, CurrentSaveData->SavedPlayerMaxHealth);
+			CurrentSaveData->SavedPlayerMaxHealth  = FMath::Clamp(CurrentSaveData->SavedPlayerMaxHealth, 1.0f, 9999.0f);
 			CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 1.0f, CurrentSaveData->SavedPlayerMaxHealth);
 
 			if (CurrentSaveData->SavedSelectedCharacterID.IsNone())
@@ -63,6 +92,13 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 			CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
 			CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
 			CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+		}
+
+		// 무결성 검증 실패(변조/손상 복구) 또는 레거시 마이그레이션인 경우, 정돈된 데이터로 새 체크섬 발급 및 즉시 디스크 재저장
+		if (!bIsValid)
+		{
+			SaveGameToSlot();
+			UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] 🛡️ 안전 검증 완료: 정상화된 데이터로 신규 체크섬을 갱신하고 재저장했습니다."));
 		}
 	}
 }
@@ -172,6 +208,11 @@ void UCNF_SaveGameSubsystem::ClearRunProgress()
 bool UCNF_SaveGameSubsystem::HasSavedRun() const
 {
 	return CurrentSaveData && CurrentSaveData->bHasSavedRun;
+}
+
+bool UCNF_SaveGameSubsystem::IsSaveDataValid() const
+{
+	return CurrentSaveData ? CurrentSaveData->ValidateChecksum() : false;
 }
 
 void UCNF_SaveGameSubsystem::ResetSaveData()

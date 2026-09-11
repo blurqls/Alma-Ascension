@@ -76,6 +76,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	void OnBattleEnd();
 
+	/* 치명상 발생 시 부활 성유물(bCanResurrect)을 보유 중인지 확인하고, 있으면 1회 발동하여 소모 처리 후 부활 체력량을 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Relic")
+	bool TryConsumeResurrectRelic(float MaxHealth, float& OutHealAmount, FName& OutRelicID);
+
 	
 
 	UPROPERTY(BlueprintAssignable, Category = "Relic|Delegates")

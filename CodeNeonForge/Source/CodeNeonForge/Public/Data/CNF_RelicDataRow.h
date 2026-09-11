@@ -151,6 +151,20 @@ struct CODENEONFORGE_API FCNF_RelicDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Battle")
 	float EndBattleHealAmount = 0.f;
 
+	// ── ⭐️ 부활 / 치명상 방어 효과 (Resurrection / Fatal Damage Intercept) ──
+
+	/* 치명상을 입었을 때 1회 사망을 방지하고 부활하는 성유물 여부 (예: 도마뱀 꼬리) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Resurrect")
+	bool bCanResurrect = false;
+
+	/* 부활 시 회복할 최대 체력 비율 (기본값: 0.5f = 50% 회복) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Resurrect")
+	float ResurrectHealPercent = 0.5f;
+
+	/* 부활 효과 발동 시 성유물 소모(비활성화) 여부 (기본값: true) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Relic|Resurrect")
+	bool bConsumeRelicOnResurrect = true;
+
 	// ── 저주 유물 전용 (TimedRelicDataTable 에서만 사용, 일반 유물은 무시됨) ──
 
 	/* BattleCount 스코프일 때 몇 번째 전투 시작까지 유효한지. */

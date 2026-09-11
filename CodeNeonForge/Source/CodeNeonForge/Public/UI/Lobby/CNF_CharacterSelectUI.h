@@ -135,4 +135,7 @@ private:
 
 	FName CurrentlySelectedCharID = FName("OA");
 	int32 CurrentAscensionLevel = 0;
+
+	/* 중복 출전 클릭(OpenLevel 중복 호출) 방어 플래그 */
+	bool bIsEmbarking = false;
 };

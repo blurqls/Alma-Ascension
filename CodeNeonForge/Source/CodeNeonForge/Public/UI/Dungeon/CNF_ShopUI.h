@@ -14,6 +14,16 @@ class UCNF_GameInstance;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosed);
 
+UENUM(BlueprintType)
+enum class ECNF_ShopPurchaseResult : uint8
+{
+	Success,
+	NotEnoughGold,
+	PotionSlotsFull,
+	AlreadySoldOut,
+	Failed
+};
+
 /**
  * 던전 상점(Shop) UI C++ 베이스 클래스
  * CNF_PopupBaseUI를 상속받아 ESC 닫기를 지원하며,
@@ -128,15 +138,15 @@ public:
 
 	/* 카드 구매 처리 */
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	bool TryPurchaseCard(FName CardID, int32 Price);
+	ECNF_ShopPurchaseResult TryPurchaseCard(FName CardID, int32 Price);
 
 	/* 성유물 구매 처리 */
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	bool TryPurchaseRelic(FName RelicID, int32 Price);
+	ECNF_ShopPurchaseResult TryPurchaseRelic(FName RelicID, int32 Price);
 
 	/* 물약 구매 처리 */
 	UFUNCTION(BlueprintCallable, Category = "Shop")
-	bool TryPurchasePotion(FName PotionID, int32 Price);
+	ECNF_ShopPurchaseResult TryPurchasePotion(FName PotionID, int32 Price);
 
 	/* 골드 UI 텍스트 갱신 */
 	UFUNCTION(BlueprintCallable, Category = "Shop")
@@ -173,6 +183,7 @@ private:
 		TWeakObjectPtr<UButton> BuyButton;
 		TWeakObjectPtr<UTextBlock> PriceText;
 		bool bSoldOut = false;
+		FTimerHandle FeedbackTimerHandle;
 	};
 
 	TArray<FCNF_ShopCardEntry> ActiveCardEntries;

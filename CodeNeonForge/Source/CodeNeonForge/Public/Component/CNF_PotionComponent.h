@@ -41,7 +41,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Potion")
 	void DiscardPotion(int32 SlotIndex);
 
-	
+	/* 치명상 발생 시 부활 물약(Resurrect)을 보유 중인지 확인하고, 있으면 즉시 자동 소모하여 부활 체력량을 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Potion")
+	bool TryConsumeResurrectPotion(float MaxHealth, float& OutHealAmount, FName& OutPotionID);
+
 	UFUNCTION(BlueprintPure, Category = "Potion")
 	bool IsSlotEmpty(int32 SlotIndex) const;
 

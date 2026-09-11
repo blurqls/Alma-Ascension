@@ -134,8 +134,15 @@ private:
 	UFUNCTION()
 	void OnProceedClicked();
 
+	/* 물약 슬롯 가득 참 피드백 텍스트 복구 핸들러 */
+	UFUNCTION()
+	void ResetPotionRewardText();
+
 	UCNF_GameInstance* GetCNFGameInstance() const;
 
 	/* 중복 진행 클릭 방어 플래그 */
 	bool bProceedClicked = false;
+
+	FTimerHandle PotionFeedbackTimerHandle;
+	FText OriginalPotionRewardText;
 };

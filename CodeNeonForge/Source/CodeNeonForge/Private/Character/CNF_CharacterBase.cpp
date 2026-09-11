@@ -363,6 +363,63 @@ void ACNF_CharacterBase::InitializeAbilities()
 		*GetName(), RegisteredCount, DeckComponent->Deck.Num());
 }
 
+bool ACNF_CharacterBase::TryInterceptFatalDamage()
+{
+	if (bDeathHandled)
+	{
+		return false;
+	}
+
+	if (!AbilitySystemComponent || !AttributeSet)
+	{
+		return false;
+	}
+
+	const float MaxHP = AttributeSet->GetMaxHealth();
+	float ResurrectHeal = 0.0f;
+	FName SourceItemName = NAME_None;
+	bool bResurrected = false;
+
+	// 1. [우선순위 1] 포션 컴포넌트의 부활 물약(예: 요정의 병) 자동 발동 검사
+	if (PotionComponent && PotionComponent->TryConsumeResurrectPotion(MaxHP, ResurrectHeal, SourceItemName))
+	{
+		bResurrected = true;
+		UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] %s 치명상 방어 성공! 부활 물약(%s) 자동 소모 (회복 체력: +%.0f)"),
+			*GetName(), *SourceItemName.ToString(), ResurrectHeal);
+	}
+	// 2. [우선순위 2] 성유물 컴포넌트의 부활 성유물(예: 도마뱀 꼬리) 1회 소모 검사
+	else if (RelicComponent && RelicComponent->TryConsumeResurrectRelic(MaxHP, ResurrectHeal, SourceItemName))
+	{
+		bResurrected = true;
+		UE_LOG(LogCNF, Warning, TEXT("[CharacterBase] %s 치명상 방어 성공! 부활 성유물(%s) 발동 (회복 체력: +%.0f)"),
+			*GetName(), *SourceItemName.ToString(), ResurrectHeal);
+	}
+
+	if (bResurrected)
+	{
+		// 체력 회복 및 게임 인스턴스 세션 동기화
+		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), ResurrectHeal);
+
+		if (UWorld* World = GetWorld())
+		{
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+			{
+				GI->PlayerCurrentHP = ResurrectHeal;
+				GI->PlayerMaxHP = MaxHP;
+			}
+		}
+
+		// 체력바 위젯 즉시 갱신
+		UpdateHealthBarWidget();
+
+		// 부활 델리게이트 방송 (VFX, SFX, 애니메이션, UI 연출 트리거)
+		OnCharacterResurrected.Broadcast(this, ResurrectHeal, SourceItemName);
+		return true;
+	}
+
+	return false;
+}
+
 void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 {
 	if (DeadActor != this)
@@ -374,6 +431,14 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 	{
 		return;
 	}
+
+	// ⭐️ [치명상 인터셉트 및 부활(Resurrect) 훅 실행]
+	if (TryInterceptFatalDamage())
+	{
+		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 치명상 인터셉트 성공 - 사망 플로우 조기 복귀"), *GetName());
+		return;
+	}
+
 	bDeathHandled = true;
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);

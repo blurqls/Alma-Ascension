@@ -70,6 +70,11 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 
 void UCNF_CombatRewardScreen::NativeDestruct()
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(PotionFeedbackTimerHandle);
+	}
+
 	if (Btn_Proceed)
 	{
 		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
@@ -165,7 +170,8 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		PotionRewardButton->SetStyle(BtnStyle);
 
 		PotionRewardText = NewObject<UTextBlock>(this);
-		PotionRewardText->SetText(FText::Format(NSLOCTEXT("Reward", "PotionFormat", "🧪  {0} 물약 획득"), PotionDisplayName));
+		OriginalPotionRewardText = FText::Format(NSLOCTEXT("Reward", "PotionFormat", "🧪  {0} 물약 획득"), PotionDisplayName);
+		PotionRewardText->SetText(OriginalPotionRewardText);
 		FSlateFontInfo Font = PotionRewardText->GetFont();
 		Font.Size = 18;
 		PotionRewardText->SetFont(Font);
@@ -310,6 +316,11 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 			const bool bEquipped = PotionComp->EquipPotion(CachedReward.PotionIDReward);
 			if (bEquipped)
 			{
+				if (UWorld* World = GetWorld())
+				{
+					World->GetTimerManager().ClearTimer(PotionFeedbackTimerHandle);
+				}
+
 				bPotionClaimed = true;
 				CachedReward.bHasPotionReward = false;
 				CachedReward.PotionIDReward = NAME_None;
@@ -336,8 +347,39 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 			else
 			{
 				UE_LOG(LogCNF, Warning, TEXT("[CombatRewardScreen] 포션 슬롯이 가득 차 장착할 수 없습니다."));
+
+				if (PotionRewardText)
+				{
+					PotionRewardText->SetText(FText::FromString(TEXT("⚠️  물약 슬롯 가득 참 (수령 불가)")));
+					PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f, 1.0f)));
+				}
+				if (PotionRewardButton)
+				{
+					PotionRewardButton->SetIsEnabled(false);
+				}
+
+				if (UWorld* World = GetWorld())
+				{
+					World->GetTimerManager().ClearTimer(PotionFeedbackTimerHandle);
+					World->GetTimerManager().SetTimer(PotionFeedbackTimerHandle, this, &UCNF_CombatRewardScreen::ResetPotionRewardText, 1.5f, false);
+				}
 			}
 		}
+	}
+}
+
+void UCNF_CombatRewardScreen::ResetPotionRewardText()
+{
+	if (bPotionClaimed) return;
+
+	if (PotionRewardText)
+	{
+		PotionRewardText->SetText(OriginalPotionRewardText.IsEmpty() ? FText::FromString(TEXT("🧪  물약 (수령 가능)")) : OriginalPotionRewardText);
+		PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.65f, 1.0f)));
+	}
+	if (PotionRewardButton)
+	{
+		PotionRewardButton->SetIsEnabled(true);
 	}
 }
 
@@ -419,6 +461,11 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 		return;
 	}
 	bProceedClicked = true;
+
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->SetIsEnabled(false);
+	}
 
 	// 미수령한 골드가 있으면 자동으로 유저에게 지급 (골드 유실 방지 UX)
 	if (!bGoldClaimed && CachedReward.GoldReward > 0)

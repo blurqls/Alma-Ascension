@@ -72,6 +72,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SaveGame")
 	bool HasSavedRun() const;
 
+	/* 🛡️ 세이브 파일 무결성 검증 결과 반환 (true: 정상, false: 변조 또는 손상 감지) */
+	UFUNCTION(BlueprintPure, Category = "SaveGame|Security")
+	bool IsSaveDataValid() const;
+
 	/* 디스크의 .sav 파일을 삭제하고 완전히 새 SaveGame 데이터로 초기화(최고기록/도감/진행 중인 런 전부 포함). */
 	UFUNCTION(BlueprintCallable, Category = "SaveGame")
 	void ResetSaveData();

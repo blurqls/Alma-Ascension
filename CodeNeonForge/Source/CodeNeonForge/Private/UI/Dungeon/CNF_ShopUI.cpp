@@ -660,8 +660,9 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 		return;
 	}
 
-	for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)
+	for (int32 i = 0; i < ActiveCardEntries.Num(); ++i)
 	{
+		FCNF_ShopCardEntry& Entry = ActiveCardEntries[i];
 		if (Entry.CardWidget.Get() == ClickedCard)
 		{
 			if (Entry.bSoldOut)
@@ -674,9 +675,15 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				Entry.BuyButton->SetIsEnabled(false);
 			}
 
-			if (TryPurchaseCard(Entry.CardID, Entry.Price))
+			const ECNF_ShopPurchaseResult Result = TryPurchaseCard(Entry.CardID, Entry.Price);
+			if (Result == ECNF_ShopPurchaseResult::Success)
 			{
 				Entry.bSoldOut = true;
+				if (UWorld* World = GetWorld())
+				{
+					World->GetTimerManager().ClearTimer(Entry.FeedbackTimerHandle);
+				}
+
 				ClickedCard->SetRenderOpacity(0.35f);
 				ClickedCard->SetIsEnabled(false);
 
@@ -692,7 +699,44 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 			}
 			else
 			{
-				if (Entry.BuyButton.IsValid())
+				if (Entry.PriceText.IsValid())
+				{
+					if (Result == ECNF_ShopPurchaseResult::NotEnoughGold)
+					{
+						Entry.PriceText->SetText(NSLOCTEXT("Shop", "CardNotEnoughGold", "골드 부족!"));
+					}
+					else
+					{
+						Entry.PriceText->SetText(NSLOCTEXT("Shop", "CardPurchaseFailed", "구매 불가"));
+					}
+					Entry.PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f, 1.0f)));
+				}
+
+				if (UWorld* World = GetWorld())
+				{
+					World->GetTimerManager().ClearTimer(Entry.FeedbackTimerHandle);
+					const int32 EntryIdx = i;
+					World->GetTimerManager().SetTimer(Entry.FeedbackTimerHandle, [this, EntryIdx]()
+					{
+						if (ActiveCardEntries.IsValidIndex(EntryIdx))
+						{
+							FCNF_ShopCardEntry& E = ActiveCardEntries[EntryIdx];
+							if (!E.bSoldOut)
+							{
+								if (E.PriceText.IsValid())
+								{
+									E.PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(E.Price)));
+									E.PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
+								}
+								if (E.BuyButton.IsValid())
+								{
+									E.BuyButton->SetIsEnabled(true);
+								}
+							}
+						}
+					}, 1.2f, false);
+				}
+				else if (Entry.BuyButton.IsValid())
 				{
 					Entry.BuyButton->SetIsEnabled(true);
 				}
@@ -702,18 +746,18 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 	}
 }
 
-bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
+ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 {
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
-		return false;
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	if (GI->PlayerGold < Price)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
-		return false;
+		return ECNF_ShopPurchaseResult::NotEnoughGold;
 	}
 
 	GI->PlayerGold -= Price;
@@ -743,21 +787,21 @@ bool UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 구매 성공: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
-	return true;
+	return ECNF_ShopPurchaseResult::Success;
 }
 
-bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
+ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 {
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
-		return false;
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	if (GI->PlayerGold < Price)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
-		return false;
+		return ECNF_ShopPurchaseResult::NotEnoughGold;
 	}
 
 	GI->PlayerGold -= Price;
@@ -792,41 +836,41 @@ bool UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 성유물 구매 성공: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
-	return true;
+	return ECNF_ShopPurchaseResult::Success;
 }
 
-bool UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
+ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
 {
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
-		return false;
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	if (GI->PlayerGold < Price)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 물약 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
-		return false;
+		return ECNF_ShopPurchaseResult::NotEnoughGold;
 	}
 
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
 	if (!PlayerChar)
 	{
-		return false;
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
 	if (!PotionComp)
 	{
-		return false;
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	const bool bEquipped = PotionComp->EquipPotion(PotionID);
 	if (!bEquipped)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 물약 구매 실패: 포션 슬롯 가득 참"));
-		return false;
+		return ECNF_ShopPurchaseResult::PotionSlotsFull;
 	}
 
 	GI->PlayerGold -= Price;
@@ -844,7 +888,7 @@ bool UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
 	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 물약 구매 성공: %s (남은 골드: %dG)"), *PotionID.ToString(), GI->PlayerGold);
-	return true;
+	return ECNF_ShopPurchaseResult::Success;
 }
 
 int32 UCNF_ShopUI::CalculateCardPrice(ECNF_CardRarity Rarity) const
@@ -895,6 +939,14 @@ void UCNF_ShopUI::NativeDestruct()
 	if (Btn_CardRemoval)
 	{
 		Btn_CardRemoval->OnClicked.RemoveDynamic(this, &UCNF_ShopUI::OnCardRemovalClicked);
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)
+		{
+			World->GetTimerManager().ClearTimer(Entry.FeedbackTimerHandle);
+		}
 	}
 
 	for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)

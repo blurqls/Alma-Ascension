@@ -19,6 +19,15 @@
 #include "Input/Reply.h"
 #include "CodeNeonForge.h"
 
+void UCNF_CardUpgradeModal::ClosePopup()
+{
+	if (!bUpgraded)
+	{
+		OnUpgradeCancelled.Broadcast();
+	}
+	Super::ClosePopup();
+}
+
 void UCNF_CardUpgradeModal::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -330,12 +339,21 @@ void UCNF_CardUpgradeModal::CancelCardSelection()
 void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 {
 	UCNF_GameInstance* GI = GetCNFGameInstance();
-	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(SelectedDeckIndex))
+	if (!GI || SelectedDeckIndex == INDEX_NONE || !GI->MasterDeckCardIDs.IsValidIndex(SelectedDeckIndex) || bUpgraded)
 	{
 		return;
 	}
+	bUpgraded = true;
 
-	GI->MasterDeckCardIDs[SelectedDeckIndex] = UpgradedCardID;
+	if (Btn_ConfirmUpgrade)
+	{
+		Btn_ConfirmUpgrade->SetIsEnabled(false);
+	}
+
+	const int32 TargetIndex = SelectedDeckIndex;
+	SelectedDeckIndex = INDEX_NONE;
+
+	GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
 
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
@@ -343,7 +361,7 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	{
 		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			DeckComp->UpgradeCardInDeck(SelectedDeckIndex);
+			DeckComp->UpgradeCardInDeck(TargetIndex);
 			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent::UpgradeCardInDeck 호출로 전체 더미(Deck/Hand/Discard/Exhaust) 강화 즉시 반영 완료: %s → %s"),
 				*SelectedCardID.ToString(), *UpgradedCardID.ToString());
 		}
@@ -353,7 +371,7 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	GI->SaveSession();
 
 	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정 및 세이브 저장 완료: %s → %s (덱 %d번)"),
-		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), SelectedDeckIndex);
+		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
 
 	OnCardUpgraded.Broadcast(UpgradedCardID);
 	ClosePopup();

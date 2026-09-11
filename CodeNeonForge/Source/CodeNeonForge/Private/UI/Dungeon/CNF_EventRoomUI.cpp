@@ -274,6 +274,10 @@ void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 	if (ChoiceIndex == ResultConfirmChoiceIndex)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 결과 화면 확인 버튼 클릭"));
+		if (ButtonBox)
+		{
+			ButtonBox->SetIsEnabled(false);
+		}
 		OnEventResultConfirmed.Broadcast();
 		return;
 	}
@@ -281,6 +285,10 @@ void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 	if (ChoiceIndex == ResultRetryChoiceIndex)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 결과 화면 재도전 버튼 클릭"));
+		if (ButtonBox)
+		{
+			ButtonBox->SetIsEnabled(false);
+		}
 		OnEventResultRetryRequested.Broadcast();
 		return;
 	}

@@ -39,10 +39,13 @@ void UCNF_CardWidget::NativeConstruct()
     }
 
     ResetHoverVisualState();
+    BindOwnerAttributes();
 }
 
 void UCNF_CardWidget::NativeDestruct()
 {
+    UnbindOwnerAttributes();
+
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(DragVisibilityFailsafeHandle);
@@ -282,63 +285,26 @@ void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
     Super::NativeTick(MyGeometry, InDeltaTime);
 
-    // ─── 전투 중 방어도, 마나, 힘, 피격 횟수, 카드 시전 횟수 변동 시 실시간(Real-Time) 툴팁/코스트 자동 갱신 ───
-    if (!CardID.IsNone())
+    // ─── 이벤트 드리븐(Event-Driven) 툴팁/코스트 자동 갱신 ───
+    if (bCardUIDirty)
     {
-        if (!CachedCardDataTable)
+        bCardUIDirty = false;
+        if (!CardID.IsNone())
         {
-            if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
-            {
-                CachedCardDataTable = GI->GetCardDataTable();
-            }
             if (!CachedCardDataTable)
             {
-                CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-            }
-        }
-
-        if (CachedCardDataTable)
-        {
-            float CurBlock = 0.0f;
-            float CurStrength = 0.0f;
-            float CurMana = 0.0f;
-            int32 CurTurnCards = 0;
-            int32 CurTimesDamaged = 0;
-
-            if (APawn* OwningPawn = GetOwningPlayerPawn())
-            {
-                if (ACNF_CharacterBase* OwningChar = Cast<ACNF_CharacterBase>(OwningPawn))
+                if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
                 {
-                    CurTimesDamaged = OwningChar->GetTimesDamagedThisCombat();
-                    if (UAbilitySystemComponent* ASC = OwningChar->GetAbilitySystemComponent())
-                    {
-                        CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-                        CurStrength = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-                        CurMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-                    }
+                    CachedCardDataTable = GI->GetCardDataTable();
+                }
+                if (!CachedCardDataTable)
+                {
+                    CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
                 }
             }
-            if (!CachedBattleManager.IsValid())
-            {
-                CachedBattleManager = ACNF_BattleManager::Get(this);
-            }
-            if (CachedBattleManager.IsValid())
-            {
-                CurTurnCards = CachedBattleManager->TurnCardsPlayedCount;
-            }
 
-            if (!FMath::IsNearlyEqual(CurBlock, LastCachedBlock, 0.01f) ||
-                !FMath::IsNearlyEqual(CurStrength, LastCachedStrength, 0.01f) ||
-                !FMath::IsNearlyEqual(CurMana, LastCachedMana, 0.01f) ||
-                CurTurnCards != LastCachedTurnCards ||
-                CurTimesDamaged != LastCachedTimesDamaged)
+            if (CachedCardDataTable)
             {
-                LastCachedBlock = CurBlock;
-                LastCachedStrength = CurStrength;
-                LastCachedMana = CurMana;
-                LastCachedTurnCards = CurTurnCards;
-                LastCachedTimesDamaged = CurTimesDamaged;
-
                 UpdateCardUI(CachedCardDataTable);
             }
         }
@@ -512,6 +478,12 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
     }
 
     CachedCardDataTable = CardDataTable;
+
+    // ASC 어트리뷰트 변동 델리게이트 바인딩 상태 확인 및 지연 바인딩 지원
+    if (!BoundASC.IsValid())
+    {
+        BindOwnerAttributes();
+    }
 
     FName BaseCardID;
     bool bIsUpgraded = false;
@@ -868,3 +840,89 @@ void UCNF_CardWidget::SetSilenceState(bool bInSilenced, bool bInSilenceLocked)
 		SetRenderOpacity(1.0f);
 	}
 }
+
+void UCNF_CardWidget::MarkCardUIDirty()
+{
+	bCardUIDirty = true;
+}
+
+void UCNF_CardWidget::BindOwnerAttributes()
+{
+	APawn* OwningPawn = GetOwningPlayerPawn();
+	ACNF_CharacterBase* OwningChar = OwningPawn ? Cast<ACNF_CharacterBase>(OwningPawn) : nullptr;
+	UAbilitySystemComponent* ASC = OwningChar ? OwningChar->GetAbilitySystemComponent() : nullptr;
+
+	if (!ASC)
+	{
+		return;
+	}
+
+	if (BoundASC.Get() == ASC)
+	{
+		return;
+	}
+
+	if (BoundASC.IsValid())
+	{
+		UnbindOwnerAttributes();
+	}
+
+	BoundASC = ASC;
+
+	StrengthChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStrengthAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+	DexterityChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetDexterityAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+	BlockChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetBlockAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+	WeakChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetWeakAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+	ManaChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+	HealthChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute())
+		.AddUObject(this, &UCNF_CardWidget::HandleOwnerAttributeChanged);
+}
+
+void UCNF_CardWidget::UnbindOwnerAttributes()
+{
+	if (UAbilitySystemComponent* ASC = BoundASC.Get())
+	{
+		if (StrengthChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStrengthAttribute()).Remove(StrengthChangedHandle);
+			StrengthChangedHandle.Reset();
+		}
+		if (DexterityChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetDexterityAttribute()).Remove(DexterityChangedHandle);
+			DexterityChangedHandle.Reset();
+		}
+		if (BlockChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetBlockAttribute()).Remove(BlockChangedHandle);
+			BlockChangedHandle.Reset();
+		}
+		if (WeakChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetWeakAttribute()).Remove(WeakChangedHandle);
+			WeakChangedHandle.Reset();
+		}
+		if (ManaChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetManaAttribute()).Remove(ManaChangedHandle);
+			ManaChangedHandle.Reset();
+		}
+		if (HealthChangedHandle.IsValid())
+		{
+			ASC->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute()).Remove(HealthChangedHandle);
+			HealthChangedHandle.Reset();
+		}
+	}
+	BoundASC.Reset();
+}
+
+void UCNF_CardWidget::HandleOwnerAttributeChanged(const FOnAttributeChangeData& ChangeData)
+{
+	bCardUIDirty = true;
+}
+

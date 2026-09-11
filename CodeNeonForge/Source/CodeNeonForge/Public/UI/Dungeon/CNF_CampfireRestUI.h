@@ -131,7 +131,15 @@ private:
 	UFUNCTION()
 	void HandleChildModalCompleted(FName ResultID);
 
+	UFUNCTION()
+	void HandleChildModalCancelled();
+
+	void SetCampfireButtonsEnabled(bool bEnabled);
+
 	void UpdateRestUI();
 	UCNF_GameInstance* GetCNFGameInstance() const;
 	ACNF_CharacterBase* GetPlayerCharacter() const;
+
+	/* 상호작용 진행 중 중복 클릭 방어 플래그 */
+	bool bActionInProgress = false;
 };

@@ -496,3 +496,56 @@ void UCNF_RelicComponent::OnBattleEnd()
 
 	OnRelicBattleEndHeal.Broadcast(TotalHeal);
 }
+
+bool UCNF_RelicComponent::TryConsumeResurrectRelic(float MaxHealth, float& OutHealAmount, FName& OutRelicID)
+{
+	if (!RelicDataTable)
+	{
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			RelicDataTable = GI->GetRelicDataTable();
+		}
+	}
+
+	for (FCNF_RelicItem& Item : Relics)
+	{
+		if (!Item.bIsActive || Item.RelicID.IsNone())
+		{
+			continue;
+		}
+
+		const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID, Item.bIsTimed);
+		const bool bCanResurrect = (Row && Row->bCanResurrect) || Item.RelicID.ToString().Contains(TEXT("LizardTail"));
+
+		if (bCanResurrect)
+		{
+			OutRelicID = Item.RelicID;
+			const float Ratio = Row ? FMath::Clamp(Row->ResurrectHealPercent, 0.05f, 1.0f) : 0.5f;
+			OutHealAmount = FMath::Max(1.0f, MaxHealth * Ratio);
+
+			const bool bShouldConsume = (!Row || Row->bConsumeRelicOnResurrect);
+			if (bShouldConsume)
+			{
+				Item.bIsActive = false;
+
+				// GameInstance 세션 동기화: 1회용 소모성 유물이면 영구 소모 처리
+				if (const AActor* OwnerActor = GetOwner())
+				{
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
+					{
+						GI->AcquiredRelicIDs.RemoveSingle(Item.RelicID);
+						GI->SaveSession();
+					}
+				}
+			}
+
+			UE_LOG(LogCNF, Warning, TEXT("[RelicComponent] 부활 성유물(%s) 발동! 회복량=%.0f (소모 여부=%s)"),
+				*OutRelicID.ToString(), OutHealAmount, bShouldConsume ? TEXT("True") : TEXT("False"));
+
+			OnRelicsChanged.Broadcast();
+			return true;
+		}
+	}
+
+	return false;
+}
