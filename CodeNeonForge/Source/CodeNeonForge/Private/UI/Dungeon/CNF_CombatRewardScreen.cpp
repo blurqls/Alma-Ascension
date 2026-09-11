@@ -187,7 +187,14 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		FText RelicDisplayName = FText::FromName(CachedReward.RelicReward.RelicID);
 		if (!RelicDataTable)
 		{
-			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+			{
+				RelicDataTable = GI->GetRelicDataTable();
+			}
+			if (!RelicDataTable)
+			{
+				RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			}
 		}
 
 		if (RelicDataTable)

@@ -4,12 +4,26 @@
 #include "UI/CNF_PopupBaseUI.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/Reply.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "CodeNeonForge.h"
+
+TArray<TWeakObjectPtr<UCNF_PopupBaseUI>> UCNF_PopupBaseUI::ActivePopupStack;
 
 void UCNF_PopupBaseUI::NativeConstruct()
 {
 	Super::NativeConstruct();
 	
 	SetIsFocusable(true);
+
+	// 스택 정리: 유효하지 않거나 이미 소멸된 팝업 제거
+	ActivePopupStack.RemoveAll([this](const TWeakObjectPtr<UCNF_PopupBaseUI>& Ptr)
+	{
+		UCNF_PopupBaseUI* Popup = Ptr.Get();
+		return !Popup || Popup == this || !Popup->IsInViewport();
+	});
+
+	// 최신 팝업을 스택 최상단에 등록
+	ActivePopupStack.Add(this);
 	
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
@@ -21,18 +35,18 @@ void UCNF_PopupBaseUI::NativeConstruct()
 		PC->SetInputMode(InputMode);
 		PC->bShowMouseCursor = true;
 	}
+
+	UE_LOG(LogCNF, Log, TEXT("[PopupBaseUI] 팝업 생성 및 UI 포커스 적용: %s (활성 팝업 스택: %d개)"),
+		*GetName(), ActivePopupStack.Num());
 }
 
 void UCNF_PopupBaseUI::NativeDestruct()
 {
-	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
-	{
-		FInputModeGameAndUI InputMode;
-		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-		InputMode.SetHideCursorDuringCapture(false);
-		PC->SetInputMode(InputMode);
-		PC->bShowMouseCursor = true;
-	}
+	// 스택에서 현재 팝업 제거
+	ActivePopupStack.Remove(this);
+
+	// 부모/상위 팝업 잔여 상태를 확인하여 안전하게 InputMode 및 포커스 복원
+	RestoreAppropriateInputMode(GetWorld());
 
 	Super::NativeDestruct();
 }
@@ -42,7 +56,6 @@ FReply UCNF_PopupBaseUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	if (InKeyEvent.GetKey() == EKeys::Escape)
 	{
 		ClosePopup();
-		
 		return FReply::Handled(); 
 	}
 	
@@ -51,14 +64,93 @@ FReply UCNF_PopupBaseUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 
 void UCNF_PopupBaseUI::ClosePopup()
 {
+	ActivePopupStack.Remove(this);
+
 	if (IsInViewport() || GetParent() != nullptr)
 	{
 		RemoveFromParent();
 	}
 	
-	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+	// RemoveFromParent 직후 혹시 모를 잔류 상태 대비 2차 검증 복원
+	RestoreAppropriateInputMode(GetWorld());
+}
+
+void UCNF_PopupBaseUI::RestoreAppropriateInputMode(UWorld* World)
+{
+	if (!World || World->bIsTearingDown)
 	{
-		FInputModeGameAndUI InputMode;
+		ActivePopupStack.Empty();
+		return;
+	}
+
+	APlayerController* PC = World->GetFirstPlayerController();
+	if (!PC)
+	{
+		return;
+	}
+
+	// 1. 스택 정리: 이미 화면에서 내려갔거나 유효하지 않은 팝업 제거
+	ActivePopupStack.RemoveAll([](const TWeakObjectPtr<UCNF_PopupBaseUI>& Ptr)
+	{
+		UCNF_PopupBaseUI* Popup = Ptr.Get();
+		return !Popup || !Popup->IsInViewport();
+	});
+
+	// 2. 스택 역순(LIFO)으로 최상단 유효 팝업 탐색
+	UCNF_PopupBaseUI* TopPopup = nullptr;
+	for (int32 i = ActivePopupStack.Num() - 1; i >= 0; --i)
+	{
+		if (UCNF_PopupBaseUI* P = ActivePopupStack[i].Get())
+		{
+			if (P->IsInViewport() && P->GetVisibility() != ESlateVisibility::Collapsed && P->GetVisibility() != ESlateVisibility::Hidden)
+			{
+				TopPopup = P;
+				break;
+			}
+		}
+	}
+
+	// 3. 만약 스택이 비어있더라도 혹시 뷰포트에 잔류 중인 UCNF_PopupBaseUI가 있는지 2차 점검 (안전망)
+	if (!TopPopup)
+	{
+		TArray<UUserWidget*> FoundPopups;
+		UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, FoundPopups, UCNF_PopupBaseUI::StaticClass(), false);
+		for (UUserWidget* W : FoundPopups)
+		{
+			if (UCNF_PopupBaseUI* Other = Cast<UCNF_PopupBaseUI>(W))
+			{
+				if (Other->IsInViewport() && Other->GetVisibility() != ESlateVisibility::Collapsed && Other->GetVisibility() != ESlateVisibility::Hidden)
+				{
+					TopPopup = Other;
+					ActivePopupStack.AddUnique(Other);
+					break;
+				}
+			}
+		}
+	}
+
+	// 4. 활성 팝업이 아직 남아있다면 UIOnly 모드 유지 및 상위 팝업으로 포커스 인계
+	if (TopPopup)
+	{
+		FInputModeUIOnly InputMode;
+		if (TSharedPtr<SWidget> TopWidget = TopPopup->GetCachedWidget())
+		{
+			InputMode.SetWidgetToFocus(TopWidget.ToSharedRef());
+		}
 		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+		TopPopup->SetFocus();
+		UE_LOG(LogCNF, Log, TEXT("[PopupBaseUI] 상위 팝업(%s) 포커스 복원 (남은 팝업 스택: %d개)"),
+			*TopPopup->GetName(), ActivePopupStack.Num());
+	}
+	else
+	{
+		// 5. 모든 팝업이 닫힌 경우에만 안전하게 GameAndUI 모드로 복귀
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+		UE_LOG(LogCNF, Log, TEXT("[PopupBaseUI] 모든 팝업 종료: GameAndUI 입력 모드 복원"));
 	}
 }

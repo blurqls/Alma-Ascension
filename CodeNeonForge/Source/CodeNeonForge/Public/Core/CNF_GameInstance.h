@@ -192,6 +192,64 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Asset")
 	void PreloadCommonGameAssets();
 
+	/* ─── 중앙 캐시된 핵심 데이터테이블 (StaticLoadObject 중복 호출 및 히칭 방지) ─── */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> CardDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> RelicDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> MonsterDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> PotionDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> BattleDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> EventDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> DialogueDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> EnchantmentDataTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
+	TObjectPtr<UDataTable> CharacterDataTable;
+
+	/* 월드 컨텍스트로부터 UCNF_GameInstance 인스턴스를 손쉽게 획득하는 정적 헬퍼 */
+	static UCNF_GameInstance* Get(const UObject* WorldContextObject);
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetCardDataTable() const { return CardDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetRelicDataTable() const { return RelicDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetMonsterDataTable() const { return MonsterDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetPotionDataTable() const { return PotionDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetBattleDataTable() const { return BattleDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetEventDataTable() const { return EventDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetDialogueDataTable() const { return DialogueDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetEnchantmentDataTable() const { return EnchantmentDataTable; }
+
+	UFUNCTION(BlueprintPure, Category = "Data|Cached")
+	UDataTable* GetCharacterDataTable() const { return CharacterDataTable; }
+
 private:
 	/* GameInstance 수명 동안 메모리에 상주시켜 레벨 로딩 렉을 방지하는 사전 로드 에셋 캐시 */
 	UPROPERTY()

@@ -96,6 +96,12 @@ void UCNF_ShopUI::NativeConstruct()
 	{
 		CardRemovalModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
 	}
+	if (UCNF_GameInstance* GI = GetCNFGameInstance())
+	{
+		if (!CardDataTable) CardDataTable = GI->GetCardDataTable();
+		if (!RelicDataTable) RelicDataTable = GI->GetRelicDataTable();
+		if (!PotionDataTable) PotionDataTable = GI->GetPotionDataTable();
+	}
 	if (!CardDataTable)
 	{
 		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));

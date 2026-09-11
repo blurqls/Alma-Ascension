@@ -8,10 +8,14 @@
 
 class UCNF_CardWidget;
 class UDragDropOperation;
+class UBorder;
 
 /* 이 구역에 카드가 드롭됐을 때 브로드캐스트. 실제 카드 사용 처리(서버 RPC, 손패 갱신 등)는
    이 델리게이트를 구독하는 쪽(주로 UCNF_DungeonWidget)에서 담당한다. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDroppedInZone, UCNF_CardWidget*, DroppedCard);
+
+/* 드롭존 위로 카드가 드래그 진입하거나 이탈했을 때 브로드캐스트 */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCardDragHoverChanged, bool, bIsHovered, UCNF_CardWidget*, DraggedCard);
 
 /**
  * 카드를 "사용"하는 것으로 인정되는 전용 드롭 구역.
@@ -27,11 +31,40 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Card")
 	FOnCardDroppedInZone OnCardDroppedInZone;
 
-protected:
-	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+	UPROPERTY(BlueprintAssignable, Category = "Card")
+	FOnCardDragHoverChanged OnCardDragHoverChanged;
 
-	/* 드래그가 이 구역 위로 들어올 때/벗어날 때. 하이라이트 등 시각 피드백을 넣고 싶으면 WBP에서
-	   이 이벤트들을 오버라이드하거나, 필요 시 여기에 C++ 로직을 추가하면 된다. */
+	UFUNCTION(BlueprintPure, Category = "Card")
+	bool IsDragHovered() const { return bIsDragHovered; }
+
+	UFUNCTION(BlueprintPure, Category = "Card")
+	UCNF_CardWidget* GetCurrentDraggedCard() const { return CurrentHoveredCard.Get(); }
+
+	UFUNCTION(BlueprintCallable, Category = "Card|Visual")
+	void SetDropZoneHighlight(bool bHighlight);
+
+protected:
+	virtual void NativeConstruct() override;
+	virtual bool NativeOnDrop(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 	virtual void NativeOnDragEnter(const FGeometry& InGeometry, const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
 	virtual void NativeOnDragLeave(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation) override;
+
+	/* WBP에서 비주얼 이펙트나 사운드/애니메이션을 추가로 제어할 수 있는 블루프린트 구현 이벤트 */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Card|Visual")
+	void OnDragHoverVisualChanged(bool bHighlight, UCNF_CardWidget* DraggedCard);
+
+	UPROPERTY(meta = (BindWidgetOptional), BlueprintReadOnly, Category = "Card|Visual")
+	TObjectPtr<UBorder> DropZoneBorder;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Visual")
+	FLinearColor NormalBrushColor = FLinearColor(0.f, 0.f, 0.f, 0.f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Visual")
+	FLinearColor HighlightBrushColor = FLinearColor(0.15f, 0.6f, 1.0f, 0.35f);
+
+private:
+	UPROPERTY(Transient)
+	bool bIsDragHovered = false;
+
+	TWeakObjectPtr<UCNF_CardWidget> CurrentHoveredCard = nullptr;
 };

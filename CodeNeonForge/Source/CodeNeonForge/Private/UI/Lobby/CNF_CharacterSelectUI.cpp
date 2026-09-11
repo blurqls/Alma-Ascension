@@ -16,7 +16,14 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 
 	if (!CharacterDataTable)
 	{
-		CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CharacterDataTable = GI->GetCharacterDataTable();
+		}
+		if (!CharacterDataTable)
+		{
+			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		}
 	}
 
 	if (UWorld* World = GetWorld())
@@ -115,7 +122,14 @@ void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
 {
 	if (!CharacterDataTable)
 	{
-		CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CharacterDataTable = GI->GetCharacterDataTable();
+		}
+		if (!CharacterDataTable)
+		{
+			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		}
 	}
 
 	if (!CharacterDataTable)
@@ -294,7 +308,14 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 	// 1. 데이터테이블(DT_CharacterData)에서 동적 정보 로드 시도
 	if (!CharacterDataTable)
 	{
-		CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CharacterDataTable = GI->GetCharacterDataTable();
+		}
+		if (!CharacterDataTable)
+		{
+			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+		}
 	}
 
 	if (CharacterDataTable)
@@ -311,7 +332,15 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(FString::Printf(TEXT("%d"), Row->StartingGold)));
 
 			// ⭐️ 유물 데이터 테이블 (DT_RelicData) 동적 연동하여 시작 유물 명칭, 설명, 아이콘 렌더링!
-			UDataTable* RelicDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			UDataTable* RelicDT = nullptr;
+			if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+			{
+				RelicDT = GI->GetRelicDataTable();
+			}
+			if (!RelicDT)
+			{
+				RelicDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			}
 			const FCNF_RelicDataRow* RelicRow = (RelicDT && !Row->StartingRelicID.IsNone()) ? RelicDT->FindRow<FCNF_RelicDataRow>(Row->StartingRelicID, TEXT("SelectUI")) : nullptr;
 
 			if (Text_StartingRelicName)

@@ -18,6 +18,7 @@
 #include "UI/CNF_CardWidget.h"
 #include "Data/CNF_CardDataRow.h"
 #include "UI/Dungeon/CNF_DungeonWidget.h"
+#include "Core/CNF_GameInstance.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Algo/Reverse.h"
 #include "CodeNeonForge.h"
@@ -362,7 +363,14 @@ void UCNF_CardListPopupUI::SortAndRefreshGrid()
 
 	if (!CachedCardDataTable)
 	{
-		CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CachedCardDataTable = GI->GetCardDataTable();
+		}
+		if (!CachedCardDataTable)
+		{
+			CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 
 	if (CurrentSortMode == ECNF_CardSortMode::Type)
@@ -649,7 +657,14 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 
 	if (!CardDataTable)
 	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+		if (!CardDataTable)
+		{
+			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 
 	if (!CardWidgetClass || !CardDataTable)

@@ -40,19 +40,17 @@ void ACNF_PlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();
 
+#if !UE_BUILD_SHIPPING
 	if (InputComponent)
 	{
 		InputComponent->BindKey(DebugToggleKey, IE_Pressed, this, &ACNF_PlayerController::ToggleDebugMenu);
 	}
+#endif
 }
 
 void ACNF_PlayerController::ToggleDebugMenu()
 {
-#if UE_BUILD_SHIPPING
-	// 🛡️ 상용화 패키징 빌드(Shipping)에서는 디버그 치트 메뉴 실행 무효화
-	return;
-#endif
-
+#if !UE_BUILD_SHIPPING
 	if (!IsLocalController())
 	{
 		return;
@@ -94,7 +92,10 @@ void ACNF_PlayerController::ToggleDebugMenu()
 			DebugCheatMenuInstance->SetVisibility(ESlateVisibility::Collapsed);
 			DebugCheatMenuInstance->RemoveFromParent();
 			FInputModeGameAndUI InputMode;
+			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			InputMode.SetHideCursorDuringCapture(false);
 			SetInputMode(InputMode);
+			bShowMouseCursor = true;
 			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 숨김 및 제거"));
 		}
 		else
@@ -103,6 +104,7 @@ void ACNF_PlayerController::ToggleDebugMenu()
 			UE_LOG(LogCNF, Log, TEXT("[PlayerController] 디버그 메뉴 표시"));
 		}
 	}
+#endif
 }
 
 

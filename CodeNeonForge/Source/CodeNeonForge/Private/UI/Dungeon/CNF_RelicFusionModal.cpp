@@ -26,7 +26,14 @@ void UCNF_RelicFusionModal::NativeConstruct()
 
 	if (!RelicDataTable)
 	{
-		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			RelicDataTable = GI->GetRelicDataTable();
+		}
+		if (!RelicDataTable)
+		{
+			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		}
 	}
 
 	if (Btn_Slot_1)
@@ -124,7 +131,11 @@ void UCNF_RelicFusionModal::RefreshOwnedRelics()
 
 	if (!RelicDataTable)
 	{
-		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		RelicDataTable = GI->GetRelicDataTable();
+		if (!RelicDataTable)
+		{
+			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		}
 	}
 
 	// 현재 슬롯에 등록되지 않은 소지 성유물만 리스트에 전시

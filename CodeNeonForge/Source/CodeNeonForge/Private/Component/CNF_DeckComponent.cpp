@@ -37,14 +37,12 @@ void UCNF_DeckComponent::InitDeck()
 	// 플레이어 캐릭터인 경우 항상 GameInstance의 최신 MasterDeckCardIDs와 동기화
 	if (AActor* OwnerActor = GetOwner())
 	{
-		if (UGameInstance* GI = OwnerActor->GetGameInstance())
+		UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance());
+		if (CNFGI)
 		{
-			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+			if (CNFGI->MasterDeckCardIDs.Num() > 0)
 			{
-				if (CNFGI->MasterDeckCardIDs.Num() > 0)
-				{
-					MasterDeck = CNFGI->MasterDeckCardIDs;
-				}
+				MasterDeck = CNFGI->MasterDeckCardIDs;
 			}
 		}
 
@@ -55,7 +53,18 @@ void UCNF_DeckComponent::InitDeck()
 			{
 				if (!CardDataTable)
 				{
-					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					if (CNFGI)
+					{
+						CardDataTable = CNFGI->GetCardDataTable();
+					}
+					else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+					{
+						CardDataTable = GI->GetCardDataTable();
+					}
+					if (!CardDataTable)
+					{
+						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					}
 				}
 
 				if (CardDataTable)
@@ -149,7 +158,14 @@ void UCNF_DeckComponent::PreloadDeckAssets()
 {
 	if (!CardDataTable)
 	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+		if (!CardDataTable)
+		{
+			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 
 	if (!CardDataTable)
@@ -461,16 +477,14 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 		// 2. GameInstance 마스터 덱 리스트와 동기화
 		if (AActor* OwnerActor = GetOwner())
 		{
-			if (UGameInstance* GI = OwnerActor->GetGameInstance())
+			UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance());
+			if (CNFGI)
 			{
-				if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
+				// GameInstance에 아직 반영 안 된 경우 추가
+				// (CNFGI->AddCardToDeck에서 이미 추가했을 수 있으므로 마스터 덱 크기 일치 유지)
+				if (CNFGI->MasterDeckCardIDs.Num() < MasterDeck.Num())
 				{
-					// GameInstance에 아직 반영 안 된 경우 추가
-					// (CNFGI->AddCardToDeck에서 이미 추가했을 수 있으므로 마스터 덱 크기 일치 유지)
-					if (CNFGI->MasterDeckCardIDs.Num() < MasterDeck.Num())
-					{
-						CNFGI->AddCardToDeck(NewCardID);
-					}
+					CNFGI->AddCardToDeck(NewCardID);
 				}
 			}
 
@@ -481,7 +495,18 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 				{
 					if (!CardDataTable)
 					{
-						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+						if (CNFGI)
+						{
+							CardDataTable = CNFGI->GetCardDataTable();
+						}
+						else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+						{
+							CardDataTable = GI->GetCardDataTable();
+						}
+						if (!CardDataTable)
+						{
+							CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+						}
 					}
 
 					if (CardDataTable)

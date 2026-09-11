@@ -31,9 +31,65 @@
 #include "Components/Overlay.h"
 #include "CodeNeonForge.h"
 
+TWeakObjectPtr<UCNF_DungeonWidget> UCNF_DungeonWidget::ActiveDungeonWidgetInstance = nullptr;
+
+UCNF_DungeonWidget* UCNF_DungeonWidget::GetActiveInstance()
+{
+    return ActiveDungeonWidgetInstance.Get();
+}
+
+void UCNF_DungeonWidget::SetCombatHUDVisibility(bool bVisible)
+{
+    const ESlateVisibility TargetVisibility = bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+    const ESlateVisibility HitTestVisibility = bVisible ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed;
+
+    if (CardHandCanvas)
+    {
+        CardHandCanvas->SetVisibility(HitTestVisibility);
+    }
+    if (EndTurnButton)
+    {
+        EndTurnButton->SetVisibility(TargetVisibility);
+    }
+    if (CardDropZone)
+    {
+        CardDropZone->SetVisibility(HitTestVisibility);
+    }
+    if (CostText)
+    {
+        CostText->SetVisibility(HitTestVisibility);
+    }
+    if (DeckCountText)
+    {
+        DeckCountText->SetVisibility(HitTestVisibility);
+    }
+    if (DeckReturnCountText)
+    {
+        DeckReturnCountText->SetVisibility(HitTestVisibility);
+    }
+    if (Btn_DrawPile)
+    {
+        Btn_DrawPile->SetVisibility(TargetVisibility);
+    }
+    if (Btn_DiscardPile)
+    {
+        Btn_DiscardPile->SetVisibility(TargetVisibility);
+    }
+    if (Btn_MasterDeck)
+    {
+        Btn_MasterDeck->SetVisibility(TargetVisibility);
+    }
+    if (Btn_ExhaustPile)
+    {
+        Btn_ExhaustPile->SetVisibility(TargetVisibility);
+    }
+}
+
 void UCNF_DungeonWidget::NativeConstruct()
 {
     Super::NativeConstruct();
+
+    ActiveDungeonWidgetInstance = this;
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 시작"));
 
@@ -165,6 +221,11 @@ void UCNF_DungeonWidget::NativeDestruct()
         EnemyIntentDescription = nullptr;
     }
     CurrentHoveredEnemy = nullptr;
+
+    if (ActiveDungeonWidgetInstance.Get() == this)
+    {
+        ActiveDungeonWidgetInstance = nullptr;
+    }
 
     Super::NativeDestruct();
 }
@@ -428,8 +489,8 @@ void UCNF_DungeonWidget::UpdateCardLayout()
         // X 위치: 오프셋 * 간격
         float TargetX = Offset * CardSpacing;
 
-        // Y 위치: Offset의 제곱에 비례하여 아래로 내려감 (부채꼴의 곡선 형태)
-        const float TargetY = FMath::Abs(Offset) * FMath::Abs(Offset) * CurveStrength;
+        // Y 위치: Offset의 제곱에 비례하여 아래로 내려감 (부채꼴의 곡선 형태) + HandBaseYOffset 보정
+        const float TargetY = (FMath::Abs(Offset) * FMath::Abs(Offset) * CurveStrength) + HandBaseYOffset;
 
         // 회전 각도
         const float TargetAngle = Offset * RotationStrength;

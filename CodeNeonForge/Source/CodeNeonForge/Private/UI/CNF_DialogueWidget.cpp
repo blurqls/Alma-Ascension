@@ -113,7 +113,14 @@ void UCNF_DialogueWidget::StartDialogue(FName InDialogueID)
 {
 	if (!DialogueDataTable)
 	{
-		DialogueDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_DialogueData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			DialogueDataTable = GI->GetDialogueDataTable();
+		}
+		if (!DialogueDataTable)
+		{
+			DialogueDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_DialogueData")));
+		}
 	}
 
 	if (!DialogueDataTable)

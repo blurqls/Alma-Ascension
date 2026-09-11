@@ -52,6 +52,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card UI|Silence")
 	void HandleSilencedCardPlayed(UCNF_CardWidget* PlayedCard);
 
+	/* 활성화된 던전 위젯 싱글톤/활성 인스턴스 반환 */
+	static UCNF_DungeonWidget* GetActiveInstance();
+
+	/* 덱 팝업 등 전체화면 모달 오픈 시 전투 손패 및 전투 관련 HUD를 일괄 숨김/복원 */
+	UFUNCTION(BlueprintCallable, Category = "Card UI|Visibility")
+	void SetCombatHUDVisibility(bool bVisible);
+
 	/* 덱/버린 카드/소멸 덱/마스터 덱 전체 조회 팝업 조율 헬퍼 함수 */
 	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
 	void OpenCardListPopup(ECNF_CardListViewMode ViewMode);
@@ -255,7 +262,14 @@ protected:
 	UPROPERTY()
 	TArray<TObjectPtr<UCNF_CardWidget>> ActiveCardWidgets;
 
+	// 화면 하단 카드의 Y축 기본 오프셋 보정 (음수일수록 위로 올라와 하단 잘림 방지)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	float HandBaseYOffset = -25.0f;
+
 private:
 	/* ⭐️ 마나 어트리뷰트 변동 델리게이트 바인딩 핸들 (NativeDestruct 수명 주기 안전 언바인딩용) */
 	FDelegateHandle ManaAttributeDelegateHandle;
+
+	/* 현재 활성화된 인스턴스 약참조 */
+	static TWeakObjectPtr<UCNF_DungeonWidget> ActiveDungeonWidgetInstance;
 };

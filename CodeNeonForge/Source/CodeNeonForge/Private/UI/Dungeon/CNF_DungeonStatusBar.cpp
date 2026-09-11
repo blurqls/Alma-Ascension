@@ -201,7 +201,14 @@ void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
 
     if (!CardDT)
     {
-        CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+        if (GI)
+        {
+            CardDT = GI->GetCardDataTable();
+        }
+        if (!CardDT)
+        {
+            CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+        }
     }
 
     if (UseClass)

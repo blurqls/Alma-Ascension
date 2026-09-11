@@ -197,7 +197,11 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 	if (Btn_Forge && GI)
 	{
 		bool bHasUpgradeableCard = false;
-		static UDataTable* CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		UDataTable* CardDT = GI->GetCardDataTable();
+		if (!CardDT)
+		{
+			CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 		for (const FName& CardID : GI->MasterDeckCardIDs)
 		{
 			if (CardID.IsNone()) continue;

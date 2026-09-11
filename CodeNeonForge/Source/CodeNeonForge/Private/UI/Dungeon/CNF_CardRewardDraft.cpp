@@ -44,7 +44,14 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 	if (!CardDataTable)
 	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+		if (!CardDataTable)
+		{
+			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 	if (!CardWidgetClass)
 	{
@@ -105,7 +112,14 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 
 	if (!CardDataTable)
 	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+		if (!CardDataTable)
+		{
+			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 	if (!CardWidgetClass)
 	{

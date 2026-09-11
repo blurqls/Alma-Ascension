@@ -255,8 +255,14 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	{
 		if (UCNF_GameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance<UCNF_GameInstance>() : nullptr)
 		{
-			if (UDataTable* CharacterDataTable = Cast<UDataTable>(
-				StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData"))))
+			UDataTable* CharacterDataTable = GI->GetCharacterDataTable();
+			if (!CharacterDataTable)
+			{
+				CharacterDataTable = Cast<UDataTable>(
+					StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+			}
+
+			if (CharacterDataTable)
 			{
 				if (const FCNF_CharacterDataRow* CharacterRow = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(
 					GI->SelectedCharacterID, TEXT("PossessedBy")))

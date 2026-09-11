@@ -72,12 +72,23 @@ void UCNF_GameInstance::Init()
 	PreloadCommonGameAssets();
 }
 
+UCNF_GameInstance* UCNF_GameInstance::Get(const UObject* WorldContextObject)
+{
+	if (!WorldContextObject)
+	{
+		return nullptr;
+	}
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	return World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+}
+
 void UCNF_GameInstance::SelectCharacterID(FName InCharID)
 {
 	SelectedCharacterID = InCharID.IsNone() ? FName("OA") : InCharID;
 
-	// 1. 데이터테이블(DT_CharacterData)에서 체력 정보 로드 시도
-	if (UDataTable* CharDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData"))))
+	// 1. 데이터테이블(DT_CharacterData)에서 체력 정보 로드 시도 (캐시 우선 참조)
+	UDataTable* CharDT = CharacterDataTable ? CharacterDataTable.Get() : Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
+	if (CharDT)
 	{
 		if (const FCNF_CharacterDataRow* Row = CharDT->FindRow<FCNF_CharacterDataRow>(SelectedCharacterID, TEXT("SelectCharHP")))
 		{
@@ -303,25 +314,28 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 {
 	PreloadedPermanentAssets.Empty();
 
-	// 1. 핵심 데이터테이블 사전 로드
-	const TCHAR* DataTablePaths[] = {
-		TEXT("/Game/Data/DT_CardData"),
-		TEXT("/Game/Data/DT_RelicData"),
-		TEXT("/Game/Data/DT_MonsterData"),
-		TEXT("/Game/Data/DT_PotionData"),
-		TEXT("/Game/Data/DT_BattleData"),
-		TEXT("/Game/Data/DT_EventData"),
-		TEXT("/Game/Data/DT_DialogueData"),
-		TEXT("/Game/Data/DT_EnchantmentData")
+	// 1. 핵심 데이터테이블 사전 로드 및 멤버 변수 캐싱 (StaticLoadObject 중복 호출 방지)
+	auto PreloadAndCacheDT = [this](TObjectPtr<UDataTable>& OutDT, const TCHAR* Path)
+	{
+		if (!OutDT)
+		{
+			OutDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, Path));
+		}
+		if (OutDT)
+		{
+			PreloadedPermanentAssets.Add(OutDT);
+		}
 	};
 
-	for (const TCHAR* Path : DataTablePaths)
-	{
-		if (UObject* LoadedObj = StaticLoadObject(UDataTable::StaticClass(), nullptr, Path))
-		{
-			PreloadedPermanentAssets.Add(LoadedObj);
-		}
-	}
+	PreloadAndCacheDT(CardDataTable, TEXT("/Game/Data/DT_CardData"));
+	PreloadAndCacheDT(RelicDataTable, TEXT("/Game/Data/DT_RelicData"));
+	PreloadAndCacheDT(MonsterDataTable, TEXT("/Game/Data/DT_MonsterData"));
+	PreloadAndCacheDT(PotionDataTable, TEXT("/Game/Data/DT_PotionData"));
+	PreloadAndCacheDT(BattleDataTable, TEXT("/Game/Data/DT_BattleData"));
+	PreloadAndCacheDT(EventDataTable, TEXT("/Game/Data/DT_EventData"));
+	PreloadAndCacheDT(DialogueDataTable, TEXT("/Game/Data/DT_DialogueData"));
+	PreloadAndCacheDT(EnchantmentDataTable, TEXT("/Game/Data/DT_EnchantmentData"));
+	PreloadAndCacheDT(CharacterDataTable, TEXT("/Game/Data/DT_CharacterData"));
 
 	// 2. 던전/상점 UI 클래스 사전 로드 (팝업 시 프레임 드랍 100% 차단)
 	const TCHAR* UIClassPaths[] = {
@@ -340,11 +354,11 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 	}
 
 	// 3. 몬스터 메쉬 및 공격 몽타주 사전 워밍업 (런 중 스폰 렉 방지)
-	if (UDataTable* MonsterDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_MonsterData"))))
+	if (MonsterDataTable)
 	{
-		for (const FName& RowName : MonsterDT->GetRowNames())
+		for (const FName& RowName : MonsterDataTable->GetRowNames())
 		{
-			if (const FCNF_MonsterDataRow* Row = MonsterDT->FindRow<FCNF_MonsterDataRow>(RowName, TEXT("Preload")))
+			if (const FCNF_MonsterDataRow* Row = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(RowName, TEXT("Preload")))
 			{
 				if (!Row->MonsterMesh.IsNull())
 				{

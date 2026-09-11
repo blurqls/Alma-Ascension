@@ -417,7 +417,18 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 
 			if (!CardDataTable)
 			{
-				CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+				if (ExchangeGameInstance)
+				{
+					CardDataTable = ExchangeGameInstance->GetCardDataTable();
+				}
+				else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+				{
+					CardDataTable = GI->GetCardDataTable();
+				}
+				if (!CardDataTable)
+				{
+					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+				}
 			}
 
 			if (CardDataTable && ExchangeGameInstance && RemovedCardIDs.Num() > 0)
@@ -483,18 +494,22 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			}
 			else
 			{
+				UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>();
 				if (!CardDataTable)
 				{
-					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					if (GI)
+					{
+						CardDataTable = GI->GetCardDataTable();
+					}
+					if (!CardDataTable)
+					{
+						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+					}
 				}
 
 				if (CardDataTable)
 				{
-					FName SelectedCharID = FName("OA");
-					if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
-					{
-						SelectedCharID = GI->SelectedCharacterID;
-					}
+					FName SelectedCharID = GI ? GI->SelectedCharacterID : FName("OA");
 
 					TArray<FName> FilteredCards;
 					for (const FName& RowName : CardDataTable->GetRowNames())
@@ -980,7 +995,14 @@ FName ACNF_EventManager::PickRandomUnownedRelic()
 {
 	if (!RelicDataTable)
 	{
-		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+		{
+			RelicDataTable = GI->GetRelicDataTable();
+		}
+		if (!RelicDataTable)
+		{
+			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+		}
 	}
 
 	if (!RelicDataTable)

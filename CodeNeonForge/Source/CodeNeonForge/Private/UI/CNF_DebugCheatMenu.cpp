@@ -25,12 +25,6 @@
 #include "Engine/DataTable.h"
 #include "CodeNeonForge.h"
 
-#if UE_BUILD_SHIPPING
-#define CNF_CHEAT_GUARD() return;
-#else
-#define CNF_CHEAT_GUARD()
-#endif
-
 void UCNF_DebugCheatMenu::NativeConstruct()
 {
 	Super::NativeConstruct();
@@ -39,9 +33,7 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 	SetVisibility(ESlateVisibility::Collapsed);
 	SetIsEnabled(false);
 	RemoveFromParent();
-	return;
-#endif
-
+#else
 	#define BIND_CHEAT_BTN(Btn, Func) if (Btn) { Btn->OnClicked.RemoveAll(this); Btn->OnClicked.AddDynamic(this, &UCNF_DebugCheatMenu::Func); }
 
 	// ─── 탭 1: 전투 조작 바인딩 ───
@@ -108,10 +100,12 @@ void UCNF_DebugCheatMenu::NativeConstruct()
 		if (Spin_CurrentFloor) Spin_CurrentFloor->SetValue(GI->CurrentBabelFloor);
 		if (Spin_AscensionLevel) Spin_AscensionLevel->SetValue(GI->AscensionLevel);
 	}
+#endif
 }
 
 void UCNF_DebugCheatMenu::NativeDestruct()
 {
+#if !UE_BUILD_SHIPPING
 	#define UNBIND_CHEAT_BTN(Btn) if (Btn) { Btn->OnClicked.RemoveAll(this); }
 	UNBIND_CHEAT_BTN(Btn_KillAllEnemies);
 	UNBIND_CHEAT_BTN(Btn_FullHeal);
@@ -154,23 +148,27 @@ void UCNF_DebugCheatMenu::NativeDestruct()
 	UNBIND_CHEAT_BTN(Btn_Speed30x);
 	UNBIND_CHEAT_BTN(Btn_Close);
 	#undef UNBIND_CHEAT_BTN
+#endif
 
 	Super::NativeDestruct();
 }
 
 FReply UCNF_DebugCheatMenu::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+#if !UE_BUILD_SHIPPING
 	if (InKeyEvent.GetKey() == EKeys::Escape || InKeyEvent.GetKey() == EKeys::F12)
 	{
 		ClosePopup();
 		return FReply::Handled();
 	}
+#endif
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UCNF_DebugCheatMenu::PopulateComboBoxes()
 {
+#if !UE_BUILD_SHIPPING
 	if (Combo_MonsterList && MonsterDataTable)
 	{
 		Combo_MonsterList->ClearOptions();
@@ -200,6 +198,7 @@ void UCNF_DebugCheatMenu::PopulateComboBoxes()
 		}
 		if (Combo_RelicList->GetOptionCount() > 0) Combo_RelicList->SetSelectedIndex(0);
 	}
+#endif
 }
 
 #if !UE_BUILD_SHIPPING

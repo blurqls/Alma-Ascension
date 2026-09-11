@@ -791,7 +791,14 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 		// DT_PotionData에서 실제 유효한 행(RowName: Potion1, Potion2...)을 무작위 추출
 		if (!PotionDataTable)
 		{
-			PotionDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_PotionData")));
+			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+			{
+				PotionDataTable = GI->GetPotionDataTable();
+			}
+			if (!PotionDataTable)
+			{
+				PotionDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_PotionData")));
+			}
 		}
 
 		if (PotionDataTable)
@@ -840,7 +847,14 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 	{
 		if (!RelicDataTable)
 		{
-			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+			{
+				RelicDataTable = GI->GetRelicDataTable();
+			}
+			if (!RelicDataTable)
+			{
+				RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
+			}
 		}
 
 		if (RelicDataTable)

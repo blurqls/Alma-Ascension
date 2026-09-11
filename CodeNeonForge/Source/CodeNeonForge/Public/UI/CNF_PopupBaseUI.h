@@ -27,4 +27,10 @@ public:
 	// UI를 닫고 이전 상태로 되돌리는 함수 (버튼 클릭 등에서도 호출 가능하도록 BlueprintCallable 지정)
 	UFUNCTION(BlueprintCallable, Category = "Popup UI")
 	virtual void ClosePopup();
+
+	/* 활성화된 팝업들의 정적 스택 (중첩 팝업 시 상위 팝업 포커스 관리용) */
+	static TArray<TWeakObjectPtr<UCNF_PopupBaseUI>> ActivePopupStack;
+
+	/* 잔여 팝업 유무에 따라 적절한 InputMode(UIOnly vs GameAndUI) 및 포커스를 자동 복원 */
+	static void RestoreAppropriateInputMode(UWorld* World);
 };

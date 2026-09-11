@@ -51,7 +51,14 @@ void UCNF_CardRemovalModal::NativeConstruct()
 
 	if (!CardDataTable)
 	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		if (UCNF_GameInstance* GI = GetCNFGameInstance())
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+		if (!CardDataTable)
+		{
+			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+		}
 	}
 	if (!CardWidgetClass)
 	{
