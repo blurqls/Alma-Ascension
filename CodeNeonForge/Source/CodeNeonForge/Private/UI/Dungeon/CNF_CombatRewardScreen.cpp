@@ -53,6 +53,7 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 
 	if (Btn_Proceed)
 	{
+		Btn_Proceed->SetIsEnabled(true);
 		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
 		Btn_Proceed->OnClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
 	}
@@ -77,6 +78,7 @@ void UCNF_CombatRewardScreen::NativeDestruct()
 
 	if (Btn_Proceed)
 	{
+		Btn_Proceed->SetIsEnabled(true);
 		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
 	}
 
@@ -96,6 +98,11 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 	bRelicClaimed   = false;
 	bCardClaimed    = false;
 	bProceedClicked = false;
+
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->SetIsEnabled(true);
+	}
 
 	if (Text_Proceed)
 	{
@@ -450,6 +457,10 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 	if (Text_Proceed)
 	{
 		Text_Proceed->SetText(FText::FromString(TEXT("진행")));
+	}
+	if (Btn_Proceed)
+	{
+		Btn_Proceed->SetIsEnabled(true);
 	}
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 수령 완료 처리됨"));
 }
