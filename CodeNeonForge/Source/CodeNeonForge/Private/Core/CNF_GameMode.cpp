@@ -3,6 +3,9 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_NodeManager.h"
 #include "Core/CNF_EventManager.h"
+#include "Core/CNF_BattleCamera.h"
+#include "Core/CNF_MonsterSpawnPoint.h"
+#include "Core/CNF_StageBackground.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Subsystem/CNF_SettingsSubsystem.h"
@@ -18,7 +21,6 @@
 #include "UI/Dungeon/CNF_CampfireRestUI.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
-#include "Camera/CameraActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -81,6 +83,8 @@ void ACNF_GameMode::BeginPlay()
 	}
 
 	FindBattleCameraActorInLevel();
+	FindMonsterSpawnPointInLevel();
+	FindStageBackgroundActorInLevel();
 
 	// 던전 진행(스테이지/층/노드) 전담 매니저는 레벨당 1회만 스폰
 	// TSubclassOf<->UClass* 양방향 암시적 변환 때문에 삼항연산자로 쓰면 "ambiguous conditional
@@ -122,16 +126,27 @@ void ACNF_GameMode::BeginPlay()
 
 FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 {
-	FVector PlayerLocation = FVector::ZeroVector;
+	// 기준점(원점 + 정면 방향 축)을 정한다: 레벨에 MonsterSpawnPointActor를 배치해뒀으면 그 액터가,
+	// 아니면(안 두었으면) 예전처럼 플레이어 캐릭터가 그 역할을 대신한다. 몹이 여러 마리일 때
+	// 이 축을 따라 한 줄로 늘어서는 계산 자체는 두 경우 모두 동일 - 그래서 몹 마릿수와 무관하게
+	// 스폰 포인트 액터는 딱 1개만 있으면 된다.
+	FVector OriginLocation = FVector::ZeroVector;
 	FVector ForwardVector = FVector::ForwardVector;
+	bool bUseFixedHeight = true; // 플레이어 기준 폴백일 때만 MonsterSpawnHeight로 높이를 강제한다.
 
-	if (BattleManagerInstance && BattleManagerInstance->PlayerCharacter)
+	if (MonsterSpawnPointActor)
 	{
-		PlayerLocation = BattleManagerInstance->PlayerCharacter->GetActorLocation();
+		OriginLocation = MonsterSpawnPointActor->GetActorLocation();
+		ForwardVector = MonsterSpawnPointActor->GetActorForwardVector();
+		bUseFixedHeight = false; // 스폰 포인트 자신의 높이(Z)를 그대로 존중한다.
+	}
+	else if (BattleManagerInstance && BattleManagerInstance->PlayerCharacter)
+	{
+		OriginLocation = BattleManagerInstance->PlayerCharacter->GetActorLocation();
 		ForwardVector = BattleManagerInstance->PlayerCharacter->GetActorForwardVector();
 	}
 
-	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 캐릭터 위/아래 각도에 밀려나지 않도록).
+	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 위/아래 각도에 밀려나지 않도록).
 	ForwardVector.Z = 0.0f;
 	if (ForwardVector.IsNearlyZero())
 	{
@@ -140,12 +155,15 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 	ForwardVector.Normalize();
 
 	// 가장 앞(SpawnIndex 0)은 MonsterSpawnDistance, 그 뒤로는 MonsterSpawnSpacing씩 더 멀어진다.
-	const float DistanceFromPlayer = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
+	const float DistanceFromOrigin = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
 
-	FVector SpawnLocation = PlayerLocation + ForwardVector * DistanceFromPlayer;
-	SpawnLocation.Z = MonsterSpawnHeight;
+	FVector SpawnLocation = OriginLocation + ForwardVector * DistanceFromOrigin;
+	if (bUseFixedHeight)
+	{
+		SpawnLocation.Z = MonsterSpawnHeight;
+	}
 
-	// 몹이 플레이어를 향하도록, 플레이어 정면의 반대 방향을 바라보게 회전.
+	// 몹이 기준점을 향하도록, 기준 축 정면의 반대 방향을 바라보게 회전.
 	const FRotator SpawnRotation = (-ForwardVector).Rotation();
 
 	return FTransform(SpawnRotation, SpawnLocation);
@@ -161,6 +179,10 @@ void ACNF_GameMode::StartCombatEncounter(ECNF_NodeType NodeType, int32 InStageIn
 	const FName BattleID = ResolveBattleID(NodeType, InStageIndex);
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] 전투 노드 개시: NodeType=%d, Stage=%d, BattleID=%s"),
 		(int32)NodeType, InStageIndex, *BattleID.ToString());
+
+	// 스테이지가 바뀌었으면(1층 전투 시작 시점) 배경도 그 스테이지 테마로 갈아끼운다. 이미 같은
+	// 테마면 ApplyTheme 내부에서 알아서 무시하므로, 스테이지 중간의 매 전투마다 호출돼도 안전하다.
+	UpdateStageBackground(InStageIndex);
 
 	// Boss 노드 승리 시에만 유물 드랍 대상(엘리트/보스 전투)으로 취급
 	StartBattleEncounterWithID(BattleID, NodeType == ECNF_NodeType::Boss, BattleDataTable);
@@ -405,17 +427,17 @@ void ACNF_GameMode::RegisterCombatantsAndStartBattle()
 	});
 }
 
-// 맵에서 BattleCameraTag를 가진 CameraActor를 찾아 캐싱한다.
+// 맵에서 BattleCameraTag를 가진 ACNF_BattleCamera를 찾아 캐싱한다.
 void ACNF_GameMode::FindBattleCameraActorInLevel()
 {
 	TArray<AActor*> FoundCameras;
-	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACameraActor::StaticClass(), FoundCameras);
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_BattleCamera::StaticClass(), FoundCameras);
 
 	for (AActor* FoundCamera : FoundCameras)
 	{
 		if (FoundCamera && FoundCamera->ActorHasTag(BattleCameraTag))
 		{
-			BattleCameraActor = Cast<ACameraActor>(FoundCamera);
+			BattleCameraActor = Cast<ACNF_BattleCamera>(FoundCamera);
 			break;
 		}
 	}
@@ -425,6 +447,64 @@ void ACNF_GameMode::FindBattleCameraActorInLevel()
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] FindBattleCameraActorInLevel: 태그 '%s' 카메라를 맵에서 찾지 못함"),
 			*BattleCameraTag.ToString());
 	}
+}
+
+// 맵에서 MonsterSpawnPointTag를 가진 ACNF_MonsterSpawnPoint를 찾아 캐싱한다(여러 개 있으면 첫
+// 번째만 사용). 하나도 없으면 GetMonsterSpawnTransform이 예전 방식(플레이어 기준 계산)으로 폴백한다.
+void ACNF_GameMode::FindMonsterSpawnPointInLevel()
+{
+	TArray<AActor*> FoundPoints;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_MonsterSpawnPoint::StaticClass(), FoundPoints);
+
+	for (AActor* FoundPoint : FoundPoints)
+	{
+		if (FoundPoint && FoundPoint->ActorHasTag(MonsterSpawnPointTag))
+		{
+			MonsterSpawnPointActor = Cast<ACNF_MonsterSpawnPoint>(FoundPoint);
+			break;
+		}
+	}
+
+	if (!MonsterSpawnPointActor)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] FindMonsterSpawnPointInLevel: 태그 '%s' 스폰 포인트를 맵에서 찾지 못함 - 플레이어 기준 계산으로 폴백"),
+			*MonsterSpawnPointTag.ToString());
+	}
+}
+
+// 맵에서 StageBackgroundTag를 가진 ACNF_StageBackground를 찾아 캐싱한다(여러 개 있으면 첫 번째만
+// 사용). 하나도 없으면 UpdateStageBackground가 그냥 아무 일도 하지 않는다(경고 로그만 남김).
+void ACNF_GameMode::FindStageBackgroundActorInLevel()
+{
+	TArray<AActor*> FoundBackgrounds;
+	UGameplayStatics::GetAllActorsOfClass(GetWorld(), ACNF_StageBackground::StaticClass(), FoundBackgrounds);
+
+	for (AActor* FoundBackground : FoundBackgrounds)
+	{
+		if (FoundBackground && FoundBackground->ActorHasTag(StageBackgroundTag))
+		{
+			StageBackgroundActor = Cast<ACNF_StageBackground>(FoundBackground);
+			break;
+		}
+	}
+
+	if (!StageBackgroundActor)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] FindStageBackgroundActorInLevel: 태그 '%s' 배경 액터를 맵에서 찾지 못함 - 스테이지 전환 시 배경이 바뀌지 않음"),
+			*StageBackgroundTag.ToString());
+	}
+}
+
+// InStageIndex로부터 층 테마를 구해 StageBackgroundActor에 적용한다.
+void ACNF_GameMode::UpdateStageBackground(int32 InStageIndex)
+{
+	if (!StageBackgroundActor)
+	{
+		return;
+	}
+
+	const ECNF_TowerTheme Theme = UCNF_TowerThemeLibrary::GetThemeForStage(InStageIndex);
+	StageBackgroundActor->ApplyTheme(Theme);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -547,8 +627,8 @@ void ACNF_GameMode::DeactivateBattleCamera()
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PlayBattleCameraShake / TickCameraShake
-// BattleCameraActor를 짧은 시간 동안 무작위로 흔들었다가 원래 각도로 되돌린다.
+// PlayBattleCameraShake
+// 실제 흔들림 계산/타이머는 ACNF_BattleCamera 자신이 들고 있으므로, GameMode는 그냥 요청만 전달한다.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::PlayBattleCameraShake(float IntensityScale)
 {
@@ -557,36 +637,7 @@ void ACNF_GameMode::PlayBattleCameraShake(float IntensityScale)
 		return;
 	}
 
-	// 이미 흔들리는 중이 아닐 때만 현재 각도를 새 기준각으로 저장한다(중첩 호출 시 기준각이 흔들린 값으로 덮이는 것 방지).
-	if (!GetWorldTimerManager().IsTimerActive(CameraShakeTimerHandle))
-	{
-		CameraShakeBaseRotation = BattleCameraActor->GetActorRotation();
-	}
-
-	CameraShakeElapsed = 0.0f;
-	CameraShakeIntensityScale = FMath::Max(0.0f, IntensityScale);
-	GetWorldTimerManager().SetTimer(CameraShakeTimerHandle, this, &ACNF_GameMode::TickCameraShake, 0.016f, true);
-}
-
-void ACNF_GameMode::TickCameraShake()
-{
-	CameraShakeElapsed += 0.016f;
-
-	if (CameraShakeElapsed >= HitCameraShakeDuration)
-	{
-		BattleCameraActor->SetActorRotation(CameraShakeBaseRotation);
-		GetWorldTimerManager().ClearTimer(CameraShakeTimerHandle);
-		return;
-	}
-
-	// 남은 시간에 비례해 진폭이 선형으로 줄어드는 감쇠
-	const float Alpha = 1.0f - (CameraShakeElapsed / HitCameraShakeDuration);
-	const float Amplitude = HitCameraShakeAmplitude * CameraShakeIntensityScale;
-
-	FRotator NewRotation = CameraShakeBaseRotation;
-	NewRotation.Pitch += FMath::RandRange(-Amplitude, Amplitude) * Alpha;
-	NewRotation.Yaw   += FMath::RandRange(-Amplitude, Amplitude) * Alpha;
-	BattleCameraActor->SetActorRotation(NewRotation);
+	BattleCameraActor->PlayShake(IntensityScale);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

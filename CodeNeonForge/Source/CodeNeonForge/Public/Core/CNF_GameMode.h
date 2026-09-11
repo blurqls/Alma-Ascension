@@ -15,7 +15,9 @@ class ACNF_NodeManager;
 class ACNF_EventManager;
 class ACNF_CharacterBase;
 class UDataTable;
-class ACameraActor;
+class ACNF_BattleCamera;
+class ACNF_MonsterSpawnPoint;
+class ACNF_StageBackground;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_GameMode : public AGameModeBase
@@ -143,24 +145,45 @@ public:
 	void TryRefillFromQueue(FTransform SpawnTransform);
 
 	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
-	// 플레이어 정면 방향(Actor Forward) 축을 따라 몹을 한 줄로 세우는 배치(좌우 스프레드 없음).
+	// 레벨에 ACNF_MonsterSpawnPoint(이 태그를 단)를 "딱 하나만" 배치해두면, 그 액터의 위치를
+	// 원점/정면 방향을 기준 축으로 삼아(예전엔 이 역할을 플레이어 캐릭터가 했음) 몹이 여럿일 때
+	// 그 축을 따라 MonsterSpawnDistance/MonsterSpawnSpacing 간격으로 한 줄로 늘어선다. 몹 마릿수와
+	// 무관하게 액터는 1개만 있으면 되고, 늘어나는 건 순전히 계산으로 처리된다. 스폰 포인트를 아예
+	// 두지 않으면 예전 방식대로 플레이어 정면 방향 축 위에 늘어서는 계산으로 폴백한다.
 
-	/* 플레이어와 가장 앞(가까운) 몹 사이의 거리. */
+	/* 몬스터 스폰 기준점으로 쓸 ACNF_MonsterSpawnPoint를 찾기 위한 Actor Tag. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
+	FName MonsterSpawnPointTag = TEXT("MonsterSpawnPoint");
+
+	/* 기준점(스폰 포인트 또는 플레이어)과 가장 앞(가까운) 몹 사이의 거리. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnDistance = 450.0f;
 
-	/* 몹이 여럿일 때, 앞 몹과 다음 몹 사이에 정면 방향으로 추가되는 거리(깊이 방향 간격). */
+	/* 몹이 여럿일 때, 앞 몹과 다음 몹 사이에 기준 축 방향으로 추가되는 거리(깊이 방향 간격). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnSpacing = 280.0f;
 
+	/* 스폰 포인트를 두지 않아 플레이어 기준으로 폴백할 때만 사용되는 고정 높이(Z).
+	   스폰 포인트를 두면 그 액터 자신의 높이(Z)가 그대로 쓰인다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnHeight = 200.0f;
 
-	// ─── 전투 카메라 ─────────────────────────────────────────────────────────────
-	// 레벨에 미리 배치해 둔 CameraActor(이 태그를 단)를 그대로 쓴다. 위치/회전/줌은 코드가
-	// 건드리지 않으므로 레벨에서 배치한 그대로 전투 화면에 나간다.
+	// ─── 스테이지 배경 ───────────────────────────────────────────────────────────
+	// 레벨에 ACNF_StageBackground(이 태그를 단)를 딱 하나만 배치해두면, 스테이지가 바뀔 때마다
+	// (매 전투 시작 시점에) 그 스테이지의 층 테마(ECNF_TowerTheme)에 맞는 배경으로 자동 전환된다.
+	// 안 두면 그냥 아무 일도 일어나지 않는다(경고 로그만 남고, 레벨에 원래 있던 배경이 그대로 유지).
 
-	/* 전투 카메라로 쓸 CameraActor를 찾기 위한 Actor Tag. */
+	/* 스테이지 배경으로 쓸 ACNF_StageBackground를 찾기 위한 Actor Tag. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Background")
+	FName StageBackgroundTag = TEXT("StageBackground");
+
+	// ─── 전투 카메라 ─────────────────────────────────────────────────────────────
+	// 레벨에 ACNF_BattleCamera(이 태그를 단)를 "딱 하나만" 배치해 그대로 쓴다. 위치/회전/줌과
+	// 흔들림(셰이크) 파라미터는 그 카메라 액터 자신이 들고 있으며(ACNF_BattleCamera 참고),
+	// GameMode는 태그로 찾아서 뷰 타겟 전환/셰이크 재생을 요청만 한다 - 몬스터 스폰 포인트/
+	// 스테이지 배경과 동일한 패턴.
+
+	/* 전투 카메라로 쓸 ACNF_BattleCamera를 찾기 위한 Actor Tag. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
 	FName BattleCameraTag = TEXT("BattleCamera");
 
@@ -172,15 +195,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
 	float BattleCameraFadeInTime = 0.3f;
 
-	/* 피격/타격 카메라 쉐이크 지속시간(초). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float HitCameraShakeDuration = 0.15f;
-
-	/* 피격/타격 카메라 쉐이크 최대 각도(도). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
-	float HitCameraShakeAmplitude = 3.0f;
-
-	/* BattleCameraActor를 짧은 시간 동안 무작위로 흔들었다가 원래 각도로 복귀시킨다.
+	/* 피격/타격 시 카메라를 흔든다(진폭/지속시간은 ACNF_BattleCamera 쪽 설정을 따름).
 	   IntensityScale로 진폭을 조절한다(예: 완전 방어 시 약하게, 실제 피격 시 강하게). */
 	UFUNCTION(BlueprintCallable, Category = "Battle|Camera")
 	void PlayBattleCameraShake(float IntensityScale = 1.0f);
@@ -249,13 +264,37 @@ private:
 	UPROPERTY()
 	TArray<FName> SeenEventIDs;
 
-	/* 전투 카메라로 쓰이는 CameraActor. 레벨에 BattleCameraTag를 달아 배치해둬야 하며,
+	/* 전투 카메라로 쓰이는 ACNF_BattleCamera. 레벨에 BattleCameraTag를 달아 배치해둬야 하며,
 	   BeginPlay에서 찾아 캐싱한다. */
 	UPROPERTY()
-	TObjectPtr<ACameraActor> BattleCameraActor;
+	TObjectPtr<ACNF_BattleCamera> BattleCameraActor;
 
-	/* 맵에서 BattleCameraTag를 가진 CameraActor를 찾아 BattleCameraActor에 캐싱한다. */
+	/* 맵에서 BattleCameraTag를 가진 ACNF_BattleCamera를 찾아 BattleCameraActor에 캐싱한다. */
 	void FindBattleCameraActorInLevel();
+
+	/* 몬스터 무리의 스폰 기준점으로 쓰이는 마커 액터(레벨에 딱 1개만 배치). MonsterSpawnPointTag를
+	   달아 배치해둬야 하며, BeginPlay에서 찾아 캐싱한다. 없으면(레벨에 안 두었으면) 몹 스폰 시
+	   플레이어 캐릭터 기준 계산으로 폴백한다. */
+	UPROPERTY()
+	TObjectPtr<ACNF_MonsterSpawnPoint> MonsterSpawnPointActor;
+
+	/* 맵에서 MonsterSpawnPointTag를 가진 ACNF_MonsterSpawnPoint를 찾아 MonsterSpawnPointActor에
+	   캐싱한다(여러 개 있으면 첫 번째만 사용). */
+	void FindMonsterSpawnPointInLevel();
+
+	/* 스테이지 배경으로 쓰이는 마커 액터(레벨에 딱 1개만 배치). StageBackgroundTag를 달아
+	   배치해둬야 하며, BeginPlay에서 찾아 캐싱한다. 없으면 배경 전환 자체가 스킵된다. */
+	UPROPERTY()
+	TObjectPtr<ACNF_StageBackground> StageBackgroundActor;
+
+	/* 맵에서 StageBackgroundTag를 가진 ACNF_StageBackground를 찾아 StageBackgroundActor에
+	   캐싱한다(여러 개 있으면 첫 번째만 사용). */
+	void FindStageBackgroundActorInLevel();
+
+	/* InStageIndex로부터 층 테마를 구해 StageBackgroundActor에 적용한다. StageBackgroundActor가
+	   없으면 아무 일도 하지 않는다. BeginPlay(최초 진입)와 StartCombatEncounter(매 전투 시작,
+	   특히 새 스테이지 1층 전투 시작 시점)에서 호출된다. */
+	void UpdateStageBackground(int32 InStageIndex);
 
 	/* 카메라 전환의 페이드아웃→전환→페이드인 시퀀스 진행용 타이머. */
 	FTimerHandle BattleCameraFadeTimerHandle;
@@ -266,11 +305,4 @@ private:
 
 	/* 화면을 페이드아웃한 뒤(가려진 사이에) 플레이어 시점으로 뷰 타겟을 되돌리고 다시 페이드인한다. */
 	void DeactivateBattleCamera();
-
-	/* PlayBattleCameraShake 진행 중 반복 호출되어 흔들림 오프셋을 갱신하고, 종료 시 원래 각도로 복귀시킨다. */
-	FTimerHandle CameraShakeTimerHandle;
-	FRotator CameraShakeBaseRotation = FRotator::ZeroRotator;
-	float CameraShakeElapsed = 0.0f;
-	float CameraShakeIntensityScale = 1.0f;
-	void TickCameraShake();
 };
