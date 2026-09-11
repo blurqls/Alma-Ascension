@@ -7,6 +7,7 @@
 #include "Components/ScrollBox.h"
 #include "Components/WrapBox.h"
 #include "Components/SizeBox.h"
+#include "Components/ScaleBox.h"
 #include "Components/CheckBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/VerticalBox.h"
@@ -16,6 +17,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "UI/CNF_CardWidget.h"
 #include "Data/CNF_CardDataRow.h"
+#include "UI/Dungeon/CNF_DungeonWidget.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Algo/Reverse.h"
 #include "CodeNeonForge.h"
@@ -50,6 +52,19 @@ void UCNF_CardListPopupUI::NativeConstruct()
 		ActiveCardListPopupInstance->ClosePopup();
 	}
 	ActiveCardListPopupInstance = this;
+
+	if (BackgroundDim)
+	{
+		// 슬레이 더 스파이어 정통 덱 뷰처럼 3D 전투 배경/오브/캐릭터가 팝업 뒤로 어지럽게 비치지 않도록
+		// 배경 딤(Dim)을 94% 불투명도의 짙은 다크 톤으로 설정
+		BackgroundDim->SetColorAndOpacity(FLinearColor(0.015f, 0.015f, 0.025f, 0.94f));
+	}
+
+	// 팝업 오픈 중에는 전투 손패 카드 및 전투 HUD를 숨겨 하단 잘림/겹침 현상 원천 차단
+	if (UCNF_DungeonWidget* DW = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DW->SetCombatHUDVisibility(false);
+	}
 
 	if (Btn_Close)
 	{
@@ -158,7 +173,28 @@ void UCNF_CardListPopupUI::NativeDestruct()
 	{
 		for (UWidget* Child : WrapBox_CardList->GetAllChildren())
 		{
-			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child))
+			UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child);
+			if (!CardWidget)
+			{
+				if (UPanelWidget* Panel = Cast<UPanelWidget>(Child))
+				{
+					if (Panel->GetChildrenCount() > 0)
+					{
+						if (UPanelWidget* InnerPanel = Cast<UPanelWidget>(Panel->GetChildAt(0)))
+						{
+							if (InnerPanel->GetChildrenCount() > 0)
+							{
+								CardWidget = Cast<UCNF_CardWidget>(InnerPanel->GetChildAt(0));
+							}
+						}
+						else
+						{
+							CardWidget = Cast<UCNF_CardWidget>(Panel->GetChildAt(0));
+						}
+					}
+				}
+			}
+			if (CardWidget)
 			{
 				CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardListPopupUI::OnCardWidgetClickedInGrid);
 			}
@@ -171,7 +207,24 @@ void UCNF_CardListPopupUI::NativeDestruct()
 		ActiveCardListPopupInstance = nullptr;
 	}
 
+	// 팝업 닫힘 시 전투 손패 및 전투 HUD 가시성 복원
+	if (UCNF_DungeonWidget* DW = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DW->SetCombatHUDVisibility(true);
+	}
+
 	Super::NativeDestruct();
+}
+
+void UCNF_CardListPopupUI::ClosePopup()
+{
+	// 팝업 닫힘 시 전투 손패 및 전투 HUD 가시성 복원
+	if (UCNF_DungeonWidget* DW = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DW->SetCombatHUDVisibility(true);
+	}
+
+	Super::ClosePopup();
 }
 
 void UCNF_CardListPopupUI::OnCloseButtonClicked()
@@ -186,19 +239,24 @@ void UCNF_CardListPopupUI::SetupCardListView(ECNF_CardListViewMode InMode, const
 	CachedCardDataTable = InCardDataTable;
 
 	FString TitleStr;
+	FString FooterDescStr;
 	switch (InMode)
 	{
 	case ECNF_CardListViewMode::MasterDeck:
 		TitleStr = TEXT("전체 마스터 덱");
+		FooterDescStr = TEXT("여기에 있는 모든 카드와 함께 전투를 시작합니다.");
 		break;
 	case ECNF_CardListViewMode::DrawPile:
 		TitleStr = TEXT("뽑을 카드 더미");
+		FooterDescStr = TEXT("턴 시작 시 또는 카드 효과로 여기서 카드를 뽑습니다.");
 		break;
 	case ECNF_CardListViewMode::DiscardPile:
 		TitleStr = TEXT("버린 카드 더미");
+		FooterDescStr = TEXT("카드를 사용하거나 턴이 끝나면 이곳으로 이동합니다.");
 		break;
 	case ECNF_CardListViewMode::ExhaustPile:
 		TitleStr = TEXT("소멸 카드 목록");
+		FooterDescStr = TEXT("이번 전투 동안 완전히 제외된 카드 목록입니다.");
 		break;
 	}
 
@@ -210,6 +268,11 @@ void UCNF_CardListPopupUI::SetupCardListView(ECNF_CardListViewMode InMode, const
 	if (Text_CardCount)
 	{
 		Text_CardCount->SetText(FText::FromString(FString::Printf(TEXT("(%d장)"), InCardIDs.Num())));
+	}
+
+	if (Text_FooterDesc)
+	{
+		Text_FooterDesc->SetText(FText::FromString(FooterDescStr));
 	}
 
 	SortAndRefreshGrid();
@@ -542,7 +605,28 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 	{
 		for (UWidget* Child : WrapBox_CardList->GetAllChildren())
 		{
-			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child))
+			UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(Child);
+			if (!CardWidget)
+			{
+				if (UPanelWidget* Panel = Cast<UPanelWidget>(Child))
+				{
+					if (Panel->GetChildrenCount() > 0)
+					{
+						if (UPanelWidget* InnerPanel = Cast<UPanelWidget>(Panel->GetChildAt(0)))
+						{
+							if (InnerPanel->GetChildrenCount() > 0)
+							{
+								CardWidget = Cast<UCNF_CardWidget>(InnerPanel->GetChildAt(0));
+							}
+						}
+						else
+						{
+							CardWidget = Cast<UCNF_CardWidget>(Panel->GetChildAt(0));
+						}
+					}
+				}
+			}
+			if (CardWidget)
 			{
 				CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardListPopupUI::OnCardWidgetClickedInGrid);
 			}
@@ -583,6 +667,7 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 		// ⭐️ 슬더스 정통 5열 카드 그리드 강제 지정: 1250px 너비에서 한 줄당 5개씩 줄바꿈! (UE5 권장 Setter 사용)
 		WrapBox_CardList->SetWrapSize(1250.0f);
 		WrapBox_CardList->SetExplicitWrapSize(true);
+		WrapBox_CardList->SetClipping(EWidgetClipping::Inherit);
 
 		if (WrapBox_CardList->GetParent() != ScrollBox_CardList)
 		{
@@ -630,18 +715,38 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 		// ⭐️ 카드 클릭 시 상세보기 인스펙트 모달로 연결 (Screenshot 2 연동)
 		CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardListPopupUI::OnCardWidgetClickedInGrid);
 
+		// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
+		const float EffectiveScale = FMath::Clamp(CardScaleInGrid, 0.4f, 1.5f);
+		const float BaseCardWidth = 210.0f;
+		const float BaseCardHeight = 300.0f;
+		const float CardSlotWidth = BaseCardWidth * EffectiveScale;
+		const float CardSlotHeight = BaseCardHeight * EffectiveScale;
+
+		USizeBox* CardContainer = NewObject<USizeBox>(this);
+		CardContainer->SetWidthOverride(CardSlotWidth);
+		CardContainer->SetHeightOverride(CardSlotHeight);
+		CardContainer->SetClipping(EWidgetClipping::Inherit);
+
+		UScaleBox* ScaleBox = NewObject<UScaleBox>(this);
+		ScaleBox->SetStretch(EStretch::ScaleToFit);
+		ScaleBox->SetStretchDirection(EStretchDirection::Both);
+		ScaleBox->SetClipping(EWidgetClipping::Inherit);
+		ScaleBox->AddChild(CardWidget);
+
+		CardContainer->AddChild(ScaleBox);
+
 		if (WrapBox_CardList)
 		{
-			if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_CardList->AddChildToWrapBox(CardWidget)))
+			if (UWrapBoxSlot* WrapSlot = Cast<UWrapBoxSlot>(WrapBox_CardList->AddChildToWrapBox(CardContainer)))
 			{
-				WrapSlot->SetPadding(FMargin(12.f, 15.f));
+				WrapSlot->SetPadding(CardSlotPadding);
 				WrapSlot->SetHorizontalAlignment(HAlign_Center);
 				WrapSlot->SetVerticalAlignment(VAlign_Center);
 			}
 		}
 		else if (ScrollBox_CardList)
 		{
-			ScrollBox_CardList->AddChild(CardWidget);
+			ScrollBox_CardList->AddChild(CardContainer);
 		}
 	}
 }

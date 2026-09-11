@@ -8,6 +8,7 @@
 
 class UTextBlock;
 class UButton;
+class UImage;
 class UScrollBox;
 class UWrapBox;
 class UCheckBox;
@@ -48,11 +49,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CardList")
 	void SetupCardListView(ECNF_CardListViewMode InMode, const TArray<FName>& InCardIDs, UDataTable* InCardDataTable);
 
+	virtual void ClosePopup() override;
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 
 protected:
+	/* 팝업 전체 배경 딤 이미지 (전투 씬/손패/오브 차단용 어두운 오버레이) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UImage> BackgroundDim;
+
 	/* 팝업 제목 텍스트 (예: "전체 마스터 덱", "버림 카드 목록") */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_Title;
@@ -114,6 +121,16 @@ protected:
 	/* 그리드에 생성될 카드 위젯 클래스 (WBP_CardWidget) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_CardWidget> CardWidgetClass;
+
+	// ─── 레이아웃 설정 ──────────────────────────────────────────────────────────────
+
+	/* 덱 목록 내 카드 축소 배율 (기본 0.78f: 210x300 크기의 카드를 약 164x234로 축소하여 5열 그리드 및 스크롤 박스에서 테두리/여백 잘림 없이 온전히 표시) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardList|Layout", meta = (ClampMin = "0.4", ClampMax = "1.5"))
+	float CardScaleInGrid = 0.78f;
+
+	/* 각 카드 슬롯 외부 여백 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardList|Layout")
+	FMargin CardSlotPadding = FMargin(8.f, 10.f);
 
 private:
 	UFUNCTION()
