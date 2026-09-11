@@ -115,10 +115,11 @@ public:
 	int32 HighlightStencilValue = 2;
 
 	/* CustomDepth/Stencil로 하이라이트를 켜거나 끈다 (포스트프로세스 아웃라인 머티리얼과 연동).
-	   렌더링 컴포넌트 종류(3D 메시/2D 스프라이트)와 무관하게 동일하게 동작 - 대상 컴포넌트는
-	   GetHighlightTargetComponent()가 결정한다. */
+	   대상 컴포넌트는 GetHighlightTargetComponent()가 결정한다. 반투명/마스크드 머티리얼을 쓰는
+	   렌더링 방식(2D 스프라이트 등)은 아웃라인이 제대로 안 그려질 수 있어 서브클래스에서
+	   다른 방식(예: 스프라이트 색상 틴트)으로 오버라이드할 수 있다. */
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void SetEnemyHighlight(bool bHighlight);
+	virtual void SetEnemyHighlight(bool bHighlight);
 
 	/* 체력이 0 초과면 true. */
 	UFUNCTION(BlueprintPure, Category = "Character")

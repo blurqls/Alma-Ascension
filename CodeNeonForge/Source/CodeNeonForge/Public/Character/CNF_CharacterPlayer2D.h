@@ -27,6 +27,14 @@ protected:
 	/* 하이라이트(CustomDepth) 대상을 3D 메시(숨겨져 있음) 대신 FlipbookComponent로 재정의한다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const override;
 
+	/* 반투명 스프라이트 머티리얼은 CustomDepth 아웃라인이 제대로 안 그려져서, 스프라이트 색상을
+	   틴트했다가 되돌리는 방식으로 대체한다. */
+	virtual void SetEnemyHighlight(bool bHighlight) override;
+
+	/* 타겟팅 하이라이트 시 입힐 틴트 색상 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD")
+	FLinearColor HighlightTintColor = FLinearColor(1.0f, 0.85f, 0.1f, 1.0f);
+
 	/* 몬스터/캐릭터 데이터의 상태별 플립북을 캐싱하고 Idle로 초기화한다. */
 	virtual void ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites) override;
 

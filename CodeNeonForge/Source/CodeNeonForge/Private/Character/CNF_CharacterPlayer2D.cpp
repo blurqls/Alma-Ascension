@@ -47,6 +47,14 @@ UPrimitiveComponent* ACNF_CharacterPlayer2D::GetHighlightTargetComponent() const
 	return FlipbookComponent;
 }
 
+void ACNF_CharacterPlayer2D::SetEnemyHighlight(bool bHighlight)
+{
+	if (FlipbookComponent)
+	{
+		FlipbookComponent->SetSpriteColor(bHighlight ? HighlightTintColor : FLinearColor::White);
+	}
+}
+
 void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites)
 {
 	CachedSprites = InSprites;
