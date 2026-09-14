@@ -29,6 +29,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCharacterResurrected, ACNF_Cha
 /* 공격 모션과 실제 "타격"발생 지점 브로드캐스트된다. */
 DECLARE_MULTICAST_DELEGATE(FCNF_OnAttackImpact);
 
+/* FinishDeathVisual()이 실제로 끝났을 때(즉시 또는 지연 후) 브로드캐스트된다. */
+DECLARE_MULTICAST_DELEGATE(FCNF_OnDeathVisualFinished);
+
 UCLASS()
 class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilitySystemInterface
 {
@@ -134,17 +137,26 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage = nullptr);
 
-	/* 공격을 받는 시점(방어도로 완전히 막혔어도)에 호출한다. PlayHitVisual 가상 훅으로 위임한다. */
+	/* 공격을 받는 시점(방어도로 완전히 막혔어도)에 호출한다. 피격 모션 재생과 체력바 갱신을 담당한다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void NotifyHitReceived();
 
-	/* 공격 모션 길이에 따라 피격 모션을 지연된 상태에서 재생할 때, 이를 위해 대기큐에 등록하는 경우  */
+	/* 피격 모션/체력바 갱신을 타격 Notify 시점까지 미룬다. 예약 중엔 속성 변경 즉시 갱신을 건너뛴다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void ReserveDeferredHitVisual();
+
+	/* 이 캐릭터의 공격 모션에 실제로 AttackSequence + Notify가 걸려있어서, 공격 이펙트/피격 반영을
+	   타격 시점까지 지연시켜도 안전한지 여부. false면 Notify가 영영 안 오므로 즉시 반영해야 한다.
+	   기본은 false(폴백 없음), 렌더링 방식이 다른 서브클래스만 오버라이드한다. */
+	UFUNCTION(BlueprintPure, Category = "Battle")
+	virtual bool CanDeferAttackImpactToNotify() const;
 
 	/* 공격 모션의 실제 타격 시점에 호출된다 (PaperZD AnimNotify 또는 폴백 경로). OnAttackImpact를 브로드캐스트한다. */
 	FCNF_OnAttackImpact OnAttackImpact;
 	void NotifyAttackImpact();
+
+	/* FinishDeathVisual() 완료 시점에 브로드캐스트된다. BattleManager가 결과 발표 타이밍을 맞추는 데 사용한다. */
+	FCNF_OnDeathVisualFinished OnDeathVisualFinished;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<class UAnimMontage> DefaultAttackMontage;
@@ -213,7 +225,20 @@ protected:
 	/* 사망 시 스프라이트 전환 훅. 실제로 재생한 길이(초)를 반환해 사망 처리 지연 시간에 반영한다. */
 	virtual float ApplyDeathVisual();
 
+	/* 위젯 숨김 + ApplyDeathVisual() + 몬스터 소멸/플레이어 래그돌 처리. HandleDeath()가 즉시 또는 NotifyHitReceived() 시점에 호출한다. */
+	void FinishDeathVisual();
+
 private:
+	/* 아직 타격 Notify를 못 받은 피격이 있어서 사망 비주얼을 미뤘을 때, 그 Notify가 끝내 안 올 경우의
+	   안전장치 대기시간(초). 이 시간이 지나면 강제로 FinishDeathVisual()을 실행한다. */
+	static constexpr float DeathVisualNotifyTimeout = 3.0f;
+
+	/* 사망 판정은 났지만 진행 중인 피격 Notify를 기다리느라 FinishDeathVisual()을 아직 안 부른 상태. */
+	bool bWaitingToFinishDeathVisual = false;
+
+	/* bWaitingToFinishDeathVisual 대기/타임아웃용 타이머. */
+	FTimerHandle DeathVisualTimerHandle;
+
 	/* ReserveDeferredHitVisual()로 예약된, 아직 소비되지 않은 지연 피격 모션 개수 */
 	int32 PendingDeferredHitVisualCount = 0;
 

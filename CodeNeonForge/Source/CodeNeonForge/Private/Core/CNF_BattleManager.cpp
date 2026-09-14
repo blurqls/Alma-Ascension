@@ -631,7 +631,10 @@ bool ACNF_BattleManager::CheckWinCondition()
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 패배 ====="));
 		SetBattleState(ECNF_BattleState::Defeat);
-		Multicast_OnBattleFinished(false, FCNF_BattleReward{});
+
+		bPendingIsVictory = false;
+		PendingBattleReward = FCNF_BattleReward{};
+		BeginPendingBattleEnd();
 		return true;
 	}
 
@@ -685,11 +688,89 @@ bool ACNF_BattleManager::CheckWinCondition()
 			}
 		}
 
-		Multicast_OnBattleFinished(true, GenerateBattleReward());
+		bPendingIsVictory = true;
+		PendingBattleReward = GenerateBattleReward();
+		BeginPendingBattleEnd();
 		return true;
 	}
 
 	return false;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// RegisterPendingDeathVisual / OnDeathVisualObserved / FinalizeBattleEnd
+// ─────────────────────────────────────────────────────────────────────────────
+void ACNF_BattleManager::RegisterPendingDeathVisual(ACNF_CharacterBase* Character)
+{
+	if (!Character || PendingDeathVisualCharacters.Contains(Character))
+	{
+		return;
+	}
+
+	PendingDeathVisualCharacters.Add(Character);
+	Character->OnDeathVisualFinished.AddUObject(this, &ACNF_BattleManager::OnDeathVisualObserved, TWeakObjectPtr<ACNF_CharacterBase>(Character));
+
+	// 콘텐츠 누락 등으로 이 등록(들)이 영원히 안 풀리는 걸 막는 안전장치. 등록될 때마다 새로 갱신한다.
+	GetWorldTimerManager().SetTimer(PendingDeathVisualTimeoutHandle, this, &ACNF_BattleManager::OnPendingDeathVisualTimeout, 6.0f, false);
+}
+
+void ACNF_BattleManager::OnDeathVisualObserved(TWeakObjectPtr<ACNF_CharacterBase> Character)
+{
+	if (ACNF_CharacterBase* ResolvedCharacter = Character.Get())
+	{
+		ResolvedCharacter->OnDeathVisualFinished.RemoveAll(this);
+	}
+	PendingDeathVisualCharacters.RemoveSingleSwap(Character);
+
+	if (PendingDeathVisualCharacters.IsEmpty())
+	{
+		GetWorldTimerManager().ClearTimer(PendingDeathVisualTimeoutHandle);
+		TryFinalizePendingBattleEnd();
+	}
+}
+
+void ACNF_BattleManager::OnPendingDeathVisualTimeout()
+{
+	UE_LOG(LogCNF, Warning, TEXT("[BattleManager] 사망 비주얼 완료 신호(OnDeathVisualFinished)가 제때 오지 않아 강제로 정리함"));
+
+	for (const TWeakObjectPtr<ACNF_CharacterBase>& WeakCharacter : PendingDeathVisualCharacters)
+	{
+		if (ACNF_CharacterBase* Character = WeakCharacter.Get())
+		{
+			Character->OnDeathVisualFinished.RemoveAll(this);
+		}
+	}
+	PendingDeathVisualCharacters.Empty();
+
+	TryFinalizePendingBattleEnd();
+}
+
+void ACNF_BattleManager::OnResultScreenMinDelayElapsed()
+{
+	bResultScreenMinDelayElapsed = true;
+	TryFinalizePendingBattleEnd();
+}
+
+void ACNF_BattleManager::BeginPendingBattleEnd()
+{
+	bHasPendingBattleEnd = true;
+	bResultScreenMinDelayElapsed = false;
+	GetWorldTimerManager().SetTimer(ResultScreenMinDelayTimerHandle, this, &ACNF_BattleManager::OnResultScreenMinDelayElapsed, ResultScreenMinDelay, false);
+}
+
+void ACNF_BattleManager::TryFinalizePendingBattleEnd()
+{
+	if (bHasPendingBattleEnd && bResultScreenMinDelayElapsed && PendingDeathVisualCharacters.IsEmpty())
+	{
+		FinalizeBattleEnd();
+	}
+}
+
+void ACNF_BattleManager::FinalizeBattleEnd()
+{
+	bHasPendingBattleEnd = false;
+	GetWorldTimerManager().ClearTimer(ResultScreenMinDelayTimerHandle);
+	Multicast_OnBattleFinished(bPendingIsVictory, PendingBattleReward);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

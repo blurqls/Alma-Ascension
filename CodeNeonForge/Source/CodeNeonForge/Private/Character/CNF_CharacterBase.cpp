@@ -488,7 +488,54 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 사망 (TeamID=%d)"), *GetName(), TeamID);
 
-	// 1. 머리 위 체력바, 이름 레이블, 인텐트 위젯 즉시 숨김
+	// 캡슐 콜리전은 즉시 비활성화한다 (타겟팅/마우스 피킹 방지 - 시각 연출과 무관하게 즉시 처리해야 함)
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+
+	// 승패 판정 트리거 전에 BattleManager를 먼저 확보해서, 이 캐릭터의 사망 비주얼이 다 끝날 때까지
+	// 결과 발표를 늦춰달라고 등록해둔다 (FinishDeathVisual() 끝에서 OnDeathVisualFinished를 브로드캐스트).
+	UWorld* World = GetWorld();
+	ACNF_BattleManager* BM = World ? ACNF_BattleManager::Get(World) : nullptr;
+	if (BM)
+	{
+		BM->RegisterPendingDeathVisual(this);
+	}
+
+	// 아직 타격 Notify를 못 받은 피격이 있으면(체력바/피격 모션이 곧 재생될 예정), 그 Notify가 실제로
+	// 타격을 처리하는 시점(NotifyHitReceived())에 맞춰 사망 비주얼을 처리한다. 고정 지연 값은 쓰지 않는다.
+	// 타임아웃은 Notify가 끝내 안 올 경우의 안전장치.
+	if (PendingDeferredHitVisualCount > 0)
+	{
+		bWaitingToFinishDeathVisual = true;
+		GetWorldTimerManager().SetTimer(DeathVisualTimerHandle, this, &ACNF_CharacterBase::FinishDeathVisual, DeathVisualNotifyTimeout, false);
+	}
+	else
+	{
+		FinishDeathVisual();
+	}
+
+	// 승패 판정 트리거.
+	// 주의: 여기서 BM->Combatants 배열을 직접 건드리면 안 된다. 이 사망 처리는
+	// BattleManager::ExecuteEnemyIntents() 가 바로 그 Combatants 를 range-for 로 순회하는
+	// 도중(몹의 공격이 플레이어를 죽이는 경우) 동기적으로 호출될 수 있는데, 순회 중인 배열을
+	// 안에서 Remove() 하면 반복자가 깨져 크래시가 난다(TCheckedPointerIterator 검증 실패).
+	// 죽은 캐릭터는 Combatants 에서 제거하지 않아도 CheckWinCondition/ExecuteEnemyIntents
+	// 양쪽 다 Health<=0 체크로 이미 걸러내므로 배열에서 굳이 빼지 않아도 안전하다.
+	if (BM)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 승패 판정 트리거"));
+		BM->CheckWinCondition();
+	}
+}
+
+void ACNF_CharacterBase::FinishDeathVisual()
+{
+	bWaitingToFinishDeathVisual = false;
+	GetWorldTimerManager().ClearTimer(DeathVisualTimerHandle);
+
+	// 1. 머리 위 체력바, 이름 레이블, 인텐트 위젯 숨김
 	if (HealthBarWidgetComponent)
 	{
 		HealthBarWidgetComponent->SetVisibility(false);
@@ -506,15 +553,9 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		StatusEffectWidgetComponent->SetVisibility(false);
 	}
 
-	// 2. 캡슐 콜리전 즉시 비활성화 (타겟팅/마우스 피킹 방지)
-	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
-	{
-		Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	}
-
 	const float DeathVisualDuration = ApplyDeathVisual();
 
-	// 3. 몬스터(TeamID != 0) 사망 처리
+	// 2. 몬스터(TeamID != 0) 사망 처리
 	if (TeamID != 0)
 	{
 		const float MonsterDeathCleanupDelay = FMath::Max(0.8f, DeathVisualDuration);
@@ -559,23 +600,7 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		}
 	}
 
-	// 승패 판정 트리거.
-	// 주의: 여기서 BM->Combatants 배열을 직접 건드리면 안 된다. 이 사망 처리는
-	// BattleManager::ExecuteEnemyIntents() 가 바로 그 Combatants 를 range-for 로 순회하는
-	// 도중(몹의 공격이 플레이어를 죽이는 경우) 동기적으로 호출될 수 있는데, 순회 중인 배열을
-	// 안에서 Remove() 하면 반복자가 깨져 크래시가 난다(TCheckedPointerIterator 검증 실패).
-	// 죽은 캐릭터는 Combatants 에서 제거하지 않아도 CheckWinCondition/ExecuteEnemyIntents
-	// 양쪽 다 Health<=0 체크로 이미 걸러내므로 배열에서 굳이 빼지 않아도 안전하다.
-	UWorld* World = GetWorld();
-	if (!World)
-	{
-		return;
-	}
-	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(World))
-	{
-		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] 승패 판정 트리거"));
-		BM->CheckWinCondition();
-	}
+	OnDeathVisualFinished.Broadcast();
 }
 
 void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeData& Data)
@@ -590,20 +615,26 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 		++TimesDamagedThisCombat;
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 피격 횟수 누적: %d회"), *GetName(), TimesDamagedThisCombat);
 
-		// ReserveDeferredHitVisual()로 예약된 공격은 AttackSequence Notify 시점에 NotifyHitReceived()가
-		// 별도로 PlayHitVisual()을 재생하므로, 여기서 또 재생하면 "즉시 1회 + Notify 시점 1회" 중복 재생됨.
+		// 예약된 공격은 Notify 시점에 NotifyHitReceived()가 대신 재생하므로 여기선 건너뛴다 (중복 재생 방지)
 		if (Data.NewValue > 0.0f && PendingDeferredHitVisualCount == 0)
 		{
 			PlayHitVisual();
 		}
 	}
 
-	UpdateHealthBarWidget();
+	// 예약된 공격은 Notify 시점에 NotifyHitReceived()가 대신 갱신하므로 여기선 건너뛴다 (숫자가 타격 전에 미리 깎이는 것 방지)
+	if (PendingDeferredHitVisualCount == 0)
+	{
+		UpdateHealthBarWidget();
+	}
 }
 
 void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeData& Data)
 {
-	UpdateHealthBarWidget();
+	if (PendingDeferredHitVisualCount == 0)
+	{
+		UpdateHealthBarWidget();
+	}
 }
 
 void ACNF_CharacterBase::HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data)
@@ -817,11 +848,23 @@ void ACNF_CharacterBase::NotifyHitReceived()
 		--PendingDeferredHitVisualCount;
 	}
 	PlayHitVisual();
+	UpdateHealthBarWidget(); // 예약된 공격은 여기서 실제 타격 시점에 맞춰 갱신한다
+
+	if (bWaitingToFinishDeathVisual)
+	{
+		// 고정 지연 없이, 실제 타격이 처리되는 이 시점에 바로 사망 비주얼을 마무리한다
+		FinishDeathVisual();
+	}
 }
 
 void ACNF_CharacterBase::ReserveDeferredHitVisual()
 {
 	++PendingDeferredHitVisualCount;
+}
+
+bool ACNF_CharacterBase::CanDeferAttackImpactToNotify() const
+{
+	return false;
 }
 
 float ACNF_CharacterBase::ApplyDeathVisual()

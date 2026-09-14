@@ -6,6 +6,8 @@
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "Animation/AnimMontage.h"
+#include "AnimSequences/PaperZDAnimSequence.h"
+#include "PaperFlipbook.h"
 #include "Blueprint/UserWidget.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"

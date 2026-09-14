@@ -186,6 +186,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	bool CheckWinCondition();
 
+	/* 사망한 캐릭터의 사망 비주얼(FinishDeathVisual)이 아직 안 끝났을 때 호출한다. 그 사이 승패가 결정되면
+	   결과 발표(Multicast_OnBattleFinished)를 이 캐릭터(들)의 OnDeathVisualFinished가 전부 올 때까지 늦춘다. */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	void RegisterPendingDeathVisual(ACNF_CharacterBase* Character);
+
 	/* 전투 승리 보상 생성. Gold 난수, 카드 드래프트 3장, 동적 물약 드롭 판정(Pity System). */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	FCNF_BattleReward GenerateBattleReward();
@@ -231,4 +236,46 @@ protected:
 
 	UFUNCTION()
 	void FinishEnemyTurnAndStartPlayerTurn();
+
+	// ─── 승패 확정 후 결과 발표 지연 (사망 비주얼 완료 + 최소 대기시간 중 늦게 끝나는 쪽에 맞춤) ──────
+
+	/* 결과 발표(Multicast_OnBattleFinished) 전 최소 대기시간(초). 사망 비주얼이 이보다 먼저 끝나도
+	   최소 이만큼은 기다렸다가 결과창을 띄운다 - 몬스터 소멸 속도와 무관하게 결과창 타이밍은 이걸로 고정. */
+	static constexpr float ResultScreenMinDelay = 2.0f;
+
+	/* 사망 비주얼(FinishDeathVisual)이 아직 안 끝난 캐릭터 목록. 비어있으면 대기 중인 사망 연출 없음.
+	   광역기로 여러 마리가 동시에 죽으면 여러 개가 동시에 들어갈 수 있다. */
+	TArray<TWeakObjectPtr<ACNF_CharacterBase>> PendingDeathVisualCharacters;
+
+	/* 위 대기가 제때(콘텐츠 누락 등으로) 안 끝났을 때 강제로 정리하기 위한 안전장치 타이머. */
+	FTimerHandle PendingDeathVisualTimeoutHandle;
+
+	/* ResultScreenMinDelay 경과 타이머. */
+	FTimerHandle ResultScreenMinDelayTimerHandle;
+
+	/* 승패는 결정됐지만 사망 비주얼 완료 또는 최소 대기시간을 기다리느라 아직 Multicast_OnBattleFinished를 안 쏜 상태. */
+	bool bHasPendingBattleEnd = false;
+	bool bResultScreenMinDelayElapsed = false;
+	bool bPendingIsVictory = false;
+	FCNF_BattleReward PendingBattleReward;
+
+	/* 승패 확정 직후 호출. 대기 상태를 초기화하고 ResultScreenMinDelay 타이머를 건다. */
+	void BeginPendingBattleEnd();
+
+	/* 등록된 캐릭터 중 하나의 OnDeathVisualFinished 도착 시 호출. 목록이 비면 마무리를 시도한다. */
+	void OnDeathVisualObserved(TWeakObjectPtr<ACNF_CharacterBase> Character);
+
+	/* 타임아웃 시 남은 등록을 전부 강제로 정리하고 마무리를 시도한다. */
+	UFUNCTION()
+	void OnPendingDeathVisualTimeout();
+
+	/* ResultScreenMinDelay 경과 시 호출. 마무리를 시도한다. */
+	UFUNCTION()
+	void OnResultScreenMinDelayElapsed();
+
+	/* 사망 비주얼 완료(목록이 빔) && 최소 대기시간 경과, 둘 다 만족하면 FinalizeBattleEnd()를 실행한다. */
+	void TryFinalizePendingBattleEnd();
+
+	/* bPendingIsVictory/PendingBattleReward로 실제 Multicast_OnBattleFinished를 발송한다. */
+	void FinalizeBattleEnd();
 };

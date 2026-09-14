@@ -200,14 +200,12 @@ void ACNF_AIController::ExecuteCurrentIntent()
 		return;
 	}
 
-	// 직전 공격이 OnAttackImpact를 못 받았을 경우 (AttackSequence + Notify 누락) 대기열을 방어적으로 정리한다.
+	// 직전 공격이 OnAttackImpact를 못 받았을 경우(Notify 누락) 지금이라도 강제로 반영해서 밀린 피격 모션/체력바/카운터 누수를 막는다.
 	if (AttackImpactDelegateHandle.IsValid())
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 직전 공격의 OnAttackImpact가 발동되지 않아 피격 모션/카메라 쉐이킹이 재생되지 못하고 버려짐. AttackSequence + Notify(CNF_AnimNotify_AttackImpact) 세팅을 확인할 것"),
+		UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 직전 공격의 OnAttackImpact가 제때 발동되지 않아 강제로 반영함. AttackSequence + Notify(CNF_AnimNotify_AttackImpact) 세팅을 확인할 것"),
 			*SelfChar->GetName());
-		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-		AttackImpactDelegateHandle.Reset();
-		PendingHitTarget.Reset();
+		HandleAttackImpact();
 	}
 
 	UWorld* World = GetWorld();
@@ -263,13 +261,15 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
 			const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
 
-			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
+			// AttackSequence가 없으면 Notify가 영영 안 와서 피격 모션/체력바가 멈춰버리니, 그때는 지연 없이 즉시 반영한다.
+			const bool bCanDeferToNotify = !MonsterData.AttackSequence.IsNull();
 
-			// 대기열에 등록해두어 모션과 타격 타이밍을 맞추기
-			if (TotalDamage > 0.0f && PlayerTarget)
+			if (TotalDamage > 0.0f && PlayerTarget && bCanDeferToNotify)
 			{
 				PlayerTarget->ReserveDeferredHitVisual();
 			}
+
+			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 
 			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
@@ -278,9 +278,21 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
 			if (TotalDamage > 0.0f && PlayerTarget)
 			{
-				PendingHitTarget = PlayerTarget;
-				PendingShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
-				AttackImpactDelegateHandle = SelfChar->OnAttackImpact.AddUObject(this, &ACNF_AIController::HandleAttackImpact);
+				const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
+				if (bCanDeferToNotify)
+				{
+					PendingHitTarget = PlayerTarget;
+					PendingShakeIntensity = ShakeIntensity;
+					AttackImpactDelegateHandle = SelfChar->OnAttackImpact.AddUObject(this, &ACNF_AIController::HandleAttackImpact);
+				}
+				else
+				{
+					PlayerTarget->NotifyHitReceived();
+					if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
+					{
+						GM->PlayBattleCameraShake(ShakeIntensity);
+					}
+				}
 			}
 
 			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용

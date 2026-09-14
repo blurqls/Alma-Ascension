@@ -134,6 +134,10 @@ protected:
 private:
 	bool bAttackAnimationPlayedThisActivation = false;
 
+	/* 공격 카드고, 시전자에게 실제로 AttackSequence + Notify가 걸려있어서 이펙트/피격 반영을 타격시점까지 지연시켜도 안전한지 여부. 
+	 * false면(폴백 없음) 즉시 반영해야 Notify 누락으로 인한 이펙트 유실/체력바 미갱신을 막을 수 있다. */
+	bool CanDeferAttackEffects() const;
+
 	/* 지연 VFX/SFX 스폰 (모션과 효과 반영 시점에 간격이 존재하는 경우) */
 	void SpawnCardEffectsAt(const FVector& Location) const;
 

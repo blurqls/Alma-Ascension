@@ -46,6 +46,7 @@ protected:
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage) override;
 	virtual void PlayHitVisual() override;
 	virtual float ApplyDeathVisual() override;
+	virtual bool CanDeferAttackImpactToNotify() const override;
 
 	void SetFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook);
 

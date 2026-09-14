@@ -223,6 +223,16 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		return;
 	}
 
+	// 승패가 이미 결정된 뒤(결과 발표가 타격 Notify를 기다리는 짧은 틈 포함)엔 카드를 낼 수 없다.
+	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
+	{
+		if (BM->bBattleFinished)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 전투가 이미 종료되어 카드 시전 거부"));
+			return;
+		}
+	}
+
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
 	UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent();
 	if (!Deck || !ASC || !Deck->CardDataTable)

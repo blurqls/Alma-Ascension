@@ -208,3 +208,8 @@ float ACNF_CharacterPlayer2D::ApplyDeathVisual()
 {
 	return PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
 }
+
+bool ACNF_CharacterPlayer2D::CanDeferAttackImpactToNotify() const
+{
+	return !CachedSprites.AttackSequence.IsNull();
+}

@@ -232,9 +232,23 @@ void UCNF_Ability_CardBase::PlayAttackAnimationOnce()
 
 	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
 	{
-		AttackImpactDelegateHandle = Caster->OnAttackImpact.AddUObject(this, &UCNF_Ability_CardBase::HandleAttackImpact);
+		if (CanDeferAttackEffects())
+		{
+			AttackImpactDelegateHandle = Caster->OnAttackImpact.AddUObject(this, &UCNF_Ability_CardBase::HandleAttackImpact);
+		}
 		Caster->PlayAttackAnimation(CurrentCardData.CastAnimation);
 	}
+}
+
+bool UCNF_Ability_CardBase::CanDeferAttackEffects() const
+{
+	if (CurrentCardData.CardType != ECNF_CardType::Attack)
+	{
+		return false;
+	}
+
+	const ACNF_CharacterBase* Caster = GetCasterCharacter();
+	return Caster && Caster->CanDeferAttackImpactToNotify();
 }
 
 void UCNF_Ability_CardBase::HandleAttackImpact()
@@ -269,8 +283,9 @@ void UCNF_Ability_CardBase::HandleAttackImpact()
 
 void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location)
 {
-	// 현재는 공격 카드의 경우만 시전자 모션과 Effect가 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.  
-	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+	// 공격 카드고 시전자에게 AttackSequence + Notify가 있을 때만 모션과 Effect 사이 간격을 두고 큐잉한다.
+	// 그렇지 않으면(비공격 카드, 또는 AttackSequence 미등록) Notify를 못 받으므로 즉시 재생한다.
+	if (CanDeferAttackEffects())
 	{
 		PendingEffectLocations.Add(Location);
 	}
@@ -315,8 +330,8 @@ void UCNF_Ability_CardBase::SpawnCardEffectsAt(const FVector& Location) const
 
 void UCNF_Ability_CardBase::QueueCameraShake(float Intensity)
 {
-	// 현재는 공격 카드의 경우만 시전자 모션과 Effect(카메라 흔들림) 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.  
-	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+	// PlayCardEffects()와 동일한 기준: AttackSequence + Notify가 있을 때만 큐잉, 아니면 즉시.
+	if (CanDeferAttackEffects())
 	{
 		PendingCameraShakeIntensities.Add(Intensity);
 	}
@@ -406,12 +421,12 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	if (!SourceASC || !TargetASC) return 0.0f;
 
 	PlayAttackAnimationOnce();
-	
-	// 현재는 공격 카드의 경우만 시전자 모션과 피격 자의 피격 이펙트 사이에 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.
-	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+
+	// 공격 카드고 시전자에게 AttackSequence + Notify가 있을 때만 타격 시점까지 미룬다. 시전자의 공격
+	// 모션이 등록 안 돼있으면(=Notify가 영영 안 옴) 몬스터 쪽과 동일하게 방어도/체력 반영 전 즉시 처리한다.
+	if (CanDeferAttackEffects())
 	{
-		// 아래 체력 반영보다 먼저 예약해둬야, 체력 반영이 트리거하는 HandleHealthAttributeChanged의 즉시
-		// PlayHitVisual()이 억제되어 "즉시 1회 + Notify 시점 1회" 중복 재생을 막을 수 있다.
+		// 방어도/체력 반영 전에 미리 예약해서 피격 모션과 체력바 숫자도 타격 시점까지 같이 미룬다
 		TargetChar->ReserveDeferredHitVisual();
 		PendingHitTargets.Add(TargetChar);
 	}
