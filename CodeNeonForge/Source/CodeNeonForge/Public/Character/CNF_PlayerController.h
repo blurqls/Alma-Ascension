@@ -4,10 +4,10 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
-#include "Core/CNF_BattleManager.h"
 #include "CNF_PlayerController.generated.h"
 
 class ACNF_CharacterBase;
+class ACNF_BattleManager;
 
 UCLASS()
 class CODENEONFORGE_API ACNF_PlayerController : public APlayerController
@@ -45,10 +45,6 @@ public:
 	/* 보상방에서 제시된 카드 3장 중 하나를 선택해(또는 NAME_None 으로 스킵) 보상을 확정. UI(CardRewardDraft)에서 호출. */
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_ConfirmRoomReward(FName ChosenCardID);
-
-	/* 엘리트/보스 전투 승리 후 릴릭 팝업을 확인했을 때 호출*/
-	UFUNCTION(Server, Reliable, WithValidation)
-	void Server_ConfirmRelicPopup();
 
 	/* 개발자 디버그 치트 위젯 클래스 (WBP_DebugCheatMenu) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")

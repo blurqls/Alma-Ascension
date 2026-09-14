@@ -17,11 +17,6 @@ UCNF_RelicComponent::UCNF_RelicComponent()
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
-void UCNF_RelicComponent::BeginPlay()
-{
-	Super::BeginPlay();
-}
-
 void UCNF_RelicComponent::ProcessOnAcquireEffects(const FCNF_RelicItem& Item)
 {
 	const FCNF_RelicDataRow* Row = FindRelicRow(Item.RelicID);

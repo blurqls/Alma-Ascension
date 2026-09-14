@@ -16,7 +16,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Net/UnrealNetwork.h"
 
 ACNF_PlayerController::ACNF_PlayerController()
 {
@@ -472,25 +471,5 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
 		NM->ConfirmRoomReward(ChosenCardID);
-	}
-}
-
-
-// 서버 유물 
-
-bool ACNF_PlayerController::Server_ConfirmRelicPopup_Validate()
-{
-	ACNF_NodeManager* NM = GetNodeManager();
-	return NM != nullptr && NM->IsAwaitingRelicPopup();
-}
-
-void ACNF_PlayerController::Server_ConfirmRelicPopup_Implementation()
-{
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 릴릭 팝업 확인 RPC 수신 → 노드 진행 재개"));
-
-	if (ACNF_NodeManager* NM = GetNodeManager())
-	{
-		NM->SetAwaitingRelicPopup(false);
-		NM->NotifyNodeResolved();
 	}
 }

@@ -221,6 +221,5 @@ private:
 	void PopulateRelics(const FString& FilterText = TEXT(""));
 	void PopulatePotions(const FString& FilterText = TEXT(""));
 	void PopulateMonsters(const FString& FilterText = TEXT(""));
-	void SelectMonsterDetail(FName MonsterRowName);
 	void RefreshCurrentView();
 };

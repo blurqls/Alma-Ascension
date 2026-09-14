@@ -16,11 +16,6 @@ UCNF_PotionComponent::UCNF_PotionComponent()
 	PotionSlots.SetNum(3);
 }
 
-void UCNF_PotionComponent::BeginPlay()
-{
-	Super::BeginPlay();
-}
-
 
 const FCNF_PotionDataRow* UCNF_PotionComponent::FindPotionRow(FName PotionID) const
 {

@@ -14,8 +14,6 @@
 class UAbilitySystemComponent;
 class UCNF_AttributeSet;
 class UCNF_DeckComponent;
-class UCNF_Ability_CardBase;
-class UDataTable;
 class UCNF_RelicComponent;
 class UCNF_PotionComponent;
 class UWidgetComponent;

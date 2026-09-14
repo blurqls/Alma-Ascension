@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
-#include "Data/CNF_CardDataRow.h"
 #include "CNF_Ability_GenericPower.generated.h"
 
 /**

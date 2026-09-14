@@ -24,8 +24,6 @@
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Framework/Application/SlateApplication.h"
-#include "UI/CNF_RelicPopup.h"
-#include "UI/Lobby/CNF_OptionsMenu.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
 #include "Components/Overlay.h"
@@ -64,7 +62,7 @@ void UCNF_DungeonWidget::SetCombatHUDVisibility(bool bVisible)
     }
     if (CardDropZone)
     {
-        CardDropZone->SetVisibility(HitTestVisibility);
+        CardDropZone->SetVisibility(TargetVisibility);
     }
     if (CostText)
     {
@@ -645,15 +643,6 @@ void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_Battle
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleBattleFinished 수신 (Victory=%s) ➔ 손패 카드 위젯 완전 정리 완료"),
         bIsPlayerVictory ? TEXT("True") : TEXT("False"));
-}
-
-void UCNF_DungeonWidget::OnRelicPopupConfirmed()
-{
-    if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
-    {
-        PC->Server_ConfirmRelicPopup();
-        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 릴릭 팝업 확인 → Server_ConfirmRelicPopup 전송"));
-    }
 }
 
 void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)

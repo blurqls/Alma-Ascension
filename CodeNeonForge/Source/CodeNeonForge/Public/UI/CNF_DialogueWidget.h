@@ -146,10 +146,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dialogue|Data")
 	TObjectPtr<UDataTable> DialogueDataTable;
 
-	/* 선택지 개별 버튼 위젯 클래스 (지정 안될 시 기본 버튼 동적 생성) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dialogue|UI")
-	TSubclassOf<UUserWidget> ChoiceButtonWidgetClass;
-
 	/* 글자당 타이핑 딜레이 (기본: 0.03초) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dialogue|Setting")
 	float TypewriterCharDelay = 0.03f;

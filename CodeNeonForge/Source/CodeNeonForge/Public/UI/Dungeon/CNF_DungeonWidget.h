@@ -10,13 +10,11 @@
 
 
 class UCanvasPanel;
-class UCNF_RelicPopup;
 class UDragDropOperation;
 class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
 class UCNF_CardWidget;
-class UCNF_OptionsMenu;
 class UCNF_EnemyIntentDescription;
 class UTextBlock;
 class ACNF_CharacterBase;
@@ -119,13 +117,6 @@ protected:
 	UFUNCTION()
 	void HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData);
 
-	// 릴릭 팝업 확인 버튼 콜백 후 서버에 노드 진행 재개 요청
-	UFUNCTION()
-	void OnRelicPopupConfirmed();
-
-	// 엘리트/보스 승리 시 띄울 릴릭 팝업 위젯 클래스 (에디터에서 WBP_RelicPopup 지정)
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
-	TSubclassOf<UCNF_RelicPopup> RelicPopupClass;
 
 	// 매 프레임 커서-적 화면 거리로 드래그 타겟 갱신
 	virtual void NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime) override;
@@ -235,9 +226,6 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	TSubclassOf<class UCNF_CardWidget> CardWidgetClass;
 
-	// 기본적으로 손에 쥐고 있을 카드의 개수
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
-	int32 DefaultHandSize = 5;
 
 	// --- 곡선 배치 수학 연산을 위한 세팅 값 ---
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")

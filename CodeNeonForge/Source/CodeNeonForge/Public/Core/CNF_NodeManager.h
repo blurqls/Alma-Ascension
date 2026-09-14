@@ -97,18 +97,8 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
 	FCNF_BattleReward PendingRoomReward;
 
-	/* 엘리트/보스 승리 후 유물 획득 팝업 대기 상태 (클라이언트 RPC 검증 및 노드 스킵 치트 방지). */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
-	bool bAwaitingRelicPopup = false;
-
 	/** 싱글톤 스타일 캐시된 인스턴스 획득 (GetActorOfClass 대체) */
 	static ACNF_NodeManager* Get(const UObject* WorldContextObject);
-
-	UFUNCTION(BlueprintPure, Category = "Node")
-	bool IsAwaitingRelicPopup() const { return bAwaitingRelicPopup; }
-
-	UFUNCTION(BlueprintCallable, Category = "Node")
-	void SetAwaitingRelicPopup(bool bAwaiting) { bAwaitingRelicPopup = bAwaiting; }
 
 	// ─── UMG UI 델리게이트 ──────────────
 

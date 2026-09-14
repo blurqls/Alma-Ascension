@@ -10,9 +10,6 @@
 #include "Core/CNF_EventManager.h"
 #include "CNF_GameMode.generated.h"
 
-class ACNF_BattleManager;
-class ACNF_NodeManager;
-class ACNF_EventManager;
 class ACNF_CharacterBase;
 class UDataTable;
 class ACNF_BattleCamera;
@@ -122,9 +119,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	TSubclassOf<ACNF_CharacterBase> DefaultMonsterClass;
 
-	/* 일반 Combat 노드에서 사용할 BattleID 풀. 매 조우마다 무작위로 하나 선택. 비어있으면 TestBattleID 사용. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
-	TArray<FName> CombatBattleIDPool;
 
 
 

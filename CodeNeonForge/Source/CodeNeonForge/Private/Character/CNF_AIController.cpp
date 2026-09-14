@@ -8,7 +8,6 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_NodeManager.h"
-#include "Data/CNF_CardDataRow.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 #include "Net/UnrealNetwork.h"

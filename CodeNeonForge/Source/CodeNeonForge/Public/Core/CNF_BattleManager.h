@@ -4,7 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Info.h"
-#include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Engine/DataTable.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "CNF_BattleManager.generated.h"

@@ -8,7 +8,6 @@
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
 #include "Components/CanvasPanelSlot.h"
-#include "Data/CNF_CardDataRow.h"
 #include "Engine/DataTable.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystemComponent.h"

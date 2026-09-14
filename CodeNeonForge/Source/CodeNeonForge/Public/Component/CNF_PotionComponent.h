@@ -56,8 +56,6 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Potion|Delegates")
 	FOnPotionEquipped OnPotionEquipped;
 
-protected:
-	virtual void BeginPlay() override;
 
 private:
 	

@@ -67,7 +67,6 @@ void ACNF_NodeManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(ACNF_NodeManager, StageMap);
 	DOREPLIFETIME(ACNF_NodeManager, CurrentMapColumn);
 	DOREPLIFETIME(ACNF_NodeManager, PendingRoomReward);
-	DOREPLIFETIME(ACNF_NodeManager, bAwaitingRelicPopup);
 }
 
 void ACNF_NodeManager::Multicast_OnStageMapReady_Implementation(const TArray<FCNF_MapRow>& InMap)

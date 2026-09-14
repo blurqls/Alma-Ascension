@@ -5,7 +5,6 @@
 #include "UI/Battle/CNF_RelicSlotWidget.h"
 #include "UI/Dungeon/CNF_EnemyIntentDescription.h"
 #include "Component/CNF_RelicComponent.h"
-#include "Data/CNF_RelicDataRow.h"
 #include "Components/WrapBox.h"
 #include "Blueprint/SlateBlueprintLibrary.h"
 #include "Engine/DataTable.h"

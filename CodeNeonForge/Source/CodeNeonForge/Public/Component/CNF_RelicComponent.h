@@ -110,8 +110,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Relic")
 	float GetPendingAttackDamageMultiplier() const { return PendingAttackDamageMultiplier; }
 
-protected:
-	virtual void BeginPlay() override;
 
 private:
 	

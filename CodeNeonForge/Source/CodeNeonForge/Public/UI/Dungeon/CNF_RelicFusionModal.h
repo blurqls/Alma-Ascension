@@ -92,10 +92,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
 	TObjectPtr<UDataTable> RecipeDataTable;
 
-	/* 성유물 그리드 슬롯에 사용될 위젯 클래스 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	TSubclassOf<UUserWidget> RelicItemWidgetClass;
-
 public:
 	// ─── 델리게이트 이벤트 ─────────────────────────────────────────────────────────
 
