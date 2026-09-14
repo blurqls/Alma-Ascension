@@ -24,24 +24,13 @@ UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 
 void UCNF_Ability_CardBase::SetCardData(const FCNF_CardDataRow& InRow)
 {
-	// 이 어빌리티 인스턴스는 InstancedPerActor라서 다음 시전 때 재사용된다. 
-	// 직전 시전이 OnAttackImpact를 못 받았을 경우 ((ex) PaperZDAnimSequence + Notify 누락)) 큐/바인딩을 방어적으로 정리한다.
+	// 이 어빌리티 인스턴스는 InstancedPerActor라서 다음 시전 때 재사용된다.
+	// 직전 시전이 OnAttackImpact를 못 받았을 경우(PaperZDAnimSequence + Notify 누락 등) 지금이라도 강제로 반영해서
+	// 대기 중인 이펙트/피격/카메라쉐이킹이 버려지고 메모리 누수 가드
 	if (AttackImpactDelegateHandle.IsValid())
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[CardBase] %s: 직전 카드(%s) 시전의 OnAttackImpact가 발동되지 않아 이펙트/피격/카메라쉐이킹 %d건이 재생되지 못하고 버려짐. PaperZDAnimSequence + Notify(CNF_AnimNotify_AttackImpact) 세팅을 확인할 것"),
-			GetCasterCharacter() ? *GetCasterCharacter()->GetName() : TEXT("Unknown"),
-			*CurrentCardData.CardID.ToString(),
-			PendingEffectLocations.Num() + PendingHitTargets.Num() + PendingCameraShakeIntensities.Num());
-
-		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
-		{
-			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-		}
-		AttackImpactDelegateHandle.Reset();
+		HandleAttackImpact();
 	}
-	PendingEffectLocations.Reset();
-	PendingHitTargets.Reset();
-	PendingCameraShakeIntensities.Reset();
 
 	CurrentCardData = InRow;
 	ECNF_CardEnchantment ParsedEnc = FCNF_CardDataRow::ParseEnchantmentFromCardID(InRow.CardID);

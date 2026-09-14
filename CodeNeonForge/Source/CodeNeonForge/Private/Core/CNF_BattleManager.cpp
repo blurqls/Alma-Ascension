@@ -702,7 +702,7 @@ bool ACNF_BattleManager::CheckWinCondition()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_BattleManager::RegisterPendingDeathVisual(ACNF_CharacterBase* Character)
 {
-	if (!Character || PendingDeathVisualCharacters.Contains(Character))
+	if (!HasAuthority() || !Character || PendingDeathVisualCharacters.Contains(Character))
 	{
 		return;
 	}
