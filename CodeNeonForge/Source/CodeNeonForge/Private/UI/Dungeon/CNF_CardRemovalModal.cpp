@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
@@ -88,7 +89,7 @@ void UCNF_CardRemovalModal::NativeConstruct()
 
 	if (Text_ModalTitle)
 	{
-		Text_ModalTitle->SetText(FText::FromString(TEXT("제거할 카드를 선택하세요.")));
+		Text_ModalTitle->SetText(CNFLOC("UI.RemovalModal.SelectCard", "제거할 카드를 선택하세요."));
 	}
 
 	RefreshDeckList();

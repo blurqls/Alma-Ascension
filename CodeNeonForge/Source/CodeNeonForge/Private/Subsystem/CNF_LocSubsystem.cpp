@@ -1,0 +1,479 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#include "Subsystem/CNF_LocSubsystem.h"
+#include "Core/CNF_GameInstance.h"
+#include "Engine/DataTable.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "UObject/UnrealType.h"
+#include "UObject/TextProperty.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Internationalization/Internationalization.h"
+#include "Internationalization/Culture.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
+#include "Dom/JsonObject.h"
+#include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Components/TextBlock.h"
+#include "Components/RichTextBlock.h"
+#include "TimerManager.h"
+#include "CodeNeonForge.h"
+
+UCNF_LocSubsystem* UCNF_LocSubsystem::Instance = nullptr;
+
+namespace
+{
+	/* 중첩 JSON 을 "A.B.C" 평탄 키 -> 문자열 값으로 재귀 전개 */
+	void FlattenJson(const TSharedPtr<FJsonObject>& Obj, const FString& Prefix, TMap<FString, FString>& Out)
+	{
+		if (!Obj.IsValid())
+		{
+			return;
+		}
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : Obj->Values)
+		{
+			const FString Key = Prefix.IsEmpty() ? It.Key : (Prefix + TEXT(".") + It.Key);
+			const TSharedPtr<FJsonValue>& Val = It.Value;
+			if (!Val.IsValid())
+			{
+				continue;
+			}
+			if (Val->Type == EJson::Object)
+			{
+				FlattenJson(Val->AsObject(), Key, Out);
+			}
+			else if (Val->Type == EJson::String)
+			{
+				Out.Add(Key, Val->AsString());
+			}
+		}
+	}
+}
+
+void UCNF_LocSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Instance = this;
+}
+
+void UCNF_LocSubsystem::Deinitialize()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		GI->GetTimerManager().ClearTimer(WidgetLocTimer);
+	}
+
+	// 에디터 PIE 종료 후 DataTable 애셋이 번역문 상태로 남지 않도록 원문 복원
+	if (!CurrentCulture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		Overrides.Empty();
+		ApplyToDataTables(); // 오버라이드 없음 -> 전부 원문 복원
+	}
+	if (Instance == this)
+	{
+		Instance = nullptr;
+	}
+	Super::Deinitialize();
+}
+
+UCNF_LocSubsystem* UCNF_LocSubsystem::Get(const UObject* WorldContextObject)
+{
+	if (const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr)
+	{
+		if (const UGameInstance* GI = World->GetGameInstance())
+		{
+			return GI->GetSubsystem<UCNF_LocSubsystem>();
+		}
+	}
+	return Instance;
+}
+
+void UCNF_LocSubsystem::ApplyStartupLanguage()
+{
+	ApplyLanguageInternal(GetSavedCulture());
+}
+
+void UCNF_LocSubsystem::SetLanguage(const FString& Culture)
+{
+	if (Culture.IsEmpty())
+	{
+		return;
+	}
+	ApplyLanguageInternal(Culture);
+	SaveCulture(Culture);
+	OnLanguageChanged.Broadcast(Culture);
+}
+
+void UCNF_LocSubsystem::ApplyLanguageInternal(const FString& Culture)
+{
+	CurrentCulture = Culture;
+
+	// 주의: FInternationalization::SetCurrentLanguageAndLocale 은 의도적으로 호출하지 않는다.
+	// 그걸 부르면 엔진 전역 컬처가 바뀌어 언리얼 에디터/엔진 UI 언어까지 함께 바뀐다.
+	// 우리 시스템은 JSON 오버레이로 게임 텍스트만 직접 교체하므로 엔진 컬처를 건드릴 필요가 없다.
+
+	Overrides.Empty();
+	ByText.Empty();
+	if (!Culture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		LoadOverridesFromJson(Culture);
+	}
+
+	ApplyToDataTables();
+
+	// WBP 위젯 자동 현지화: 즉시 1회 훑고, ko 가 아니면 새 위젯까지 잡도록 주기 스캔 유지
+	LocalizeAllLiveWidgets();
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		GI->GetTimerManager().ClearTimer(WidgetLocTimer);
+		if (!Culture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+		{
+			GI->GetTimerManager().SetTimer(
+				WidgetLocTimer,
+				FTimerDelegate::CreateUObject(this, &UCNF_LocSubsystem::LocalizeAllLiveWidgets),
+				0.5f, true);
+		}
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[Loc] 언어 적용: %s (콘텐츠 %d / WBP텍스트 %d)"), *Culture, Overrides.Num(), ByText.Num());
+}
+
+bool UCNF_LocSubsystem::LoadOverridesFromJson(const FString& Culture)
+{
+	const FString Path = FPaths::ProjectContentDir() / TEXT("Localization") / FString::Printf(TEXT("Loc.%s.json"), *Culture);
+
+	FString Raw;
+	if (!FFileHelper::LoadFileToString(Raw, *Path))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[Loc] JSON 파일 없음/읽기 실패: %s (한글 원문으로 폴백)"), *Path);
+		return false;
+	}
+
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Raw);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		UE_LOG(LogCNF, Error, TEXT("[Loc] JSON 파싱 실패: %s"), *Path);
+		return false;
+	}
+
+	FlattenJson(Root, FString(), Overrides);
+
+	// "Text" 섹션은 한글원문 -> 번역문 맵으로 별도 로드 (WBP 자동 현지화용, 키=한글 소스)
+	const TSharedPtr<FJsonObject>* TextObj = nullptr;
+	if (Root->TryGetObjectField(TEXT("Text"), TextObj) && TextObj && TextObj->IsValid())
+	{
+		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*TextObj)->Values)
+		{
+			if (It.Value.IsValid() && It.Value->Type == EJson::String)
+			{
+				ByText.Add(It.Key, It.Value->AsString());
+			}
+		}
+	}
+	return true;
+}
+
+TArray<TPair<FString, UDataTable*>> UCNF_LocSubsystem::GatherTables() const
+{
+	TArray<TPair<FString, UDataTable*>> Result;
+
+	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
+	if (!GI)
+	{
+		return Result;
+	}
+
+	// TableId 는 JSON 최상위 키로도 그대로 사용된다.
+	auto Add = [&Result](const FString& Id, UDataTable* Table)
+	{
+		if (Table)
+		{
+			Result.Emplace(Id, Table);
+		}
+	};
+
+	Add(TEXT("Card"), GI->CardDataTable);
+	Add(TEXT("Relic"), GI->RelicDataTable);
+	Add(TEXT("Monster"), GI->MonsterDataTable);
+	Add(TEXT("Potion"), GI->PotionDataTable);
+	Add(TEXT("Battle"), GI->BattleDataTable);
+	Add(TEXT("Event"), GI->EventDataTable);
+	Add(TEXT("Dialogue"), GI->DialogueDataTable);
+	Add(TEXT("Enchantment"), GI->EnchantmentDataTable);
+	Add(TEXT("Character"), GI->CharacterDataTable);
+	Add(TEXT("Achievement"), GI->AchievementDataTable);
+
+	return Result;
+}
+
+void UCNF_LocSubsystem::ApplyToDataTables()
+{
+	for (const TPair<FString, UDataTable*>& TablePair : GatherTables())
+	{
+		const FString& TableId = TablePair.Key;
+		UDataTable* Table = TablePair.Value;
+
+		const UScriptStruct* RowStruct = Table->GetRowStruct();
+		if (!RowStruct)
+		{
+			continue;
+		}
+
+		for (const TPair<FName, uint8*>& RowIt : Table->GetRowMap())
+		{
+			const FName RowName = RowIt.Key;
+			uint8* RowData = RowIt.Value;
+			if (!RowData)
+			{
+				continue;
+			}
+
+			for (TFieldIterator<FTextProperty> PropIt(RowStruct); PropIt; ++PropIt)
+			{
+				const FTextProperty* TextProp = *PropIt;
+				FText* ValuePtr = TextProp->ContainerPtrToValuePtr<FText>(RowData);
+				if (!ValuePtr)
+				{
+					continue;
+				}
+
+				const FString Key = FString::Printf(TEXT("%s.%s.%s"), *TableId, *RowName.ToString(), *TextProp->GetName());
+
+				// 최초 1회 원문 스냅샷
+				if (!OriginalTexts.Contains(Key))
+				{
+					OriginalTexts.Add(Key, *ValuePtr);
+				}
+
+				const FString* Override = Overrides.Find(Key);
+				if (Override && !Override->IsEmpty())
+				{
+					*ValuePtr = FText::FromString(*Override);
+				}
+				else
+				{
+					// 오버라이드 없음 -> 한글 원문 복원(ko 로 되돌릴 때 포함)
+					*ValuePtr = OriginalTexts[Key];
+				}
+			}
+		}
+	}
+}
+
+void UCNF_LocSubsystem::LocalizeAllLiveWidgets()
+{
+	UGameInstance* GI = GetGameInstance();
+	UWorld* World = GI ? GI->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+
+	// ko 이면서 스냅샷이 없다면 되돌릴 것도 없음 (성능 절약)
+	if (CurrentCulture.Equals(TEXT("ko"), ESearchCase::IgnoreCase) && WidgetSnaps.Num() == 0)
+	{
+		return;
+	}
+
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UUserWidget::StaticClass(), false);
+	for (UUserWidget* UW : Widgets)
+	{
+		LocalizeUserWidget(UW);
+	}
+}
+
+void UCNF_LocSubsystem::LocalizeUserWidget(UUserWidget* UserWidget)
+{
+	if (!UserWidget || !UserWidget->WidgetTree)
+	{
+		return;
+	}
+
+	UserWidget->WidgetTree->ForEachWidget([this](UWidget* W)
+	{
+		if (UTextBlock* T = Cast<UTextBlock>(W))
+		{
+			ApplyToTextBlock(T);
+		}
+		else if (URichTextBlock* R = Cast<URichTextBlock>(W))
+		{
+			ApplyToRichText(R);
+		}
+	});
+}
+
+FText UCNF_LocSubsystem::ResolveWidgetText(const FObjectKey& Key, const FText& Current)
+{
+	FCNF_WidgetTextSnapshot* Snap = WidgetSnaps.Find(Key);
+
+	// 스냅샷이 없거나, 위젯이 (우리가 아닌) 스스로 텍스트를 바꿔치웠다면 원문을 새로 스냅샷
+	if (!Snap || !Current.EqualTo(Snap->LastApplied))
+	{
+		FCNF_WidgetTextSnapshot NewSnap;
+		NewSnap.Original = Current;
+		NewSnap.LastApplied = Current;
+		Snap = &WidgetSnaps.Add(Key, NewSnap);
+	}
+
+	FText Target;
+	if (CurrentCulture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		Target = Snap->Original; // 한글 원문 복원
+	}
+	else
+	{
+		const FString* Tr = ByText.Find(Snap->Original.ToString());
+		Target = (Tr && !Tr->IsEmpty()) ? FText::FromString(*Tr) : Snap->Original;
+	}
+
+	Snap->LastApplied = Target;
+	return Target;
+}
+
+void UCNF_LocSubsystem::ApplyToTextBlock(UTextBlock* TextBlock)
+{
+	if (!TextBlock)
+	{
+		return;
+	}
+	const FText Current = TextBlock->GetText();
+	const FText Target = ResolveWidgetText(FObjectKey(TextBlock), Current);
+	if (!Current.EqualTo(Target))
+	{
+		TextBlock->SetText(Target);
+	}
+}
+
+void UCNF_LocSubsystem::ApplyToRichText(URichTextBlock* RichText)
+{
+	if (!RichText)
+	{
+		return;
+	}
+	const FText Current = RichText->GetText();
+	const FText Target = ResolveWidgetText(FObjectKey(RichText), Current);
+	if (!Current.EqualTo(Target))
+	{
+		RichText->SetText(Target);
+	}
+}
+
+void UCNF_LocSubsystem::ExportTemplate()
+{
+	TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();
+
+	int32 FieldCount = 0;
+	for (const TPair<FString, UDataTable*>& TablePair : GatherTables())
+	{
+		const FString& TableId = TablePair.Key;
+		UDataTable* Table = TablePair.Value;
+		const UScriptStruct* RowStruct = Table->GetRowStruct();
+		if (!RowStruct)
+		{
+			continue;
+		}
+
+		TSharedRef<FJsonObject> TableObj = MakeShared<FJsonObject>();
+		for (const TPair<FName, uint8*>& RowIt : Table->GetRowMap())
+		{
+			uint8* RowData = RowIt.Value;
+			if (!RowData)
+			{
+				continue;
+			}
+
+			TSharedRef<FJsonObject> RowObj = MakeShared<FJsonObject>();
+			for (TFieldIterator<FTextProperty> PropIt(RowStruct); PropIt; ++PropIt)
+			{
+				const FTextProperty* TextProp = *PropIt;
+				const FText* ValuePtr = TextProp->ContainerPtrToValuePtr<FText>(RowData);
+				if (!ValuePtr)
+				{
+					continue;
+				}
+
+				const FString Key = FString::Printf(TEXT("%s.%s.%s"), *TableId, *RowIt.Key.ToString(), *TextProp->GetName());
+				const FText* Orig = OriginalTexts.Find(Key);          // 스냅샷된 한글 원문 우선
+				const FString Val = Orig ? Orig->ToString() : ValuePtr->ToString();
+				if (Val.IsEmpty())
+				{
+					continue;
+				}
+				RowObj->SetStringField(TextProp->GetName(), Val);
+				++FieldCount;
+			}
+
+			if (RowObj->Values.Num() > 0)
+			{
+				TableObj->SetObjectField(RowIt.Key.ToString(), RowObj);
+			}
+		}
+		Root->SetObjectField(TableId, TableObj);
+	}
+
+	FString Out;
+	const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Out);
+	FJsonSerializer::Serialize(Root, Writer);
+
+	const FString Path = FPaths::ProjectContentDir() / TEXT("Localization") / TEXT("Loc.template.json");
+	if (FFileHelper::SaveStringToFile(Out, *Path, FFileHelper::EEncodingOptions::ForceUTF8))
+	{
+		UE_LOG(LogCNF, Log, TEXT("[Loc] 템플릿 생성 완료: %s (텍스트 필드 %d개)"), *Path, FieldCount);
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[Loc] 템플릿 저장 실패: %s"), *Path);
+	}
+}
+
+FText UCNF_LocSubsystem::L(const FString& Key, const FText& KoDefault)
+{
+	if (Instance)
+	{
+		if (const FString* Val = Instance->Overrides.Find(Key))
+		{
+			if (!Val->IsEmpty())
+			{
+				return FText::FromString(*Val);
+			}
+		}
+	}
+	return KoDefault;
+}
+
+FText UCNF_LocSubsystem::GetLocText(const FString& Key, FText KoDefault)
+{
+	return L(Key, KoDefault);
+}
+
+FString UCNF_LocSubsystem::GetSavedCulture()
+{
+	FString Saved;
+	if (GConfig && GConfig->GetString(TEXT("Internationalization"), TEXT("Culture"), Saved, GGameUserSettingsIni) && !Saved.IsEmpty())
+	{
+		return Saved;
+	}
+	// 저장값이 없으면 시스템 로케일 기반 추정, 지원 언어가 아니면 ko
+	const FString SysLang = FInternationalization::Get().GetCurrentLanguage()->GetTwoLetterISOLanguageName();
+	if (SysLang == TEXT("en") || SysLang == TEXT("ja") || SysLang == TEXT("ko"))
+	{
+		return SysLang;
+	}
+	return TEXT("ko");
+}
+
+void UCNF_LocSubsystem::SaveCulture(const FString& Culture)
+{
+	if (GConfig)
+	{
+		GConfig->SetString(TEXT("Internationalization"), TEXT("Culture"), *Culture, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}

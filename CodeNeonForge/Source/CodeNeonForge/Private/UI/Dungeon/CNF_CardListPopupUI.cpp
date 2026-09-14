@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
@@ -124,7 +125,7 @@ void UCNF_CardListPopupUI::NativeConstruct()
 
 	if (Text_FooterDesc)
 	{
-		Text_FooterDesc->SetText(FText::FromString(TEXT("여기에 있는 모든 카드와 함께 전투를 시작합니다.")));
+		Text_FooterDesc->SetText(CNFLOC("UI.CardList.FooterDesc", "여기에 있는 모든 카드와 함께 전투를 시작합니다."));
 	}
 
 	if (CachedCardIDs.Num() > 0)
@@ -250,20 +251,20 @@ void UCNF_CardListPopupUI::SetupCardListView(ECNF_CardListViewMode InMode, const
 	switch (InMode)
 	{
 	case ECNF_CardListViewMode::MasterDeck:
-		TitleStr = TEXT("전체 마스터 덱");
-		FooterDescStr = TEXT("여기에 있는 모든 카드와 함께 전투를 시작합니다.");
+		TitleStr = CNFLOC("UI.CardList.MasterDeckTitle", "전체 마스터 덱").ToString();
+		FooterDescStr = CNFLOC("UI.CardList.MasterDeckDesc", "여기에 있는 모든 카드와 함께 전투를 시작합니다.").ToString();
 		break;
 	case ECNF_CardListViewMode::DrawPile:
-		TitleStr = TEXT("뽑을 카드 더미");
-		FooterDescStr = TEXT("턴 시작 시 또는 카드 효과로 여기서 카드를 뽑습니다.");
+		TitleStr = CNFLOC("UI.CardList.DrawPileTitle", "뽑을 카드 더미").ToString();
+		FooterDescStr = CNFLOC("UI.CardList.DrawPileDesc", "턴 시작 시 또는 카드 효과로 여기서 카드를 뽑습니다.").ToString();
 		break;
 	case ECNF_CardListViewMode::DiscardPile:
-		TitleStr = TEXT("버린 카드 더미");
-		FooterDescStr = TEXT("카드를 사용하거나 턴이 끝나면 이곳으로 이동합니다.");
+		TitleStr = CNFLOC("UI.CardList.DiscardPileTitle", "버린 카드 더미").ToString();
+		FooterDescStr = CNFLOC("UI.CardList.DiscardPileDesc", "카드를 사용하거나 턴이 끝나면 이곳으로 이동합니다.").ToString();
 		break;
 	case ECNF_CardListViewMode::ExhaustPile:
-		TitleStr = TEXT("소멸 카드 목록");
-		FooterDescStr = TEXT("이번 전투 동안 완전히 제외된 카드 목록입니다.");
+		TitleStr = CNFLOC("UI.CardList.ExhaustPileTitle", "소멸 카드 목록").ToString();
+		FooterDescStr = CNFLOC("UI.CardList.ExhaustPileDesc", "이번 전투 동안 완전히 제외된 카드 목록입니다.").ToString();
 		break;
 	}
 
@@ -274,7 +275,7 @@ void UCNF_CardListPopupUI::SetupCardListView(ECNF_CardListViewMode InMode, const
 
 	if (Text_CardCount)
 	{
-		Text_CardCount->SetText(FText::FromString(FString::Printf(TEXT("(%d장)"), InCardIDs.Num())));
+		Text_CardCount->SetText(FText::Format(CNFLOC("UI.CardList.CountFmt", "({0}장)"), FText::AsNumber(InCardIDs.Num())));
 	}
 
 	if (Text_FooterDesc)

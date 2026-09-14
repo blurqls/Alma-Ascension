@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "UI/CNF_CardWidget.h"
 #include "Character/CNF_CharacterBase.h"
@@ -88,7 +89,7 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 	if (Text_Title)
 	{
-		Text_Title->SetText(FText::FromString(TEXT("카드 보상을 선택하세요")));
+		Text_Title->SetText(CNFLOC("UI.CardReward.Title", "카드 보상을 선택하세요"));
 	}
 }
 

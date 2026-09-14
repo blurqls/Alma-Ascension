@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_EventRoomUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_EventChoiceButton.h"
 #include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "CodeNeonForge.h"
@@ -269,7 +270,7 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		if (UCNF_EventChoiceButton* LeaveButton = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass))
 		{
 			LeaveButton->ChoiceIndex = LeaveEventChoiceIndex;
-			LeaveButton->SetChoiceText(FText::FromString(TEXT("이 자리를 떠난다")));
+			LeaveButton->SetChoiceText(CNFLOC("UI.Event.Leave", "이 자리를 떠난다"));
 			LeaveButton->SetChoiceDescription(FText::GetEmpty());
 			LeaveButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 
@@ -348,7 +349,7 @@ void UCNF_EventRoomUI::ShowResult(const FText& ResultText, bool bCanRetry)
 	if (UCNF_EventChoiceButton* ConfirmButton = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass))
 	{
 		ConfirmButton->ChoiceIndex = ResultConfirmChoiceIndex;
-		ConfirmButton->SetChoiceText(FText::FromString(TEXT("확인")));
+		ConfirmButton->SetChoiceText(CNFLOC("UI.Common.Confirm", "확인"));
 		ConfirmButton->SetChoiceDescription(FText::GetEmpty());
 		ConfirmButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 
@@ -365,7 +366,7 @@ void UCNF_EventRoomUI::ShowResult(const FText& ResultText, bool bCanRetry)
 		if (UCNF_EventChoiceButton* RetryButton = CreateWidget<UCNF_EventChoiceButton>(this, ChoiceButtonClass))
 		{
 			RetryButton->ChoiceIndex = ResultRetryChoiceIndex;
-			RetryButton->SetChoiceText(FText::FromString(TEXT("재도전")));
+			RetryButton->SetChoiceText(CNFLOC("UI.Common.Retry", "재도전"));
 			RetryButton->SetChoiceDescription(FText::GetEmpty());
 			RetryButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 

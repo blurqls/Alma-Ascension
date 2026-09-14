@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
@@ -60,12 +61,12 @@ void UCNF_CombatRewardScreen::NativeConstruct()
 
 	if (Text_Title)
 	{
-		Text_Title->SetText(FText::FromString(TEXT("전리품!")));
+		Text_Title->SetText(CNFLOC("UI.Reward.Title", "전리품!"));
 	}
 
 	if (Text_Proceed)
 	{
-		Text_Proceed->SetText(FText::FromString(TEXT("넘기기")));
+		Text_Proceed->SetText(CNFLOC("UI.Common.Skip", "넘기기"));
 	}
 }
 
@@ -106,7 +107,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 
 	if (Text_Proceed)
 	{
-		Text_Proceed->SetText(FText::FromString(TEXT("넘기기")));
+		Text_Proceed->SetText(CNFLOC("UI.Common.Skip", "넘기기"));
 	}
 
 	if (!RewardListContainer)
@@ -135,7 +136,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		GoldRewardButton->SetStyle(BtnStyle);
 
 		GoldRewardText = NewObject<UTextBlock>(this);
-		GoldRewardText->SetText(FText::Format(NSLOCTEXT("Reward", "GoldFormat", "💰  +{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)));
+		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldFormat", "💰  +{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)));
 		FSlateFontInfo Font = GoldRewardText->GetFont();
 		Font.Size = 18;
 		GoldRewardText->SetFont(Font);
@@ -177,7 +178,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		PotionRewardButton->SetStyle(BtnStyle);
 
 		PotionRewardText = NewObject<UTextBlock>(this);
-		OriginalPotionRewardText = FText::Format(NSLOCTEXT("Reward", "PotionFormat", "🧪  {0} 물약 획득"), PotionDisplayName);
+		OriginalPotionRewardText = FText::Format(CNFLOC("UI.Reward.PotionFormat", "🧪  {0} 물약 획득"), PotionDisplayName);
 		PotionRewardText->SetText(OriginalPotionRewardText);
 		FSlateFontInfo Font = PotionRewardText->GetFont();
 		Font.Size = 18;
@@ -228,7 +229,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		RelicRewardButton->SetStyle(BtnStyle);
 
 		RelicRewardText = NewObject<UTextBlock>(this);
-		RelicRewardText->SetText(FText::Format(NSLOCTEXT("Reward", "RelicFormat", "💎  {0} (성유물 획득)"), RelicDisplayName));
+		RelicRewardText->SetText(FText::Format(CNFLOC("UI.Reward.RelicFormat", "💎  {0} (성유물 획득)"), RelicDisplayName));
 		FSlateFontInfo Font = RelicRewardText->GetFont();
 		Font.Size = 18;
 		RelicRewardText->SetFont(Font);
@@ -261,7 +262,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		CardRewardButton->SetStyle(BtnStyle);
 
 		CardRewardText = NewObject<UTextBlock>(this);
-		CardRewardText->SetText(FText::FromString(TEXT("🃏  카드 보상 추가 (3장 중 1장 선택)")));
+		CardRewardText->SetText(CNFLOC("UI.Reward.CardAdd", "🃏  카드 보상 추가 (3장 중 1장 선택)"));
 		FSlateFontInfo Font = CardRewardText->GetFont();
 		Font.Size = 18;
 		CardRewardText->SetFont(Font);
@@ -297,7 +298,7 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 
 	if (GoldRewardText)
 	{
-		GoldRewardText->SetText(FText::Format(NSLOCTEXT("Reward", "GoldClaimed", "💰  +{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
+		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "💰  +{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
 		GoldRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 	}
 	if (GoldRewardButton)
@@ -338,7 +339,7 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 
 				if (PotionRewardText)
 				{
-					PotionRewardText->SetText(FText::FromString(TEXT("🧪  물약 (장착 완료)")));
+					PotionRewardText->SetText(CNFLOC("UI.Reward.PotionEquipped", "🧪  물약 (장착 완료)"));
 					PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 				}
 				if (PotionRewardButton)
@@ -353,7 +354,7 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 
 				if (PotionRewardText)
 				{
-					PotionRewardText->SetText(FText::FromString(TEXT("⚠️  물약 슬롯 가득 참 (수령 불가)")));
+					PotionRewardText->SetText(CNFLOC("UI.Reward.PotionFull", "⚠️  물약 슬롯 가득 참 (수령 불가)"));
 					PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f, 1.0f)));
 				}
 				if (PotionRewardButton)
@@ -377,7 +378,7 @@ void UCNF_CombatRewardScreen::ResetPotionRewardText()
 
 	if (PotionRewardText)
 	{
-		PotionRewardText->SetText(OriginalPotionRewardText.IsEmpty() ? FText::FromString(TEXT("🧪  물약 (수령 가능)")) : OriginalPotionRewardText);
+		PotionRewardText->SetText(OriginalPotionRewardText.IsEmpty() ? CNFLOC("UI.Reward.PotionAvailable", "🧪  물약 (수령 가능)") : OriginalPotionRewardText);
 		PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.65f, 1.0f)));
 	}
 	if (PotionRewardButton)
@@ -420,7 +421,7 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 
 	if (RelicRewardText)
 	{
-		RelicRewardText->SetText(FText::FromString(TEXT("💎  성유물 (획득 완료)")));
+		RelicRewardText->SetText(CNFLOC("UI.Reward.RelicDone", "💎  성유물 (획득 완료)"));
 		RelicRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 	}
 	if (RelicRewardButton)
@@ -443,7 +444,7 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 	bCardClaimed = true;
 	if (CardRewardText)
 	{
-		CardRewardText->SetText(FText::FromString(TEXT("🃏  카드 보상 (선택 완료)")));
+		CardRewardText->SetText(CNFLOC("UI.Reward.CardDone", "🃏  카드 보상 (선택 완료)"));
 		CardRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 	}
 	if (CardRewardButton)
@@ -452,7 +453,7 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 	}
 	if (Text_Proceed)
 	{
-		Text_Proceed->SetText(FText::FromString(TEXT("진행")));
+		Text_Proceed->SetText(CNFLOC("UI.Common.Proceed", "진행"));
 	}
 	if (Btn_Proceed)
 	{

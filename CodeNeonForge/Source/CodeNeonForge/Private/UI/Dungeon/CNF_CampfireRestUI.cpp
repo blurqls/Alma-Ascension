@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CampfireRestUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_CardUpgradeModal.h"
 #include "UI/Dungeon/CNF_RelicFusionModal.h"
 #include "Core/CNF_GameInstance.h"
@@ -195,7 +196,7 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 	if (Text_RestAmount)
 	{
 		Text_RestAmount->SetText(FText::Format(
-			NSLOCTEXT("Campfire", "HealAmountFormat", "+{0} HP 회복"),
+			CNFLOC("UI.Campfire.HealFormat", "+{0} HP 회복"),
 			FText::AsNumber(FMath::RoundToInt(CalculatedHealAmount))
 		));
 	}

@@ -250,6 +250,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Data|Cached")
 	UDataTable* GetCharacterDataTable() const { return CharacterDataTable; }
 
+	/* 🌐 콘솔 치트: 언어 전환. PIE 콘솔(~)에 "CNFLang en" / "CNFLang ja" / "CNFLang ko" 입력. */
+	UFUNCTION(Exec)
+	void CNFLang(const FString& Culture);
+
+	/* 🌐 콘솔 치트: 모든 DataTable 텍스트를 한글로 채운 번역 템플릿(Content/Localization/Loc.template.json) 생성.
+	 * ko 상태에서 "CNFLocExport" 실행 → 값만 번역해 Loc.en/ja.json 에 붙여넣기. */
+	UFUNCTION(Exec)
+	void CNFLocExport();
+
 private:
 	/* GameInstance 수명 동안 메모리에 상주시켜 레벨 로딩 렉을 방지하는 사전 로드 에셋 캐시 */
 	UPROPERTY()

@@ -2,6 +2,7 @@
 
 
 #include "UI/CNF_CardWidget.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/DragDropOperation.h"
 #include "Components/SizeBox.h"
@@ -814,7 +815,7 @@ void UCNF_CardWidget::SetSilenceState(bool bInSilenced, bool bInSilenceLocked)
 		SetRenderOpacity(0.45f);
 		if (EnchantmentText)
 		{
-			EnchantmentText->SetText(FText::FromString(TEXT("🔒 봉인됨")));
+			EnchantmentText->SetText(CNFLOC("UI.Card.Sealed", "🔒 봉인됨"));
 			EnchantmentText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f)));
 			EnchantmentText->SetVisibility(ESlateVisibility::Visible);
 		}
@@ -825,7 +826,7 @@ void UCNF_CardWidget::SetSilenceState(bool bInSilenced, bool bInSilenceLocked)
 		SetRenderOpacity(1.0f);
 		if (EnchantmentText)
 		{
-			EnchantmentText->SetText(FText::FromString(TEXT("🔇 침묵")));
+			EnchantmentText->SetText(CNFLOC("UI.Card.Silenced", "🔇 침묵"));
 			EnchantmentText->SetColorAndOpacity(FSlateColor(FLinearColor(0.7f, 0.4f, 1.0f)));
 			EnchantmentText->SetVisibility(ESlateVisibility::Visible);
 		}

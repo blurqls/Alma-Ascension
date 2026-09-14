@@ -2,6 +2,7 @@
 
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "Animation/AnimMontage.h"
@@ -70,6 +71,29 @@ void UCNF_GameInstance::Init()
 
 	// 씬 전환/전투 돌입 시 프레임 드랍(Hitch)을 방지하기 위해 공용 핵심 에셋을 백그라운드 사전 워밍업
 	PreloadCommonGameAssets();
+
+	// 저장된 언어(en/ja)를 최초 적용. DataTable 캐시가 채워진 뒤 호출되어야 in-place 교체가 유효.
+	if (UCNF_LocSubsystem* LocSub = GetSubsystem<UCNF_LocSubsystem>())
+	{
+		LocSub->ApplyStartupLanguage();
+	}
+}
+
+void UCNF_GameInstance::CNFLang(const FString& Culture)
+{
+	if (UCNF_LocSubsystem* LocSub = GetSubsystem<UCNF_LocSubsystem>())
+	{
+		LocSub->SetLanguage(Culture);
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] CNFLang -> %s"), *Culture);
+	}
+}
+
+void UCNF_GameInstance::CNFLocExport()
+{
+	if (UCNF_LocSubsystem* LocSub = GetSubsystem<UCNF_LocSubsystem>())
+	{
+		LocSub->ExportTemplate();
+	}
 }
 
 UCNF_GameInstance* UCNF_GameInstance::Get(const UObject* WorldContextObject)

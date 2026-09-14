@@ -2,6 +2,7 @@
 
 #include "UI/Lobby/CNF_OptionsMenu.h"
 #include "Subsystem/CNF_SettingsSubsystem.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Components/Slider.h"
 #include "Components/CheckBox.h"
 #include "Components/ComboBoxString.h"
@@ -79,6 +80,11 @@ void UCNF_OptionsMenu::NativeConstruct()
 		ComboBox_WindowMode->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
 		ComboBox_WindowMode->OnSelectionChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
 	}
+	if (ComboBox_Language)
+	{
+		ComboBox_Language->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnLanguageSelected);
+		ComboBox_Language->OnSelectionChanged.AddUniqueDynamic(this, &UCNF_OptionsMenu::OnLanguageSelected);
+	}
 	if (Btn_Apply)
 	{
 		Btn_Apply->OnClicked.RemoveDynamic(this, &UCNF_OptionsMenu::OnApplyButtonClicked);
@@ -120,6 +126,10 @@ void UCNF_OptionsMenu::NativeDestruct()
 	if (ComboBox_WindowMode)
 	{
 		ComboBox_WindowMode->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnWindowModeSelected);
+	}
+	if (ComboBox_Language)
+	{
+		ComboBox_Language->OnSelectionChanged.RemoveDynamic(this, &UCNF_OptionsMenu::OnLanguageSelected);
 	}
 	if (Btn_Apply)
 	{
@@ -190,6 +200,28 @@ void UCNF_OptionsMenu::SetupComboBoxes()
 				break;
 			}
 		}
+	}
+
+	// ─── 언어 콤보박스 ─────────────────────────────────────────────────────────
+	if (ComboBox_Language)
+	{
+		ComboBox_Language->ClearOptions();
+		ComboBox_Language->AddOption(TEXT("한국어"));
+		ComboBox_Language->AddOption(TEXT("English"));
+		ComboBox_Language->AddOption(TEXT("日本語"));
+
+		FString CurCulture = TEXT("ko");
+		if (UGameInstance* GI = GetGameInstance())
+		{
+			if (const UCNF_LocSubsystem* LocSub = GI->GetSubsystem<UCNF_LocSubsystem>())
+			{
+				CurCulture = LocSub->CurrentCulture;
+			}
+		}
+
+		if (CurCulture == TEXT("en"))       ComboBox_Language->SetSelectedOption(TEXT("English"));
+		else if (CurCulture == TEXT("ja"))  ComboBox_Language->SetSelectedOption(TEXT("日本語"));
+		else                                ComboBox_Language->SetSelectedOption(TEXT("한국어"));
 	}
 }
 
@@ -275,6 +307,28 @@ void UCNF_OptionsMenu::OnWindowModeSelected(FString SelectedItem, ESelectInfo::T
 	{
 		SettingsSub->SetWindowMode(EWindowMode::Windowed);
 	}
+}
+
+void UCNF_OptionsMenu::OnLanguageSelected(FString SelectedItem, ESelectInfo::Type SelectionType)
+{
+	// 사용자 직접 선택만 처리(초기 SetSelectedOption 의 Direct 이벤트 무시)
+	if (SelectionType == ESelectInfo::Direct)
+	{
+		return;
+	}
+
+	UGameInstance* GI = GetGameInstance();
+	UCNF_LocSubsystem* LocSub = GI ? GI->GetSubsystem<UCNF_LocSubsystem>() : nullptr;
+	if (!LocSub)
+	{
+		return;
+	}
+
+	FString Culture = TEXT("ko");
+	if (SelectedItem == TEXT("English"))      Culture = TEXT("en");
+	else if (SelectedItem == TEXT("日本語"))  Culture = TEXT("ja");
+
+	LocSub->SetLanguage(Culture);
 }
 
 void UCNF_OptionsMenu::OnApplyButtonClicked()

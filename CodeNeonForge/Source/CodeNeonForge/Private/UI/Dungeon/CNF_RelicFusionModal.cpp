@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_RelicFusionModal.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_RelicComponent.h"
@@ -80,7 +81,7 @@ void UCNF_RelicFusionModal::NativeConstruct()
 	}
 	if (Text_ModalTitle)
 	{
-		Text_ModalTitle->SetText(FText::FromString(TEXT("성유물 연금술 (3개 합성 연성)")));
+		Text_ModalTitle->SetText(CNFLOC("UI.RelicFusion.Title", "성유물 연금술 (3개 합성 연성)"));
 	}
 
 	UpdateSlotVisuals();

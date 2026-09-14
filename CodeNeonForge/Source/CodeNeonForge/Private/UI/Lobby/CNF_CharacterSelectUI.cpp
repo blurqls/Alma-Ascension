@@ -1,4 +1,5 @@
 #include "UI/Lobby/CNF_CharacterSelectUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_CharacterDataRow.h"
@@ -409,30 +410,30 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 	FString CharStr = CharacterID.ToString().ToUpper();
 	if (CharStr.Contains(TEXT("OA")))
 	{
-		if (Text_CharacterName) Text_CharacterName->SetText(FText::FromString(TEXT("아이언클래드 (요원 A)")));
-		if (Text_CharacterDescription) Text_CharacterDescription->SetText(FText::FromString(TEXT("아이언클래드의 마지막 전사입니다.\n자신의 의지와는 관계없이 검과 불꽃으로 적들을 짓밟습니다.")));
+		if (Text_CharacterName) Text_CharacterName->SetText(CNFLOC("Char.OA.Name", "아이언클래드 (요원 A)"));
+		if (Text_CharacterDescription) Text_CharacterDescription->SetText(CNFLOC("Char.OA.Desc", "아이언클래드의 마지막 전사입니다.\n자신의 의지와는 관계없이 검과 불꽃으로 적들을 짓밟습니다."));
 		if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(TEXT("80 / 80")));
 		if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(TEXT("99")));
-		if (Text_StartingRelicName) Text_StartingRelicName->SetText(FText::FromString(TEXT("🔥 불타는 혈액")));
-		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(FText::FromString(TEXT("매 전투 종료 시, 체력을 6 회복합니다.")));
+		if (Text_StartingRelicName) Text_StartingRelicName->SetText(CNFLOC("Char.OA.RelicName", "🔥 불타는 혈액"));
+		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(CNFLOC("Char.OA.RelicDesc", "매 전투 종료 시, 체력을 6 회복합니다."));
 	}
 	else if (CharStr.Contains(TEXT("OB")))
 	{
-		if (Text_CharacterName) Text_CharacterName->SetText(FText::FromString(TEXT("사일런트 (요원 B)")));
-		if (Text_CharacterDescription) Text_CharacterDescription->SetText(FText::FromString(TEXT("안개 속에서 암습하는 헌터입니다.\n독소와 신속한 단검 연타로 적을 서서히 잠식시킵니다.")));
+		if (Text_CharacterName) Text_CharacterName->SetText(CNFLOC("Char.OB.Name", "사일런트 (요원 B)"));
+		if (Text_CharacterDescription) Text_CharacterDescription->SetText(CNFLOC("Char.OB.Desc", "안개 속에서 암습하는 헌터입니다.\n독소와 신속한 단검 연타로 적을 서서히 잠식시킵니다."));
 		if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(TEXT("70 / 70")));
 		if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(TEXT("99")));
-		if (Text_StartingRelicName) Text_StartingRelicName->SetText(FText::FromString(TEXT("🐍 뱀의 반지")));
-		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(FText::FromString(TEXT("첫 턴 시작 시, 카드를 2장 추가로 드로우합니다.")));
+		if (Text_StartingRelicName) Text_StartingRelicName->SetText(CNFLOC("Char.OB.RelicName", "🐍 뱀의 반지"));
+		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(CNFLOC("Char.OB.RelicDesc", "첫 턴 시작 시, 카드를 2장 추가로 드로우합니다."));
 	}
 	else if (CharStr.Contains(TEXT("OC")))
 	{
-		if (Text_CharacterName) Text_CharacterName->SetText(FText::FromString(TEXT("디펙트 (요원 C)")));
-		if (Text_CharacterDescription) Text_CharacterDescription->SetText(FText::FromString(TEXT("자아를 얻은 고대 전투 메카닉입니다.\n전기 및 서리 슬롯 오브를 생성하고 방출하여 전장을 지배합니다.")));
+		if (Text_CharacterName) Text_CharacterName->SetText(CNFLOC("Char.OC.Name", "디펙트 (요원 C)"));
+		if (Text_CharacterDescription) Text_CharacterDescription->SetText(CNFLOC("Char.OC.Desc", "자아를 얻은 고대 전투 메카닉입니다.\n전기 및 서리 슬롯 오브를 생성하고 방출하여 전장을 지배합니다."));
 		if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(TEXT("75 / 75")));
 		if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(TEXT("99")));
-		if (Text_StartingRelicName) Text_StartingRelicName->SetText(FText::FromString(TEXT("🔮 크랙드 코어")));
-		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(FText::FromString(TEXT("전투 시작 시, 전기 구체 오브 1개를 즉시 생합성합니다.")));
+		if (Text_StartingRelicName) Text_StartingRelicName->SetText(CNFLOC("Char.OC.RelicName", "🔮 크랙드 코어"));
+		if (Text_StartingRelicDescription) Text_StartingRelicDescription->SetText(CNFLOC("Char.OC.RelicDesc", "전투 시작 시, 전기 구체 오브 1개를 즉시 생합성합니다."));
 	}
 }
 
@@ -491,11 +492,11 @@ void UCNF_CharacterSelectUI::UpdateAscensionUI()
 	{
 		if (CurrentAscensionLevel == 0)
 		{
-			Text_AscensionDescription->SetText(FText::FromString(FString::Printf(TEXT("일반 난이도: 바벨탑의 표준 시련 (해금된 최고 승천: %d단계)"), MaxUnlocked)));
+			Text_AscensionDescription->SetText(FText::Format(CNFLOC("UI.Char.AscNormalFmt", "일반 난이도: 바벨탑의 표준 시련 (해금된 최고 승천: {0}단계)"), FText::AsNumber(MaxUnlocked)));
 		}
 		else
 		{
-			Text_AscensionDescription->SetText(FText::FromString(FString::Printf(TEXT("승천 %d단계: 몬스터 강인함 보정 부여 (최대 해금: %d단계)"), CurrentAscensionLevel, MaxUnlocked)));
+			Text_AscensionDescription->SetText(FText::Format(CNFLOC("UI.Char.AscLevelFmt", "승천 {0}단계: 몬스터 강인함 보정 부여 (최대 해금: {1}단계)"), FText::AsNumber(CurrentAscensionLevel), FText::AsNumber(MaxUnlocked)));
 		}
 	}
 }

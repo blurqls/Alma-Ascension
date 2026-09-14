@@ -1,4 +1,5 @@
 #include "UI/Dungeon/CNF_ShopItemWidget.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_ShopUI.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
@@ -250,15 +251,15 @@ void UCNF_ShopItemWidget::OnBuyButtonClicked()
 	}
 	else if (PurchaseResult == ECNF_ShopPurchaseResult::NotEnoughGold)
 	{
-		ShowFeedbackMessage(NSLOCTEXT("Shop", "NotEnoughGold", "골드 부족!"));
+		ShowFeedbackMessage(CNFLOC("UI.Shop.NotEnoughGold", "골드 부족!"));
 	}
 	else if (PurchaseResult == ECNF_ShopPurchaseResult::PotionSlotsFull)
 	{
-		ShowFeedbackMessage(NSLOCTEXT("Shop", "PotionSlotsFull", "슬롯 가득 참!"));
+		ShowFeedbackMessage(CNFLOC("UI.Shop.SlotsFull", "슬롯 가득 참!"));
 	}
 	else
 	{
-		ShowFeedbackMessage(NSLOCTEXT("Shop", "PurchaseFailed", "구매 불가"));
+		ShowFeedbackMessage(CNFLOC("UI.Shop.PurchaseFailed", "구매 불가"));
 	}
 }
 

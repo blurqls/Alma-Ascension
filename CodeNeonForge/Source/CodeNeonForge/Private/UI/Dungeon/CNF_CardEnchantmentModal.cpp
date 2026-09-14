@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "UI/Dungeon/CNF_CardEnchantmentModal.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/ScrollBox.h"
@@ -70,7 +71,7 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 
 	if (Text_ModalTitle && FixedEnchantment == ECNF_CardEnchantment::None)
 	{
-		Text_ModalTitle->SetText(FText::FromString(TEXT("마법 부여할 카드를 선택하세요.")));
+		Text_ModalTitle->SetText(CNFLOC("UI.EnchantModal.SelectCard", "마법 부여할 카드를 선택하세요."));
 	}
 
 	if (Btn_Cancel)
@@ -142,7 +143,7 @@ void UCNF_CardEnchantmentModal::SetFixedEnchantment(ECNF_CardEnchantment InFixed
 	if (FixedEnchantment != ECNF_CardEnchantment::None && Text_ModalTitle)
 	{
 		const FText EncText = FCNF_CardDataRow::GetEnchantmentText(FixedEnchantment);
-		Text_ModalTitle->SetText(FText::Format(FText::FromString(TEXT("{0} 마법을 부여할 카드를 선택하세요.")), EncText));
+		Text_ModalTitle->SetText(FText::Format(CNFLOC("UI.EnchantModal.SelectCardFmt", "{0} 마법을 부여할 카드를 선택하세요."), EncText));
 	}
 
 	if (IsConstructed())

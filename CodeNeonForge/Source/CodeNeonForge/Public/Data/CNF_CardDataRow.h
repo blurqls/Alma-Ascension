@@ -6,6 +6,7 @@
 #include "Engine/DataTable.h"
 #include "GameplayTagContainer.h"
 #include "Tags/CNFGameplayTags.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "CNF_CardDataRow.generated.h"
 
 class UCNF_Ability_CardBase;
@@ -519,23 +520,23 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	static FText GetEnchantmentTagText(const FGameplayTag& Tag)
 	{
 		const FName TagName = Tag.GetTagName();
-		if (TagName == FName("Enchantment.Venom"))       return FText::FromString(TEXT("[독소]"));
-		if (TagName == FName("Enchantment.Sharp"))       return FText::FromString(TEXT("[날카로움]"));
-		if (TagName == FName("Enchantment.Reflex"))      return FText::FromString(TEXT("[기민]"));
-		if (TagName == FName("Enchantment.Omniscience")) return FText::FromString(TEXT("[전지]"));
-		if (TagName == FName("Enchantment.Flex"))        return FText::FromString(TEXT("[유연]"));
-		if (TagName == FName("Enchantment.Regrowth"))    return FText::FromString(TEXT("[재생]"));
-		if (TagName == FName("Enchantment.Tempest"))     return FText::FromString(TEXT("[광풍]"));
-		if (TagName == FName("Enchantment.Engraved"))    return FText::FromString(TEXT("[각인]"));
-		if (TagName == FName("Enchantment.Lightweight")) return FText::FromString(TEXT("[경량]"));
-		if (TagName == FName("Enchantment.Vitality"))    return FText::FromString(TEXT("[기혈]"));
-		if (TagName == FName("Enchantment.SoulAwaken"))  return FText::FromString(TEXT("[영혼 각성]"));
-		if (TagName == FName("Enchantment.Affluence"))   return FText::FromString(TEXT("[부유]"));
-		if (TagName == FName("Enchantment.ManaInfuse"))  return FText::FromString(TEXT("[마력 주입]"));
-		if (TagName == FName("Enchantment.Binding"))     return FText::FromString(TEXT("[구속]"));
-		if (TagName == FName("Enchantment.Echo"))        return FText::FromString(TEXT("[잔상]"));
-		if (TagName == FName("Enchantment.OrmaEmber"))   return FText::FromString(TEXT("[오르마의 화염]"));
-		if (TagName == FName("Enchantment.Instinct"))    return FText::FromString(TEXT("[직관]"));
+		if (TagName == FName("Enchantment.Venom"))       return CNFLOC("Ench.Venom", "[독소]");
+		if (TagName == FName("Enchantment.Sharp"))       return CNFLOC("Ench.Sharp", "[날카로움]");
+		if (TagName == FName("Enchantment.Reflex"))      return CNFLOC("Ench.Reflex", "[기민]");
+		if (TagName == FName("Enchantment.Omniscience")) return CNFLOC("Ench.Omniscience", "[전지]");
+		if (TagName == FName("Enchantment.Flex"))        return CNFLOC("Ench.Flex", "[유연]");
+		if (TagName == FName("Enchantment.Regrowth"))    return CNFLOC("Ench.Regrowth", "[재생]");
+		if (TagName == FName("Enchantment.Tempest"))     return CNFLOC("Ench.Tempest", "[광풍]");
+		if (TagName == FName("Enchantment.Engraved"))    return CNFLOC("Ench.Engraved", "[각인]");
+		if (TagName == FName("Enchantment.Lightweight")) return CNFLOC("Ench.Lightweight", "[경량]");
+		if (TagName == FName("Enchantment.Vitality"))    return CNFLOC("Ench.Vitality", "[기혈]");
+		if (TagName == FName("Enchantment.SoulAwaken"))  return CNFLOC("Ench.SoulAwaken", "[영혼 각성]");
+		if (TagName == FName("Enchantment.Affluence"))   return CNFLOC("Ench.Affluence", "[부유]");
+		if (TagName == FName("Enchantment.ManaInfuse"))  return CNFLOC("Ench.ManaInfuse", "[마력 주입]");
+		if (TagName == FName("Enchantment.Binding"))     return CNFLOC("Ench.Binding", "[구속]");
+		if (TagName == FName("Enchantment.Echo"))        return CNFLOC("Ench.Echo", "[잔상]");
+		if (TagName == FName("Enchantment.OrmaEmber"))   return CNFLOC("Ench.OrmaEmber", "[오르마의 화염]");
+		if (TagName == FName("Enchantment.Instinct"))    return CNFLOC("Ench.Instinct", "[직관]");
 
 		return FText::FromString(FString::Printf(TEXT("[%s]"), *Tag.ToString()));
 	}
@@ -544,23 +545,23 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 	{
 		switch (Enchantment)
 		{
-		case ECNF_CardEnchantment::Venom:       return FText::FromString(TEXT("[독소]"));
-		case ECNF_CardEnchantment::Sharp:       return FText::FromString(TEXT("[날카로움]"));
-		case ECNF_CardEnchantment::Reflex:      return FText::FromString(TEXT("[기민]"));
-		case ECNF_CardEnchantment::Omniscience: return FText::FromString(TEXT("[전지]"));
-		case ECNF_CardEnchantment::Flex:        return FText::FromString(TEXT("[유연]"));
-		case ECNF_CardEnchantment::Regrowth:    return FText::FromString(TEXT("[재생]"));
-		case ECNF_CardEnchantment::Tempest:     return FText::FromString(TEXT("[광풍]"));
-		case ECNF_CardEnchantment::Engraved:    return FText::FromString(TEXT("[각인]"));
-		case ECNF_CardEnchantment::Lightweight: return FText::FromString(TEXT("[경량]"));
-		case ECNF_CardEnchantment::Vitality:    return FText::FromString(TEXT("[기혈]"));
-		case ECNF_CardEnchantment::SoulAwaken:  return FText::FromString(TEXT("[영혼 각성]"));
-		case ECNF_CardEnchantment::Affluence:   return FText::FromString(TEXT("[부유]"));
-		case ECNF_CardEnchantment::ManaInfuse:  return FText::FromString(TEXT("[마력 주입]"));
-		case ECNF_CardEnchantment::Binding:     return FText::FromString(TEXT("[구속]"));
-		case ECNF_CardEnchantment::Echo:        return FText::FromString(TEXT("[잔상]"));
-		case ECNF_CardEnchantment::OrmaEmber:   return FText::FromString(TEXT("[오르마의 화염]"));
-		case ECNF_CardEnchantment::Instinct:    return FText::FromString(TEXT("[직관]"));
+		case ECNF_CardEnchantment::Venom:       return CNFLOC("Ench.Venom", "[독소]");
+		case ECNF_CardEnchantment::Sharp:       return CNFLOC("Ench.Sharp", "[날카로움]");
+		case ECNF_CardEnchantment::Reflex:      return CNFLOC("Ench.Reflex", "[기민]");
+		case ECNF_CardEnchantment::Omniscience: return CNFLOC("Ench.Omniscience", "[전지]");
+		case ECNF_CardEnchantment::Flex:        return CNFLOC("Ench.Flex", "[유연]");
+		case ECNF_CardEnchantment::Regrowth:    return CNFLOC("Ench.Regrowth", "[재생]");
+		case ECNF_CardEnchantment::Tempest:     return CNFLOC("Ench.Tempest", "[광풍]");
+		case ECNF_CardEnchantment::Engraved:    return CNFLOC("Ench.Engraved", "[각인]");
+		case ECNF_CardEnchantment::Lightweight: return CNFLOC("Ench.Lightweight", "[경량]");
+		case ECNF_CardEnchantment::Vitality:    return CNFLOC("Ench.Vitality", "[기혈]");
+		case ECNF_CardEnchantment::SoulAwaken:  return CNFLOC("Ench.SoulAwaken", "[영혼 각성]");
+		case ECNF_CardEnchantment::Affluence:   return CNFLOC("Ench.Affluence", "[부유]");
+		case ECNF_CardEnchantment::ManaInfuse:  return CNFLOC("Ench.ManaInfuse", "[마력 주입]");
+		case ECNF_CardEnchantment::Binding:     return CNFLOC("Ench.Binding", "[구속]");
+		case ECNF_CardEnchantment::Echo:        return CNFLOC("Ench.Echo", "[잔상]");
+		case ECNF_CardEnchantment::OrmaEmber:   return CNFLOC("Ench.OrmaEmber", "[오르마의 화염]");
+		case ECNF_CardEnchantment::Instinct:    return CNFLOC("Ench.Instinct", "[직관]");
 		default:                                return FText::GetEmpty();
 		}
 	}

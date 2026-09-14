@@ -1,4 +1,5 @@
 #include "UI/Dungeon/CNF_ShopUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_ShopItemWidget.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
 #include "UI/CNF_CardWidget.h"
@@ -444,7 +445,7 @@ void UCNF_ShopUI::GenerateShopStock()
 			{
 				if (CachedItem.bSoldOut)
 				{
-					PriceText->SetText(NSLOCTEXT("Shop", "SoldOut", "품절 (SOLD)"));
+					PriceText->SetText(CNFLOC("UI.Shop.SoldOut", "품절 (SOLD)"));
 					PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 					BuyBtn->SetIsEnabled(false);
 				}
@@ -557,22 +558,22 @@ void UCNF_ShopUI::GenerateShopStock()
 				switch (PotionRow->EffectType)
 				{
 				case ECNF_PotionEffectType::Heal:
-					PotionDesc = FText::Format(NSLOCTEXT("Shop", "PotionHeal", "체력 {0} 회복"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionHeal", "체력 {0} 회복"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
 				case ECNF_PotionEffectType::Energy:
-					PotionDesc = FText::Format(NSLOCTEXT("Shop", "PotionEnergy", "마나 +{0}"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionEnergy", "마나 +{0}"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
 				case ECNF_PotionEffectType::Block:
-					PotionDesc = FText::Format(NSLOCTEXT("Shop", "PotionBlock", "방어도 +{0}"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionBlock", "방어도 +{0}"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
 				case ECNF_PotionEffectType::DebuffWeak:
-					PotionDesc = FText::Format(NSLOCTEXT("Shop", "PotionWeak", "약화 {0}턴 부여"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionWeak", "약화 {0}턴 부여"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
 				case ECNF_PotionEffectType::BombDamage:
-					PotionDesc = FText::Format(NSLOCTEXT("Shop", "PotionBomb", "대미지 {0} 입힘"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionBomb", "대미지 {0} 입힘"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
 				default:
-					PotionDesc = NSLOCTEXT("Shop", "PotionDefault", "특수 효과 물약");
+					PotionDesc = CNFLOC("UI.Shop.PotionDefault", "특수 효과 물약");
 					break;
 				}
 
@@ -607,7 +608,7 @@ void UCNF_ShopUI::GenerateShopStock()
 		}
 		if (Text_CardRemovalCost)
 		{
-			Text_CardRemovalCost->SetText(FText::FromString(TEXT("제거 완료")));
+			Text_CardRemovalCost->SetText(CNFLOC("UI.Shop.RemovalDone", "제거 완료"));
 		}
 	}
 }
@@ -660,7 +661,7 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 
 				if (Entry.PriceText.IsValid())
 				{
-					Entry.PriceText->SetText(NSLOCTEXT("Shop", "SoldOut", "품절 (SOLD)"));
+					Entry.PriceText->SetText(CNFLOC("UI.Shop.SoldOut", "품절 (SOLD)"));
 					Entry.PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 				}
 				if (Entry.BuyButton.IsValid())
@@ -674,11 +675,11 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				{
 					if (Result == ECNF_ShopPurchaseResult::NotEnoughGold)
 					{
-						Entry.PriceText->SetText(NSLOCTEXT("Shop", "CardNotEnoughGold", "골드 부족!"));
+						Entry.PriceText->SetText(CNFLOC("UI.Shop.NotEnoughGold", "골드 부족!"));
 					}
 					else
 					{
-						Entry.PriceText->SetText(NSLOCTEXT("Shop", "CardPurchaseFailed", "구매 불가"));
+						Entry.PriceText->SetText(CNFLOC("UI.Shop.PurchaseFailed", "구매 불가"));
 					}
 					Entry.PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f, 1.0f)));
 				}
@@ -1011,7 +1012,7 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 	}
 	if (Text_CardRemovalCost)
 	{
-		Text_CardRemovalCost->SetText(FText::FromString(TEXT("제거 완료")));
+		Text_CardRemovalCost->SetText(CNFLOC("UI.Shop.RemovalDone", "제거 완료"));
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[ShopUI] 카드 제거 완료: %s 영구 제거 (차감: -%dG, 남은 골드: %dG, 다음 제거 비용: %dG)"),

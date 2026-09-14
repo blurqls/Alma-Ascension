@@ -1,4 +1,5 @@
 #include "UI/Lobby/CNF_Codex.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "CodeNeonForge.h"
 #include "UI/CNF_CardWidget.h"
 #include "Components/Button.h"
@@ -304,7 +305,7 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("카드 도감")));
+		Text_CategoryTitle->SetText(CNFLOC("UI.Codex.CardTitle", "카드 도감"));
 	}
 	if (!ScrollBox_Content || !CardDataTable)
 	{
@@ -471,7 +472,7 @@ void UCNF_Codex::PopulateRelics(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("유물 모음집")));
+		Text_CategoryTitle->SetText(CNFLOC("UI.Codex.RelicTitle", "유물 모음집"));
 	}
 	if (!ScrollBox_Content)
 	{
@@ -590,7 +591,7 @@ void UCNF_Codex::PopulateMonsters(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("몬스터 도감")));
+		Text_CategoryTitle->SetText(CNFLOC("UI.Codex.MonsterTitle", "몬스터 도감"));
 	}
 	if (!ScrollBox_Content)
 	{
@@ -673,7 +674,7 @@ void UCNF_Codex::PopulateMonsters(const FString& FilterText)
 		VBox->AddChild(TypeText);
 
 		UTextBlock* HPText = NewObject<UTextBlock>(this);
-		HPText->SetText(FText::Format(NSLOCTEXT("Codex", "HPFormat", "최대 체력: {0} HP"), FText::AsNumber(FMath::RoundToInt(Row->MaxHealth))));
+		HPText->SetText(FText::Format(CNFLOC("UI.Codex.HPFormat", "최대 체력: {0} HP"), FText::AsNumber(FMath::RoundToInt(Row->MaxHealth))));
 		FSlateFontInfo HPFont = HPText->GetFont();
 		HPFont.Size = 13;
 		HPText->SetFont(HPFont);
@@ -695,7 +696,7 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 {
 	if (Text_CategoryTitle)
 	{
-		Text_CategoryTitle->SetText(FText::FromString(TEXT("포션 연구실")));
+		Text_CategoryTitle->SetText(CNFLOC("UI.Codex.PotionTitle", "포션 연구실"));
 	}
 	if (!ScrollBox_Content)
 	{

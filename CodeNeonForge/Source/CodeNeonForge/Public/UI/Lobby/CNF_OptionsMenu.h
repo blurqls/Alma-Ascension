@@ -57,6 +57,10 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UComboBoxString> ComboBox_WindowMode;
 
+	/* 🌐 언어 선택 드롭다운 콤보박스 (한국어 / English / 日本語). WBP 에 없어도 무방(Optional). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UComboBoxString> ComboBox_Language;
+
 	/* 설정 적용 & 저장 버튼 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> Btn_Apply;
@@ -88,6 +92,9 @@ private:
 
 	UFUNCTION()
 	void OnWindowModeSelected(FString SelectedItem, ESelectInfo::Type SelectionType);
+
+	UFUNCTION()
+	void OnLanguageSelected(FString SelectedItem, ESelectInfo::Type SelectionType);
 
 	UFUNCTION()
 	void OnApplyButtonClicked();

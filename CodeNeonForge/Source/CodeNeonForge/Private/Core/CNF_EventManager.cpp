@@ -1,4 +1,5 @@
 #include "Core/CNF_EventManager.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
@@ -282,7 +283,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				if (ActiveEventWidget)
 				{
 					ActiveEventWidget->ShowResult(
-						FText::FromString(TEXT("치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다.")),
+						CNFLOC("UI.Event.FatalWound", "치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다."),
 						false /* bAllowRetry = false */);
 				}
 				else
@@ -377,7 +378,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		if (ActiveEventWidget)
 		{
 			ActiveEventWidget->ShowResult(
-				FText::FromString(TEXT("치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다.")),
+				CNFLOC("UI.Event.FatalWound", "치명적인 부상을 입고 쓰러졌습니다...\n원정을 계속할 수 없습니다."),
 				false /* bAllowRetry = false */);
 		}
 		else

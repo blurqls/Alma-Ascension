@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "CNF_StageClearUI.generated.h"
 
 class UVerticalBox;
@@ -34,10 +35,10 @@ protected:
 	TSubclassOf<UCNF_EventChoiceButton> ChoiceButtonClass;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText NextStageLabel = FText::FromString(TEXT("다음 스테이지로 진행"));
+	FText NextStageLabel = CNFLOC("UI.StageClear.NextStage", "다음 스테이지로 진행");
 
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Label")
-	FText ReturnToHallLabel = FText::FromString(TEXT("진행 저장 후 Hall로 복귀"));
+	FText ReturnToHallLabel = CNFLOC("UI.StageClear.ReturnHall", "진행 저장 후 Hall로 복귀");
 
 private:
 	UFUNCTION()

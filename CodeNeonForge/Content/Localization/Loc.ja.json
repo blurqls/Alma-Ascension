@@ -1,0 +1,163 @@
+{
+  "_README": "CodeNeonForge 日本語オーバーレイ。コンテンツ(Card/Relic/...)は <Table>.<RowName>.<FTextプロパティ名> のキーで DataTable の FText を実行時に上書きします。UI/Ench/Char は コード内 CNFLOC() マクロ用です。Text セクションは WBP に直接入力した文字列を韓国語原文をキーに自動翻訳します(ウィジェット改変不要)。キーが無い項目は韓国語原文にフォールバックします。キーは翻訳せず、値のみ翻訳してください。",
+
+  "Text": {
+    "_README": "WBP(ウィジェットBP)に直接入力した文字列の自動翻訳。キー=画面に表示される韓国語原文そのまま、値=翻訳。ウィジェットを一切触らなくても自動置換される。以下は例なので実際の文言に置換/追加してください。",
+    "게임 시작": "ゲーム開始",
+    "이어하기": "つづきから",
+    "설정": "設定",
+    "종료": "終了",
+    "도감": "図鑑",
+    "돌아가기": "戻る",
+    "카드 도감": "カード図鑑",
+    "유물 모음집": "遺物コレクション",
+    "몬스터 도감": "モンスター図鑑",
+    "포션 연구실": "ポーション研究室",
+    "🔒 봉인됨": "🔒 封印",
+    "🔇 침묵": "🔇 沈黙"
+  },
+
+  "Ench": {
+    "Venom": "[毒]",
+    "Sharp": "[鋭利]",
+    "Reflex": "[俊敏]",
+    "Omniscience": "[全知]",
+    "Flex": "[柔軟]",
+    "Regrowth": "[再生]",
+    "Tempest": "[烈風]",
+    "Engraved": "[刻印]",
+    "Lightweight": "[軽量]",
+    "Vitality": "[気血]",
+    "SoulAwaken": "[魂の覚醒]",
+    "Affluence": "[富裕]",
+    "ManaInfuse": "[魔力注入]",
+    "Binding": "[拘束]",
+    "Echo": "[残像]",
+    "OrmaEmber": "[オルマの炎]",
+    "Instinct": "[直感]"
+  },
+
+  "Char": {
+    "OA": {
+      "Name": "アイアンクラッド (エージェントA)",
+      "Desc": "アイアンクラッド最後の戦士。\n自らの意志とは無関係に、剣と炎で敵を踏みつぶす。",
+      "RelicName": "🔥 燃える血",
+      "RelicDesc": "戦闘終了時、HPを6回復する。"
+    },
+    "OB": {
+      "Name": "サイレント (エージェントB)",
+      "Desc": "霧の中から奇襲するハンター。\n毒と迅速な短剣の連打で敵を徐々に蝕んでいく。",
+      "RelicName": "🐍 蛇の指輪",
+      "RelicDesc": "最初のターン開始時、カードを2枚追加で引く。"
+    },
+    "OC": {
+      "Name": "ディフェクト (エージェントC)",
+      "Desc": "自我を得た古代の戦闘メカニック。\n雷と霜のスロットオーブを生成・放出して戦場を支配する。",
+      "RelicName": "🔮 クラックドコア",
+      "RelicDesc": "戦闘開始時、雷のオーブを1個生成する。"
+    }
+  },
+
+  "UI": {
+    "Common": {
+      "Skip": "スキップ",
+      "Proceed": "進む",
+      "Confirm": "確認",
+      "Retry": "再挑戦"
+    },
+    "Codex": {
+      "CardTitle": "カード図鑑",
+      "RelicTitle": "遺物コレクション",
+      "MonsterTitle": "モンスター図鑑",
+      "PotionTitle": "ポーション研究室",
+      "HPFormat": "最大HP: {0} HP"
+    },
+    "Campfire": {
+      "HealFormat": "+{0} HP回復"
+    },
+    "Char": {
+      "AscNormalFmt": "通常難易度: バベルの塔の標準試練（解放済み最高アセンション: {0}段階）",
+      "AscLevelFmt": "アセンション{0}段階: モンスターに強靭さ補正を付与（最大解放: {1}段階）"
+    },
+    "Card": {
+      "Sealed": "🔒 封印",
+      "Silenced": "🔇 沈黙"
+    },
+    "CardList": {
+      "FooterDesc": "ここにある全てのカードで戦闘を開始します。",
+      "MasterDeckTitle": "マスターデッキ全体",
+      "MasterDeckDesc": "ここにある全てのカードで戦闘を開始します。",
+      "DrawPileTitle": "ドロー山札",
+      "DrawPileDesc": "ターン開始時やカード効果でここからカードを引きます。",
+      "DiscardPileTitle": "捨て札",
+      "DiscardPileDesc": "カードを使用するか、ターン終了時にここへ移動します。",
+      "ExhaustPileTitle": "消滅カード一覧",
+      "ExhaustPileDesc": "この戦闘中に完全に除外されたカードの一覧です。",
+      "CountFmt": "({0}枚)"
+    },
+    "CardReward": {
+      "Title": "カード報酬を選択してください"
+    },
+    "Event": {
+      "FatalWound": "致命的な負傷で倒れた...\n遠征を続けることができない。",
+      "Leave": "この場を立ち去る"
+    },
+    "EnchantModal": {
+      "SelectCard": "魔法を付与するカードを選択してください。",
+      "SelectCardFmt": "{0}を付与するカードを選択してください。"
+    },
+    "RemovalModal": {
+      "SelectCard": "除去するカードを選択してください。"
+    },
+    "StageClear": {
+      "NextStage": "次のステージへ進む",
+      "ReturnHall": "進行を保存してホールへ戻る"
+    },
+    "Reward": {
+      "Title": "戦利品！",
+      "CardAdd": "🃏  カード報酬追加（3枚から1枚選択）",
+      "PotionEquipped": "🧪  ポーション（装備完了）",
+      "PotionFull": "⚠️  ポーションスロットが満杯（取得不可）",
+      "PotionAvailable": "🧪  ポーション（取得可能）",
+      "RelicDone": "💎  遺物（獲得完了）",
+      "CardDone": "🃏  カード報酬（選択完了）",
+      "GoldFormat": "💰  +{0} ゴールド獲得",
+      "PotionFormat": "🧪  {0} 入手",
+      "RelicFormat": "💎  {0}（遺物獲得）",
+      "GoldClaimed": "💰  +{0} ゴールド（受取完了）"
+    },
+    "RelicFusion": {
+      "Title": "遺物錬金術（3個合成）"
+    },
+    "Shop": {
+      "RemovalDone": "除去完了",
+      "SoldOut": "売切 (SOLD)",
+      "PotionHeal": "HP {0} 回復",
+      "PotionEnergy": "マナ +{0}",
+      "PotionBlock": "ブロック +{0}",
+      "PotionWeak": "弱体 {0}ターン付与",
+      "PotionBomb": "ダメージ {0}",
+      "PotionDefault": "特殊効果ポーション",
+      "NotEnoughGold": "ゴールド不足！",
+      "PurchaseFailed": "購入不可",
+      "SlotsFull": "スロット満杯！"
+    }
+  },
+
+  "Card": {
+    "_example": "下の C_Strike 行はコンテンツ形式の例です。RowName をキーに実際の行を追加してください。完了したらこの注記は削除して構いません。",
+    "C_Strike": {
+      "CardName": "ストライク",
+      "Description": "{dmg} ダメージを与える。"
+    }
+  },
+  "Relic": {},
+  "Monster": {},
+  "Potion": {},
+  "Battle": {},
+  "Event": {},
+  "Dialogue": {},
+  "Enchantment": {},
+  "Character": {},
+  "Achievement": {}
+}

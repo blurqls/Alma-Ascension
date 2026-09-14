@@ -1,0 +1,163 @@
+{
+  "_README": "CodeNeonForge English overlay. Content sections (Card/Relic/Monster/Potion/Battle/Event/Dialogue/Enchantment/Character/Achievement) are keyed as <Table>.<RowName>.<FTextPropertyName> and override DataTable FText in-place. UI/Ench/Char sections back the CNFLOC() macro in code. The Text section auto-translates WBP designer-authored text by Korean source string (no per-widget work). Missing keys fall back to the Korean source. Do NOT translate the keys, only the values.",
+
+  "Text": {
+    "_README": "WBP(위젯BP)에 직접 입력한 텍스트 자동 번역. 키=화면에 보이는 한글 원문 그대로, 값=번역. 위젯을 하나도 안 건드려도 자동 교체됨. 아래는 예시이니 실제 문구로 교체/추가하세요.",
+    "게임 시작": "Start Game",
+    "이어하기": "Continue",
+    "설정": "Settings",
+    "종료": "Quit",
+    "도감": "Codex",
+    "돌아가기": "Back",
+    "카드 도감": "Card Codex",
+    "유물 모음집": "Relic Collection",
+    "몬스터 도감": "Monster Codex",
+    "포션 연구실": "Potion Lab",
+    "🔒 봉인됨": "🔒 Sealed",
+    "🔇 침묵": "🔇 Silenced"
+  },
+
+  "Ench": {
+    "Venom": "[Poison]",
+    "Sharp": "[Sharp]",
+    "Reflex": "[Agile]",
+    "Omniscience": "[Omniscient]",
+    "Flex": "[Flex]",
+    "Regrowth": "[Regrowth]",
+    "Tempest": "[Tempest]",
+    "Engraved": "[Engraved]",
+    "Lightweight": "[Lightweight]",
+    "Vitality": "[Vigor]",
+    "SoulAwaken": "[Soul Awaken]",
+    "Affluence": "[Affluence]",
+    "ManaInfuse": "[Mana Infuse]",
+    "Binding": "[Binding]",
+    "Echo": "[Echo]",
+    "OrmaEmber": "[Orma's Ember]",
+    "Instinct": "[Instinct]"
+  },
+
+  "Char": {
+    "OA": {
+      "Name": "Ironclad (Agent A)",
+      "Desc": "The last warrior of the Ironclads.\nAgainst his own will, he crushes his foes with sword and flame.",
+      "RelicName": "🔥 Burning Blood",
+      "RelicDesc": "At the end of each combat, heal 6 HP."
+    },
+    "OB": {
+      "Name": "Silent (Agent B)",
+      "Desc": "A hunter who strikes from the mist.\nShe slowly erodes her enemies with poison and rapid dagger strikes.",
+      "RelicName": "🐍 Snake Ring",
+      "RelicDesc": "At the start of your first turn, draw 2 additional cards."
+    },
+    "OC": {
+      "Name": "Defect (Agent C)",
+      "Desc": "An ancient combat mechanoid that gained self-awareness.\nIt dominates the battlefield by channeling and evoking Lightning and Frost orbs.",
+      "RelicName": "🔮 Cracked Core",
+      "RelicDesc": "At the start of combat, channel 1 Lightning orb."
+    }
+  },
+
+  "UI": {
+    "Common": {
+      "Skip": "Skip",
+      "Proceed": "Proceed",
+      "Confirm": "Confirm",
+      "Retry": "Retry"
+    },
+    "Codex": {
+      "CardTitle": "Card Codex",
+      "RelicTitle": "Relic Collection",
+      "MonsterTitle": "Monster Codex",
+      "PotionTitle": "Potion Lab",
+      "HPFormat": "Max HP: {0} HP"
+    },
+    "Campfire": {
+      "HealFormat": "+{0} HP restored"
+    },
+    "Char": {
+      "AscNormalFmt": "Normal Difficulty: Standard trial of the Babel Tower (Highest Ascension unlocked: {0})",
+      "AscLevelFmt": "Ascension {0}: Monsters gain toughness bonuses (Max unlocked: {1})"
+    },
+    "Card": {
+      "Sealed": "🔒 Sealed",
+      "Silenced": "🔇 Silenced"
+    },
+    "CardList": {
+      "FooterDesc": "You begin combat with all of these cards.",
+      "MasterDeckTitle": "Master Deck",
+      "MasterDeckDesc": "You begin combat with all of these cards.",
+      "DrawPileTitle": "Draw Pile",
+      "DrawPileDesc": "You draw cards from here at the start of your turn or via card effects.",
+      "DiscardPileTitle": "Discard Pile",
+      "DiscardPileDesc": "Cards move here when played or at the end of your turn.",
+      "ExhaustPileTitle": "Exhaust Pile",
+      "ExhaustPileDesc": "Cards fully removed for the rest of this combat.",
+      "CountFmt": "({0} cards)"
+    },
+    "CardReward": {
+      "Title": "Choose a card reward"
+    },
+    "Event": {
+      "FatalWound": "You have fallen from fatal wounds...\nYou cannot continue the expedition.",
+      "Leave": "Leave this place"
+    },
+    "EnchantModal": {
+      "SelectCard": "Select a card to enchant.",
+      "SelectCardFmt": "Select a card to enchant with {0}."
+    },
+    "RemovalModal": {
+      "SelectCard": "Select a card to remove."
+    },
+    "StageClear": {
+      "NextStage": "Proceed to the next stage",
+      "ReturnHall": "Save progress and return to the Hall"
+    },
+    "Reward": {
+      "Title": "Spoils!",
+      "CardAdd": "🃏  Bonus Card Reward (Choose 1 of 3)",
+      "PotionEquipped": "🧪  Potion (Equipped)",
+      "PotionFull": "⚠️  Potion slots full (Cannot claim)",
+      "PotionAvailable": "🧪  Potion (Available)",
+      "RelicDone": "💎  Relic (Acquired)",
+      "CardDone": "🃏  Card Reward (Selected)",
+      "GoldFormat": "💰  +{0} Gold",
+      "PotionFormat": "🧪  Obtained {0}",
+      "RelicFormat": "💎  {0} (Relic acquired)",
+      "GoldClaimed": "💰  +{0} Gold (Claimed)"
+    },
+    "RelicFusion": {
+      "Title": "Relic Alchemy (Fuse 3)"
+    },
+    "Shop": {
+      "RemovalDone": "Removed",
+      "SoldOut": "SOLD OUT",
+      "PotionHeal": "Heal {0} HP",
+      "PotionEnergy": "Mana +{0}",
+      "PotionBlock": "Block +{0}",
+      "PotionWeak": "Apply {0} Weak",
+      "PotionBomb": "Deal {0} damage",
+      "PotionDefault": "Special-effect potion",
+      "NotEnoughGold": "Not enough gold!",
+      "PurchaseFailed": "Cannot purchase",
+      "SlotsFull": "Slots full!"
+    }
+  },
+
+  "Card": {
+    "_example": "Row C_Strike below shows the content format; add real rows keyed by RowName. Remove this note when done.",
+    "C_Strike": {
+      "CardName": "Strike",
+      "Description": "Deal {dmg} damage."
+    }
+  },
+  "Relic": {},
+  "Monster": {},
+  "Potion": {},
+  "Battle": {},
+  "Event": {},
+  "Dialogue": {},
+  "Enchantment": {},
+  "Character": {},
+  "Achievement": {}
+}
