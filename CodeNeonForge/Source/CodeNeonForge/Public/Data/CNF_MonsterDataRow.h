@@ -129,14 +129,17 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UAnimMontage> AttackMontage;
 
-	/* 상태별(Idle/Attack/Hit/Death) 스프라이트 플립북 비동기 소프트 참조. 2D 렌더링 캐릭터
-	   (ACNF_CharacterPlayer2D)에서만 사용되며, 몬스터마다 다른 스프라이트를 데이터 기반으로 지정한다.
-	   DataTable에 이미 이 이름으로 에셋이 채워져 있어 필드명을 그대로 유지한다. */
+	/* 상태별(Idle/Hit/Death) 스프라이트 플립북. 2D 렌더링 캐릭터(ACNF_CharacterPlayer2D) 전용, 몬스터마다 데이터로 지정한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperFlipbook> IdleFlipbook;
 
+	/* IdleFlipbook을 감싼 PaperZDAnimSequence. 공유 AnimBP의 Idle Play Sequence 노드가 참조한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<class UPaperFlipbook> AttackFlipbook;
+	TSoftObjectPtr<class UPaperZDAnimSequence> IdleSequence;
+
+	/* PaperZDAnimSequence(+ CNF_AnimNotify_AttackImpact). PlayAttack()이 재생한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<class UPaperZDAnimSequence> AttackSequence;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperFlipbook> HitFlipbook;

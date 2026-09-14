@@ -26,6 +26,9 @@ struct FOnAttributeChangeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCharacterResurrected, ACNF_CharacterBase*, Character, float, RestoredHealth, FName, SourceID);
 
+/* 공격 모션과 실제 "타격"발생 지점 브로드캐스트된다. */
+DECLARE_MULTICAST_DELEGATE(FCNF_OnAttackImpact);
+
 UCLASS()
 class CODENEONFORGE_API ACNF_CharacterBase : public ACharacter, public IAbilitySystemInterface
 {
@@ -134,6 +137,10 @@ public:
 	/* 공격을 받는 시점(방어도로 완전히 막혔어도)에 호출한다. PlayHitVisual 가상 훅으로 위임한다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void NotifyHitReceived();
+
+	/* 공격 모션의 실제 타격 시점에 호출된다 (PaperZD AnimNotify 또는 폴백 경로). OnAttackImpact를 브로드캐스트한다. */
+	FCNF_OnAttackImpact OnAttackImpact;
+	void NotifyAttackImpact();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Animation")
 	TObjectPtr<class UAnimMontage> DefaultAttackMontage;

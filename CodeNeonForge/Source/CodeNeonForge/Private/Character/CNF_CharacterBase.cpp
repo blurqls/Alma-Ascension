@@ -804,14 +804,23 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 		}
 	}
 
-	ApplySpriteFlipbook(FCNF_SpriteFlipbookSet{
-		MonsterRow.IdleFlipbook, MonsterRow.AttackFlipbook, MonsterRow.HitFlipbook, MonsterRow.DeathFlipbook });
+	FCNF_SpriteFlipbookSet MonsterSprites;
+	MonsterSprites.Idle = MonsterRow.IdleFlipbook;
+	MonsterSprites.IdleSequence = MonsterRow.IdleSequence;
+	MonsterSprites.AttackSequence = MonsterRow.AttackSequence;
+	MonsterSprites.Death = MonsterRow.DeathFlipbook;
+	ApplySpriteFlipbook(MonsterSprites);
 }
 
 void ACNF_CharacterBase::InitializeFromCharacterData(const FCNF_CharacterDataRow& CharacterRow)
 {
-	ApplySpriteFlipbook(FCNF_SpriteFlipbookSet{
-		CharacterRow.IdleFlipbook, CharacterRow.AttackFlipbook, CharacterRow.HitFlipbook, CharacterRow.DeathFlipbook });
+	FCNF_SpriteFlipbookSet CharacterSprites;
+	CharacterSprites.Idle = CharacterRow.IdleFlipbook;
+	CharacterSprites.IdleSequence = CharacterRow.IdleSequence;
+	CharacterSprites.AttackSequence = CharacterRow.AttackSequence;
+	CharacterSprites.HitSequence = CharacterRow.HitSequence;
+	CharacterSprites.Death = CharacterRow.DeathFlipbook;
+	ApplySpriteFlipbook(CharacterSprites);
 }
 
 void ACNF_CharacterBase::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites)
@@ -890,6 +899,11 @@ float ACNF_CharacterBase::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 공격 몽타주 없음 ➔ 기본 0.6초 딜레이 적용"), *GetName());
 	return 0.6f;
+}
+
+void ACNF_CharacterBase::NotifyAttackImpact()
+{
+	OnAttackImpact.Broadcast();
 }
 
 void ACNF_CharacterBase::AddTurnBuff(ECNF_TurnBuffEffect EffectType, float Value, FName SourceCardID)

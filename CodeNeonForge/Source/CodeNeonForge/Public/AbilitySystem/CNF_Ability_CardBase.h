@@ -69,7 +69,7 @@ protected:
 
 	/* 시전 애니메이션 및 VFX, SFX 일괄 재생 */
 	void PlayCardCastMontage() const;
-	void PlayCardEffects(const FVector& Location) const;
+	void PlayCardEffects(const FVector& Location);
 
 	/* CardType이 Attack인 카드가 실제로 데미지를 적용할 때(0데미지 포함) ApplyDamageToTarget에서 호출한다.
 	   한 번의 카드 시전(Activation)당 한 번만 재생되도록 내부에서 자체적으로 가드한다. */
@@ -133,4 +133,21 @@ protected:
 
 private:
 	bool bAttackAnimationPlayedThisActivation = false;
+
+	/* 지연 VFX/SFX 스폰 (모션과 효과 반영 시점에 간격이 존재하는 경우) */
+	void SpawnCardEffectsAt(const FVector& Location) const;
+
+	/* 지연 카메라 쉐이킹을 대기열에 등록 (모션과 카메라 효과 시점에 간격이 존재하는 경우) */
+	void QueueCameraShake(float Intensity);
+
+	/* 실제 카메라 쉐이킹 실행 (QueueCameraShake의 큐잉을 거친 뒤 HandleAttackImpact에서 호출되거나, 즉시 호출됨) */
+	void TriggerCameraShakeNow(float Intensity) const;
+
+	/* 캐스터의 공격 모션 타격 시점(OnAttackImpact)에 호출되어, 대기열에 있는 이펙트/피격/카메라 쉐이킹을 일괄 반영한다. */
+	void HandleAttackImpact();
+
+	TArray<FVector> PendingEffectLocations;
+	TArray<TWeakObjectPtr<class ACNF_CharacterBase>> PendingHitTargets;
+	TArray<float> PendingCameraShakeIntensities;
+	FDelegateHandle AttackImpactDelegateHandle;
 };

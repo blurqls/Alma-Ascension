@@ -1,8 +1,11 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Character/CNF_CharacterPlayer2D.h"
+#include "Character/Anim/CNF_PaperZDAnimInstance.h"
+#include "CNFLogCategories.h"
 #include "PaperFlipbookComponent.h"
 #include "PaperZDAnimationComponent.h"
+#include "AnimSequences/PaperZDAnimSequence.h"
 #include "PaperFlipbook.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -20,6 +23,19 @@ ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 	// 기존 3D 스켈레탈 메시는 화면에서만 숨기고, 콜리전/무브먼트는 그대로 캡슐이 담당한다.
 	GetMesh()->SetVisibility(false);
 	GetMesh()->SetHiddenInGame(true);
+}
+
+void ACNF_CharacterPlayer2D::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// PossessedBy가 PaperZDAnimComponent::BeginPlay()보다 먼저 돌면 ApplySpriteFlipbook()에서 세팅한
+	// 시퀀스가 그 BeginPlay의 AnimInstance 재생성으로 날아갈 수 있다. Super::BeginPlay()가 끝난 지금은
+	// 컴포넌트 BeginPlay도 전부 끝난 시점이라, 여기서 한 번 더 동기화하면 순서와 무관하게 Idle이 반영된다.
+	if (!CachedSprites.IdleSequence.IsNull() || !CachedSprites.AttackSequence.IsNull() || !CachedSprites.HitSequence.IsNull())
+	{
+		SyncCachedSequencesToAnimInstance();
+	}
 }
 
 float ACNF_CharacterPlayer2D::GetAutoWidgetTopOffset() const
@@ -58,7 +74,11 @@ void ACNF_CharacterPlayer2D::SetEnemyHighlight(bool bHighlight)
 void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites)
 {
 	CachedSprites = InSprites;
-	SetFlipbookState(CachedSprites.Idle);
+
+	if (!CachedSprites.IdleSequence.IsNull() || !CachedSprites.AttackSequence.IsNull() || !CachedSprites.HitSequence.IsNull())
+	{
+		SyncCachedSequencesToAnimInstance();
+	}
 }
 
 void ACNF_CharacterPlayer2D::SetFlipbookState(const TSoftObjectPtr<UPaperFlipbook>& InFlipbook)
@@ -87,27 +107,46 @@ void ACNF_CharacterPlayer2D::SetFlipbookState(const TSoftObjectPtr<UPaperFlipboo
 	}
 }
 
-void ACNF_CharacterPlayer2D::RevertToIdleAfter(float Duration, int32 ForGeneration)
+UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInstance()
 {
-	FTimerHandle LocalTimerHandle;
-	GetWorldTimerManager().SetTimer(
-		LocalTimerHandle,
-		FTimerDelegate::CreateWeakLambda(this, [this, ForGeneration]()
-		{
-			if (ForGeneration == SpriteStateGeneration)
-			{
-				SetFlipbookState(CachedSprites.Idle);
-			}
-		}),
-		Duration,
-		false);
+	if (!PaperZDAnimComponent)
+	{
+		return nullptr;
+	}
+
+	UCNF_PaperZDAnimInstance* ZDInstance = Cast<UCNF_PaperZDAnimInstance>(PaperZDAnimComponent->GetOrCreateAnimInstance());
+	if (!ZDInstance)
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: AnimInstance가 UCNF_PaperZDAnimInstance 기반이 아님 (PaperZDAnimComponent의 AnimInstanceClass 확인)"), *GetName());
+		return nullptr;
+	}
+
+	if (!CachedSprites.IdleSequence.IsNull())
+	{
+		ZDInstance->IdleSequence = CachedSprites.IdleSequence.IsValid()
+			? CachedSprites.IdleSequence.Get()
+			: CachedSprites.IdleSequence.LoadSynchronous();
+	}
+
+	if (!CachedSprites.AttackSequence.IsNull())
+	{
+		ZDInstance->AttackSequence = CachedSprites.AttackSequence.IsValid()
+			? CachedSprites.AttackSequence.Get()
+			: CachedSprites.AttackSequence.LoadSynchronous();
+	}
+
+	if (!CachedSprites.HitSequence.IsNull())
+	{
+		ZDInstance->HitSequence = CachedSprites.HitSequence.IsValid()
+			? CachedSprites.HitSequence.Get()
+			: CachedSprites.HitSequence.LoadSynchronous();
+	}
+
+	return ZDInstance;
 }
 
-float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UPaperFlipbook>& InFlipbook, float FallbackDuration, bool bRevertToIdle)
+float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UPaperFlipbook>& InFlipbook, float FallbackDuration)
 {
-	// 세대 값을 올려서, 이전에 예약된 Attack/Hit/Death 복귀 델리게이트를 서로 참조/취소하지 않고도 무효화한다.
-	const int32 ThisGeneration = ++SpriteStateGeneration;
-
 	if (InFlipbook.IsNull())
 	{
 		return FallbackDuration;
@@ -116,32 +155,57 @@ float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UP
 	SetFlipbookState(InFlipbook);
 
 	const UPaperFlipbook* Flipbook = InFlipbook.Get();
-	const float Duration = Flipbook ? FMath::Max(0.1f, Flipbook->GetTotalDuration()) : FallbackDuration;
-
-	if (bRevertToIdle)
-	{
-		RevertToIdleAfter(Duration, ThisGeneration);
-	}
-
-	return Duration;
+	return Flipbook ? FMath::Max(0.1f, Flipbook->GetTotalDuration()) : FallbackDuration;
 }
 
 float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>& OverrideMontage)
 {
-	if (CachedSprites.Attack.IsNull())
+	if (CachedSprites.AttackSequence.IsNull())
 	{
-		return Super::PlayAttackAnimation(OverrideMontage);
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: AttackSequence가 등록되지 않음 (AttackFlipbook 폴백 없음, 의도된 동작)"), *GetName());
+		return 0.6f;
 	}
 
-	return PlayTransientFlipbookState(CachedSprites.Attack, 0.6f, true);
+	// BeginPlay()가 AnimInstance를 다시 만들어버릴 수 있어서, 쓰기 직전에 다시 동기화한다.
+	UCNF_PaperZDAnimInstance* ZDInstance = SyncCachedSequencesToAnimInstance();
+	if (!ZDInstance)
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: AttackSequence가 등록됐지만 재생 불가"), *GetName());
+		return 0.6f;
+	}
+
+	float Duration = 0.6f;
+	if (!ZDInstance->PlayAttack(Duration))
+	{
+		return 0.6f; // 실패 사유는 UCNF_PaperZDAnimInstance::PlayAttack()에서 이미 로그로 남김
+	}
+
+	// 오버라이드 슬롯 재생이 끝나면 AnimBP 그래프의 Idle Play Sequence로 자동 복귀하므로,
+	// FlipbookComponent를 직접 건드리는 SetFlipbookState는 호출하지 않는다.
+	return Duration;
 }
 
 void ACNF_CharacterPlayer2D::PlayHitVisual()
 {
-	PlayTransientFlipbookState(CachedSprites.Hit, 0.4f, true);
+	// TODO:: 몬스터는 HitSequence가 DataTable에 아직 연결돼 있지 않아 항상 미설정 상태 — 몬스터 마이그레이 전까지는 몬스터 피격 시 아무 것도 재생되지 않는다
+	if (CachedSprites.HitSequence.IsNull())
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: HitSequence가 등록되지 않음 (Hit 플립북 폴백 없음, 의도된 동작)"), *GetName());
+		return;
+	}
+
+	// BeginPlay()가 AnimInstance를 다시 만들어버릴 수 있어서, 쓰기 직전에 다시 동기화한다.
+	UCNF_PaperZDAnimInstance* ZDInstance = SyncCachedSequencesToAnimInstance();
+	if (!ZDInstance)
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: HitSequence가 등록됐지만 재생 불가"), *GetName());
+		return;
+	}
+
+	ZDInstance->PlayHit(); // 실패 사유는 UCNF_PaperZDAnimInstance::PlayHit()에서 이미 로그로 남김
 }
 
 float ACNF_CharacterPlayer2D::ApplyDeathVisual()
 {
-	return PlayTransientFlipbookState(CachedSprites.Death, 0.0f, false);
+	return PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
 }

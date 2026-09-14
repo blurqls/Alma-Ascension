@@ -24,6 +24,25 @@ UCNF_Ability_CardBase::UCNF_Ability_CardBase()
 
 void UCNF_Ability_CardBase::SetCardData(const FCNF_CardDataRow& InRow)
 {
+	// 이 어빌리티 인스턴스는 InstancedPerActor라서 다음 시전 때 재사용된다. 
+	// 직전 시전이 OnAttackImpact를 못 받았을 경우 ((ex) PaperZDAnimSequence + Notify 누락)) 큐/바인딩을 방어적으로 정리한다.
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[CardBase] %s: 직전 카드(%s) 시전의 OnAttackImpact가 발동되지 않아 이펙트/피격/카메라쉐이킹 %d건이 재생되지 못하고 버려짐. PaperZDAnimSequence + Notify(CNF_AnimNotify_AttackImpact) 세팅을 확인할 것"),
+			GetCasterCharacter() ? *GetCasterCharacter()->GetName() : TEXT("Unknown"),
+			*CurrentCardData.CardID.ToString(),
+			PendingEffectLocations.Num() + PendingHitTargets.Num() + PendingCameraShakeIntensities.Num());
+
+		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+		{
+			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+		}
+		AttackImpactDelegateHandle.Reset();
+	}
+	PendingEffectLocations.Reset();
+	PendingHitTargets.Reset();
+	PendingCameraShakeIntensities.Reset();
+
 	CurrentCardData = InRow;
 	ECNF_CardEnchantment ParsedEnc = FCNF_CardDataRow::ParseEnchantmentFromCardID(InRow.CardID);
 	if (ParsedEnc != ECNF_CardEnchantment::None)
@@ -213,11 +232,55 @@ void UCNF_Ability_CardBase::PlayAttackAnimationOnce()
 
 	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
 	{
+		AttackImpactDelegateHandle = Caster->OnAttackImpact.AddUObject(this, &UCNF_Ability_CardBase::HandleAttackImpact);
 		Caster->PlayAttackAnimation(CurrentCardData.CastAnimation);
 	}
 }
 
-void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location) const
+void UCNF_Ability_CardBase::HandleAttackImpact()
+{
+	if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+	{
+		Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+	}
+	AttackImpactDelegateHandle.Reset();
+
+	for (const FVector& Location : PendingEffectLocations)
+	{
+		SpawnCardEffectsAt(Location);
+	}
+	PendingEffectLocations.Reset();
+
+	for (const TWeakObjectPtr<ACNF_CharacterBase>& WeakTarget : PendingHitTargets)
+	{
+		if (ACNF_CharacterBase* Target = WeakTarget.Get())
+		{
+			Target->NotifyHitReceived();
+		}
+	}
+	PendingHitTargets.Reset();
+
+	for (const float Intensity : PendingCameraShakeIntensities)
+	{
+		TriggerCameraShakeNow(Intensity);
+	}
+	PendingCameraShakeIntensities.Reset();
+}
+
+void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location)
+{
+	// 현재는 공격 카드의 경우만 시전자 모션과 Effect가 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.  
+	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+	{
+		PendingEffectLocations.Add(Location);
+	}
+	else
+	{
+		SpawnCardEffectsAt(Location);
+	}
+}
+
+void UCNF_Ability_CardBase::SpawnCardEffectsAt(const FVector& Location) const
 {
 	UWorld* World = (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
 		? CurrentActorInfo->OwnerActor->GetWorld()
@@ -247,6 +310,32 @@ void UCNF_Ability_CardBase::PlayCardEffects(const FVector& Location) const
 
 			UGameplayStatics::SpawnSoundAtLocation(World, SFX, Location, FRotator::ZeroRotator, EffectiveSFXVolume);
 		}
+	}
+}
+
+void UCNF_Ability_CardBase::QueueCameraShake(float Intensity)
+{
+	// 현재는 공격 카드의 경우만 시전자 모션과 Effect(카메라 흔들림) 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.  
+	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+	{
+		PendingCameraShakeIntensities.Add(Intensity);
+	}
+	else
+	{
+		TriggerCameraShakeNow(Intensity);
+	}
+}
+
+void UCNF_Ability_CardBase::TriggerCameraShakeNow(float Intensity) const
+{
+	UWorld* World = (CurrentActorInfo && CurrentActorInfo->OwnerActor.IsValid())
+		? CurrentActorInfo->OwnerActor->GetWorld()
+		: nullptr;
+	if (!World) return;
+
+	if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
+	{
+		GM->PlayBattleCameraShake(Intensity);
 	}
 }
 
@@ -317,7 +406,16 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	if (!SourceASC || !TargetASC) return 0.0f;
 
 	PlayAttackAnimationOnce();
-	TargetChar->NotifyHitReceived();
+	
+	// 현재는 공격 카드의 경우만 시전자 모션과 피격 자의 피격 이펙트 사이에 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다. 
+	if (CurrentCardData.CardType == ECNF_CardType::Attack)
+	{
+		PendingHitTargets.Add(TargetChar);
+	}
+	else
+	{
+		TargetChar->NotifyHitReceived();
+	}
 
 	// C++ 대미지 연산 (막히지 않고 적 체력에 직접 들어가는 실제 피해 계산)
 	const float Strength = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
@@ -354,11 +452,8 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
 	if (TotalDamage > 0.0f)
 	{
-		if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(TargetChar)))
-		{
-			const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
-			GM->PlayBattleCameraShake(ShakeIntensity);
-		}
+		const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
+		QueueCameraShake(ShakeIntensity);
 	}
 
 	return FinalDamage;

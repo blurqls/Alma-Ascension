@@ -20,6 +20,11 @@ public:
 	ACNF_CharacterPlayer2D();
 
 protected:
+	/* Super::BeginPlay() 이후(=PaperZDAnimComponent::BeginPlay()까지 끝난 시점)에 시퀀스를 한 번 더
+	   동기화한다. PossessedBy가 컴포넌트 BeginPlay보다 먼저 돌면 ApplySpriteFlipbook의 세팅이 날아갈 수
+	   있어서, 그 경우에도 Idle이 반영되도록 보장하기 위함. */
+	virtual void BeginPlay() override;
+
 	/* 체력바/상태바 자동 배치 기준을 캡슐 대신 FlipbookComponent 바운드로 재정의한다. */
 	virtual float GetAutoWidgetTopOffset() const override;
 	virtual float GetAutoWidgetBottomOffset() const override;
@@ -35,7 +40,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD")
 	FLinearColor HighlightTintColor = FLinearColor(1.0f, 0.85f, 0.1f, 1.0f);
 
-	/* 몬스터/캐릭터 데이터의 상태별 플립북을 캐싱하고 Idle로 초기화한다. */
+	/* 몬스터/캐릭터 데이터의 상태별 플립북/시퀀스를 캐싱하고, PaperZD AnimInstance에 시퀀스를 대입한다. */
 	virtual void ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites) override;
 
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage) override;
@@ -44,13 +49,13 @@ protected:
 
 	void SetFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook);
 
-	/* ForGeneration이 예약 시점 이후로도 여전히 SpriteStateGeneration과 같을 때만 Idle로 되돌린다.
-	   호출마다 로컬 FTimerHandle을 쓰므로 Attack/Hit/Death 서로가 서로의 타이머를 알 필요가 없다. */
-	void RevertToIdleAfter(float Duration, int32 ForGeneration);
+	/* InFlipbook으로 전환하고 재생 길이(GetTotalDuration, 없으면 FallbackDuration)를 반환한다.
+	   Death 훅이 사용하는 공통 처리 — Animation은 AnimBP(PaperZD) 쪽에서 재생된다. */
+	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration);
 
-	/* InFlipbook으로 전환하고, 재생 길이(GetTotalDuration, 없으면 FallbackDuration)만큼 뒤 bRevertToIdle이면
-	   Idle로 되돌린다. Attack/Hit/Death 세 훅이 공유하는 공통 처리. */
-	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration, bool bRevertToIdle);
+	/* CachedSprites의 Idle/Attack/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
+	   그 인스턴스를 반환한다. PaperZDAnimComponent가 없거나 AnimInstance가 그 타입이 아니면 nullptr. */
+	class UCNF_PaperZDAnimInstance* SyncCachedSequencesToAnimInstance();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperFlipbookComponent> FlipbookComponent;
@@ -59,8 +64,4 @@ protected:
 	TObjectPtr<UPaperZDAnimationComponent> PaperZDAnimComponent;
 
 	FCNF_SpriteFlipbookSet CachedSprites;
-
-	/* Attack/Hit/Death 호출마다 증가. 예약된 Idle 복귀 델리게이트는 발동 시점에 이 값이 자신이
-	   예약될 때와 같은지만 확인하므로, 서로 다른 타이머를 직접 참조하거나 취소할 필요가 없다. */
-	int32 SpriteStateGeneration = 0;
 };
