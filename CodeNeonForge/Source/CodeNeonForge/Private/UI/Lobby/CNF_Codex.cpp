@@ -141,6 +141,7 @@ void UCNF_Codex::NativeDestruct()
 
 void UCNF_Codex::SwitchViewMode(ECodexViewMode NewMode)
 {
+	const bool bModeChanged = (CurrentViewMode != NewMode);
 	CurrentViewMode = NewMode;
 
 	if (Panel_CodexHubView && Panel_CodexSubView)
@@ -155,6 +156,25 @@ void UCNF_Codex::SwitchViewMode(ECodexViewMode NewMode)
 			Panel_CodexHubView->SetVisibility(ESlateVisibility::Collapsed);
 			Panel_CodexSubView->SetVisibility(ESlateVisibility::Visible);
 		}
+	}
+
+	if (bModeChanged)
+	{
+		CurrentFilterText.Empty();
+		if (SearchTextBox)
+		{
+			SearchTextBox->SetText(FText::GetEmpty());
+		}
+		if (ScrollBox_Content)
+		{
+			ScrollBox_Content->ClearChildren();
+			ScrollBox_Content->ScrollToStart();
+		}
+	}
+
+	if (CheckBox_ViewUpgrade)
+	{
+		CheckBox_ViewUpgrade->SetVisibility(NewMode == ECodexViewMode::Cards ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
 
 	RefreshCurrentView();
@@ -228,7 +248,7 @@ void UCNF_Codex::OnUpgradeCheckStateChanged(bool bIsChecked)
 		if (UWrapBox* GridWrap = Cast<UWrapBox>(ScrollBox_Content->GetChildAt(0)))
 		{
 			const int32 ChildNum = GridWrap->GetChildrenCount();
-			if (ChildNum > 0)
+			if (ChildNum > 0 && GetCardWidgetFromGridChild(GridWrap->GetChildAt(0)) != nullptr)
 			{
 				for (int32 i = 0; i < ChildNum; ++i)
 				{
@@ -297,7 +317,7 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 		if (UWrapBox* GridWrap = Cast<UWrapBox>(ScrollBox_Content->GetChildAt(0)))
 		{
 			const int32 ChildNum = GridWrap->GetChildrenCount();
-			if (ChildNum > 0)
+			if (ChildNum > 0 && GetCardWidgetFromGridChild(GridWrap->GetChildAt(0)) != nullptr)
 			{
 				static const FString ContextString(TEXT("Codex_Cards_Filter"));
 				for (int32 i = 0; i < ChildNum; ++i)
