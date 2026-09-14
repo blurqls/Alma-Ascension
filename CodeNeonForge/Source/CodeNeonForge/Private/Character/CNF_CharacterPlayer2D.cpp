@@ -187,7 +187,6 @@ float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMont
 
 void ACNF_CharacterPlayer2D::PlayHitVisual()
 {
-	// TODO:: 몬스터는 HitSequence가 DataTable에 아직 연결돼 있지 않아 항상 미설정 상태 — 몬스터 마이그레이 전까지는 몬스터 피격 시 아무 것도 재생되지 않는다
 	if (CachedSprites.HitSequence.IsNull())
 	{
 		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: HitSequence가 등록되지 않음 (Hit 플립북 폴백 없음, 의도된 동작)"), *GetName());

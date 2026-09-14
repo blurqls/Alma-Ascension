@@ -590,7 +590,9 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 		++TimesDamagedThisCombat;
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 피격 횟수 누적: %d회"), *GetName(), TimesDamagedThisCombat);
 
-		if (Data.NewValue > 0.0f)
+		// ReserveDeferredHitVisual()로 예약된 공격은 AttackSequence Notify 시점에 NotifyHitReceived()가
+		// 별도로 PlayHitVisual()을 재생하므로, 여기서 또 재생하면 "즉시 1회 + Notify 시점 1회" 중복 재생됨.
+		if (Data.NewValue > 0.0f && PendingDeferredHitVisualCount == 0)
 		{
 			PlayHitVisual();
 		}
@@ -764,28 +766,6 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 몬스터 스폰 (Stage %d): 기본 HP %.0f + 스테이지 보너스 %.0f ➔ 최종 HP %.0f"),
 		*MonsterRow.MonsterName.ToString(), StageIndex, MonsterRow.MaxHealth, StageHPBonus, FinalMaxHealth);
 
-	// 비동기 스트리밍 에셋 로딩 적용 (히치/프레임드랍 방지)
-	if (USkeletalMeshComponent* MeshComp = GetMesh())
-	{
-		if (MonsterRow.MonsterMesh.IsValid())
-		{
-			MeshComp->SetSkeletalMesh(MonsterRow.MonsterMesh.Get());
-		}
-		else if (!MonsterRow.MonsterMesh.IsNull())
-		{
-			UAssetManager::GetStreamableManager().RequestAsyncLoad(
-				MonsterRow.MonsterMesh.ToSoftObjectPath(),
-				FStreamableDelegate::CreateWeakLambda(this, [this, MeshComp, SoftMesh = MonsterRow.MonsterMesh]()
-				{
-					if (MeshComp && SoftMesh.IsValid())
-					{
-						MeshComp->SetSkeletalMesh(SoftMesh.Get());
-					}
-				})
-			);
-		}
-	}
-
 	if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))
 	{
 		AIController->MonsterData = MonsterRow;
@@ -805,9 +785,9 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 	}
 
 	FCNF_SpriteFlipbookSet MonsterSprites;
-	MonsterSprites.Idle = MonsterRow.IdleFlipbook;
 	MonsterSprites.IdleSequence = MonsterRow.IdleSequence;
 	MonsterSprites.AttackSequence = MonsterRow.AttackSequence;
+	MonsterSprites.HitSequence = MonsterRow.HitSequence;
 	MonsterSprites.Death = MonsterRow.DeathFlipbook;
 	ApplySpriteFlipbook(MonsterSprites);
 }
@@ -815,7 +795,6 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 void ACNF_CharacterBase::InitializeFromCharacterData(const FCNF_CharacterDataRow& CharacterRow)
 {
 	FCNF_SpriteFlipbookSet CharacterSprites;
-	CharacterSprites.Idle = CharacterRow.IdleFlipbook;
 	CharacterSprites.IdleSequence = CharacterRow.IdleSequence;
 	CharacterSprites.AttackSequence = CharacterRow.AttackSequence;
 	CharacterSprites.HitSequence = CharacterRow.HitSequence;
@@ -833,7 +812,16 @@ void ACNF_CharacterBase::PlayHitVisual()
 
 void ACNF_CharacterBase::NotifyHitReceived()
 {
+	if (PendingDeferredHitVisualCount > 0)
+	{
+		--PendingDeferredHitVisualCount;
+	}
 	PlayHitVisual();
+}
+
+void ACNF_CharacterBase::ReserveDeferredHitVisual()
+{
+	++PendingDeferredHitVisualCount;
 }
 
 float ACNF_CharacterBase::ApplyDeathVisual()
@@ -869,20 +857,6 @@ float ACNF_CharacterBase::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>
 	if (!MontageToPlay)
 	{
 		MontageToPlay = DefaultAttackMontage;
-	}
-	if (!MontageToPlay)
-	{
-		if (ACNF_AIController* AIController = Cast<ACNF_AIController>(GetController()))
-		{
-			if (AIController->MonsterData.AttackMontage.IsValid())
-			{
-				MontageToPlay = AIController->MonsterData.AttackMontage.Get();
-			}
-			else if (!AIController->MonsterData.AttackMontage.IsNull())
-			{
-				MontageToPlay = AIController->MonsterData.AttackMontage.LoadSynchronous();
-			}
-		}
 	}
 
 	if (MontageToPlay)

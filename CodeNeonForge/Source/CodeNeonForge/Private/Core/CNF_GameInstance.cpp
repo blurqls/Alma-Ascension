@@ -377,27 +377,28 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 		}
 	}
 
-	// 3. 몬스터 메쉬 및 공격 몽타주 사전 워밍업 (런 중 스폰 렉 방지)
+	// 3. 몬스터 PaperZD 스프라이트(Idle/Attack/Hit/Death) 사전 워밍업 (런 중 스폰/모션 전환 히치 방지)
 	if (MonsterDataTable)
 	{
 		for (const FName& RowName : MonsterDataTable->GetRowNames())
 		{
 			if (const FCNF_MonsterDataRow* Row = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(RowName, TEXT("Preload")))
 			{
-				if (!Row->MonsterMesh.IsNull())
+				auto PreloadSoftAsset = [this](const auto& SoftPtr)
 				{
-					if (UObject* LoadedMesh = Row->MonsterMesh.LoadSynchronous())
+					if (!SoftPtr.IsNull())
 					{
-						PreloadedPermanentAssets.Add(LoadedMesh);
+						if (UObject* LoadedAsset = SoftPtr.LoadSynchronous())
+						{
+							PreloadedPermanentAssets.Add(LoadedAsset);
+						}
 					}
-				}
-				if (!Row->AttackMontage.IsNull())
-				{
-					if (UObject* LoadedMontage = Row->AttackMontage.LoadSynchronous())
-					{
-						PreloadedPermanentAssets.Add(LoadedMontage);
-					}
-				}
+				};
+
+				PreloadSoftAsset(Row->IdleSequence);
+				PreloadSoftAsset(Row->AttackSequence);
+				PreloadSoftAsset(Row->HitSequence);
+				PreloadSoftAsset(Row->DeathFlipbook);
 			}
 		}
 	}

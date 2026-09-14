@@ -200,6 +200,16 @@ void ACNF_AIController::ExecuteCurrentIntent()
 		return;
 	}
 
+	// 직전 공격이 OnAttackImpact를 못 받았을 경우 (AttackSequence + Notify 누락) 대기열을 방어적으로 정리한다.
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 직전 공격의 OnAttackImpact가 발동되지 않아 피격 모션/카메라 쉐이킹이 재생되지 못하고 버려짐. AttackSequence + Notify(CNF_AnimNotify_AttackImpact) 세팅을 확인할 것"),
+			*SelfChar->GetName());
+		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+		AttackImpactDelegateHandle.Reset();
+		PendingHitTarget.Reset();
+	}
+
 	UWorld* World = GetWorld();
 	ACNF_BattleManager* BM = ACNF_BattleManager::Get(World);
 	ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
@@ -255,23 +265,22 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 
+			// 대기열에 등록해두어 모션과 타격 타이밍을 맞추기
+			if (TotalDamage > 0.0f && PlayerTarget)
+			{
+				PlayerTarget->ReserveDeferredHitVisual();
+			}
+
 			const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
 
 			// (체력 감소 시 CNF_CharacterBase::HandleHealthAttributeChanged에서 피격 횟수가 1회 자동으로 올라갑니다)
 			// 방어도로 완전히 막혔으면 1/3 세기로, 체력까지 깎였으면 정상 세기로.
-			if (TotalDamage > 0.0f)
+			if (TotalDamage > 0.0f && PlayerTarget)
 			{
-				if (PlayerTarget)
-				{
-					PlayerTarget->NotifyHitReceived();
-				}
-
-				if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
-				{
-					const float ShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
-					GM->PlayBattleCameraShake(ShakeIntensity);
-				}
+				PendingHitTarget = PlayerTarget;
+				PendingShakeIntensity = (FinalDamage > 0.0f) ? 1.0f : (1.0f / 3.0f);
+				AttackImpactDelegateHandle = SelfChar->OnAttackImpact.AddUObject(this, &ACNF_AIController::HandleAttackImpact);
 			}
 
 			// 🌟 화염 장막 (FlameBarrier): 이번 턴 피격 시 공격자(몬스터)에게 4(6) 반사 대미지 즉시 적용
@@ -330,6 +339,26 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	default:
 		break;
 	}
+}
+
+void ACNF_AIController::HandleAttackImpact()
+{
+	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(GetPawn()))
+	{
+		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+	}
+	AttackImpactDelegateHandle.Reset();
+
+	if (ACNF_CharacterBase* Target = PendingHitTarget.Get())
+	{
+		Target->NotifyHitReceived();
+
+		if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(GetWorld())))
+		{
+			GM->PlayBattleCameraShake(PendingShakeIntensity);
+		}
+	}
+	PendingHitTarget.Reset();
 }
 
 float ACNF_AIController::GetPreviewIntentDamage() const

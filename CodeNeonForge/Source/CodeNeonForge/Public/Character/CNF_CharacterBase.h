@@ -138,6 +138,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void NotifyHitReceived();
 
+	/* 공격 모션 길이에 따라 피격 모션을 지연된 상태에서 재생할 때, 이를 위해 대기큐에 등록하는 경우  */
+	UFUNCTION(BlueprintCallable, Category = "Battle")
+	void ReserveDeferredHitVisual();
+
 	/* 공격 모션의 실제 타격 시점에 호출된다 (PaperZD AnimNotify 또는 폴백 경로). OnAttackImpact를 브로드캐스트한다. */
 	FCNF_OnAttackImpact OnAttackImpact;
 	void NotifyAttackImpact();
@@ -210,6 +214,9 @@ protected:
 	virtual float ApplyDeathVisual();
 
 private:
+	/* ReserveDeferredHitVisual()로 예약된, 아직 소비되지 않은 지연 피격 모션 개수 */
+	int32 PendingDeferredHitVisualCount = 0;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
 

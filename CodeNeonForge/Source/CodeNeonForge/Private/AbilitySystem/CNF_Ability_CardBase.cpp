@@ -407,9 +407,12 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 
 	PlayAttackAnimationOnce();
 	
-	// 현재는 공격 카드의 경우만 시전자 모션과 피격 자의 피격 이펙트 사이에 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다. 
+	// 현재는 공격 카드의 경우만 시전자 모션과 피격 자의 피격 이펙트 사이에 간격이 있어서 공격 카드의 경우만 즉발이 아닌 큐 형태로 관리한다.
 	if (CurrentCardData.CardType == ECNF_CardType::Attack)
 	{
+		// 아래 체력 반영보다 먼저 예약해둬야, 체력 반영이 트리거하는 HandleHealthAttributeChanged의 즉시
+		// PlayHitVisual()이 억제되어 "즉시 1회 + Notify 시점 1회" 중복 재생을 막을 수 있다.
+		TargetChar->ReserveDeferredHitVisual();
 		PendingHitTargets.Add(TargetChar);
 	}
 	else

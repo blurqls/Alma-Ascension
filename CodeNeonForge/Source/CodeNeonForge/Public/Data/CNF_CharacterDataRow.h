@@ -47,11 +47,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UTexture2D> PortraitTexture;
 
-	/* Idle/Death 스프라이트 플립북 (ACNF_CharacterPlayer2D 전용). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
-	TSoftObjectPtr<UPaperFlipbook> IdleFlipbook;
-
-	/* IdleFlipbook을 감싼 PaperZDAnimSequence. 공유 AnimBP의 Idle Play Sequence 노드가 참조한다. */
+	/* Idle을 감싼 PaperZDAnimSequence. 공유 AnimBP의 Idle Play Sequence 노드가 참조한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<class UPaperZDAnimSequence> IdleSequence;
 
@@ -63,6 +59,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<class UPaperZDAnimSequence> HitSequence;
 
+	/* Death 스프라이트 플립북 (ACNF_CharacterPlayer2D 전용). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UPaperFlipbook> DeathFlipbook;
 

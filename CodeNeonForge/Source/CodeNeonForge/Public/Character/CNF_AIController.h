@@ -60,4 +60,12 @@ public:
 protected:
 	virtual void OnPossess(APawn* InPawn) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+private:
+	/* 몬스터의 공격 모션 타격 시점(OnAttackImpact)에 호출되어, 대기 중인 피격 모션/카메라 쉐이킹을 반영한다. */
+	void HandleAttackImpact();
+
+	FDelegateHandle AttackImpactDelegateHandle;
+	TWeakObjectPtr<ACNF_CharacterBase> PendingHitTarget;
+	float PendingShakeIntensity = 0.0f;
 };

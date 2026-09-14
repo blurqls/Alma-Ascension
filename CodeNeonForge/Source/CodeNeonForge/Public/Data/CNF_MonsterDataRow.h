@@ -7,10 +7,6 @@
 #include "Data/CNF_SpriteFlipbookSet.h"
 #include "CNF_MonsterDataRow.generated.h"
 
-class USkeletalMesh;
-class UAnimInstance;
-class UTexture2D;
-
 // 몬스터 분류
 UENUM(BlueprintType)
 enum class ECNF_MonsterType : uint8
@@ -117,23 +113,7 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|AI")
 	TArray<FCNF_EnemyIntent> IntentPattern;
 
-	/* 몬스터 3D 스켈레탈 메쉬 비동기 소프트 참조 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<USkeletalMesh> MonsterMesh;
-
-	/* 몬스터 애니메이션 블루프린트 소프트 참조 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<UAnimInstance> AnimBlueprint;
-
-	/* 몬스터 공격 애니메이션 몽타주 소프트 참조 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<class UAnimMontage> AttackMontage;
-
-	/* 상태별(Idle/Hit/Death) 스프라이트 플립북. 2D 렌더링 캐릭터(ACNF_CharacterPlayer2D) 전용, 몬스터마다 데이터로 지정한다. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<class UPaperFlipbook> IdleFlipbook;
-
-	/* IdleFlipbook을 감싼 PaperZDAnimSequence. 공유 AnimBP의 Idle Play Sequence 노드가 참조한다. */
+	/* Idle을 감싼 PaperZDAnimSequence. 공유 AnimBP의 Idle Play Sequence 노드가 참조한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperZDAnimSequence> IdleSequence;
 
@@ -141,9 +121,11 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperZDAnimSequence> AttackSequence;
 
+	/* PaperZDAnimSequence. PlayHit()이 "HitSlot"으로 재생한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
-	TSoftObjectPtr<class UPaperFlipbook> HitFlipbook;
+	TSoftObjectPtr<class UPaperZDAnimSequence> HitSequence;
 
+	/* Death 스프라이트 플립북 (ACNF_CharacterPlayer2D 전용). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperFlipbook> DeathFlipbook;
 };
