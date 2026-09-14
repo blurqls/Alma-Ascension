@@ -71,6 +71,9 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 	}
 	}
 
+	// 🌟 공통 카드 효과 일괄 적용 (방어도, 드로우, 마나 및 인챈트 효과: 재생, 부유, 마나 충전, 유연 등)
+	ApplyCommonCardPayload(AvatarChar, bIsUpgraded);
+
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 

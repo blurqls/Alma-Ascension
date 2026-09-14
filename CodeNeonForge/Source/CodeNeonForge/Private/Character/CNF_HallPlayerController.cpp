@@ -8,6 +8,19 @@
 
 ACNF_HallPlayerController::ACNF_HallPlayerController()
 {
+	static ConstructorHelpers::FClassFinder<UUserWidget> CharSelectFinder(TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI"));
+	if (CharSelectFinder.Succeeded())
+	{
+		CharacterSelectUIClass = CharSelectFinder.Class;
+	}
+
+#if !UE_BUILD_SHIPPING
+	static ConstructorHelpers::FClassFinder<UUserWidget> CheatMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
+	if (CheatMenuFinder.Succeeded())
+	{
+		DebugCheatMenuClass = CheatMenuFinder.Class;
+	}
+#endif
 }
 
 void ACNF_HallPlayerController::BeginPlay()
@@ -47,11 +60,6 @@ void ACNF_HallPlayerController::ToggleDebugMenu()
 	{
 		if (!DebugCheatMenuInstance)
 		{
-			if (!DebugCheatMenuClass)
-			{
-				DebugCheatMenuClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DebugCheatMenu.WBP_DebugCheatMenu_C"));
-			}
-
 			if (DebugCheatMenuClass)
 			{
 				DebugCheatMenuInstance = CreateWidget<UUserWidget>(this, DebugCheatMenuClass);
@@ -92,19 +100,6 @@ void ACNF_HallPlayerController::ToggleDebugMenu()
 
 void ACNF_HallPlayerController::OpenCharacterSelectUI()
 {
-	if (!CharacterSelectUIClass)
-	{
-		CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
-		if (!CharacterSelectUIClass)
-		{
-			CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
-		}
-		if (!CharacterSelectUIClass)
-		{
-			CharacterSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Hall/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
-		}
-	}
-
 	if (CharacterSelectUIClass)
 	{
 		UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(this, CharacterSelectUIClass);

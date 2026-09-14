@@ -204,10 +204,6 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 			{
 				RelicDataTable = GI->GetRelicDataTable();
 			}
-			if (!RelicDataTable)
-			{
-				RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
-			}
 		}
 
 		if (RelicDataTable)

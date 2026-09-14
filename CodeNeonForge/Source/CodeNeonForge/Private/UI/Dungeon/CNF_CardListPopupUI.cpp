@@ -41,6 +41,12 @@ UCNF_CardListPopupUI::UCNF_CardListPopupUI(const FObjectInitializer& ObjectIniti
 			CardWidgetClass = CardFinder.Class;
 		}
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CachedCardDataTable = CardDTFinder.Object;
+	}
 }
 
 void UCNF_CardListPopupUI::NativeConstruct()
@@ -367,10 +373,6 @@ void UCNF_CardListPopupUI::SortAndRefreshGrid()
 		{
 			CachedCardDataTable = GI->GetCardDataTable();
 		}
-		if (!CachedCardDataTable)
-		{
-			CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-		}
 	}
 
 	if (CurrentSortMode == ECNF_CardSortMode::Type)
@@ -657,13 +659,13 @@ void UCNF_CardListPopupUI::PopulateCardGrid(const TArray<FName>& CardIDs, UDataT
 
 	if (!CardDataTable)
 	{
-		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		if (CachedCardDataTable)
+		{
+			CardDataTable = CachedCardDataTable.Get();
+		}
+		else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 		{
 			CardDataTable = GI->GetCardDataTable();
-		}
-		if (!CardDataTable)
-		{
-			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 		}
 	}
 

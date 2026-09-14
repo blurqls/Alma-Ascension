@@ -297,10 +297,6 @@ void UCNF_CardWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
                 {
                     CachedCardDataTable = GI->GetCardDataTable();
                 }
-                if (!CachedCardDataTable)
-                {
-                    CachedCardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-                }
             }
 
             if (CachedCardDataTable)

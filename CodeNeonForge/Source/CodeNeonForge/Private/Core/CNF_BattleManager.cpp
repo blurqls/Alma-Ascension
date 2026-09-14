@@ -795,10 +795,6 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 			{
 				PotionDataTable = GI->GetPotionDataTable();
 			}
-			if (!PotionDataTable)
-			{
-				PotionDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_PotionData")));
-			}
 		}
 
 		if (PotionDataTable)
@@ -850,10 +846,6 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 			{
 				RelicDataTable = GI->GetRelicDataTable();
-			}
-			if (!RelicDataTable)
-			{
-				RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 			}
 		}
 

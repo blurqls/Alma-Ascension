@@ -596,8 +596,22 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		default:                                return nullptr;
 		}
 
+		static TMap<ECNF_CardEnchantment, TWeakObjectPtr<UTexture2D>> CachedEnchantmentIcons;
+		if (TWeakObjectPtr<UTexture2D>* Found = CachedEnchantmentIcons.Find(Enchantment))
+		{
+			if (Found->IsValid())
+			{
+				return Found->Get();
+			}
+		}
+
 		const FString AssetPath = FString::Printf(TEXT("/Game/Art/Icons/Inchant_Icons/%s.%s"), *IconName, *IconName);
-		return Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, *AssetPath));
+		UTexture2D* LoadedTex = Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, *AssetPath));
+		if (LoadedTex)
+		{
+			CachedEnchantmentIcons.Add(Enchantment, LoadedTex);
+		}
+		return LoadedTex;
 	}
 
 	/* ⭐️ 인챈트 속성별 카드 유형(공격/방어/전체) 호환성 검증 정적 헬퍼 (카드 1장당 1개 인챈트 및 유형 호환 보장) */

@@ -3,7 +3,18 @@
 #include "Components/Button.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_HallWidget::UCNF_HallWidget(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FClassFinder<UUserWidget> CharSelectFinder(TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI"));
+	if (CharSelectFinder.Succeeded())
+	{
+		CharacterSelectUIClass = CharSelectFinder.Class;
+	}
+}
 
 void UCNF_HallWidget::NativeConstruct()
 {
@@ -49,10 +60,9 @@ void UCNF_HallWidget::OnDungeonStartClicked()
 	}
 
 	// 폴백: HallPlayerController를 찾지 못했으면 위젯 직접 로드 팝업
-	TSubclassOf<UUserWidget> CharSelectUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI.WBP_CharacterSelectUI_C"));
-	if (CharSelectUIClass)
+	if (CharacterSelectUIClass)
 	{
-		if (UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(GetOwningPlayer(), CharSelectUIClass))
+		if (UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(GetOwningPlayer(), CharacterSelectUIClass))
 		{
 			CharSelectWidget->AddToViewport(100);
 			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);

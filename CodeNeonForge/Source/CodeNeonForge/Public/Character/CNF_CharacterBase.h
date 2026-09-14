@@ -163,7 +163,9 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void PossessedBy(AController* NewController) override;
+	virtual void UnPossessed() override;
 	virtual void OnRep_PlayerState() override;
 
 	void InitializeAbilities();
@@ -181,6 +183,7 @@ protected:
 	void HandleBlockAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data);
 	void HandleMarkTagChanged(const FGameplayTag Tag, int32 NewCount);
+	void UnbindASCDelegates();
 	void UpdateHealthBarWidget();
 
 	/* 자동 모드에서 머리 위/발밑 위젯 앵커(액터 원점 기준 로컬 Z)를 계산한다. 기본은 캡슐 콜리전 높이

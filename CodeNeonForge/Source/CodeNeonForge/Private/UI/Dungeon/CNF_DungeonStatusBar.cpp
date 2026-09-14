@@ -12,7 +12,30 @@
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "Data/CNF_TowerThemeData.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_DungeonStatusBar::UCNF_DungeonStatusBar(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    static ConstructorHelpers::FClassFinder<UCNF_OptionsMenu> OptionsMenuFinder(TEXT("/Game/UI/Lobby/WBP_OptionsMenu"));
+    if (OptionsMenuFinder.Succeeded())
+    {
+        OptionsMenuClass = OptionsMenuFinder.Class;
+    }
+
+    static ConstructorHelpers::FClassFinder<UCNF_CardListPopupUI> CardListPopupFinder(TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI"));
+    if (CardListPopupFinder.Succeeded())
+    {
+        CardListPopupClass = CardListPopupFinder.Class;
+    }
+
+    static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+    if (CardDTFinder.Succeeded())
+    {
+        CardDataTable = CardDTFinder.Object;
+    }
+}
 
 void UCNF_DungeonStatusBar::NativeConstruct()
 {
@@ -169,11 +192,8 @@ void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
     TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
     if (!UseClass)
     {
-        UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
-        if (!UseClass)
-        {
-            UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
-        }
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonStatusBar] CardListPopupClass가 null입니다! 기본 C++ 클래스로 폴백합니다."));
+        UseClass = UCNF_CardListPopupUI::StaticClass();
     }
 
     ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
@@ -207,7 +227,7 @@ void UCNF_DungeonStatusBar::OnMasterDeckButtonClicked()
         }
         if (!CardDT)
         {
-            CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
+            CardDT = CardDataTable;
         }
     }
 

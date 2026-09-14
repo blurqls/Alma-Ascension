@@ -32,6 +32,8 @@ class CODENEONFORGE_API UCNF_DungeonWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UCNF_DungeonWidget(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
 	// 카드들의 곡선 배치를 갱신하는 함수
 	UFUNCTION(BlueprintCallable, Category = "Card UI")
 	void UpdateCardLayout();

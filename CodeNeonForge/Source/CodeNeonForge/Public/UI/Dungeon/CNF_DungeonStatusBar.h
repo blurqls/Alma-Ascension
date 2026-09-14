@@ -30,6 +30,8 @@ class CODENEONFORGE_API UCNF_DungeonStatusBar : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UCNF_DungeonStatusBar(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
 	UPROPERTY(BlueprintAssignable, Category = "Dungeon|StatusBar")
 	FOnMapButtonClicked OnMapButtonClicked;
 
@@ -77,6 +79,10 @@ protected:
 	// 마스터 덱 조회 팝업 UI 클래스 (에디터에서 WBP_CardListPopupUI 지정)
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Dungeon|StatusBar")
 	TSubclassOf<class UCNF_CardListPopupUI> CardListPopupClass;
+
+	// 카드 데이터테이블 (DT_CardData)
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Dungeon|StatusBar")
+	TObjectPtr<UDataTable> CardDataTable;
 
 private:
 	UFUNCTION()

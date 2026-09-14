@@ -119,7 +119,9 @@ void ACNF_CharacterBase::BeginPlay()
 					RelicComponent->Relics.Add(Item);
 				}
 
+				RelicComponent->OnRelicBattleStartBonus.RemoveAll(this);
 				RelicComponent->OnRelicBattleStartBonus.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleStartBonus);
+				RelicComponent->OnRelicBattleEndHeal.RemoveAll(this);
 				RelicComponent->OnRelicBattleEndHeal.AddDynamic(this, &ACNF_CharacterBase::HandleRelicBattleEndHeal);
 
 				// 시작 유물은 배열에 직접 주입되어 OnRelicObtained가 안 나가므로, 목록 변경 이벤트를 직접 방송해 바 초기 갱신을 보장
@@ -256,12 +258,6 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 		if (UCNF_GameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance<UCNF_GameInstance>() : nullptr)
 		{
 			UDataTable* CharacterDataTable = GI->GetCharacterDataTable();
-			if (!CharacterDataTable)
-			{
-				CharacterDataTable = Cast<UDataTable>(
-					StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
-			}
-
 			if (CharacterDataTable)
 			{
 				if (const FCNF_CharacterDataRow* CharacterRow = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(
@@ -272,6 +268,9 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 			}
 		}
 	}
+
+	// 기존 바인딩 중복 등록 방지 정리
+	UnbindASCDelegates();
 
 	// 체력 소진 시 HandleDeath 바인딩
 	if (AttributeSet)
@@ -288,7 +287,7 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 		.AddUObject(this, &ACNF_CharacterBase::HandleBlockAttributeChanged);
 	UpdateHealthBarWidget();
 
-	// 상태이상바가 취약/약화/감전/스턴 스택 변화에 실시간으로 갱신되도록 바인딩
+	// 상태이상바가 취약/약화/감전/스턴/힘/민첩/중독 스택 변화에 실시간으로 갱신되도록 바인딩
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetVulnerableAttribute())
 		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetWeakAttribute())
@@ -300,6 +299,8 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStrengthAttribute())
 		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetDexterityAttribute())
+		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetPoisonAttribute())
 		.AddUObject(this, &ACNF_CharacterBase::HandleStatusEffectAttributeChanged);
 
 	// 표식(Mark)은 GameplayTag이므로 별도 태그 변경 델리게이트로 바인딩
@@ -313,6 +314,50 @@ void ACNF_CharacterBase::PossessedBy(AController* NewController)
 	{
 		BM->RegisterCombatant(this);
 	}
+}
+
+void ACNF_CharacterBase::UnbindASCDelegates()
+{
+	if (AttributeSet)
+	{
+		AttributeSet->OnOutOfHealth.RemoveAll(this);
+	}
+
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetHealthAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetMaxHealthAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetBlockAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetVulnerableAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetWeakAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetShockAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStunnedAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetStrengthAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetDexterityAttribute()).RemoveAll(this);
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UCNF_AttributeSet::GetPoisonAttribute()).RemoveAll(this);
+		AbilitySystemComponent->RegisterGameplayTagEvent(
+			CNFTags::CNFStates::Status::Status_Mark, EGameplayTagEventType::NewOrRemoved).RemoveAll(this);
+	}
+}
+
+void ACNF_CharacterBase::UnPossessed()
+{
+	UnbindASCDelegates();
+
+	Super::UnPossessed();
+}
+
+void ACNF_CharacterBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (RelicComponent)
+	{
+		RelicComponent->OnRelicBattleStartBonus.RemoveAll(this);
+		RelicComponent->OnRelicBattleEndHeal.RemoveAll(this);
+	}
+
+	UnbindASCDelegates();
+
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACNF_CharacterBase::OnRep_PlayerState()
@@ -539,12 +584,13 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 		*GetName(), *Data.Attribute.GetName(), Data.OldValue, Data.NewValue, TeamID);
 
 	// 체력이 감소한 경우(피격 시) 피격 횟수 카운터 증가 (피에는 피 등 코스트 할인 연동)
-	if (Data.NewValue < Data.OldValue)
+	// ⚠️ MaxHealthAttribute 감소는 피격이 아니므로 명시적으로 HealthAttribute 인 경우에만 카운트
+	if (Data.Attribute == UCNF_AttributeSet::GetHealthAttribute() && Data.NewValue < Data.OldValue)
 	{
 		++TimesDamagedThisCombat;
 		UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 피격 횟수 누적: %d회"), *GetName(), TimesDamagedThisCombat);
 
-		if (Data.NewValue > 0.0f && Data.Attribute == UCNF_AttributeSet::GetHealthAttribute())
+		if (Data.NewValue > 0.0f)
 		{
 			PlayHitVisual();
 		}

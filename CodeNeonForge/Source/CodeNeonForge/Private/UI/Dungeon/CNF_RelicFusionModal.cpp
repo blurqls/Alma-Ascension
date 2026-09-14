@@ -15,8 +15,19 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
+
+UCNF_RelicFusionModal::UCNF_RelicFusionModal(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
+	if (RelicDTFinder.Succeeded())
+	{
+		RelicDataTable = RelicDTFinder.Object;
+	}
+}
 
 void UCNF_RelicFusionModal::ClosePopup()
 {
@@ -38,10 +49,6 @@ void UCNF_RelicFusionModal::NativeConstruct()
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 		{
 			RelicDataTable = GI->GetRelicDataTable();
-		}
-		if (!RelicDataTable)
-		{
-			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 		}
 	}
 
@@ -141,10 +148,6 @@ void UCNF_RelicFusionModal::RefreshOwnedRelics()
 	if (!RelicDataTable)
 	{
 		RelicDataTable = GI->GetRelicDataTable();
-		if (!RelicDataTable)
-		{
-			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
-		}
 	}
 
 	// 현재 슬롯에 등록되지 않은 소지 성유물만 리스트에 전시

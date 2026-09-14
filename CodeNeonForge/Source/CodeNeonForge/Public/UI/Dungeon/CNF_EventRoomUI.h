@@ -24,6 +24,8 @@ class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	UCNF_EventRoomUI(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 

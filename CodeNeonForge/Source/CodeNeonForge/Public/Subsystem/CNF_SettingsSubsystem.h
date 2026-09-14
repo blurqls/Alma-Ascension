@@ -7,6 +7,9 @@
 #include "GameFramework/GameUserSettings.h"
 #include "CNF_SettingsSubsystem.generated.h"
 
+class USoundMix;
+class USoundClass;
+
 /**
  * CodeNeonForge 통합 환경설정 서브시스템.
  * 사운드 볼륨(Master/BGM/SFX), FastMode 2배속, 해상도 및 화면 모드 설정을 단일 서브시스템으로 관리하며
@@ -81,5 +84,18 @@ public:
 public:
 	void ApplyAudioSettings();
 	void ApplyFastModeSettings();
+
+private:
+	UPROPERTY()
+	TObjectPtr<USoundMix> CachedSoundMix = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USoundClass> CachedSC_Master = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USoundClass> CachedSC_BGM = nullptr;
+
+	UPROPERTY()
+	TObjectPtr<USoundClass> CachedSC_SFX = nullptr;
 };
 

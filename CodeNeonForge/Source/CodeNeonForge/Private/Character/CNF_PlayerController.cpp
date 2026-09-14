@@ -15,10 +15,18 @@
 #include "GameplayTagContainer.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
 ACNF_PlayerController::ACNF_PlayerController()
 {
+#if !UE_BUILD_SHIPPING
+	static ConstructorHelpers::FClassFinder<UUserWidget> CheatMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
+	if (CheatMenuFinder.Succeeded())
+	{
+		DebugCheatMenuClass = CheatMenuFinder.Class;
+	}
+#endif
 }
 
 void ACNF_PlayerController::BeginPlay()
@@ -60,11 +68,6 @@ void ACNF_PlayerController::ToggleDebugMenu()
 	{
 		if (!DebugCheatMenuInstance)
 		{
-			if (!DebugCheatMenuClass)
-			{
-				DebugCheatMenuClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DebugCheatMenu.WBP_DebugCheatMenu_C"));
-			}
-
 			if (DebugCheatMenuClass)
 			{
 				DebugCheatMenuInstance = CreateWidget<UUserWidget>(this, DebugCheatMenuClass);

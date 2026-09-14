@@ -61,10 +61,6 @@ void UCNF_DeckComponent::InitDeck()
 					{
 						CardDataTable = GI->GetCardDataTable();
 					}
-					if (!CardDataTable)
-					{
-						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-					}
 				}
 
 				if (CardDataTable)
@@ -161,10 +157,6 @@ void UCNF_DeckComponent::PreloadDeckAssets()
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 		{
 			CardDataTable = GI->GetCardDataTable();
-		}
-		if (!CardDataTable)
-		{
-			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 		}
 	}
 
@@ -502,10 +494,6 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 						else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 						{
 							CardDataTable = GI->GetCardDataTable();
-						}
-						if (!CardDataTable)
-						{
-							CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 						}
 					}
 

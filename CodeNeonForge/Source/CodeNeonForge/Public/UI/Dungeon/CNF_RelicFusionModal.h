@@ -37,6 +37,7 @@ class CODENEONFORGE_API UCNF_RelicFusionModal : public UCNF_PopupBaseUI
 	GENERATED_BODY()
 
 public:
+	UCNF_RelicFusionModal(const FObjectInitializer& ObjectInitializer);
 	virtual void ClosePopup() override;
 
 protected:

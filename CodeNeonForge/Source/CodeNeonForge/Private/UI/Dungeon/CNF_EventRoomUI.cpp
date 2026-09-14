@@ -16,6 +16,23 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "GameFramework/Pawn.h"
+#include "UObject/ConstructorHelpers.h"
+
+UCNF_EventRoomUI::UCNF_EventRoomUI(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FClassFinder<UCNF_EventChoiceButton> ChoiceBtnFinder(TEXT("/Game/UI/Dungeon/WBP_EventChoiceButton"));
+	if (ChoiceBtnFinder.Succeeded())
+	{
+		ChoiceButtonClass = ChoiceBtnFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
+	if (StatusBarFinder.Succeeded())
+	{
+		DungeonStatusBarClass = StatusBarFinder.Class;
+	}
+}
 
 namespace
 {
@@ -172,11 +189,8 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 	if (!ChoiceButtonClass)
 	{
-		ChoiceButtonClass = StaticLoadClass(UCNF_EventChoiceButton::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_EventChoiceButton.WBP_EventChoiceButton_C"));
-		if (!ChoiceButtonClass)
-		{
-			ChoiceButtonClass = UCNF_EventChoiceButton::StaticClass();
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[EventRoomUI] ChoiceButtonClass가 지정되지 않아 기본 C++ 클래스로 폴백합니다."));
+		ChoiceButtonClass = UCNF_EventChoiceButton::StaticClass();
 	}
 
 	if (!ButtonBox || !ChoiceButtonClass)

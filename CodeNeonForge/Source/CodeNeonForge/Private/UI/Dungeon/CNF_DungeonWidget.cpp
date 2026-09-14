@@ -29,7 +29,18 @@
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
 #include "Components/Overlay.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_DungeonWidget::UCNF_DungeonWidget(const FObjectInitializer& ObjectInitializer)
+    : Super(ObjectInitializer)
+{
+    static ConstructorHelpers::FClassFinder<UCNF_CardListPopupUI> CardListPopupFinder(TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI"));
+    if (CardListPopupFinder.Succeeded())
+    {
+        CardListPopupClass = CardListPopupFinder.Class;
+    }
+}
 
 TWeakObjectPtr<UCNF_DungeonWidget> UCNF_DungeonWidget::ActiveDungeonWidgetInstance = nullptr;
 
@@ -235,11 +246,8 @@ void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)
     TSubclassOf<UCNF_CardListPopupUI> UseClass = CardListPopupClass;
     if (!UseClass)
     {
-        UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
-        if (!UseClass)
-        {
-            UseClass = Cast<UClass>(StaticLoadObject(UClass::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardListPopupUI.WBP_CardListPopupUI_C")));
-        }
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] CardListPopupClass가 null입니다! 기본 C++ 클래스로 폴백합니다."));
+        UseClass = UCNF_CardListPopupUI::StaticClass();
     }
 
     ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());

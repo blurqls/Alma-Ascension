@@ -829,11 +829,8 @@ void ACNF_GameMode::StartShopNode()
 	UClass* ClassToSpawn = ShopWidgetClass.Get();
 	if (!ClassToSpawn)
 	{
-		ClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_ShopUI.WBP_ShopUI_C"));
-		if (!ClassToSpawn)
-		{
-			ClassToSpawn = UCNF_ShopUI::StaticClass();
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] ShopWidgetClass가 지정되지 않아 기본 C++ 클래스로 폴백합니다."));
+		ClassToSpawn = UCNF_ShopUI::StaticClass();
 	}
 
 	if (UCNF_ShopUI* ShopWidget = CreateWidget<UCNF_ShopUI>(PC, ClassToSpawn))
@@ -880,11 +877,8 @@ void ACNF_GameMode::StartCampfireNode()
 	UClass* ClassToSpawn = CampfireWidgetClass.Get();
 	if (!ClassToSpawn)
 	{
-		ClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CampfireRestUI.WBP_CampfireRestUI_C"));
-		if (!ClassToSpawn)
-		{
-			ClassToSpawn = UCNF_CampfireRestUI::StaticClass();
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] CampfireWidgetClass가 지정되지 않아 기본 C++ 클래스로 폴백합니다."));
+		ClassToSpawn = UCNF_CampfireRestUI::StaticClass();
 	}
 
 	if (UCNF_CampfireRestUI* CampfireWidget = CreateWidget<UCNF_CampfireRestUI>(PC, ClassToSpawn))

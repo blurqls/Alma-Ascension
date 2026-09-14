@@ -13,6 +13,12 @@ ACNF_NPCBase::ACNF_NPCBase()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
+	static ConstructorHelpers::FClassFinder<UCNF_DialogueWidget> DialogueFinder(TEXT("/Game/UI/WBP_DialogueUI"));
+	if (DialogueFinder.Succeeded())
+	{
+		DialogueWidgetClass = DialogueFinder.Class;
+	}
+
 	MeshComponent = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("MeshComponent"));
 	RootComponent = MeshComponent;
 	MeshComponent->SetCollisionProfileName(TEXT("BlockAllDynamic"));
@@ -77,11 +83,7 @@ void ACNF_NPCBase::Interact(APlayerController* InteractingPC)
 
 	if (!DialogueWidgetClass)
 	{
-		DialogueWidgetClass = StaticLoadClass(UCNF_DialogueWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_DialogueUI.WBP_DialogueUI_C"));
-		if (!DialogueWidgetClass)
-		{
-			DialogueWidgetClass = UCNF_DialogueWidget::StaticClass();
-		}
+		DialogueWidgetClass = UCNF_DialogueWidget::StaticClass();
 	}
 
 	if (!ActiveDialogueWidget || !ActiveDialogueWidget->IsInViewport())

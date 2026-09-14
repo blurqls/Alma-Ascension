@@ -147,23 +147,35 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 		}
 	}
 
-	// 3. SoundMix / SoundClass 에셋 로드 시 Overrides 적용
-	USoundMix* SoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
-	if (!SoundMix)
+	// 3. SoundMix / SoundClass 에셋 로드 (최초 1회만 로드 후 멤버 캐싱하여 슬라이더 드래그 시 히치 방지)
+	if (!CachedSoundMix)
 	{
-		SoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
+		CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
+		if (!CachedSoundMix)
+		{
+			CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
+		}
 	}
 
-	USoundClass* SC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
-	USoundClass* SC_BGM    = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
-	USoundClass* SC_SFX    = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
-
-	if (SoundMix)
+	if (!CachedSC_Master)
 	{
-		if (SC_Master) UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_Master, MasterVolume, 1.0f, 0.05f, true);
-		if (SC_BGM)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_BGM, NormalizedBGM, 1.0f, 0.05f, true);
-		if (SC_SFX)    UGameplayStatics::SetSoundMixClassOverride(World, SoundMix, SC_SFX, NormalizedSFX, 1.0f, 0.05f, true);
-		UGameplayStatics::PushSoundMixModifier(World, SoundMix);
+		CachedSC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
+	}
+	if (!CachedSC_BGM)
+	{
+		CachedSC_BGM = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
+	}
+	if (!CachedSC_SFX)
+	{
+		CachedSC_SFX = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
+	}
+
+	if (CachedSoundMix)
+	{
+		if (CachedSC_Master) UGameplayStatics::SetSoundMixClassOverride(World, CachedSoundMix, CachedSC_Master, MasterVolume, 1.0f, 0.05f, true);
+		if (CachedSC_BGM)    UGameplayStatics::SetSoundMixClassOverride(World, CachedSoundMix, CachedSC_BGM, NormalizedBGM, 1.0f, 0.05f, true);
+		if (CachedSC_SFX)    UGameplayStatics::SetSoundMixClassOverride(World, CachedSoundMix, CachedSC_SFX, NormalizedSFX, 1.0f, 0.05f, true);
+		UGameplayStatics::PushSoundMixModifier(World, CachedSoundMix);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[SettingsSubsystem] 사운드 음량 적용 완료: Master=%.2f, BGM=%.2f, SFX=%.2f"),

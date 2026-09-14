@@ -15,9 +15,15 @@ class CODENEONFORGE_API UCNF_HallWidget : public UUserWidget
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_HallWidget(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UUserWidget> CharacterSelectUIClass;
 
 protected:
 	// ---------------------------------------------------
