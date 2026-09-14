@@ -17,9 +17,34 @@
 #include "Core/CNF_GameInstance.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Input/Reply.h"
 #include "CodeNeonForge.h"
+
+UCNF_CardEnchantmentModal::UCNF_CardEnchantmentModal(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
+	if (CardWidgetFinder.Succeeded())
+	{
+		CardWidgetClass = CardWidgetFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UUserWidget> CardFinderOld(TEXT("/Game/UI/WBP_Card"));
+		if (CardFinderOld.Succeeded())
+		{
+			CardWidgetClass = CardFinderOld.Class;
+		}
+	}
+}
 
 void UCNF_CardEnchantmentModal::NativeConstruct()
 {
@@ -28,6 +53,19 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 	if (Image_DimBackground)
 	{
 		Image_DimBackground->SetColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
+	}
+
+	if (!CardDataTable)
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld() ? GetWorld()->GetGameInstance() : nullptr))
+		{
+			CardDataTable = GI->GetCardDataTable();
+		}
+	}
+
+	if (!CardWidgetClass)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[CardEnchantmentModal] CardWidgetClass가 null입니다. WBP_CardEnchantmentModal에서 지정해주세요."));
 	}
 
 	if (Text_ModalTitle && FixedEnchantment == ECNF_CardEnchantment::None)
@@ -166,10 +204,6 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
 	if (!GI) return;
 
-	if (!CardWidgetClass)
-	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-	}
 	if (!CardWidgetClass) return;
 
 	const TArray<FName>& MasterDeck = GI->MasterDeckCardIDs;
@@ -285,10 +319,6 @@ void UCNF_CardEnchantmentModal::SelectCardForEnchantment(int32 DeckIndex, FName 
 
 void UCNF_CardEnchantmentModal::UpdatePreviewCards()
 {
-	if (!CardWidgetClass)
-	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-	}
 	if (!CardWidgetClass) return;
 
 	// 원본 카드 프리뷰 (슬롯 경계에 맞춰 잘림 방지)

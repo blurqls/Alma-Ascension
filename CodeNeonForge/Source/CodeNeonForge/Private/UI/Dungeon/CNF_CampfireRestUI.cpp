@@ -39,6 +39,12 @@ UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitial
 	{
 		DungeonStatusBarClass = StatusBarFinder.Class;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
 }
 
 void UCNF_CampfireRestUI::NativeConstruct()
@@ -50,11 +56,11 @@ void UCNF_CampfireRestUI::NativeConstruct()
 
 	if (!CardUpgradeModalClass)
 	{
-		CardUpgradeModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal.WBP_CardUpgradeModal_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[CampfireRestUI] CardUpgradeModalClass가 null입니다. WBP_CampfireRestUI에서 지정해주세요."));
 	}
 	if (!RelicFusionModalClass)
 	{
-		RelicFusionModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_RelicFusionModal.WBP_RelicFusionModal_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[CampfireRestUI] RelicFusionModalClass가 null입니다. WBP_CampfireRestUI에서 지정해주세요."));
 	}
 
 	if (!WBP_DungeonStatusBar && WidgetTree)
@@ -77,8 +83,8 @@ void UCNF_CampfireRestUI::NativeConstruct()
 			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicDungeonStatusBar"));
 			if (WBP_DungeonStatusBar)
 			{
-				WBP_DungeonStatusBar->AddToViewport(100); // 서브 모달(ZOrder 15)보다 높게 설정하여 상단 바 상시 유지
-				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 동적 WBP_DungeonStatusBar 생성 및 뷰포트(ZOrder 100) 추가 완료"));
+				WBP_DungeonStatusBar->AddToViewport(ZOrder_CampfireStatusBar); // 서브 모달(ZOrder 15)보다 높게 설정하여 상단 바 상시 유지
+				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 동적 WBP_DungeonStatusBar 생성 및 뷰포트(ZOrder %d) 추가 완료"), ZOrder_CampfireStatusBar);
 			}
 		}
 	}
@@ -198,11 +204,7 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 	if (Btn_Forge && GI)
 	{
 		bool bHasUpgradeableCard = false;
-		UDataTable* CardDT = GI->GetCardDataTable();
-		if (!CardDT)
-		{
-			CardDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-		}
+		UDataTable* CardDT = CardDataTable ? CardDataTable.Get() : (GI ? GI->GetCardDataTable() : nullptr);
 		for (const FName& CardID : GI->MasterDeckCardIDs)
 		{
 			if (CardID.IsNone()) continue;
@@ -310,12 +312,12 @@ void UCNF_CampfireRestUI::ExecuteForgeOption()
 		{
 			UpgradeModal->OnCardUpgraded.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			UpgradeModal->OnUpgradeCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
-			UpgradeModal->AddToViewport(15);
+			UpgradeModal->AddToViewport(ZOrder_CampfireSubModal);
 			return;
 		}
 		else if (CreatedWidget)
 		{
-			CreatedWidget->AddToViewport(15);
+			CreatedWidget->AddToViewport(ZOrder_CampfireSubModal);
 			return;
 		}
 	}
@@ -342,12 +344,12 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 		{
 			FusionModal->OnRelicFusionCompleted.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			FusionModal->OnFusionCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
-			FusionModal->AddToViewport(15);
+			FusionModal->AddToViewport(ZOrder_CampfireSubModal);
 			return;
 		}
 		else if (CreatedWidget)
 		{
-			CreatedWidget->AddToViewport(15);
+			CreatedWidget->AddToViewport(ZOrder_CampfireSubModal);
 			return;
 		}
 	}

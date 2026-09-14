@@ -37,6 +37,10 @@ class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI
 public:
 	UCNF_ShopUI(const FObjectInitializer& ObjectInitializer);
 
+	/* 뷰포트 Z-Order 명명 상수 */
+	static constexpr int32 ZOrder_ShopStatusBar = 100;
+	static constexpr int32 ZOrder_ShopSubModal  = 15;
+
 	UPROPERTY(BlueprintAssignable, Category = "Shop|Delegates")
 	FOnShopClosed OnShopClosed;
 

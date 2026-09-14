@@ -26,6 +26,12 @@
 UCNF_CardRemovalModal::UCNF_CardRemovalModal(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
 	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
 	if (CardWidgetFinder.Succeeded())
 	{
@@ -55,18 +61,10 @@ void UCNF_CardRemovalModal::NativeConstruct()
 		{
 			CardDataTable = GI->GetCardDataTable();
 		}
-		if (!CardDataTable)
-		{
-			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-		}
 	}
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-		if (!CardWidgetClass)
-		{
-			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] CardWidgetClass가 null입니다. WBP_CardRemovalModal에서 지정해주세요."));
 	}
 
 	if (Btn_ConfirmRemoval)

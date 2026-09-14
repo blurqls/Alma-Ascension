@@ -20,6 +20,8 @@ class CODENEONFORGE_API UCNF_LobbyWidget : public UUserWidget
 public:
 	UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer);
 
+	static constexpr int32 ZOrder_LobbyModal = 10;
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

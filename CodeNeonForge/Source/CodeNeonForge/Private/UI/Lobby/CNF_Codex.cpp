@@ -35,6 +35,12 @@ UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
 	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardWidget> CardWidgetFinder(TEXT("/Game/UI/Dungeon/WBP_CardWidget"));
+	if (CardWidgetFinder.Succeeded())
+	{
+		CardWidgetClass = CardWidgetFinder.Class;
+	}
 }
 
 void UCNF_Codex::ClosePopup()
@@ -364,6 +370,12 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 
 	const bool bViewUpgrade = CheckBox_ViewUpgrade && CheckBox_ViewUpgrade->IsChecked();
 
+	if (!CardWidgetClass)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[Codex] CardWidgetClass is null! Check BP_Codex."));
+		CardWidgetClass = UCNF_CardWidget::StaticClass();
+	}
+
 	int32 LoadedCount = 0;
 	for (const FName& RowName : RowNames)
 	{
@@ -389,23 +401,8 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 			}
 		}
 
-		if (!CardWidgetClass)
+		if (UCNF_CardWidget* CardWidget = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass))
 		{
-			CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
-			if (!CardWidgetClass)
-			{
-				CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-				if (!CardWidgetClass)
-				{
-					CardWidgetClass = UCNF_CardWidget::StaticClass();
-				}
-			}
-		}
-
-		if (CardWidgetClass)
-		{
-			if (UCNF_CardWidget* CardWidget = CreateWidget<UCNF_CardWidget>(this, CardWidgetClass))
-			{
 				if (bViewUpgrade)
 				{
 					FString UpgradedCardIDStr = RowName.ToString();
@@ -445,7 +442,6 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 				}
 				++LoadedCount;
 			}
-		}
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[Codex] 카드 도감 %d장 로딩 및 그리드 배치 완료 (Scale: %.2f)"), LoadedCount, EffectiveScale);

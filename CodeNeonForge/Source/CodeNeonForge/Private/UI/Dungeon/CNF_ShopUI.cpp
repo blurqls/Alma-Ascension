@@ -82,37 +82,22 @@ void UCNF_ShopUI::NativeConstruct()
 
 	if (!ShopItemWidgetClass)
 	{
-		ShopItemWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_ShopItem.WBP_ShopItem_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] ShopItemWidgetClass가 null입니다. WBP_ShopUI에서 지정해주세요."));
 	}
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-		if (!CardWidgetClass)
-		{
-			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] CardWidgetClass가 null입니다. WBP_ShopUI에서 지정해주세요."));
 	}
 	if (!CardRemovalModalClass)
 	{
-		CardRemovalModalClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] CardRemovalModalClass가 null입니다. WBP_ShopUI에서 지정해주세요."));
 	}
+
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
-		if (!CardDataTable) CardDataTable = GI->GetCardDataTable();
-		if (!RelicDataTable) RelicDataTable = GI->GetRelicDataTable();
+		if (!CardDataTable)   CardDataTable = GI->GetCardDataTable();
+		if (!RelicDataTable)  RelicDataTable = GI->GetRelicDataTable();
 		if (!PotionDataTable) PotionDataTable = GI->GetPotionDataTable();
-	}
-	if (!CardDataTable)
-	{
-		CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-	}
-	if (!RelicDataTable)
-	{
-		RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
-	}
-	if (!PotionDataTable)
-	{
-		PotionDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_PotionData")));
 	}
 
 	if (Btn_Close)
@@ -170,7 +155,7 @@ void UCNF_ShopUI::RefreshGoldUI()
 			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicShopDungeonStatusBar"));
 			if (WBP_DungeonStatusBar)
 			{
-				WBP_DungeonStatusBar->AddToViewport(100);
+				WBP_DungeonStatusBar->AddToViewport(ZOrder_ShopStatusBar);
 			}
 		}
 	}
@@ -252,20 +237,6 @@ void UCNF_ShopUI::GenerateShopStock()
 					UE_LOG(LogCNF, Log, TEXT("[ShopUI] PotionContainer 자동 탐색 바인딩 완료: %s"), *Panel->GetName());
 				}
 			}
-		}
-	}
-
-	if (!ShopItemWidgetClass)
-	{
-		ShopItemWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_ShopItem.WBP_ShopItem_C"));
-	}
-
-	if (!CardWidgetClass)
-	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-		if (!CardWidgetClass)
-		{
-			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
 		}
 	}
 
@@ -1003,12 +974,12 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 		if (UCNF_CardRemovalModal* RemovalModal = Cast<UCNF_CardRemovalModal>(CreatedWidget))
 		{
 			RemovalModal->OnCardRemoved.AddDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
-			RemovalModal->AddToViewport(15);
+			RemovalModal->AddToViewport(ZOrder_ShopSubModal);
 			return;
 		}
 		else if (CreatedWidget)
 		{
-			CreatedWidget->AddToViewport(15);
+			CreatedWidget->AddToViewport(ZOrder_ShopSubModal);
 			return;
 		}
 	}

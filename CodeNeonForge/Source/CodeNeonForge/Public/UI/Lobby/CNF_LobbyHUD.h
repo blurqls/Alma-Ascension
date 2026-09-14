@@ -18,6 +18,8 @@ class CODENEONFORGE_API ACNF_LobbyHUD : public AHUD
 public:
 	ACNF_LobbyHUD();
 
+	static constexpr int32 ZOrder_LobbyWidget = 0;
+
 protected:
 	virtual void BeginPlay() override;
 

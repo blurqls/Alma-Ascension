@@ -6,6 +6,7 @@
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_GameMode.h"
@@ -22,14 +23,73 @@ ACNF_EventManager::ACNF_EventManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	// EventDataTable/EventRoomWidgetClass/CardRemovalModalClass/CardRewardDraftClass/
-	// CombatRewardScreenClass/CardDataTable/RelicDataTable 는 BP_EventManager Class Defaults 에서 지정한다.
+	static ConstructorHelpers::FClassFinder<UCNF_EventRoomUI> EventRoomUIFinder(TEXT("/Game/UI/Dungeon/WBP_EventRoomUI"));
+	if (EventRoomUIFinder.Succeeded())
+	{
+		EventRoomWidgetClass = EventRoomUIFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardRemovalModal> CardRemovalFinder(TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal"));
+	if (CardRemovalFinder.Succeeded())
+	{
+		CardRemovalModalClass = CardRemovalFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardEnchantmentModal> CardEnchantFinder(TEXT("/Game/UI/Dungeon/WBP_CardEnchantmentModal"));
+	if (CardEnchantFinder.Succeeded())
+	{
+		CardEnchantmentModalClass = CardEnchantFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
+	if (CardDraftFinder.Succeeded())
+	{
+		CardRewardDraftClass = CardDraftFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CombatRewardScreen> CombatRewardFinder(TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen"));
+	if (CombatRewardFinder.Succeeded())
+	{
+		CombatRewardScreenClass = CombatRewardFinder.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> EventDTFinder(TEXT("/Game/Data/DT_EventData"));
+	if (EventDTFinder.Succeeded())
+	{
+		EventDataTable = EventDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
+	if (RelicDTFinder.Succeeded())
+	{
+		RelicDataTable = RelicDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> TimedRelicDTFinder(TEXT("/Game/Data/DT_TimedRelicData"));
+	if (TimedRelicDTFinder.Succeeded())
+	{
+		TimedRelicDataTable = TimedRelicDTFinder.Object;
+	}
 }
 
 void ACNF_EventManager::StartEvent(FName EventID)
 {
 	bChoiceHandled = false;
 	bEventPlayerDied = false;
+
+	if (!EventDataTable)
+	{
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			EventDataTable = GI->GetEventDataTable();
+		}
+	}
 
 	if (!EventDataTable || !EventRoomWidgetClass)
 	{
@@ -69,7 +129,7 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	ActiveEventWidget->OnEventResultRetryRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventResultRetryRequested);
 	ActiveEventWidget->OnEventLeaveRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventLeaveRequested);
 	ActiveEventWidget->InitializeEvent(CurrentEventRow);
-	ActiveEventWidget->AddToViewport(10);
+	ActiveEventWidget->AddToViewport(ZOrder_EventRoomUI);
 }
 
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
@@ -335,20 +395,18 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	{
 		if (Choice.bPlayerChoosesCardRemoval)
 		{
-			UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+			TSubclassOf<UCNF_CardRemovalModal> ModalClassToSpawn = CardRemovalModalClass;
 			if (!ModalClassToSpawn)
 			{
-				ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+				UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemovalModalClass is null! Check BP_EventManager."));
 			}
-
-			UE_LOG(LogCNF, Log, TEXT("[EventManager] ModalClassToSpawn = %s"), ModalClassToSpawn ? *ModalClassToSpawn->GetPathName() : TEXT("Null"));
 
 			if (OwningPlayer && ModalClassToSpawn)
 			{
 				if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
 				{
 					Modal->OnCardRemoved.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRemovalCompleted);
-					Modal->AddToViewport(100);
+					Modal->AddToViewport(ZOrder_EventModal);
 					Modal->SetVisibility(ESlateVisibility::Visible);
 					bPendingModalUI = true;
 
@@ -358,7 +416,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 					InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 					OwningPlayer->SetInputMode(InputMode);
 
-					UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 제거 모달(%s) 팝업 띄움 (Z=100)"), *ModalClassToSpawn->GetName());
+					UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 제거 모달(%s) 팝업 띄움 (Z=%d)"), *ModalClassToSpawn->GetName(), ZOrder_EventModal);
 				}
 				else
 				{
@@ -424,10 +482,6 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 				{
 					CardDataTable = GI->GetCardDataTable();
-				}
-				if (!CardDataTable)
-				{
-					CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
 				}
 			}
 
@@ -501,10 +555,6 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 					{
 						CardDataTable = GI->GetCardDataTable();
 					}
-					if (!CardDataTable)
-					{
-						CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-					}
 				}
 
 				if (CardDataTable)
@@ -547,14 +597,10 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			EventReward.RelicReward.RelicID = RelicIDToGrant;
 		}
 
-		UClass* RewardClassToSpawn = CombatRewardScreenClass.Get();
+		TSubclassOf<UCNF_CombatRewardScreen> RewardClassToSpawn = CombatRewardScreenClass;
 		if (!RewardClassToSpawn)
 		{
-			RewardClassToSpawn = StaticLoadClass(UCNF_CombatRewardScreen::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen.WBP_CombatRewardScreen_C"));
-			if (!RewardClassToSpawn)
-			{
-				RewardClassToSpawn = UCNF_CombatRewardScreen::StaticClass();
-			}
+			UE_LOG(LogCNF, Warning, TEXT("[EventManager] CombatRewardScreenClass is null! Check BP_EventManager."));
 		}
 
 		if (OwningPlayer && RewardClassToSpawn)
@@ -565,7 +611,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				ActiveRewardScreen->SetupRewards(EventReward);
 				ActiveRewardScreen->OnCombatRewardProceeded.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventRewardProceeded);
 				ActiveRewardScreen->OnCardDraftRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardDraftRequested);
-				ActiveRewardScreen->AddToViewport(100);
+				ActiveRewardScreen->AddToViewport(ZOrder_EventModal);
 				ActiveRewardScreen->SetVisibility(ESlateVisibility::Visible);
 				bPendingModalUI = true;
 
@@ -575,8 +621,8 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 				OwningPlayer->SetInputMode(InputMode);
 
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 화면(WBP_CombatRewardScreen) 팝업 (Gold=%d, Cards=%d, Relic=%s, Z=100)"),
-					EventReward.GoldReward, EventReward.CardDraftOptions.Num(), *EventReward.RelicReward.RelicID.ToString());
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 보상 화면(WBP_CombatRewardScreen) 팝업 (Gold=%d, Cards=%d, Relic=%s, Z=%d)"),
+					EventReward.GoldReward, EventReward.CardDraftOptions.Num(), *EventReward.RelicReward.RelicID.ToString(), ZOrder_EventModal);
 			}
 		}
 	}
@@ -650,17 +696,14 @@ bool ACNF_EventManager::SpawnCardEnchantmentModal(ECNF_CardEnchantment Enchantme
 
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
 
-	UClass* ModalClassToSpawn = CardEnchantmentModalClass.Get();
+	TSubclassOf<UCNF_CardEnchantmentModal> ModalClassToSpawn = CardEnchantmentModalClass;
 	if (!ModalClassToSpawn)
 	{
-		ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardEnchantmentModal.WBP_CardEnchantmentModal_C"));
-		if (!ModalClassToSpawn)
-		{
-			ModalClassToSpawn = UCNF_CardEnchantmentModal::StaticClass();
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardEnchantmentModalClass is null! Check BP_EventManager."));
+		return false;
 	}
 
-	if (!OwningPlayer || !ModalClassToSpawn)
+	if (!OwningPlayer)
 	{
 		return false;
 	}
@@ -676,7 +719,7 @@ bool ACNF_EventManager::SpawnCardEnchantmentModal(ECNF_CardEnchantment Enchantme
 		Modal->SetFixedEnchantment(EnchantmentToApply);
 	}
 	Modal->OnCardEnchanted.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardEnchanted);
-	Modal->AddToViewport(100);
+	Modal->AddToViewport(ZOrder_EventModal);
 	Modal->SetVisibility(ESlateVisibility::Visible);
 
 	OwningPlayer->bShowMouseCursor = true;
@@ -685,8 +728,8 @@ bool ACNF_EventManager::SpawnCardEnchantmentModal(ECNF_CardEnchantment Enchantme
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	OwningPlayer->SetInputMode(InputMode);
 
-	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 모달(%s) 팝업 (Z=100, Enchantment=%d)"),
-		*ModalClassToSpawn->GetName(), (int32)EnchantmentToApply);
+	UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 마법 부여(인챈트) 모달(%s) 팝업 (Z=%d, Enchantment=%d)"),
+		*ModalClassToSpawn->GetName(), ZOrder_EventModal, (int32)EnchantmentToApply);
 
 	return true;
 }
@@ -817,14 +860,10 @@ void ACNF_EventManager::HandleEventCardEnchanted(FName SelectedCardID, ECNF_Card
 void ACNF_EventManager::HandleEventCardDraftRequested(const TArray<FName>& CardOptions)
 {
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
-	UClass* DraftClassToSpawn = CardRewardDraftClass.Get();
+	TSubclassOf<UCNF_CardRewardDraft> DraftClassToSpawn = CardRewardDraftClass;
 	if (!DraftClassToSpawn)
 	{
-		DraftClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
-		if (!DraftClassToSpawn)
-		{
-			DraftClassToSpawn = UCNF_CardRewardDraft::StaticClass();
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRewardDraftClass is null! Check BP_EventManager."));
 	}
 
 	if (OwningPlayer && DraftClassToSpawn)
@@ -833,7 +872,7 @@ void ACNF_EventManager::HandleEventCardDraftRequested(const TArray<FName>& CardO
 		{
 			DraftModal->OnCardRewardSelected.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSelected);
 			DraftModal->OnCardRewardSkipped.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRewardSkipped);
-			DraftModal->AddToViewport(101); // 보상 목록 화면보다 위에 배치
+			DraftModal->AddToViewport(ZOrder_EventCardDraft); // 보상 목록 화면보다 위에 배치
 			DraftModal->SetVisibility(ESlateVisibility::Visible);
 			DraftModal->SetupRewardCards(CardOptions);
 
@@ -843,7 +882,7 @@ void ACNF_EventManager::HandleEventCardDraftRequested(const TArray<FName>& CardO
 			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 			OwningPlayer->SetInputMode(InputMode);
 
-			UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 드래프트 창 팝업 (후보=%d장, Z=101)"), CardOptions.Num());
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 드래프트 창 팝업 (후보=%d장, Z=%d)"), CardOptions.Num(), ZOrder_EventCardDraft);
 		}
 	}
 }
@@ -890,10 +929,10 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 	if (bPlayerChooses)
 	{
 		APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
-		UClass* ModalClassToSpawn = CardRemovalModalClass.Get();
+		TSubclassOf<UCNF_CardRemovalModal> ModalClassToSpawn = CardRemovalModalClass;
 		if (!ModalClassToSpawn)
 		{
-			ModalClassToSpawn = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"));
+			UE_LOG(LogCNF, Warning, TEXT("[EventManager] CardRemovalModalClass is null! Check BP_EventManager."));
 		}
 
 		if (OwningPlayer && ModalClassToSpawn)
@@ -901,7 +940,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
 			{
 				Modal->bAllowCancel = false; // 이벤트방 강제 카드 제거/희생: 취소 불가
-				Modal->AddToViewport(100);
+				Modal->AddToViewport(ZOrder_EventModal);
 				Modal->SetVisibility(ESlateVisibility::Visible);
 
 				OwningPlayer->bShowMouseCursor = true;
@@ -910,7 +949,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 				InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 				OwningPlayer->SetInputMode(InputMode);
 
-				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 선택 제거 모달(%s) 팝업 띄움"), *ModalClassToSpawn->GetName());
+				UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 직접 선택 제거 모달(%s) 팝업 띄움 (Z=%d)"), *ModalClassToSpawn->GetName(), ZOrder_EventModal);
 				return;
 			}
 		}
@@ -1000,10 +1039,6 @@ FName ACNF_EventManager::PickRandomUnownedRelic()
 		if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 		{
 			RelicDataTable = GI->GetRelicDataTable();
-		}
-		if (!RelicDataTable)
-		{
-			RelicDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 		}
 	}
 

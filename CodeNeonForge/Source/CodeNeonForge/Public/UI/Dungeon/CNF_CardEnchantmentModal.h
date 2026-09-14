@@ -30,6 +30,9 @@ class CODENEONFORGE_API UCNF_CardEnchantmentModal : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_CardEnchantmentModal(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

@@ -62,44 +62,39 @@ void ACNF_DungeonHUD::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (!DungeonWidgetClass)
+	// 1. 던전 메인 전투/손패 UI (WBP_DungeonUI)
+	if (DungeonWidgetClass)
 	{
-		DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonUI.WBP_DungeonUI_C"));
-	}
-
-	if (DungeonWidgetClass && !DungeonWidgetInstance)
-	{
-		DungeonWidgetInstance = CreateWidget<UCNF_DungeonWidget>(GetOwningPlayerController(), DungeonWidgetClass);
-		if (DungeonWidgetInstance)
+		if (!DungeonWidgetInstance)
 		{
-			DungeonWidgetInstance->AddToViewport();
+			DungeonWidgetInstance = CreateWidget<UCNF_DungeonWidget>(GetOwningPlayerController(), DungeonWidgetClass);
+			if (DungeonWidgetInstance)
+			{
+				DungeonWidgetInstance->AddToViewport(ZOrder_MainDungeon);
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] DungeonWidgetInstance 생성 및 뷰포트 추가 완료"));
+			}
 		}
 	}
-
-	if (!NodeSelectWidgetClass)
+	else
 	{
-		NodeSelectWidgetClass = StaticLoadClass(UCNF_NodeSelectUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_NodeSelectUI.WBP_NodeSelectUI_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] DungeonWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
-	if (NodeSelectWidgetClass && !NodeSelectWidgetInstance)
+	// 2. 2~9층 노드 3택 지도 UI (WBP_NodeSelectUI)
+	if (NodeSelectWidgetClass)
 	{
-		NodeSelectWidgetInstance = CreateWidget<UCNF_NodeSelectUI>(GetOwningPlayerController(), NodeSelectWidgetClass);
-		if (NodeSelectWidgetInstance)
-		{
-			NodeSelectWidgetInstance->AddToViewport(50);
-			NodeSelectWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
-		}
+		GetOrCreateNodeSelectWidget();
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] NodeSelectWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
+	// 3. 전투 승리 전리품 보상 화면 (WBP_CombatRewardScreen)
 	if (!CombatRewardScreenClass)
 	{
-		CombatRewardScreenClass = StaticLoadClass(UCNF_CombatRewardScreen::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CombatRewardScreen.WBP_CombatRewardScreen_C"));
-		if (!CombatRewardScreenClass)
-		{
-			CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
-		}
+		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
 	}
-
 	if (CombatRewardScreenClass && !CombatRewardScreenInstance)
 	{
 		CombatRewardScreenInstance = CreateWidget<UCNF_CombatRewardScreen>(GetOwningPlayerController(), CombatRewardScreenClass);
@@ -111,64 +106,118 @@ void ACNF_DungeonHUD::BeginPlay()
 		}
 	}
 
-	if (!CardRewardDraftClass)
+	// 4. 카드 보상 3장 드래프트 UI (WBP_CardRewardDraft)
+	if (CardRewardDraftClass)
 	{
-		CardRewardDraftClass = StaticLoadClass(UCNF_CardRewardDraft::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft.WBP_CardRewardDraft_C"));
-	}
-
-	if (CardRewardDraftClass && !CardRewardDraftInstance)
-	{
-		CardRewardDraftInstance = CreateWidget<UCNF_CardRewardDraft>(GetOwningPlayerController(), CardRewardDraftClass);
-		if (CardRewardDraftInstance)
+		if (!CardRewardDraftInstance)
 		{
-			CardRewardDraftInstance->OnCardRewardSelected.AddDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSelected);
-			CardRewardDraftInstance->OnCardRewardSkipped.AddDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSkipped);
-			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 및 바인딩 완료"));
-		}
-		else
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 실패"));
+			CardRewardDraftInstance = CreateWidget<UCNF_CardRewardDraft>(GetOwningPlayerController(), CardRewardDraftClass);
+			if (CardRewardDraftInstance)
+			{
+				CardRewardDraftInstance->OnCardRewardSelected.AddDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSelected);
+				CardRewardDraftInstance->OnCardRewardSkipped.AddDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSkipped);
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CardRewardDraftInstance 생성 및 바인딩 완료"));
+			}
 		}
 	}
-
-	if (!StageClearWidgetClass)
+	else
 	{
-		StageClearWidgetClass = StaticLoadClass(UCNF_StageClearUI::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_StageClearUI.WBP_StageClearUI_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] CardRewardDraftClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
-	if (StageClearWidgetClass && !StageClearWidgetInstance)
+	// 5. 스테이지(10층) 보스 클리어 후 2택 UI (WBP_StageClearUI)
+	if (StageClearWidgetClass)
 	{
-		StageClearWidgetInstance = CreateWidget<UCNF_StageClearUI>(GetOwningPlayerController(), StageClearWidgetClass);
-		if (StageClearWidgetInstance)
+		if (!StageClearWidgetInstance)
 		{
-			StageClearWidgetInstance->AddToViewport(1);
-			StageClearWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
-			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StageClearWidgetInstance 생성 완료"));
+			StageClearWidgetInstance = CreateWidget<UCNF_StageClearUI>(GetOwningPlayerController(), StageClearWidgetClass);
+			if (StageClearWidgetInstance)
+			{
+				StageClearWidgetInstance->AddToViewport(ZOrder_StageClear);
+				StageClearWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StageClearWidgetInstance 생성 완료 (ZOrder=%d)"), ZOrder_StageClear);
+			}
 		}
 	}
-
-	if (!StatusBarWidgetClass)
+	else
 	{
-		StatusBarWidgetClass = StaticLoadClass(UCNF_DungeonStatusBar::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar.WBP_DungeonStatusBar_C"));
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StageClearWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
-	if (StatusBarWidgetClass && !StatusBarWidgetInstance)
+	// 6. 던전 상시 상단 상태바 (WBP_DungeonStatusBar)
+	if (StatusBarWidgetClass)
 	{
-		StatusBarWidgetInstance = CreateWidget<UCNF_DungeonStatusBar>(GetOwningPlayerController(), StatusBarWidgetClass);
-		if (StatusBarWidgetInstance)
+		if (!StatusBarWidgetInstance)
 		{
-			StatusBarWidgetInstance->AddToViewport();
-			StatusBarWidgetInstance->OnMapButtonClicked.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
-			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 및 바인딩 완료"));
+			StatusBarWidgetInstance = CreateWidget<UCNF_DungeonStatusBar>(GetOwningPlayerController(), StatusBarWidgetClass);
+			if (StatusBarWidgetInstance)
+			{
+				StatusBarWidgetInstance->AddToViewport(ZOrder_StatusBar);
+				StatusBarWidgetInstance->OnMapButtonClicked.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 및 바인딩 완료"));
+			}
 		}
-		else
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 실패"));
-		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StatusBarWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
 	// GameMode::BeginPlay 에서 NodeManager 를 스폰하므로 지연 후 바인딩
-	GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, 0.3f, false);
+	GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, NodeManagerBindRetryInterval, false);
+}
+
+void ACNF_DungeonHUD::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(BindNodeManagerTimerHandle);
+
+	if (ACNF_NodeManager* NodeManager = ACNF_NodeManager::Get(this))
+	{
+		NodeManager->OnRewardReady.RemoveDynamic(this, &ACNF_DungeonHUD::HandleRewardReady);
+		if (NodeSelectWidgetInstance)
+		{
+			NodeManager->OnStageMapReady.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleStageMapReady);
+			NodeManager->OnAwaitingMapSelection.RemoveDynamic(NodeSelectWidgetInstance, &UCNF_NodeSelectUI::HandleAwaitingMapSelection);
+		}
+		if (StageClearWidgetInstance)
+		{
+			NodeManager->OnStageCleared.RemoveDynamic(StageClearWidgetInstance, &UCNF_StageClearUI::HandleStageCleared);
+		}
+	}
+
+	if (StatusBarWidgetInstance)
+	{
+		StatusBarWidgetInstance->OnMapButtonClicked.RemoveDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
+	}
+
+	if (CombatRewardScreenInstance)
+	{
+		CombatRewardScreenInstance->OnCardDraftRequested.RemoveDynamic(this, &ACNF_DungeonHUD::HandleCardDraftRequested);
+		CombatRewardScreenInstance->OnCombatRewardProceeded.RemoveDynamic(this, &ACNF_DungeonHUD::HandleCombatRewardProceeded);
+	}
+
+	if (CardRewardDraftInstance)
+	{
+		CardRewardDraftInstance->OnCardRewardSelected.RemoveDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSelected);
+		CardRewardDraftInstance->OnCardRewardSkipped.RemoveDynamic(this, &ACNF_DungeonHUD::HandleCardRewardSkipped);
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
+UCNF_NodeSelectUI* ACNF_DungeonHUD::GetOrCreateNodeSelectWidget()
+{
+	if (!NodeSelectWidgetInstance && NodeSelectWidgetClass)
+	{
+		NodeSelectWidgetInstance = CreateWidget<UCNF_NodeSelectUI>(GetOwningPlayerController(), NodeSelectWidgetClass);
+		if (NodeSelectWidgetInstance)
+		{
+			NodeSelectWidgetInstance->AddToViewport(ZOrder_NodeSelect);
+			NodeSelectWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
+			UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] NodeSelectWidgetInstance 생성 완료 (ZOrder=%d)"), ZOrder_NodeSelect);
+		}
+	}
+	return NodeSelectWidgetInstance;
 }
 
 void ACNF_DungeonHUD::HandleMapButtonClicked()
@@ -189,19 +238,11 @@ void ACNF_DungeonHUD::BindToNodeManager()
 
 	if (!NodeManager)
 	{
-		GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, 0.3f, false);
+		GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, NodeManagerBindRetryInterval, false);
 		return;
 	}
 
-	if (!NodeSelectWidgetInstance && NodeSelectWidgetClass)
-	{
-		NodeSelectWidgetInstance = CreateWidget<UCNF_NodeSelectUI>(GetOwningPlayerController(), NodeSelectWidgetClass);
-		if (NodeSelectWidgetInstance)
-		{
-			NodeSelectWidgetInstance->AddToViewport(50);
-			NodeSelectWidgetInstance->SetVisibility(ESlateVisibility::Collapsed);
-		}
-	}
+	GetOrCreateNodeSelectWidget();
 
 	if (NodeSelectWidgetInstance)
 	{
@@ -270,13 +311,19 @@ void ACNF_DungeonHUD::HandleRewardReady(FCNF_BattleReward Reward)
 	if (CombatRewardScreenInstance)
 	{
 		CombatRewardScreenInstance->SetupRewards(Reward);
-		CombatRewardScreenInstance->AddToViewport(2);
+		if (!CombatRewardScreenInstance->IsInViewport())
+		{
+			CombatRewardScreenInstance->AddToViewport(ZOrder_CombatReward);
+		}
 		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CombatRewardScreenInstance AddToViewport 완료"));
 	}
 	else if (CardRewardDraftInstance)
 	{
 		CardRewardDraftInstance->SetupRewardCards(Reward.CardDraftOptions);
-		CardRewardDraftInstance->AddToViewport(2);
+		if (!CardRewardDraftInstance->IsInViewport())
+		{
+			CardRewardDraftInstance->AddToViewport(ZOrder_CombatReward);
+		}
 	}
 }
 
@@ -285,7 +332,10 @@ void ACNF_DungeonHUD::HandleCardDraftRequested(const TArray<FName>& CardOptions)
 	if (CardRewardDraftInstance)
 	{
 		CardRewardDraftInstance->SetupRewardCards(CardOptions);
-		CardRewardDraftInstance->AddToViewport(3);
+		if (!CardRewardDraftInstance->IsInViewport())
+		{
+			CardRewardDraftInstance->AddToViewport(ZOrder_CardDraft);
+		}
 		UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] CardRewardDraftInstance 팝업 완료"));
 	}
 }

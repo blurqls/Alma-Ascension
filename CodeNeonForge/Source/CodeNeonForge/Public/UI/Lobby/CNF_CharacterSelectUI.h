@@ -19,6 +19,9 @@ class CODENEONFORGE_API UCNF_CharacterSelectUI : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_CharacterSelectUI(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;

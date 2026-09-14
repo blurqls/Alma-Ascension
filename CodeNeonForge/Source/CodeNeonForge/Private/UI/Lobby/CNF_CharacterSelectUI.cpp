@@ -8,7 +8,18 @@
 #include "Components/Image.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_CharacterSelectUI::UCNF_CharacterSelectUI(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> CharDTFinder(TEXT("/Game/Data/DT_CharacterData"));
+	if (CharDTFinder.Succeeded())
+	{
+		CharacterDataTable = CharDTFinder.Object;
+	}
+}
 
 void UCNF_CharacterSelectUI::NativeConstruct()
 {
@@ -25,10 +36,6 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 		{
 			CharacterDataTable = GI->GetCharacterDataTable();
-		}
-		if (!CharacterDataTable)
-		{
-			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
 		}
 	}
 
@@ -131,10 +138,6 @@ void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 		{
 			CharacterDataTable = GI->GetCharacterDataTable();
-		}
-		if (!CharacterDataTable)
-		{
-			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
 		}
 	}
 
@@ -333,10 +336,6 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 		{
 			CharacterDataTable = GI->GetCharacterDataTable();
 		}
-		if (!CharacterDataTable)
-		{
-			CharacterDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CharacterData")));
-		}
 	}
 
 	if (CharacterDataTable)
@@ -357,10 +356,6 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
 			{
 				RelicDT = GI->GetRelicDataTable();
-			}
-			if (!RelicDT)
-			{
-				RelicDT = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_RelicData")));
 			}
 			const FCNF_RelicDataRow* RelicRow = (RelicDT && !Row->StartingRelicID.IsNone()) ? RelicDT->FindRow<FCNF_RelicDataRow>(Row->StartingRelicID, TEXT("SelectUI")) : nullptr;
 

@@ -13,7 +13,33 @@
 #include "Components/SlateWrapperTypes.h"
 #include "Blueprint/WidgetTree.h"
 #include "GameFramework/PlayerController.h"
+#include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+
+UCNF_CardRewardDraft::UCNF_CardRewardDraft(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
+	if (CardDTFinder.Succeeded())
+	{
+		CardDataTable = CardDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
+	if (CardWidgetFinder.Succeeded())
+	{
+		CardWidgetClass = CardWidgetFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UUserWidget> CardFinderOld(TEXT("/Game/UI/WBP_Card"));
+		if (CardFinderOld.Succeeded())
+		{
+			CardWidgetClass = CardFinderOld.Class;
+		}
+	}
+}
 
 void UCNF_CardRewardDraft::NativeConstruct()
 {
@@ -48,18 +74,10 @@ void UCNF_CardRewardDraft::NativeConstruct()
 		{
 			CardDataTable = GI->GetCardDataTable();
 		}
-		if (!CardDataTable)
-		{
-			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-		}
 	}
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-		if (!CardWidgetClass)
-		{
-			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardWidgetClass가 null입니다. WBP_CardRewardDraft에서 지정해주세요."));
 	}
 
 	if (Btn_Skip)
@@ -110,29 +128,10 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 	bIsProcessingSelection = false;
 	CardDraftContainer->ClearChildren();
 
-	if (!CardDataTable)
-	{
-		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
-		{
-			CardDataTable = GI->GetCardDataTable();
-		}
-		if (!CardDataTable)
-		{
-			CardDataTable = Cast<UDataTable>(StaticLoadObject(UDataTable::StaticClass(), nullptr, TEXT("/Game/Data/DT_CardData")));
-		}
-	}
 	if (!CardWidgetClass)
 	{
-		CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
-		if (!CardWidgetClass)
-		{
-			CardWidgetClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Card.WBP_Card_C"));
-		}
-	}
-
-	if (!CardWidgetClass)
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardWidgetClass 미설정 - 카드 위젯을 하나도 생성하지 못함"));
+		UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] CardWidgetClass 미설정 - 카드 위젯을 생성할 수 없음"));
+		return;
 	}
 
 	for (int32 i = 0; i < InCardOptions.Num(); ++i)

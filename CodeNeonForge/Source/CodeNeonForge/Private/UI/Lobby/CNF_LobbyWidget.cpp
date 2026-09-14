@@ -11,6 +11,17 @@
 UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	static ConstructorHelpers::FClassFinder<UUserWidget> CodexFinder(TEXT("/Game/UI/Lobby/WBP_Codex"));
+	if (CodexFinder.Succeeded())
+	{
+		CodexUIClass = CodexFinder.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UUserWidget> SettingFinder(TEXT("/Game/UI/Lobby/WBP_OptionsMenu"));
+	if (SettingFinder.Succeeded())
+	{
+		SettingUIClass = SettingFinder.Class;
+	}
 }
 
 void UCNF_LobbyWidget::NativeConstruct()
@@ -114,11 +125,7 @@ void UCNF_LobbyWidget::OnCodexClicked()
 {
 	if (!CodexUIClass)
 	{
-		CodexUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_Codex.WBP_Codex_C"));
-		if (!CodexUIClass)
-		{
-			CodexUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_Codex.WBP_Codex_C"));
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[LobbyWidget] CodexUIClass is null! Check BP_LobbyWidget."));
 	}
 	ShowUI(CodexUIClass, CodexUIInstance);
 }
@@ -128,11 +135,7 @@ void UCNF_LobbyWidget::OnSettingClicked()
 {
 	if (!SettingUIClass)
 	{
-		SettingUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/Lobby/WBP_OptionsMenu.WBP_OptionsMenu_C"));
-		if (!SettingUIClass)
-		{
-			SettingUIClass = StaticLoadClass(UUserWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_OptionsMenu.WBP_OptionsMenu_C"));
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[LobbyWidget] SettingUIClass is null! Check BP_LobbyWidget."));
 	}
 	ShowUI(SettingUIClass, SettingUIInstance);
 }
@@ -160,7 +163,7 @@ void UCNF_LobbyWidget::ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UI
 	
 	if (UIInstance && !UIInstance->IsInViewport())
 	{
-		UIInstance->AddToViewport(10); 
+		UIInstance->AddToViewport(ZOrder_LobbyModal); 
 	}
 }
 

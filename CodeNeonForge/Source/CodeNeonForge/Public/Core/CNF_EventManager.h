@@ -9,6 +9,10 @@
 
 class UDataTable;
 class UCNF_EventRoomUI;
+class UCNF_CardRemovalModal;
+class UCNF_CardEnchantmentModal;
+class UCNF_CardRewardDraft;
+class UCNF_CombatRewardScreen;
 
 /* 이벤트 선택 처리(보상/패널티 적용)까지 끝나고 방이 닫혔을 때. NodeManager 가 다음 층 진행을 위해 구독. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventFinished);
@@ -25,6 +29,11 @@ class CODENEONFORGE_API ACNF_EventManager : public AInfo
 public:
 	ACNF_EventManager();
 
+	// Viewport Z-Order Constants
+	static constexpr int32 ZOrder_EventRoomUI = 10;
+	static constexpr int32 ZOrder_EventModal = 100;
+	static constexpr int32 ZOrder_EventCardDraft = 101;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Event")
 	TObjectPtr<UDataTable> EventDataTable;
 
@@ -33,19 +42,19 @@ public:
 
 	/* 카드 직접 제거 모달 위젯 클래스 (WBP_CardRemovalModal) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
-	TSubclassOf<UUserWidget> CardRemovalModalClass;
+	TSubclassOf<UCNF_CardRemovalModal> CardRemovalModalClass;
 
 	/* 카드 마법 부여 모달 위젯 클래스 (WBP_CardEnchantmentModal) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
-	TSubclassOf<UUserWidget> CardEnchantmentModalClass;
+	TSubclassOf<UCNF_CardEnchantmentModal> CardEnchantmentModalClass;
 
 	/* 카드 획득 드래프트 모달 위젯 클래스 (WBP_CardRewardDraft) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
-	TSubclassOf<UUserWidget> CardRewardDraftClass;
+	TSubclassOf<UCNF_CardRewardDraft> CardRewardDraftClass;
 
 	/* 통합 보상 화면 위젯 클래스 (WBP_CombatRewardScreen) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|UI")
-	TSubclassOf<class UCNF_CombatRewardScreen> CombatRewardScreenClass;
+	TSubclassOf<UCNF_CombatRewardScreen> CombatRewardScreenClass;
 
 	/* 카드 데이터테이블 에셋 (DT_CardData) */
 	UPROPERTY(EditDefaultsOnly, Category = "Event|Data")

@@ -10,6 +10,7 @@ class UTextBlock;
 class UButton;
 class UCNF_GameInstance;
 class ACNF_CharacterBase;
+class UDataTable;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCampfireRestCompleted);
 
@@ -24,6 +25,10 @@ class CODENEONFORGE_API UCNF_CampfireRestUI : public UCNF_PopupBaseUI
 
 public:
 	UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer);
+
+	/* 뷰포트 Z-Order 명명 상수 */
+	static constexpr int32 ZOrder_CampfireStatusBar = 100;
+	static constexpr int32 ZOrder_CampfireSubModal  = 15;
 
 protected:
 	virtual void NativeConstruct() override;
@@ -75,6 +80,10 @@ protected:
 	/* 성유물 연금술 모달 위젯 클래스 (WBP_RelicFusionModal) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire|UI")
 	TSubclassOf<UUserWidget> RelicFusionModalClass;
+
+	/* 카드 데이터테이블 에셋 (DT_CardData) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data")
+	TObjectPtr<UDataTable> CardDataTable;
 
 	// ─── 수치 및 설정 ───────────────────────────────────────────────────────────────
 

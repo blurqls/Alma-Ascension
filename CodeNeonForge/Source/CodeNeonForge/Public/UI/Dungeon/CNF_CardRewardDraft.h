@@ -24,6 +24,9 @@ class CODENEONFORGE_API UCNF_CardRewardDraft : public UCNF_PopupBaseUI
 {
 	GENERATED_BODY()
 
+public:
+	UCNF_CardRewardDraft(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
