@@ -471,10 +471,11 @@ struct CODENEONFORGE_API FCNF_CardDataRow : public FTableRowBase
 		return FMath::Max(0, Cost);
 	}
 
-	/* 시전 불가 여부 체크 (bUnplayable 플래그가 true이거나 최종 코스트가 0 미만(-1)인 카드) */
+	/* 시전 불가 여부 체크 (bUnplayable 플래그가 true이거나 기본/강화 코스트가 0 미만(-1 등)인 상태이상/저주 카드) */
 	bool IsUnplayable(bool bIsUpgraded = false, int32 TimesDamaged = 0, int32 TurnCardsPlayed = 0, ECNF_CardEnchantment InEnchantment = ECNF_CardEnchantment::None) const
 	{
-		return bUnplayable || GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, InEnchantment) < 0;
+		const int32 RawCost = EnergyCost + (bIsUpgraded ? UpgradeCostBonus : 0);
+		return bUnplayable || RawCost < 0;
 	}
 
 	/* 강화 상태를 반영한 최종 카드 드로우 장수 계산 */

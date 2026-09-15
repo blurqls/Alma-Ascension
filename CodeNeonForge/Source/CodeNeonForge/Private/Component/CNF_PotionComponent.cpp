@@ -7,6 +7,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameInstance.h"
+#include "Core/CNF_GameMode.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 
@@ -237,6 +238,20 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				AS->SetBlock(RemainingBlock);
 				AS->SetHealth(FMath::Max(0.f, AS->GetHealth() - DamageToHealth));
 				bEffectApplied = true;
+
+				if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+				{
+					TargetChar->NotifyHitReceived();
+				}
+
+				if (UWorld* World = GetWorld())
+				{
+					if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
+					{
+						const float ShakeIntensity = (DamageToHealth > 0.0f) ? 1.0f : 0.33f;
+						GM->PlayBattleCameraShake(ShakeIntensity);
+					}
+				}
 			}
 			break;
 		}

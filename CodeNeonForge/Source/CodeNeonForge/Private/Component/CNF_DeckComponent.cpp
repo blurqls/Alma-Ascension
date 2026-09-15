@@ -12,6 +12,7 @@
 #include "Animation/AnimMontage.h"
 #include "Sound/SoundBase.h"
 #include "NiagaraSystem.h"
+#include "Tags/CNFGameplayTags.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
 
@@ -352,12 +353,7 @@ void UCNF_DeckComponent::DiscardHand()
 		const FName CardID = Hand[i];
 		bool bEthereal = false;
 
-		// 📌 각인(Engraved/Retain) 카드는 턴 종료 시 버리지 않고 손패에 보존
-		if (FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID) == ECNF_CardEnchantment::Engraved)
-		{
-			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 각인(Engraved/Retain) 카드 턴 종료 손패 유지: %s"), *CardID.ToString());
-			continue;
-		}
+		bool bIsEngraved = (FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID) == ECNF_CardEnchantment::Engraved);
 
 		if (CardDataTable && !CardID.IsNone())
 		{
@@ -367,6 +363,12 @@ void UCNF_DeckComponent::DiscardHand()
 			if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
 				BaseDiscardID, TEXT("CNF_DeckComponent::DiscardHand")))
 			{
+				if (!bIsEngraved)
+				{
+					bIsEngraved = (Row->Enchantment == ECNF_CardEnchantment::Engraved) ||
+						Row->EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_Engraved);
+				}
+
 				bEthereal = Row->bEthereal;
 				if (!bEthereal && Row->AbilityClass)
 				{
@@ -376,6 +378,13 @@ void UCNF_DeckComponent::DiscardHand()
 					}
 				}
 			}
+		}
+
+		// 📌 각인(Engraved/Retain) 카드는 턴 종료 시 버리지 않고 손패에 보존
+		if (bIsEngraved)
+		{
+			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 각인(Engraved/Retain) 카드 턴 종료 손패 유지: %s"), *CardID.ToString());
+			continue;
 		}
 
 		// bEthereal(휘발성) 카드는 턴 종료 시 미사용 시 소멸(Exhaust) 덱으로 이동
@@ -607,7 +616,16 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 	bool bIsAlreadyUpgraded = false;
 	FCNF_CardDataRow::ParseCardID(CurrentCardID, BaseCardID, bIsAlreadyUpgraded);
 
-	if (bIsAlreadyUpgraded)
+	bool bAllowInfinite = false;
+	if (CardDataTable)
+	{
+		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("UpgradeCheck")))
+		{
+			bAllowInfinite = Row->bAllowInfiniteUpgrade;
+		}
+	}
+
+	if (bIsAlreadyUpgraded && !bAllowInfinite)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[DeckComponent] 이미 강화된 카드입니다: %s"), *CurrentCardID.ToString());
 		return false;

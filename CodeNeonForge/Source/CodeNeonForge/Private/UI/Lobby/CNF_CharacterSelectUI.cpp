@@ -275,6 +275,8 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 				if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CurrentlySelectedCharID, TEXT("Embark")))
 				{
 					GI->PlayerGold = Row->StartingGold;
+					GI->PlayerMaxHP = Row->BaseMaxHP > 0 ? (float)Row->BaseMaxHP : 80.0f;
+					GI->PlayerCurrentHP = GI->PlayerMaxHP;
 
 					// ⭐️ 캐릭터 데이터테이블에 등록된 StartingRelicID 주입!
 					if (!Row->StartingRelicID.IsNone())
@@ -305,6 +307,13 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			{
 				GI->SelectDeck(0);
 			}
+
+			// HP 안전장치 (최소 1 이상 보장 및 체력 완충)
+			if (GI->PlayerMaxHP <= 0.0f)
+			{
+				GI->PlayerMaxHP = 80.0f;
+			}
+			GI->PlayerCurrentHP = GI->PlayerMaxHP;
 
 			GI->SaveSession();
 

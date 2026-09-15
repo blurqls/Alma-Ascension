@@ -37,6 +37,24 @@ void ACNF_AIController::OnPossess(APawn* InPawn)
 	SelectNextIntent();
 }
 
+void ACNF_AIController::OnUnPossess()
+{
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		HandleAttackImpact();
+	}
+	Super::OnUnPossess();
+}
+
+void ACNF_AIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		HandleAttackImpact();
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ACNF_AIController::SelectNextIntent()
 {
 	const int32 PatternCount = MonsterData.IntentPattern.Num();

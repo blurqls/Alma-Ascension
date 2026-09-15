@@ -221,6 +221,7 @@ void UCNF_DungeonWidget::NativeDestruct()
     if (CachedBattleManager.IsValid())
     {
         CachedBattleManager->OnBattleFinished.RemoveDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
+        CachedBattleManager->OnTurnChanged.RemoveDynamic(this, &UCNF_DungeonWidget::HandleTurnChanged);
         CachedBattleManager.Reset();
     }
 
@@ -617,6 +618,11 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: 턴 종료 버튼 클릭"));
 
+    if (EndTurnButton)
+    {
+        EndTurnButton->SetIsEnabled(false);
+    }
+
     if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
     {
         // 서버에 턴 종료 요청 (유효성 검사는 Server_EndPlayerTurn_Validate에서 처리됨)
@@ -626,11 +632,42 @@ void UCNF_DungeonWidget::OnEndTurnButtonClicked()
     else
     {
         UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] OnEndTurnButtonClicked: GetOwningPlayer() 캐스트 실패 - 턴 종료 요청 불가"));
+        if (EndTurnButton)
+        {
+            EndTurnButton->SetIsEnabled(true);
+        }
     }
+}
+
+void UCNF_DungeonWidget::HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber)
+{
+    if (EndTurnButton)
+    {
+        EndTurnButton->SetIsEnabled(bIsPlayerTurn);
+    }
+
+    if (bIsPlayerTurn)
+    {
+        RefreshHandUI();
+    }
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleTurnChanged: PlayerTurn=%s, Round=%d ➔ EndTurnButton 활성화=%s"),
+        bIsPlayerTurn ? TEXT("True") : TEXT("False"), RoundNumber, bIsPlayerTurn ? TEXT("True") : TEXT("False"));
 }
 
 void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
 {
+    if (CachedBattleManager.IsValid())
+    {
+        CachedBattleManager->OnTurnChanged.RemoveDynamic(this, &UCNF_DungeonWidget::HandleTurnChanged);
+        CachedBattleManager.Reset();
+    }
+
+    if (EndTurnButton)
+    {
+        EndTurnButton->SetIsEnabled(false);
+    }
+
     // 🏆 전투 종료 시 (승리/패배) 화면에 남아있던 모든 손패 카드 위젯 완전 제거 및 정리!
     for (TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
     {
@@ -814,6 +851,11 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
         {
             CachedBattleManager = BM;
             BM->OnBattleFinished.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
+            BM->OnTurnChanged.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleTurnChanged);
+            if (EndTurnButton)
+            {
+                EndTurnButton->SetIsEnabled(BM->bIsPlayerTurn);
+            }
         }
     }
 

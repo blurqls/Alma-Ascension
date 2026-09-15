@@ -175,6 +175,7 @@ private:
 	ECodexViewMode CurrentViewMode = ECodexViewMode::Hub;
 	FString CurrentFilterText;
 	FName SelectedMonsterRowName;
+	bool bIsResettingFilter = false;
 
 	// ─── 이벤트 핸들러 ─────────────────────────────────────────────────────────────
 

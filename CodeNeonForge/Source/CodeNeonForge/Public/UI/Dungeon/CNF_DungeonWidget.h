@@ -90,6 +90,10 @@ protected:
 	UFUNCTION()
 	void OnEndTurnButtonClicked();
 
+	// 턴 변경(플레이어 ↔ 몬스터) 시 턴 종료 버튼 활성화/비활성화 및 손패 UI 동기화
+	UFUNCTION()
+	void HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber);
+
 	// CardDropZone::OnCardDroppedInZone 구독 콜백. 실제 카드 사용(서버 RPC, 손패 갱신) 처리.
 	UFUNCTION()
 	void HandleCardDroppedInZone(class UCNF_CardWidget* DroppedCard);

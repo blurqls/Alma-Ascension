@@ -383,6 +383,7 @@ void ACNF_GameMode::ClearPreviousEncounter()
 		BattleManagerInstance->SetLifeSpan(0.01f);
 		BattleManagerInstance = nullptr;
 	}
+	ACNF_BattleManager::ResetActiveInstance();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

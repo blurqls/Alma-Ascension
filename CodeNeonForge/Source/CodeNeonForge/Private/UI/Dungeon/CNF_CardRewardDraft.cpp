@@ -240,6 +240,18 @@ void UCNF_CardRewardDraft::OnSkipButtonClicked()
 	ClosePopup();
 }
 
+void UCNF_CardRewardDraft::ClosePopup()
+{
+	if (!bIsProcessingSelection)
+	{
+		bIsProcessingSelection = true;
+		UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] ClosePopup: 카드 미선택 상태로 닫힘 감지 ➔ OnCardRewardSkipped 브로드캐스트"));
+		OnCardRewardSkipped.Broadcast();
+	}
+
+	Super::ClosePopup();
+}
+
 UCNF_GameInstance* UCNF_CardRewardDraft::GetCNFGameInstance() const
 {
 	UGameInstance* GI = GetGameInstance();

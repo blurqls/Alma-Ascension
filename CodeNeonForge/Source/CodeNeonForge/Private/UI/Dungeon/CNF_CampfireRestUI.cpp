@@ -286,9 +286,10 @@ void UCNF_CampfireRestUI::ExecuteRestOption()
 		{
 			GI->PlayerCurrentHP = NewHP;
 			GI->PlayerMaxHP = MaxHP;
+			GI->SaveSession();
 		}
 
-		UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 휴식 실행 완료: HP %0.f → %0.f (회복량: +%0.f)"),
+		UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 휴식 실행 완료 및 세이브 저장: HP %0.f → %0.f (회복량: +%0.f)"),
 			CurrentHP, NewHP, CalculatedHealAmount);
 	}
 

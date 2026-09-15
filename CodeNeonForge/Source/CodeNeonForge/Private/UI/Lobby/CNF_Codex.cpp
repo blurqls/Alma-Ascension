@@ -37,10 +37,18 @@ UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
 	static ConstructorHelpers::FObjectFinder<UDataTable> PotionDTFinder(TEXT("/Game/Data/DT_PotionData"));
 	if (PotionDTFinder.Succeeded()) PotionDataTable = PotionDTFinder.Object;
 
-	static ConstructorHelpers::FClassFinder<UCNF_CardWidget> CardWidgetFinder(TEXT("/Game/UI/Dungeon/WBP_CardWidget"));
+	static ConstructorHelpers::FClassFinder<UCNF_CardWidget> CardWidgetFinder(TEXT("/Game/UI/WBP_CardWidget"));
 	if (CardWidgetFinder.Succeeded())
 	{
 		CardWidgetClass = CardWidgetFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UCNF_CardWidget> FallbackFinder(TEXT("/Game/UI/Dungeon/WBP_CardWidget"));
+		if (FallbackFinder.Succeeded())
+		{
+			CardWidgetClass = FallbackFinder.Class;
+		}
 	}
 }
 
@@ -164,7 +172,9 @@ void UCNF_Codex::SwitchViewMode(ECodexViewMode NewMode)
 		CurrentFilterText.Empty();
 		if (SearchTextBox)
 		{
+			bIsResettingFilter = true;
 			SearchTextBox->SetText(FText::GetEmpty());
+			bIsResettingFilter = false;
 		}
 		if (ScrollBox_Content)
 		{
@@ -209,6 +219,10 @@ void UCNF_Codex::OnCloseClicked()             { ClosePopup(); }
 
 void UCNF_Codex::OnSearchTextChanged(const FText& Text)
 {
+	if (bIsResettingFilter)
+	{
+		return;
+	}
 	CurrentFilterText = Text.ToString();
 	RefreshCurrentView();
 }
@@ -393,8 +407,16 @@ void UCNF_Codex::PopulateCards(const FString& FilterText)
 
 	if (!CardWidgetClass)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[Codex] CardWidgetClass is null! Check BP_Codex."));
-		CardWidgetClass = UCNF_CardWidget::StaticClass();
+		CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"));
+		if (!CardWidgetClass)
+		{
+			CardWidgetClass = StaticLoadClass(UCNF_CardWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_CardWidget.WBP_CardWidget_C"));
+		}
+		if (!CardWidgetClass)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[Codex] CardWidgetClass is null! Check BP_Codex."));
+			CardWidgetClass = UCNF_CardWidget::StaticClass();
+		}
 	}
 
 	int32 LoadedCount = 0;

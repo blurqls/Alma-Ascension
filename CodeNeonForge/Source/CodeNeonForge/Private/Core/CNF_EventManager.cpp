@@ -965,14 +965,23 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 	for (int32 i = 0; i < Count && GameInstance->MasterDeckCardIDs.Num() > 0; ++i)
 	{
 		const int32 RemoveIndex = FMath::RandRange(0, GameInstance->MasterDeckCardIDs.Num() - 1);
-		const FName RemovedCardID = GameInstance->MasterDeckCardIDs[RemoveIndex];
-		GameInstance->MasterDeckCardIDs.RemoveAt(RemoveIndex);
-
-		if (DeckComp)
+		if (DeckComp && DeckComp->MasterDeck.IsValidIndex(RemoveIndex))
 		{
-			DeckComp->MasterDeck.RemoveSingle(RemovedCardID);
-			DeckComp->Deck.RemoveSingle(RemovedCardID);
-			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영: %s"), *RemovedCardID.ToString());
+			const FName RemovedCardID = DeckComp->MasterDeck[RemoveIndex];
+			DeckComp->RemoveCardFromDeck(RemoveIndex);
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영 (DeckComp): %s (Index=%d)"), *RemovedCardID.ToString(), RemoveIndex);
+		}
+		else
+		{
+			const FName RemovedCardID = GameInstance->MasterDeckCardIDs[RemoveIndex];
+			GameInstance->MasterDeckCardIDs.RemoveAt(RemoveIndex);
+
+			if (DeckComp)
+			{
+				DeckComp->MasterDeck.RemoveSingle(RemovedCardID);
+				DeckComp->Deck.RemoveSingle(RemovedCardID);
+			}
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 제거 라이브 반영 (Fallback): %s"), *RemovedCardID.ToString());
 		}
 	}
 	GameInstance->SaveSession();

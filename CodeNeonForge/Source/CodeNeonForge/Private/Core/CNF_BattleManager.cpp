@@ -20,27 +20,33 @@
 
 static TWeakObjectPtr<ACNF_BattleManager> ActiveBattleManagerInstance = nullptr;
 
+void ACNF_BattleManager::ResetActiveInstance()
+{
+	ActiveBattleManagerInstance.Reset();
+}
+
 ACNF_BattleManager* ACNF_BattleManager::Get(const UObject* WorldContextObject)
 {
-	if (ActiveBattleManagerInstance.IsValid())
-	{
-		return ActiveBattleManagerInstance.Get();
-	}
-
 	if (WorldContextObject)
 	{
 		if (const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr)
 		{
 			if (ACNF_GameMode* GM = World->GetAuthGameMode<ACNF_GameMode>())
 			{
-				if (GM->BattleManagerInstance)
+				if (GM->BattleManagerInstance != ActiveBattleManagerInstance.Get())
 				{
 					ActiveBattleManagerInstance = GM->BattleManagerInstance;
-					return GM->BattleManagerInstance;
 				}
+				return GM->BattleManagerInstance;
 			}
 		}
 	}
+
+	if (ActiveBattleManagerInstance.IsValid())
+	{
+		return ActiveBattleManagerInstance.Get();
+	}
+
 	return nullptr;
 }
 
@@ -281,7 +287,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 			else if (Buff.EffectType == ECNF_TurnBuffEffect::TempStrength)
 			{
 				const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-				const float RestoredStr = FMath::Max(0.0f, CurStr - Buff.Value);
+				const float RestoredStr = CurStr - Buff.Value;
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), RestoredStr);
 				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 이번 턴 한정 임시 힘 회수: -%.1f (현재 힘: %.1f)"), Buff.Value, RestoredStr);
 				PlayerCharacter->ActiveTurnBuffs.RemoveAt(i);
@@ -336,9 +342,17 @@ void ACNF_BattleManager::StartPlayerTurn()
 					{
 						if (UAbilitySystemComponent* TargetASC = TargetEnemy->GetAbilitySystemComponent())
 						{
+							const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+							const float RemainingBlock = FMath::Max(0.0f, TargetBlock - Buff.Value);
+							const float DamageToHealth = FMath::Max(0.0f, Buff.Value - TargetBlock);
+							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
+
 							const float TargetHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, TargetHealth - Buff.Value));
-							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동: %s 전체 피해 %.0f"), *TargetEnemy->GetName(), Buff.Value);
+							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, TargetHealth - DamageToHealth));
+							TargetEnemy->NotifyHitReceived();
+
+							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동(수은 모래시계): %s 전체 피해 %.0f (Block흡수: %.0f, 체력피해: %.0f)"),
+								*TargetEnemy->GetName(), Buff.Value, TargetBlock - RemainingBlock, DamageToHealth);
 						}
 					}
 				}

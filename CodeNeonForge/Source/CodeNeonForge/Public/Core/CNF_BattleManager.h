@@ -92,6 +92,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Battle", meta = (WorldContext = "WorldContextObject"))
 	static ACNF_BattleManager* Get(const UObject* WorldContextObject = nullptr);
 
+	/* ⚡ 조우 종료/전투 전환 시 활성 인스턴스 캐시를 즉시 리셋 (Stale 포인터 방지) */
+	static void ResetActiveInstance();
+
 	// ─── 전투 상태 머신 (FSM) ─────────────────────────────────────────────────
 
 	/* 단일 진실 공급원(Single Source of Truth) 전투 상태 */

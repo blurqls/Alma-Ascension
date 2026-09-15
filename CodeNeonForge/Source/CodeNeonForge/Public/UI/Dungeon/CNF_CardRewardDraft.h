@@ -76,6 +76,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Reward")
 	void SelectCard(FName ChosenCardID);
 
+	/* ESC 또는 닫기로 팝업 종료 시 미선택 상태면 스킵 이벤트 브로드캐스트 */
+	virtual void ClosePopup() override;
+
 private:
 	UFUNCTION()
 	void OnSkipButtonClicked();

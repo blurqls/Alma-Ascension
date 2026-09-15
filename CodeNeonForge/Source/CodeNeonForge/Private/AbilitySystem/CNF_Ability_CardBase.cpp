@@ -775,9 +775,12 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 	// 💎 [부유 / Affluence]: 골드 +10 획득
 	if (bHasAffluence)
 	{
-		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance()))
+		if (UWorld* World = GetWorld())
 		{
-			GI->PlayerGold += 10;
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+			{
+				GI->PlayerGold += 10;
+			}
 		}
 	}
 

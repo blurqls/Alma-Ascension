@@ -61,8 +61,6 @@ void UCNF_AttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, 
 		NewValue = FMath::Max(1.0f, NewValue);
 	}
 	else if (Attribute == GetBlockAttribute()      ||
-	         Attribute == GetStrengthAttribute()   ||
-	         Attribute == GetDexterityAttribute()  ||
 	         Attribute == GetVulnerableAttribute() ||
 	         Attribute == GetWeakAttribute()       ||
 	         Attribute == GetShockAttribute()      ||

@@ -238,6 +238,10 @@ void UCNF_GameInstance::ResetSession()
 		SelectDeck(0);
 	}
 
+	// 💖 런 초기화 시 플레이어 체력을 기본 최대 체력으로 완전 복구 (다음 런 시작 시 즉사 방지)
+	PlayerMaxHP = FMath::Max(1.0f, PlayerMaxHP);
+	PlayerCurrentHP = PlayerMaxHP;
+
 	// 사망은 진행 중이던 런 체크포인트를 무효화한다
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
