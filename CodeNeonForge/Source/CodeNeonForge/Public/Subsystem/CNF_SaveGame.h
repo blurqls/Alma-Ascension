@@ -24,8 +24,14 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "SaveData|Security")
 	int32 SaveDataVersion = 1;
 
+	/* 🛡️ 세이브 데이터 무결성 검증용 직렬화 페이로드 생성 */
+	FString BuildSavePayload() const;
+
 	/* 🛡️ 현재 세이브 데이터의 무결성 체크섬(MD5 해시) 생성 */
 	FString GenerateChecksum() const;
+
+	/* 🛡️ 구버전(v1) 세이브 하위 호환성 체크섬 생성 */
+	FString GenerateChecksumLegacy() const;
 
 	/* 🛡️ 현재 저장된 ChecksumHash와 데이터 기반 계산 해시가 일치하는지 검증 */
 	bool ValidateChecksum() const;

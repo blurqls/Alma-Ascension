@@ -103,6 +103,11 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	{
 		SetHealth(FMath::Clamp(GetHealth(), 0.0f, GetMaxHealth()));
 	}
+	else if (Data.EvaluatedData.Attribute == GetBlockAttribute())
+	{
+		// ⭐️ 방어도 음수 언더플로우 방지 불변식 보장
+		SetBlock(FMath::Max(0.0f, GetBlock()));
+	}
 }
 
 void UCNF_AttributeSet::OnRep_Health(const FGameplayAttributeData& OldHealth)

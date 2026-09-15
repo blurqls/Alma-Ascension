@@ -3,7 +3,7 @@
 #include "Subsystem/CNF_SaveGame.h"
 #include "Misc/SecureHash.h"
 
-FString UCNF_SaveGame::GenerateChecksum() const
+FString UCNF_SaveGame::BuildSavePayload() const
 {
 	FString Payload;
 	Payload.Reserve(2048);
@@ -136,7 +136,26 @@ FString UCNF_SaveGame::GenerateChecksum() const
 		Payload += TEXT("Run:0");
 	}
 
-	// 7. 시크릿 솔트 결합 및 MD5 해시 생성
+	return Payload;
+}
+
+FString UCNF_SaveGame::GenerateChecksum() const
+{
+	const FString Payload = BuildSavePayload();
+
+	// ⭐️ 시크릿 솔트 결합 및 MD5 해시 생성 (기기 고유 식별자 결합으로 세이브 복제/외부 변조 방어)
+	const FString MachineId = FPlatformMisc::GetOperatingSystemId();
+	const FString SecretSalt = TEXT("CNF_SecretSalt_v2_") + MachineId + TEXT("_NeonForgeSecurity#!");
+	const FString FinalPayload = SecretSalt + Payload + SecretSalt;
+
+	return FMD5::HashAnsiString(*FinalPayload);
+}
+
+FString UCNF_SaveGame::GenerateChecksumLegacy() const
+{
+	const FString Payload = BuildSavePayload();
+
+	// 구버전(v1) 정적 솔트
 	const FString SecretSalt = TEXT("CNF_SecretSalt_v1_NeonForgeSecurity#!");
 	const FString FinalPayload = SecretSalt + Payload + SecretSalt;
 
@@ -151,5 +170,12 @@ bool UCNF_SaveGame::ValidateChecksum() const
 	}
 
 	const FString CalculatedHash = GenerateChecksum();
-	return ChecksumHash.Equals(CalculatedHash, ESearchCase::IgnoreCase);
+	if (ChecksumHash.Equals(CalculatedHash, ESearchCase::IgnoreCase))
+	{
+		return true;
+	}
+
+	// ⭐️ 기존 v1 세이브와의 하위 호환성 허용 (로드 성공 후 저장 시 v2로 자동 마이그레이션)
+	const FString LegacyHash = GenerateChecksumLegacy();
+	return ChecksumHash.Equals(LegacyHash, ESearchCase::IgnoreCase);
 }

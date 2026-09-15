@@ -535,6 +535,12 @@ void ACNF_CharacterBase::FinishDeathVisual()
 	bWaitingToFinishDeathVisual = false;
 	GetWorldTimerManager().ClearTimer(DeathVisualTimerHandle);
 
+	// ⭐️ 사망 시 실행 중이거나 예약된 모든 어빌리티 즉각 취소 (댕글링 태스크 및 크래시 방어)
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->CancelAllAbilities();
+	}
+
 	// 1. 머리 위 체력바, 이름 레이블, 인텐트 위젯 숨김
 	if (HealthBarWidgetComponent)
 	{

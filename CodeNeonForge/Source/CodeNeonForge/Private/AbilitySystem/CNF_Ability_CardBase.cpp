@@ -149,6 +149,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		}
 	}
 
+	bAbilityCommitted = true;
 	return true;
 }
 
@@ -158,6 +159,7 @@ void UCNF_Ability_CardBase::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	bAbilityCommitted = false;
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 }
 
@@ -168,6 +170,30 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
+	// ⭐️ GAS 어빌리티 발동 취소 또는 CommitAbility 실패 시 손패 원자적 롤백 (카드 영구 증발 방지)
+	if (bWasCancelled && !bAbilityCommitted)
+	{
+		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		{
+			const FName CardID = CurrentCardData.CardID;
+			if (!CardID.IsNone())
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[Ability_CardBase] 커밋 전 어빌리티 취소 발생 (%s): 손패 롤백(Rollback) 수행"), *CardID.ToString());
+				if (!DeckComp->DiscardPile.IsEmpty() && DeckComp->DiscardPile.Last() == CardID)
+				{
+					DeckComp->DiscardPile.Pop();
+				}
+				else
+				{
+					DeckComp->DiscardPile.RemoveSingle(CardID);
+					DeckComp->ExhaustPile.RemoveSingle(CardID);
+				}
+				DeckComp->Hand.Add(CardID);
+				DeckComp->OnCardDrawn.Broadcast(CardID);
+			}
+		}
+	}
+
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
 

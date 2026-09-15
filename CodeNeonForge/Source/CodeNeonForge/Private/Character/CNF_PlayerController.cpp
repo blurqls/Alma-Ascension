@@ -5,6 +5,7 @@
 #include "Character/CNF_CharacterBase.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_NodeManager.h"
+#include "Core/CNF_GameInstance.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Component/CNF_RelicComponent.h"
@@ -417,7 +418,24 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
 {
 	ACNF_NodeManager* NM = GetNodeManager();
-	return NM && NM->IsValidMapSelection(OptionIndex);
+	if (!NM || !NM->IsValidMapSelection(OptionIndex))
+	{
+		return false;
+	}
+
+	// ⭐️ 전투 진행 중 노드 강제 이동 패킷 전송 차단 (전투 스킵/치트 방지)
+	if (ACNF_BattleManager* BM = GetBattleManager())
+	{
+		if (BM->CurrentBattleState == ECNF_BattleState::Initializing ||
+			BM->CurrentBattleState == ECNF_BattleState::PlayerTurn ||
+			BM->CurrentBattleState == ECNF_BattleState::EnemyTurn)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode_Validate 거부: 전투 진행 중 노드 이동 불가"));
+			return false;
+		}
+	}
+
+	return true;
 }
 
 void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
@@ -483,3 +501,196 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 		NM->ConfirmRoomReward(ChosenCardID);
 	}
 }
+
+// ─── Server_PurchaseShopCard ───────────────────
+
+bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32 Price)
+{
+	if (CardID.IsNone() || Price < 0)
+	{
+		return false;
+	}
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	return GI && (GI->PlayerGold >= Price);
+}
+
+void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID, int32 Price)
+{
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	if (!GI || GI->PlayerGold < Price)
+	{
+		return;
+	}
+
+	GI->PlayerGold -= Price;
+	GI->AddCardToDeck(CardID);
+
+	for (FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
+	{
+		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
+		{
+			CachedCard.bSoldOut = true;
+			break;
+		}
+	}
+
+	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
+	{
+		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			DeckComp->AddCardToDeck(CardID);
+		}
+	}
+
+	GI->SaveSession();
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 구매 처리 완료: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
+}
+
+// ─── Server_PurchaseShopRelic ───────────────────
+
+bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int32 Price)
+{
+	if (RelicID.IsNone() || Price < 0)
+	{
+		return false;
+	}
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	return GI && (GI->PlayerGold >= Price);
+}
+
+void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicID, int32 Price)
+{
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	if (!GI || GI->PlayerGold < Price)
+	{
+		return;
+	}
+
+	GI->PlayerGold -= Price;
+	GI->AcquiredRelicIDs.AddUnique(RelicID);
+
+	for (FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
+	{
+		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
+		{
+			CachedRelic.bSoldOut = true;
+			break;
+		}
+	}
+
+	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
+	{
+		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+		{
+			FCNF_RelicItem Item;
+			Item.RelicID = RelicID;
+			RelicComp->Relics.Add(Item);
+			RelicComp->ProcessOnAcquireEffects(Item);
+			RelicComp->OnRelicObtained.Broadcast(Item);
+			RelicComp->OnRelicsChanged.Broadcast();
+		}
+	}
+
+	GI->SaveSession();
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 성유물 구매 처리 완료: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
+}
+
+// ─── Server_PurchaseShopPotion ──────────────────
+
+bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, int32 Price)
+{
+	if (PotionID.IsNone() || Price < 0)
+	{
+		return false;
+	}
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	return GI && (GI->PlayerGold >= Price);
+}
+
+void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName PotionID, int32 Price)
+{
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	if (!GI || GI->PlayerGold < Price)
+	{
+		return;
+	}
+
+	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
+	UCNF_PotionComponent* PotionComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_PotionComponent>() : nullptr;
+	if (!PotionComp || !PotionComp->EquipPotion(PotionID))
+	{
+		return;
+	}
+
+	GI->PlayerGold -= Price;
+
+	for (FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
+	{
+		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
+		{
+			CachedPotion.bSoldOut = true;
+			break;
+		}
+	}
+
+	GI->SaveSession();
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 물약 구매 처리 완료: %s (남은 골드: %dG)"), *PotionID.ToString(), GI->PlayerGold);
+}
+
+// ─── Server_PurchaseCardRemoval ─────────────────
+
+bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, int32 Price)
+{
+	if (CardID.IsNone() || Price < 0)
+	{
+		return false;
+	}
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	return GI && (GI->PlayerGold >= Price);
+}
+
+void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName CardID, int32 Price)
+{
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	if (!GI || GI->PlayerGold < Price)
+	{
+		return;
+	}
+
+	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - Price);
+	GI->CardRemovalCount++;
+	GI->CachedShopStock.bCardRemovalPurchased = true;
+	GI->MasterDeckCardIDs.RemoveSingle(CardID);
+
+	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
+	{
+		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+		{
+			const int32 FoundIdx = DeckComp->Deck.IndexOfByKey(CardID);
+			if (FoundIdx != INDEX_NONE)
+			{
+				DeckComp->RemoveCardFromDeck(FoundIdx);
+			}
+			else
+			{
+				DeckComp->Deck.RemoveSingle(CardID);
+				DeckComp->Hand.RemoveSingle(CardID);
+				DeckComp->DiscardPile.RemoveSingle(CardID);
+				DeckComp->ExhaustPile.RemoveSingle(CardID);
+				DeckComp->MasterDeck.RemoveSingle(CardID);
+			}
+		}
+	}
+
+	GI->SaveSession();
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 제거 처리 완료: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
+}
+

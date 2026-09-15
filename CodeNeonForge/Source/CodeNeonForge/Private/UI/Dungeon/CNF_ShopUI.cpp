@@ -5,6 +5,7 @@
 #include "UI/CNF_CardWidget.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Component/CNF_PotionComponent.h"
@@ -753,6 +754,14 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 				DeckComp->AddCardToDeck(CardID);
 			}
 		}
+
+		if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
+		{
+			if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+			{
+				CNFPC->Server_PurchaseShopCard(CardID, Price);
+			}
+		}
 	}
 
 	RefreshGoldUI();
@@ -800,6 +809,14 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 				RelicComp->ProcessOnAcquireEffects(Item);
 				RelicComp->OnRelicObtained.Broadcast(Item);
 				RelicComp->OnRelicsChanged.Broadcast();
+			}
+		}
+
+		if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
+		{
+			if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+			{
+				CNFPC->Server_PurchaseShopRelic(RelicID, Price);
 			}
 		}
 	}
@@ -853,6 +870,14 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Pri
 		{
 			CachedPotion.bSoldOut = true;
 			break;
+		}
+	}
+
+	if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
+	{
+		if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+		{
+			CNFPC->Server_PurchaseShopPotion(PotionID, Price);
 		}
 	}
 
@@ -1002,6 +1027,14 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 	// 2. 회차 카드 제거 이용 횟수 +1 (다음 제거 시 +25G 누적 인상 적용!)
 	GI->CardRemovalCount++;
 	GI->CachedShopStock.bCardRemovalPurchased = true;
+
+	if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+	{
+		if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+		{
+			CNFPC->Server_PurchaseCardRemoval(RemovedCardID, CostPaid);
+		}
+	}
 
 	RefreshGoldUI();
 	GI->SaveSession();

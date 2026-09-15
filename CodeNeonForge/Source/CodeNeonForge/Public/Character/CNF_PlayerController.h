@@ -46,6 +46,22 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_ConfirmRoomReward(FName ChosenCardID);
 
+	/* 상점 카드 구매 RPC (서버 권한 검증) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_PurchaseShopCard(FName CardID, int32 Price);
+
+	/* 상점 성유물 구매 RPC (서버 권한 검증) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_PurchaseShopRelic(FName RelicID, int32 Price);
+
+	/* 상점 물약 구매 RPC (서버 권한 검증) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_PurchaseShopPotion(FName PotionID, int32 Price);
+
+	/* 상점 카드 제거 서비스 구매 RPC (서버 권한 검증) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_PurchaseCardRemoval(FName CardID, int32 Price);
+
 	/* 개발자 디버그 치트 위젯 클래스 (WBP_DebugCheatMenu) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")
 	TSubclassOf<UUserWidget> DebugCheatMenuClass;

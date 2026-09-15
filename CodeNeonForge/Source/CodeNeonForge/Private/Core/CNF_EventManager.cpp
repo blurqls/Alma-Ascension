@@ -6,6 +6,7 @@
 #include "UI/Dungeon/CNF_CardEnchantmentModal.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
+#include "UI/CNF_PopupBaseUI.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Kismet/GameplayStatics.h"
@@ -1116,6 +1117,9 @@ void ACNF_EventManager::EndEvent()
 		ActiveEventWidget->RemoveFromParent();
 		ActiveEventWidget = nullptr;
 	}
+
+	// ⭐️ 이벤트 룸 종료 시 잔여 모달 정리 및 마우스 커서/InputMode 안전 복원 (Input Trap 방어)
+	UCNF_PopupBaseUI::RestoreAppropriateInputMode(GetWorld());
 
 	CurrentEventRow = FCNF_EventDataRow();
 
