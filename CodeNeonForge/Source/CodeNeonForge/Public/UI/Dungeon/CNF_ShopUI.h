@@ -191,4 +191,7 @@ private:
 	};
 
 	TArray<FCNF_ShopCardEntry> ActiveCardEntries;
+
+	/* 🛡️ 상점 구매 및 카드 제거 연타 방어용 디바운싱 플래그 */
+	bool bIsProcessingPurchase = false;
 };

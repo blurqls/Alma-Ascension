@@ -27,8 +27,11 @@ public:
 	/* 🛡️ 세이브 데이터 무결성 검증용 직렬화 페이로드 생성 */
 	FString BuildSavePayload() const;
 
-	/* 🛡️ 현재 세이브 데이터의 무결성 체크섬(MD5 해시) 생성 */
+	/* 🛡️ 현재 세이브 데이터의 무결성 체크섬(MD5 해시) 생성 (v3 크로스 플랫폼 & Steam Cloud 호환) */
 	FString GenerateChecksum() const;
+
+	/* 🛡️ v2 머신 고유 ID 결합 체크섬 생성 (하위 호환 검증용) */
+	FString GenerateChecksumV2MachineId() const;
 
 	/* 🛡️ 구버전(v1) 세이브 하위 호환성 체크섬 생성 */
 	FString GenerateChecksumLegacy() const;

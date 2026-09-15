@@ -506,35 +506,55 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 
 bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone() || Price < 0)
+	if (CardID.IsNone())
 	{
 		return false;
 	}
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	return GI && (GI->PlayerGold >= Price);
+	if (!GI)
+	{
+		return false;
+	}
+
+	for (const FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
+	{
+		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
+		{
+			return (GI->PlayerGold >= CachedCard.Price);
+		}
+	}
+	return false;
 }
 
 void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID, int32 Price)
 {
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	if (!GI || GI->PlayerGold < Price)
+	if (!GI)
 	{
 		return;
 	}
 
-	GI->PlayerGold -= Price;
-	GI->AddCardToDeck(CardID);
-
+	FCNF_CachedShopItem* FoundCard = nullptr;
 	for (FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
 	{
 		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
 		{
-			CachedCard.bSoldOut = true;
+			FoundCard = &CachedCard;
 			break;
 		}
 	}
+
+	if (!FoundCard || GI->PlayerGold < FoundCard->Price)
+	{
+		return;
+	}
+
+	const int32 ActualPrice = FoundCard->Price;
+	GI->PlayerGold -= ActualPrice;
+	FoundCard->bSoldOut = true;
+	GI->AddCardToDeck(CardID);
 
 	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
 	{
@@ -545,42 +565,63 @@ void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID,
 	}
 
 	GI->SaveSession();
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 구매 처리 완료: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 구매 처리 완료: %s (실제 차감: %dG, 남은 골드: %dG)"),
+		*CardID.ToString(), ActualPrice, GI->PlayerGold);
 }
 
 // ─── Server_PurchaseShopRelic ───────────────────
 
 bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int32 Price)
 {
-	if (RelicID.IsNone() || Price < 0)
+	if (RelicID.IsNone())
 	{
 		return false;
 	}
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	return GI && (GI->PlayerGold >= Price);
+	if (!GI)
+	{
+		return false;
+	}
+
+	for (const FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
+	{
+		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
+		{
+			return (GI->PlayerGold >= CachedRelic.Price);
+		}
+	}
+	return false;
 }
 
 void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicID, int32 Price)
 {
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	if (!GI || GI->PlayerGold < Price)
+	if (!GI)
 	{
 		return;
 	}
 
-	GI->PlayerGold -= Price;
-	GI->AcquiredRelicIDs.AddUnique(RelicID);
-
+	FCNF_CachedShopItem* FoundRelic = nullptr;
 	for (FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
 	{
 		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
 		{
-			CachedRelic.bSoldOut = true;
+			FoundRelic = &CachedRelic;
 			break;
 		}
 	}
+
+	if (!FoundRelic || GI->PlayerGold < FoundRelic->Price)
+	{
+		return;
+	}
+
+	const int32 ActualPrice = FoundRelic->Price;
+	GI->PlayerGold -= ActualPrice;
+	FoundRelic->bSoldOut = true;
+	GI->AcquiredRelicIDs.AddUnique(RelicID);
 
 	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
 	{
@@ -596,27 +637,55 @@ void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicI
 	}
 
 	GI->SaveSession();
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 성유물 구매 처리 완료: %s (남은 골드: %dG)"), *RelicID.ToString(), GI->PlayerGold);
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 성유물 구매 처리 완료: %s (실제 차감: %dG, 남은 골드: %dG)"),
+		*RelicID.ToString(), ActualPrice, GI->PlayerGold);
 }
 
 // ─── Server_PurchaseShopPotion ──────────────────
 
 bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, int32 Price)
 {
-	if (PotionID.IsNone() || Price < 0)
+	if (PotionID.IsNone())
 	{
 		return false;
 	}
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	return GI && (GI->PlayerGold >= Price);
+	if (!GI)
+	{
+		return false;
+	}
+
+	for (const FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
+	{
+		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
+		{
+			return (GI->PlayerGold >= CachedPotion.Price);
+		}
+	}
+	return false;
 }
 
 void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName PotionID, int32 Price)
 {
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	if (!GI || GI->PlayerGold < Price)
+	if (!GI)
+	{
+		return;
+	}
+
+	FCNF_CachedShopItem* FoundPotion = nullptr;
+	for (FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
+	{
+		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
+		{
+			FoundPotion = &CachedPotion;
+			break;
+		}
+	}
+
+	if (!FoundPotion || GI->PlayerGold < FoundPotion->Price)
 	{
 		return;
 	}
@@ -628,44 +697,50 @@ void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName Potio
 		return;
 	}
 
-	GI->PlayerGold -= Price;
-
-	for (FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
-	{
-		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
-		{
-			CachedPotion.bSoldOut = true;
-			break;
-		}
-	}
+	const int32 ActualPrice = FoundPotion->Price;
+	GI->PlayerGold -= ActualPrice;
+	FoundPotion->bSoldOut = true;
 
 	GI->SaveSession();
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 물약 구매 처리 완료: %s (남은 골드: %dG)"), *PotionID.ToString(), GI->PlayerGold);
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 물약 구매 처리 완료: %s (실제 차감: %dG, 남은 골드: %dG)"),
+		*PotionID.ToString(), ActualPrice, GI->PlayerGold);
 }
 
 // ─── Server_PurchaseCardRemoval ─────────────────
 
 bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone() || Price < 0)
+	if (CardID.IsNone())
 	{
 		return false;
 	}
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	return GI && (GI->PlayerGold >= Price);
+	if (!GI || GI->CachedShopStock.bCardRemovalPurchased)
+	{
+		return false;
+	}
+
+	const int32 ExpectedCost = GI->GetCurrentCardRemovalCost();
+	return (GI->PlayerGold >= ExpectedCost);
 }
 
 void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName CardID, int32 Price)
 {
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	if (!GI || GI->PlayerGold < Price)
+	if (!GI || GI->CachedShopStock.bCardRemovalPurchased)
 	{
 		return;
 	}
 
-	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - Price);
+	const int32 ActualCost = GI->GetCurrentCardRemovalCost();
+	if (GI->PlayerGold < ActualCost)
+	{
+		return;
+	}
+
+	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - ActualCost);
 	GI->CardRemovalCount++;
 	GI->CachedShopStock.bCardRemovalPurchased = true;
 
@@ -686,6 +761,7 @@ void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName Card
 	}
 
 	GI->SaveSession();
-	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 제거 처리 완료: %s (남은 골드: %dG)"), *CardID.ToString(), GI->PlayerGold);
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 제거 처리 완료: %s (실제 차감: %dG, 남은 골드: %dG)"),
+		*CardID.ToString(), ActualCost, GI->PlayerGold);
 }
 

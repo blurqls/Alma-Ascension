@@ -342,25 +342,22 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 
 	const FName RemovedID = GI->MasterDeckCardIDs[TargetIndex];
 
-	// 1. 마스터 덱에서 영구 삭제
-	GI->MasterDeckCardIDs.RemoveAt(TargetIndex);
-
-	// 2. 현재 살아있는 플레이어의 DeckComponent 에서도 실시간 제거
+	// 🛡️ DeckComponent에 단일 위임하여 MasterDeck, Deck, Hand, GI->MasterDeckCardIDs 원자적 동기화
+	// (기존에는 GI->MasterDeckCardIDs에서 먼저 RemoveAt한 뒤 RemoveCardFromDeck을 또 호출하여 중복 카드가 2장 삭제되던 결함 수정)
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
-	if (PlayerChar)
+	UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+	if (DeckComp)
 	{
-		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-		{
-			DeckComp->RemoveCardFromDeck(TargetIndex);
-
-			UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 현재 플레이어 DeckComponent 에서도 카드 제거 반영: %s (인덱스 %d)"),
-				*RemovedID.ToString(), TargetIndex);
-		}
+		DeckComp->RemoveCardFromDeck(TargetIndex);
+		UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] DeckComponent 원자적 카드 제거 완료: %s (인덱스 %d)"),
+			*RemovedID.ToString(), TargetIndex);
 	}
-
-	// 3. 세이브 데이터 즉시 영구 저장
-	GI->SaveSession();
+	else
+	{
+		GI->MasterDeckCardIDs.RemoveAt(TargetIndex);
+		GI->SaveSession();
+	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRemovalModal] 카드 영구 제거 확정 및 세이브 저장 완료: %s (남은 덱=%d장)"),
 		*RemovedID.ToString(), GI->MasterDeckCardIDs.Num());

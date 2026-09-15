@@ -33,6 +33,12 @@ void UCNF_DeckComponent::BeginPlay()
 	InitDeck();
 }
 
+void UCNF_DeckComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	ClearPreloadedAssets();
+	Super::EndPlay(EndPlayReason);
+}
+
 void UCNF_DeckComponent::InitDeck()
 {
 	// 플레이어 캐릭터인 경우 항상 GameInstance의 최신 MasterDeckCardIDs와 동기화
@@ -223,6 +229,16 @@ void UCNF_DeckComponent::PreloadDeckAssets()
 
 	UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 덱 카드 %d종의 이펙트/사운드/애니메이션 에셋 %d개 사전 워밍업(Preload) 완료"),
 		UniqueCardIDs.Num(), PreloadedCardAssets.Num());
+}
+
+void UCNF_DeckComponent::ClearPreloadedAssets()
+{
+	const int32 ClearedCount = PreloadedCardAssets.Num();
+	PreloadedCardAssets.Empty();
+	if (ClearedCount > 0)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 사전 로드된 카드 에셋 캐시 %d개 해제 완료 (메모리 반환)"), ClearedCount);
+	}
 }
 
 // 카드 드로우

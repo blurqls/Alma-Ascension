@@ -80,7 +80,11 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 		if (OldValue > 0.0f && NewValue <= 0.0f)
 		{
 			AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
-			OnOutOfHealth.Broadcast(TargetActor);
+			// 🛡️ 멀티플레이어 환경에서 클라이언트 로컬 복제 시 premature 사망 실행 방어: 서버 권능(Authority) 소유자만 브로드캐스트
+			if (TargetActor && TargetActor->HasAuthority())
+			{
+				OnOutOfHealth.Broadcast(TargetActor);
+			}
 		}
 	}
 	else if (Attribute == GetShockAttribute())

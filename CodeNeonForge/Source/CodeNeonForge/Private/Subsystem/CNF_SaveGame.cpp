@@ -143,7 +143,18 @@ FString UCNF_SaveGame::GenerateChecksum() const
 {
 	const FString Payload = BuildSavePayload();
 
-	// ⭐️ 시크릿 솔트 결합 및 MD5 해시 생성 (기기 고유 식별자 결합으로 세이브 복제/외부 변조 방어)
+	// ⭐️ v3: 크로스 플랫폼 & Steam Cloud 세이브 동기화 지원 (OS ID에 의존하지 않는 안전한 솔트)
+	const FString SecretSalt = TEXT("CNF_SecretSalt_v3_CrossPlatform_NeonForgeSecurity#!");
+	const FString FinalPayload = SecretSalt + Payload + SecretSalt;
+
+	return FMD5::HashAnsiString(*FinalPayload);
+}
+
+FString UCNF_SaveGame::GenerateChecksumV2MachineId() const
+{
+	const FString Payload = BuildSavePayload();
+
+	// 구버전(v2) 기기 고유 식별자 결합 체크섬 (동일 기기 로컬 세이브 하위 호환)
 	const FString MachineId = FPlatformMisc::GetOperatingSystemId();
 	const FString SecretSalt = TEXT("CNF_SecretSalt_v2_") + MachineId + TEXT("_NeonForgeSecurity#!");
 	const FString FinalPayload = SecretSalt + Payload + SecretSalt;
@@ -169,13 +180,21 @@ bool UCNF_SaveGame::ValidateChecksum() const
 		return false;
 	}
 
+	// 1. 최신 v3 (크로스 플랫폼) 체크섬 검증
 	const FString CalculatedHash = GenerateChecksum();
 	if (ChecksumHash.Equals(CalculatedHash, ESearchCase::IgnoreCase))
 	{
 		return true;
 	}
 
-	// ⭐️ 기존 v1 세이브와의 하위 호환성 허용 (로드 성공 후 저장 시 v2로 자동 마이그레이션)
+	// 2. v2 (기기 고유 식별자) 세이브 하위 호환 검증
+	const FString V2Hash = GenerateChecksumV2MachineId();
+	if (ChecksumHash.Equals(V2Hash, ESearchCase::IgnoreCase))
+	{
+		return true;
+	}
+
+	// 3. 기존 v1 정적 솔트 세이브와의 하위 호환성 허용 (로드 성공 후 재저장 시 v3로 자동 마이그레이션)
 	const FString LegacyHash = GenerateChecksumLegacy();
 	return ChecksumHash.Equals(LegacyHash, ESearchCase::IgnoreCase);
 }

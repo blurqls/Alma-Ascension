@@ -721,6 +721,12 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 
 ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 {
+	if (bIsProcessingPurchase)
+	{
+		return ECNF_ShopPurchaseResult::Failed;
+	}
+	TGuardValue<bool> PurchaseGuard(bIsProcessingPurchase, true);
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
@@ -773,6 +779,12 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 
 ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price)
 {
+	if (bIsProcessingPurchase)
+	{
+		return ECNF_ShopPurchaseResult::Failed;
+	}
+	TGuardValue<bool> PurchaseGuard(bIsProcessingPurchase, true);
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
@@ -830,6 +842,12 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 
 ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Price)
 {
+	if (bIsProcessingPurchase)
+	{
+		return ECNF_ShopPurchaseResult::Failed;
+	}
+	TGuardValue<bool> PurchaseGuard(bIsProcessingPurchase, true);
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
@@ -973,9 +991,21 @@ void UCNF_ShopUI::OnCloseClicked()
 
 void UCNF_ShopUI::OnCardRemovalClicked()
 {
+	if (bIsProcessingPurchase)
+	{
+		return;
+	}
+	TGuardValue<bool> PurchaseGuard(bIsProcessingPurchase, true);
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{
+		return;
+	}
+
+	if (GI->CachedShopStock.bCardRemovalPurchased)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 서비스 이미 이용 완료됨"));
 		return;
 	}
 

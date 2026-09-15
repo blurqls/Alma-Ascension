@@ -117,6 +117,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	void PreloadDeckAssets();
 
+	/* 🛡️ 사전 로드된 카드 에셋 캐시를 해제하여 메모리 누수 및 장시간 플레이 시 VRAM/RAM 팽창 방지 */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	void ClearPreloadedAssets();
+
 	// ─── UMG UI 델리게이트 ──────────────────────────────────────────────────
 
 	UPROPERTY(BlueprintAssignable, Category = "Deck|Delegates")
@@ -133,6 +137,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
 	/* 프리로드된 에셋들이 GC에 의해 수집되지 않도록 메모리에 상주시키는 캐시 배열 */
