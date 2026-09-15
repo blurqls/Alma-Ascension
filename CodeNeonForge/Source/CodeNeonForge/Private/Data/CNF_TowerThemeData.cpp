@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Data/CNF_TowerThemeData.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 
 ECNF_TowerTheme UCNF_TowerThemeLibrary::GetThemeForFloor(int32 BabelFloor)
 {
@@ -24,20 +25,21 @@ ECNF_TowerTheme UCNF_TowerThemeLibrary::GetThemeForStage(int32 StageIndex)
 
 FString UCNF_TowerThemeLibrary::GetThemeNameKR(ECNF_TowerTheme Theme)
 {
+	// GetThemeNameKR: 이름은 KR 이지만 현재 언어 오버레이가 있으면 번역문을 반환한다(첨탑 층 표시용).
 	switch (Theme)
 	{
-	case ECNF_TowerTheme::Library:     return TEXT("도서관");
-	case ECNF_TowerTheme::Ocean:       return TEXT("바다");
-	case ECNF_TowerTheme::Forest:      return TEXT("숲");
-	case ECNF_TowerTheme::MachineCity: return TEXT("기계도시");
-	case ECNF_TowerTheme::Cave:        return TEXT("바위터널");
-	case ECNF_TowerTheme::Lava:        return TEXT("용암지대");
-	case ECNF_TowerTheme::Ice:         return TEXT("설원지대");
-	case ECNF_TowerTheme::Fog:         return TEXT("안개지대");
-	case ECNF_TowerTheme::Sky:         return TEXT("천공");
-	case ECNF_TowerTheme::Space:       return TEXT("우주");
-	case ECNF_TowerTheme::HolyAltar:   return TEXT("신성한 제단");
-	default:                           return TEXT("도서관");
+	case ECNF_TowerTheme::Library:     return CNFLOC("UI.Theme.Library", "도서관").ToString();
+	case ECNF_TowerTheme::Ocean:       return CNFLOC("UI.Theme.Ocean", "바다").ToString();
+	case ECNF_TowerTheme::Forest:      return CNFLOC("UI.Theme.Forest", "숲").ToString();
+	case ECNF_TowerTheme::MachineCity: return CNFLOC("UI.Theme.MachineCity", "기계도시").ToString();
+	case ECNF_TowerTheme::Cave:        return CNFLOC("UI.Theme.Cave", "바위터널").ToString();
+	case ECNF_TowerTheme::Lava:        return CNFLOC("UI.Theme.Lava", "용암지대").ToString();
+	case ECNF_TowerTheme::Ice:         return CNFLOC("UI.Theme.Ice", "설원지대").ToString();
+	case ECNF_TowerTheme::Fog:         return CNFLOC("UI.Theme.Fog", "안개지대").ToString();
+	case ECNF_TowerTheme::Sky:         return CNFLOC("UI.Theme.Sky", "천공").ToString();
+	case ECNF_TowerTheme::Space:       return CNFLOC("UI.Theme.Space", "우주").ToString();
+	case ECNF_TowerTheme::HolyAltar:   return CNFLOC("UI.Theme.HolyAltar", "신성한 제단").ToString();
+	default:                           return CNFLOC("UI.Theme.Library", "도서관").ToString();
 	}
 }
 

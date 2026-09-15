@@ -177,26 +177,26 @@ void UCNF_OptionsMenu::SetupComboBoxes()
 	if (ComboBox_WindowMode)
 	{
 		ComboBox_WindowMode->ClearOptions();
-		ComboBox_WindowMode->AddOption(TEXT("전체 화면 (Fullscreen)"));
-		ComboBox_WindowMode->AddOption(TEXT("창 모드 (Windowed)"));
-		ComboBox_WindowMode->AddOption(TEXT("전체 창 모드 (Windowed Fullscreen)"));
+		// 옵션 순서(인덱스)가 곧 창모드를 의미한다 → OnWindowModeSelected 는 문자열이 아니라 인덱스로 분기하므로
+		// 아래 표시 문구는 자유롭게 번역해도 콜백 로직이 깨지지 않는다.
+		ComboBox_WindowMode->AddOption(CNFLOC("UI.Options.WindowMode.Fullscreen", "전체 화면 (Fullscreen)").ToString());          // index 0
+		ComboBox_WindowMode->AddOption(CNFLOC("UI.Options.WindowMode.Windowed", "창 모드 (Windowed)").ToString());                // index 1
+		ComboBox_WindowMode->AddOption(CNFLOC("UI.Options.WindowMode.WindowedFullscreen", "전체 창 모드 (Windowed Fullscreen)").ToString()); // index 2
 
 		if (GEngine && GEngine->GetGameUserSettings())
 		{
 			EWindowMode::Type Mode = GEngine->GetGameUserSettings()->GetFullscreenMode();
 			switch (Mode)
 			{
-			case EWindowMode::Fullscreen:
-				ComboBox_WindowMode->SetSelectedOption(TEXT("전체 화면 (Fullscreen)"));
-				break;
 			case EWindowMode::Windowed:
-				ComboBox_WindowMode->SetSelectedOption(TEXT("창 모드 (Windowed)"));
+				ComboBox_WindowMode->SetSelectedIndex(1);
 				break;
 			case EWindowMode::WindowedFullscreen:
-				ComboBox_WindowMode->SetSelectedOption(TEXT("전체 창 모드 (Windowed Fullscreen)"));
+				ComboBox_WindowMode->SetSelectedIndex(2);
 				break;
+			case EWindowMode::Fullscreen:
 			default:
-				ComboBox_WindowMode->SetSelectedOption(TEXT("전체 화면 (Fullscreen)"));
+				ComboBox_WindowMode->SetSelectedIndex(0);
 				break;
 			}
 		}
@@ -295,17 +295,20 @@ void UCNF_OptionsMenu::OnWindowModeSelected(FString SelectedItem, ESelectInfo::T
 		return;
 	}
 
-	if (SelectedItem.Contains(TEXT("Fullscreen")) && !SelectedItem.Contains(TEXT("Windowed Fullscreen")))
+	// 표시 문구가 번역되어도 안전하도록 문자열이 아닌 옵션 인덱스로 분기한다(AddOption 순서와 일치).
+	const int32 Index = ComboBox_WindowMode ? ComboBox_WindowMode->GetSelectedIndex() : 0;
+	switch (Index)
 	{
-		SettingsSub->SetWindowMode(EWindowMode::Fullscreen);
-	}
-	else if (SelectedItem.Contains(TEXT("Windowed Fullscreen")))
-	{
-		SettingsSub->SetWindowMode(EWindowMode::WindowedFullscreen);
-	}
-	else
-	{
+	case 1:
 		SettingsSub->SetWindowMode(EWindowMode::Windowed);
+		break;
+	case 2:
+		SettingsSub->SetWindowMode(EWindowMode::WindowedFullscreen);
+		break;
+	case 0:
+	default:
+		SettingsSub->SetWindowMode(EWindowMode::Fullscreen);
+		break;
 	}
 }
 

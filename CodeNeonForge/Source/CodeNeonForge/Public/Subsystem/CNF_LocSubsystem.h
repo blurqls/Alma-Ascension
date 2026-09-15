@@ -6,6 +6,7 @@
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "UObject/ObjectKey.h"
 #include "Engine/TimerHandle.h"
+#include "Containers/Ticker.h"
 #include "CNF_LocSubsystem.generated.h"
 
 class UDataTable;
@@ -71,6 +72,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Loc", meta = (DisplayName = "Get Loc Text"))
 	static FText GetLocText(const FString& Key, FText KoDefault);
 
+	/* Text 섹션(한글 원문 키) 기반 번역. FText::Format 템플릿이나 ToolTip 처럼 라이브 위젯 스캐너가
+	 * 못 잡는 곳에서 "표시 직전"에 호출한다. 현재 언어 매핑이 없거나 ko 이면 원문 그대로 반환.
+	 * 예: FText::Format(TranslateBySource(FormatTemplate), Args) */
+	static FText TranslateBySource(const FText& KoSource);
+
 	/* 월드 컨텍스트로 현재 인스턴스 획득 헬퍼 */
 	static UCNF_LocSubsystem* Get(const UObject* WorldContextObject);
 
@@ -90,8 +96,9 @@ private:
 	/* WBP 위젯 인스턴스별 텍스트 스냅샷 (자동 현지화 재적용/복원용) */
 	TMap<FObjectKey, FCNF_WidgetTextSnapshot> WidgetSnaps;
 
-	/* 새로 생성되는 위젯까지 자동 반영하기 위한 주기 스캔 타이머 */
-	FTimerHandle WidgetLocTimer;
+	/* 새로 생성되는 위젯을 매 프레임 즉시 반영해 언어전환/화면진입 시 한글 깜빡임(폴링 지연)을 없애는 틱 핸들.
+	 * 현재 언어가 ko 가 아닐 때만 등록된다. */
+	FTSTicker::FDelegateHandle WidgetLocTickerHandle;
 
 	void ApplyLanguageInternal(const FString& Culture);
 	bool LoadOverridesFromJson(const FString& Culture);

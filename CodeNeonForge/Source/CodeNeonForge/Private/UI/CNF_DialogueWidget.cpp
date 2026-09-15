@@ -3,6 +3,7 @@
 #include "UI/CNF_DialogueWidget.h"
 #include "Character/CNF_HallPlayerController.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
@@ -419,8 +420,9 @@ void UCNF_DialogueWidget::UpdateAffinityUI()
 
 		if (Text_AffinityLevel)
 		{
-			Text_AffinityLevel->SetText(FText::FromString(
-				FString::Printf(TEXT("💖 호감도 Lv.%d (%d/100)"), Level, PointsInLevel)));
+			Text_AffinityLevel->SetText(FText::Format(
+				CNFLOC("UI.Dialogue.AffinityFmt", "💖 호감도 Lv.{0} ({1}/100)"),
+				FText::AsNumber(Level), FText::AsNumber(PointsInLevel)));
 		}
 
 		if (ProgressBar_Affinity)

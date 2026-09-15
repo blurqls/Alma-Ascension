@@ -1,8 +1,6 @@
 {
   "_README": "CodeNeonForge English overlay. Content sections (Card/Relic/Monster/Potion/Battle/Event/Dialogue/Enchantment/Character/Achievement) are keyed as <Table>.<RowName>.<FTextPropertyName> and override DataTable FText in-place. UI/Ench/Char sections back the CNFLOC() macro in code. The Text section auto-translates WBP designer-authored text by Korean source string (no per-widget work). Missing keys fall back to the Korean source. Do NOT translate the keys, only the values.",
-
   "Text": {
-    "_README": "WBP(위젯BP)에 직접 입력한 텍스트 자동 번역. 키=화면에 보이는 한글 원문 그대로, 값=번역. 위젯을 하나도 안 건드려도 자동 교체됨. 아래는 예시이니 실제 문구로 교체/추가하세요.",
     "게임 시작": "Start Game",
     "이어하기": "Continue",
     "설정": "Settings",
@@ -14,9 +12,59 @@
     "몬스터 도감": "Monster Codex",
     "포션 연구실": "Potion Lab",
     "🔒 봉인됨": "🔒 Sealed",
-    "🔇 침묵": "🔇 Silenced"
+    "🔇 침묵": "🔇 Silenced",
+    "일반 몬스터 (Minion)": "Normal Monster (Minion)",
+    "★ 엘리트 몬스터 (Elite)": "★ Elite Monster (Elite)",
+    "💀 보스 (Boss)": "💀 Boss",
+    "공격": "Attack",
+    "방어": "Defend",
+    "강화": "Buff",
+    "약화": "Debuff",
+    "피해를 줍니다.": "Deals damage.",
+    "방어도를 얻습니다.": "Gains Block.",
+    "자신을 강화합니다.": "Buffs itself.",
+    "당신을 약화시킵니다.": "Weakens you.",
+    "취약 {0}: 받는 피해가 50% 증가합니다.": "Vulnerable {0}: Takes 50% more damage.",
+    "약화 {0}: 주는 피해가 25% 감소합니다.": "Weak {0}: Deals 25% less damage.",
+    "감전 {0}: 4스택이 되면 다음 턴 행동불가가 됩니다.": "Shock {0}: At 4 stacks, becomes Stunned next turn.",
+    "행동불가 {0}: 해당 턴 동안 행동할 수 없습니다.": "Stunned {0}: Cannot act during that turn.",
+    "힘 {0}: 공격 피해가 {0} 증가합니다.": "Strength {0}: Attack damage increased by {0}.",
+    "민첩 {0}: 방어도 획득량이 {0} 증가합니다.": "Dexterity {0}: Block gained increased by {0}.",
+    "게임 종료": "Quit Game",
+    "옵션": "Options",
+    "뒤로가기": "Back",
+    "입장하기": "Enter",
+    "던전": "Dungeon",
+    "세이브초기화": "Reset Save",
+    "턴 넘기기": "End Turn",
+    "일반 전투": "Normal Combat",
+    "에픽 전투": "Epic Combat",
+    "보스": "Boss",
+    "상점": "Shop",
+    "이벤트": "Event",
+    "휴식처": "Rest Site",
+    "옵션 설정 (OPTIONS)": "Options",
+    "화면 모드": "Screen Mode",
+    "해상도": "Resolution",
+    "마스터 음량": "Master Volume",
+    "BGM 음량": "BGM Volume",
+    "SFX 음량": "SFX Volume",
+    "AI 보정 모드": "AI Correction Mode",
+    "전투 2배속": "Combat 2x Speed",
+    "적용 및 저장": "Apply & Save",
+    "닫기": "Close",
+    "카드 목록": "Card List",
+    "강화 상태 보기": "View Upgraded",
+    "캐릭터 통계": "Character Stats",
+    "도전 이력": "Run History",
+    "명칭 또는 효과 검색...": "Search by name or effect...",
+    "모든 카드들을 확인해보세요.": "Check out all cards.",
+    "모든 적들을 확인해보세요.": "Check out all enemies.",
+    "유물들을 살펴보세요.": "Browse the relics.",
+    "다양한 포션들을 관찰해보세요.": "Observe various potions.",
+    "오니 히메": "Oni Hime",
+    "일반 난이도: 바벨탑의 표준 시련이 진행됩니다.": "Normal Difficulty: The standard trial of the Babel Tower proceeds."
   },
-
   "Ench": {
     "Venom": "[Poison]",
     "Sharp": "[Sharp]",
@@ -36,7 +84,6 @@
     "OrmaEmber": "[Orma's Ember]",
     "Instinct": "[Instinct]"
   },
-
   "Char": {
     "OA": {
       "Name": "Ironclad (Agent A)",
@@ -57,7 +104,6 @@
       "RelicDesc": "At the start of combat, channel 1 Lightning orb."
     }
   },
-
   "UI": {
     "Common": {
       "Skip": "Skip",
@@ -70,7 +116,14 @@
       "RelicTitle": "Relic Collection",
       "MonsterTitle": "Monster Codex",
       "PotionTitle": "Potion Lab",
-      "HPFormat": "Max HP: {0} HP"
+      "HPFormat": "Max HP: {0} HP",
+      "PotionEffect": {
+        "Heal": "Restore {0} HP instantly",
+        "Energy": "Recharge {0} Energy (Mana)",
+        "Block": "Gain {0} Block",
+        "Weak": "Apply Weak for {0} turns to all enemies",
+        "Bomb": "Deal {0} bomb damage to all enemies"
+      }
     },
     "Campfire": {
       "HealFormat": "+{0} HP restored"
@@ -141,23 +194,460 @@
       "NotEnoughGold": "Not enough gold!",
       "PurchaseFailed": "Cannot purchase",
       "SlotsFull": "Slots full!"
+    },
+    "Dialogue": {
+      "AffinityFmt": "💖 Affinity Lv.{0} ({1}/100)"
+    },
+    "Theme": {
+      "Library": "Library",
+      "Ocean": "Ocean",
+      "Forest": "Forest",
+      "MachineCity": "Machine City",
+      "Cave": "Rocky Tunnel",
+      "Lava": "Lava Zone",
+      "Ice": "Snowfield",
+      "Fog": "Foglands",
+      "Sky": "Firmament",
+      "Space": "Space",
+      "HolyAltar": "Holy Altar"
+    },
+    "Options": {
+      "WindowMode": {
+        "Fullscreen": "Fullscreen",
+        "Windowed": "Windowed",
+        "WindowedFullscreen": "Windowed Fullscreen"
+      }
     }
   },
-
   "Card": {
-    "_example": "Row C_Strike below shows the content format; add real rows keyed by RowName. Remove this note when done.",
-    "C_Strike": {
-      "CardName": "Strike",
+    "C_OA_001_Strike": {
+      "CardName": "Mace Smash!",
       "Description": "Deal {dmg} damage."
+    },
+    "C_OB_001_Strike": {
+      "CardName": "Fire Cannon Blast!",
+      "Description": "Deal {dmg} damage."
+    },
+    "C_OC_001_Strike": {
+      "CardName": "Swift Claw!",
+      "Description": "Deal {dmg} damage."
+    },
+    "C_OA_002_Defend": {
+      "CardName": "Mace Guard",
+      "Description": "Gain {block} Block."
+    },
+    "C_OB_002_Defend": {
+      "CardName": "Deploy Barrier",
+      "Description": "Gain {block} Block."
+    },
+    "C_OC_002_Defend": {
+      "CardName": "Raise Ward",
+      "Description": "Gain {block} Block."
+    },
+    "C_OA_003_Bash": {
+      "CardName": "Mace Rend!",
+      "Description": "Deal {dmg} damage and apply {vuln} Vulnerable."
+    },
+    "C_OB_003_Bash": {
+      "CardName": "Thorn Cannon",
+      "Description": "Deal {dmg} damage and apply {vuln} Vulnerable."
+    },
+    "C_OC_003_Bash": {
+      "CardName": "Night Raid!",
+      "Description": "Deal {dmg} damage and apply {vuln} Vulnerable."
+    },
+    "C_OA_004_Neutralize": {
+      "CardName": "Demon Aura!",
+      "Description": "Deal {dmg} damage and apply {weak} Weak."
+    },
+    "C_OB_004_Neutralize": {
+      "CardName": "Sticky Bomb!",
+      "Description": "Deal {dmg} damage and apply {weak} Weak."
+    },
+    "C_OC_004_Neutralize": {
+      "CardName": "Steal!",
+      "Description": "Deal {dmg} damage and apply {weak} Weak."
+    },
+    "C_OA_005_MarkStarter": {
+      "CardName": "Demon Brand!",
+      "Description": "Deal {dmg} damage and apply Mark."
+    },
+    "C_OB_005_MarkStarter": {
+      "CardName": "Paint Round!",
+      "Description": "Deal {dmg} damage and apply Mark."
+    },
+    "C_OC_005_MarkStarter": {
+      "CardName": "Sigil Art",
+      "Description": "Deal {dmg} damage and apply Mark."
+    },
+    "C_OC_011_TwinStrike": {
+      "CardName": "Rapid Double Claw!",
+      "Description": "Deal {dmg} damage {hits} times."
+    },
+    "C_OC_012_PommelStrike": {
+      "CardName": "Hand Faster Than Eye!",
+      "Description": "Deal {dmg} damage and draw {draw} card(s)."
+    },
+    "C_OA_013_HeavyBlade": {
+      "CardName": "Helm Splitter!",
+      "Description": "Deal {dmg} damage. (Strength applies {scale}x)"
+    },
+    "C_OB_014_PerfectedStrike": {
+      "CardName": "Charged Shot",
+      "Description": "Deal {dmg} damage. Deals +{scale} more for each 'Strike' card in your deck. (Currently +{bonus})"
+    },
+    "C_OB_015_SwordBoomerang": {
+      "CardName": "Rapid Fire",
+      "Description": "Deal {dmg} damage to random enemies {hits} times."
+    },
+    "C_OA_016_Cleave": {
+      "CardName": "Demon Thunder Strike",
+      "Description": "Deal {dmg} damage to ALL enemies."
+    },
+    "C_OB_016_Cleave": {
+      "CardName": "Tamaya~",
+      "Description": "Deal {dmg} damage to ALL enemies."
+    },
+    "C_OC_016_Cleave": {
+      "CardName": "Weasel Wind!",
+      "Description": "Deal {dmg} damage to ALL enemies."
+    },
+    "C_OA_017_BloodForBlood": {
+      "CardName": "Demon Fury",
+      "Description": "Costs 1 less for each time you took damage this combat. Deal {dmg} damage."
+    },
+    "C_OB_017_BloodForBlood": {
+      "CardName": "Counter Shield",
+      "Description": "Costs 1 less for each time you took damage this combat. Deal {dmg} damage."
+    },
+    "C_OC_017_BloodForBlood": {
+      "CardName": "Vengeance",
+      "Description": "Costs 1 less for each time you took damage this combat. Deal {dmg} damage."
+    },
+    "C_OB_018_Rampage": {
+      "CardName": "Recycled Round",
+      "Description": "Deal {dmg} damage. +{scale} for each card played this turn. (Currently +{bonus})"
+    },
+    "C_OA_019_SearingBlow": {
+      "CardName": "Great Spin Swing!",
+      "Description": "Deal {dmg} damage. This card can be upgraded any number of times."
+    },
+    "C_OA_020_Bludgeon": {
+      "CardName": "Demon Thunder Maul",
+      "Description": "Deal {dmg} devastating damage."
+    },
+    "C_OB_020_Bludgeon": {
+      "CardName": "Collapse Puppet Cannon",
+      "Description": "Deal {dmg} devastating damage."
+    },
+    "C_OC_020_Bludgeon": {
+      "CardName": "Clone Beatdown",
+      "Description": "Deal {dmg} devastating damage."
+    },
+    "C_OC_021_Clothesline": {
+      "CardName": "Liver Stab",
+      "Description": "Deal {dmg} damage and apply {weak} Weak."
+    },
+    "C_OA_022_Uppercut": {
+      "CardName": "Demon Shell Breaker",
+      "Description": "Deal {dmg} damage, apply {weak} Weak and {vuln} Vulnerable."
+    },
+    "C_OA_023_Dropkick": {
+      "CardName": "Demon Weakpoint",
+      "Description": "Deal {dmg} damage. If the enemy is Vulnerable, gain 1 Mana and draw 1 card."
+    },
+    "C_OC_024_HeelHook": {
+      "CardName": "Left-Hand Harvest!",
+      "Description": "Deal {dmg} damage. If the enemy is Weak, gain 1 Mana and draw 1 card."
+    },
+    "C_OB_025_Shockwave": {
+      "CardName": "Tear Gas",
+      "Description": "Exhaust. Apply {weak} Weak and {vuln} Vulnerable to ALL enemies."
+    },
+    "C_OA_026_Disarm": {
+      "CardName": "Demon Threat",
+      "Description": "Exhaust. Permanently reduce the target's Strength by 2."
+    },
+    "C_OB_027_MarkStrike": {
+      "CardName": "Lock On",
+      "Description": "Deal {dmg} damage and leave a Mark."
+    },
+    "C_OC_027_MarkStrike": {
+      "CardName": "Marking",
+      "Description": "Deal {dmg} damage and leave a Mark."
+    },
+    "C_OC_028_MarkFinisher": {
+      "CardName": "Hit Again!",
+      "Description": "Deal {dmg} damage. If the target is Marked, deal double damage and consume the Mark."
+    },
+    "C_OB_029_MarkDetonation": {
+      "CardName": "Self-Detonator",
+      "Description": "Detonate all Marked enemies for {dmg} damage and consume their Marks."
+    },
+    "C_OB_030_Terror": {
+      "CardName": "Flashbang!",
+      "Description": "Exhaust. Apply {vuln} Vulnerable to the enemy."
+    },
+    "C_OA_031_IronWave": {
+      "CardName": "Iron Mountain Shoulder",
+      "Description": "Gain {block} Block and deal {dmg} damage."
+    },
+    "C_OB_032_ShrugItOff": {
+      "CardName": "+ Barrier",
+      "Description": "Gain {block} Block and draw {draw} card(s)."
+    },
+    "C_OC_033_Armaments": {
+      "CardName": "Ashura Balbalta",
+      "UpgradedDescription": "Gain {block} Block. Upgrade all cards in your hand for the rest of combat.",
+      "Description": "Gain {block} Block. Upgrade a card in your hand for the rest of combat."
+    },
+    "C_OA_034_BodySlam": {
+      "CardName": "Demon Iron Crush",
+      "Description": "Deal damage equal to your current Block ({dmg})."
+    },
+    "C_OC_035_GhostArmor": {
+      "CardName": "Air Coat",
+      "Description": "Ethereal. Gain {block} Block."
+    },
+    "C_OB_036_FlameBarrier": {
+      "CardName": "Flame Barrier",
+      "Description": "Gain {block} Block. This turn, reflect 4 damage to attackers when hit."
+    },
+    "C_OC_037_PowerThrough": {
+      "CardName": "Pot-Lid Block",
+      "Description": "Gain {block} Block. Add 2 [Wound] cards to your hand."
+    },
+    "C_OC_038_Impervious": {
+      "CardName": "Earthen Wall",
+      "Description": "Exhaust. Gain {block} Block."
+    },
+    "C_OA_041_DemonForm": {
+      "CardName": "Demon Power Amplify",
+      "Description": "At the start of each turn, gain {buff} Strength."
+    },
+    "C_OB_042_Metallicize": {
+      "CardName": "Armor Plating",
+      "Description": "At the end of each turn, gain {buff} Block."
+    },
+    "C_OC_043_MachineLearning": {
+      "CardName": "Sleight of Hand",
+      "Description": "At the start of each turn, draw {buff} additional card(s)."
+    },
+    "C_OC_044_NoxiousFumes": {
+      "CardName": "Sea Urchin",
+      "Description": "At the start of each turn, deal {buff} damage to ALL enemies."
+    },
+    "C_OA_045_Inflame": {
+      "CardName": "Demon Roar",
+      "Description": "Gain {buff} Strength."
+    },
+    "C_OA_046_SpotWeakness": {
+      "CardName": "Sixth Sense",
+      "UpgradedDescription": "If the enemy intends to attack, gain 4 Strength.",
+      "Description": "If the enemy intends to attack, gain 3 Strength."
+    },
+    "C_OB_047_Barricade": {
+      "CardName": "Hold Fast",
+      "Description": "Block is no longer reset at the start of your turn."
+    },
+    "C_OB_048_FeelNoPain": {
+      "CardName": "Recycle Armor",
+      "UpgradedDescription": "Whenever a card is Exhausted, gain 4 Block.",
+      "Description": "Whenever a card is Exhausted, gain 3 Block."
+    },
+    "C_OA_051_Carnage": {
+      "CardName": "Demon Full-Body Strike",
+      "Description": "Ethereal. Deal {dmg} heavy damage."
+    },
+    "C_OB_051_Carnage": {
+      "CardName": "Makeshift Puppet Cannon",
+      "Description": "Ethereal. Deal {dmg} heavy damage."
+    },
+    "C_OC_051_Carnage": {
+      "CardName": "All-Out Effort",
+      "Description": "Ethereal. Deal {dmg} heavy damage."
+    },
+    "C_OB_052_Havoc": {
+      "CardName": "Quick Draw",
+      "Description": "Play the top card of your draw pile for free and Exhaust it."
+    },
+    "C_OB_053_Offering": {
+      "CardName": "Self-Repair",
+      "Description": "Exhaust. Gain 2 Energy and draw {draw} card(s)."
+    },
+    "C_OA_054_FiendFire": {
+      "CardName": "Demon Deathblow",
+      "Description": "Exhaust. Exhaust all cards in your hand. Deal {dmg} damage for each card Exhausted this way."
+    },
+    "C_OB_054_FiendFire": {
+      "CardName": "Scramble Cannon",
+      "Description": "Exhaust. Exhaust all cards in your hand. Deal {dmg} damage for each card Exhausted this way."
+    },
+    "C_OC_054_FiendFire": {
+      "CardName": "Thief's Resolve",
+      "Description": "Exhaust. Exhaust all cards in your hand. Deal {dmg} damage for each card Exhausted this way."
+    },
+    "C_OA_055_SeeingRed": {
+      "CardName": "Meditation",
+      "Description": "Exhaust. Gain {energy} Energy."
+    },
+    "C_OB_055_SeeingRed": {
+      "CardName": "Recharge",
+      "Description": "Exhaust. Gain {energy} Energy."
+    },
+    "C_OC_055_SeeingRed": {
+      "CardName": "Breathing",
+      "Description": "Exhaust. Gain {energy} Energy."
+    },
+    "C_OA_056_Reaper": {
+      "CardName": "Energy Drain",
+      "Description": "Deal {dmg} damage to ALL enemies. Heal HP equal to unblocked damage."
+    },
+    "C_OB_056_Reaper": {
+      "CardName": "Energy Magnet",
+      "Description": "Deal {dmg} damage to ALL enemies. Heal HP equal to unblocked damage."
+    },
+    "C_091_Wound": {
+      "CardName": "Sealing Chains",
+      "Description": "Unplayable."
+    },
+    "C_092_Dazed": {
+      "CardName": "Red Tag",
+      "Description": "Unplayable. Ethereal."
+    },
+    "C_093_Clumsy": {
+      "CardName": "Corroded Card",
+      "Description": "No effect."
     }
   },
-  "Relic": {},
-  "Monster": {},
-  "Potion": {},
+  "Relic": {
+    "RelicTest": {
+      "RelicName": "Oni Mask",
+      "Description": "Effect of the Oni Mask"
+    },
+    "NewRow": {
+      "RelicName": "RelicTest2"
+    },
+    "Relic_Omamori": {
+      "RelicName": "Omamori",
+      "Description": "By the power of the charm, gain 1 Strength on the first turn."
+    }
+  },
+  "Monster": {
+    "TMonster_001": {
+      "MonsterName": "Flying Book"
+    },
+    "TMonster_002": {
+      "MonsterName": "Walking Inkpot"
+    },
+    "TMonster_003": {
+      "MonsterName": "Flying Golden Book"
+    },
+    "TMonster_004": {
+      "MonsterName": "Crab"
+    },
+    "TMonster_005": {
+      "MonsterName": "Jellyfish"
+    },
+    "TMonster_006": {
+      "MonsterName": "Palm Tree"
+    },
+    "TMonster_007": {
+      "MonsterName": "Archer"
+    },
+    "TMonster_008": {
+      "MonsterName": "Walking Tree"
+    },
+    "TMonster_009": {
+      "MonsterName": "Squirrel"
+    },
+    "TMonster_010": {
+      "MonsterName": "Bandit Underling"
+    },
+    "TMonster_011": {
+      "MonsterName": "Bandit Matron"
+    },
+    "TBoss_001": {
+      "MonsterName": "Tome Golem"
+    },
+    "TBoss_002": {
+      "MonsterName": "Marina"
+    },
+    "TBoss_003": {
+      "MonsterName": "Deepwood, Forest God"
+    }
+  },
+  "Potion": {
+    "Potion1": {
+      "PotionName": "Test Potion 1"
+    },
+    "Potion2": {
+      "PotionName": "Test Potion 2"
+    },
+    "Potion3": {
+      "PotionName": "Test Potion 3"
+    },
+    "Potion4": {
+      "PotionName": "Test Potion 4"
+    },
+    "Potion5": {
+      "PotionName": "Test Potion 5"
+    }
+  },
   "Battle": {},
-  "Event": {},
+  "Event": {
+    "TEV_001": {
+      "EventTitle": "Will Digging Turn Up a Card?",
+      "DescriptionText": "You see a card half-buried in the sand."
+    },
+    "TEV_002": {
+      "EventTitle": "The Old Woman's Trade",
+      "DescriptionText": "From a stall veiled by a tent, only what seems to be an old woman's hand reaches out."
+    },
+    "TEV_003": {
+      "EventTitle": "The Clown's Gamble",
+      "DescriptionText": "A room lit by a single bulb in the dark.\nA clown stands there, grinning. \nWon't you gamble with me? Guess right and I'll double your gold.\nThe clown produces three cups. \n\"Which cup hides the coin?\"\n"
+    },
+    "TEV_004": {
+      "EventTitle": "Hot Spring",
+      "DescriptionText": "Why is there a hot spring here..."
+    },
+    "TEV_005": {
+      "EventTitle": "Explorer with a Drill",
+      "DescriptionText": "You're offered a drill and urged to dig into the ground."
+    },
+    "TEV_006": {
+      "EventTitle": "Giant Mousetrap",
+      "DescriptionText": "A tempting piece of cheese sits on a giant mousetrap. The temptation is irresistible."
+    },
+    "TEV_007": {
+      "EventTitle": "Two Potions",
+      "DescriptionText": "A green potion and a red potion sit on the table. You'll only know their effects by drinking them."
+    },
+    "TEV_008": {
+      "EventTitle": "The Ritual",
+      "DescriptionText": "A knife and a pentagram lie on the table. There are clear traces of someone who sacrificed themselves here to gain power."
+    },
+    "TEV_009": {
+      "EventTitle": "Monster Gate A",
+      "DescriptionText": "You open your eyes to a strange library.\nA huge number of books have surrounded you."
+    }
+  },
   "Dialogue": {},
   "Enchantment": {},
-  "Character": {},
-  "Achievement": {}
+  "Character": {
+    "OA": {
+      "CharacterName": "Oni Hime",
+      "Description": "The young princess and leader of the Oni clan.\nA powerful build that deals big damage all at once.\n(Actually afraid of frogs.)",
+      "StartingRelicName": "Charm"
+    },
+    "OB": {
+      "CharacterName": "asd"
+    }
+  },
+  "Achievement": {
+    "FirstDungeon": {
+      "DisplayName": "Test"
+    }
+  }
 }

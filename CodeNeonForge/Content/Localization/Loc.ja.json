@@ -1,8 +1,6 @@
 {
-  "_README": "CodeNeonForge 日本語オーバーレイ。コンテンツ(Card/Relic/...)は <Table>.<RowName>.<FTextプロパティ名> のキーで DataTable の FText を実行時に上書きします。UI/Ench/Char は コード内 CNFLOC() マクロ用です。Text セクションは WBP に直接入力した文字列を韓国語原文をキーに自動翻訳します(ウィジェット改変不要)。キーが無い項目は韓国語原文にフォールバックします。キーは翻訳せず、値のみ翻訳してください。",
-
+  "_README": "CodeNeonForge 日本語オーバーレイ。コンテンツ(Card/Relic/...)は <Table>.<RowName>.<FTextプロパティ名> のキーで DataTable の FText を実行時に上書きします。UI/Ench/Char は コード内 CNFLOC() マクロ用です。Text セクションは WBP に直接入力した文字列を韓国語原文をキーに自動翻訳します。キーが無い項目は韓国語原文にフォールバックします。キーは翻訳せず、値のみ翻訳してください。",
   "Text": {
-    "_README": "WBP(ウィジェットBP)に直接入力した文字列の自動翻訳。キー=画面に表示される韓国語原文そのまま、値=翻訳。ウィジェットを一切触らなくても自動置換される。以下は例なので実際の文言に置換/追加してください。",
     "게임 시작": "ゲーム開始",
     "이어하기": "つづきから",
     "설정": "設定",
@@ -14,9 +12,59 @@
     "몬스터 도감": "モンスター図鑑",
     "포션 연구실": "ポーション研究室",
     "🔒 봉인됨": "🔒 封印",
-    "🔇 침묵": "🔇 沈黙"
+    "🔇 침묵": "🔇 沈黙",
+    "일반 몬스터 (Minion)": "通常モンスター (Minion)",
+    "★ 엘리트 몬스터 (Elite)": "★ エリートモンスター (Elite)",
+    "💀 보스 (Boss)": "💀 ボス (Boss)",
+    "공격": "攻撃",
+    "방어": "防御",
+    "강화": "強化",
+    "약화": "弱体",
+    "피해를 줍니다.": "ダメージを与えます。",
+    "방어도를 얻습니다.": "ブロックを得ます。",
+    "자신을 강화합니다.": "自身を強化します。",
+    "당신을 약화시킵니다.": "あなたを弱体化させます。",
+    "취약 {0}: 받는 피해가 50% 증가합니다.": "弱点 {0}：受けるダメージが50%増加します。",
+    "약화 {0}: 주는 피해가 25% 감소합니다.": "弱体 {0}：与えるダメージが25%減少します。",
+    "감전 {0}: 4스택이 되면 다음 턴 행동불가가 됩니다.": "感電 {0}：4スタックになると次のターン行動不能になります。",
+    "행동불가 {0}: 해당 턴 동안 행동할 수 없습니다.": "行動不能 {0}：そのターンの間、行動できません。",
+    "힘 {0}: 공격 피해가 {0} 증가합니다.": "力 {0}：攻撃ダメージが{0}増加します。",
+    "민첩 {0}: 방어도 획득량이 {0} 증가합니다.": "敏捷 {0}：ブロック獲得量が{0}増加します。",
+    "게임 종료": "ゲーム終了",
+    "옵션": "オプション",
+    "뒤로가기": "戻る",
+    "입장하기": "入場する",
+    "던전": "ダンジョン",
+    "세이브초기화": "セーブ初期化",
+    "턴 넘기기": "ターン終了",
+    "일반 전투": "通常戦闘",
+    "에픽 전투": "エピック戦闘",
+    "보스": "ボス",
+    "상점": "ショップ",
+    "이벤트": "イベント",
+    "휴식처": "休憩所",
+    "옵션 설정 (OPTIONS)": "オプション設定 (OPTIONS)",
+    "화면 모드": "画面モード",
+    "해상도": "解像度",
+    "마스터 음량": "マスター音量",
+    "BGM 음량": "BGM音量",
+    "SFX 음량": "SFX音量",
+    "AI 보정 모드": "AI補正モード",
+    "전투 2배속": "戦闘2倍速",
+    "적용 및 저장": "適用して保存",
+    "닫기": "閉じる",
+    "카드 목록": "カード一覧",
+    "강화 상태 보기": "強化状態を見る",
+    "캐릭터 통계": "キャラクター統計",
+    "도전 이력": "挑戦履歴",
+    "명칭 또는 효과 검색...": "名称または効果で検索...",
+    "모든 카드들을 확인해보세요.": "全てのカードを確認してみましょう。",
+    "모든 적들을 확인해보세요.": "全ての敵を確認してみましょう。",
+    "유물들을 살펴보세요.": "遺物を見てみましょう。",
+    "다양한 포션들을 관찰해보세요.": "様々なポーションを観察してみましょう。",
+    "오니 히메": "鬼姫",
+    "일반 난이도: 바벨탑의 표준 시련이 진행됩니다.": "通常難易度：バベルの塔の標準試練が進行します。"
   },
-
   "Ench": {
     "Venom": "[毒]",
     "Sharp": "[鋭利]",
@@ -36,7 +84,6 @@
     "OrmaEmber": "[オルマの炎]",
     "Instinct": "[直感]"
   },
-
   "Char": {
     "OA": {
       "Name": "アイアンクラッド (エージェントA)",
@@ -57,7 +104,6 @@
       "RelicDesc": "戦闘開始時、雷のオーブを1個生成する。"
     }
   },
-
   "UI": {
     "Common": {
       "Skip": "スキップ",
@@ -70,7 +116,14 @@
       "RelicTitle": "遺物コレクション",
       "MonsterTitle": "モンスター図鑑",
       "PotionTitle": "ポーション研究室",
-      "HPFormat": "最大HP: {0} HP"
+      "HPFormat": "最大HP: {0} HP",
+      "PotionEffect": {
+        "Heal": "HPを{0}即時回復",
+        "Energy": "エネルギー(マナ)を{0}回復",
+        "Block": "ブロック +{0} 獲得",
+        "Weak": "敵全体に弱体を{0}ターン付与",
+        "Bomb": "敵全体に爆弾ダメージ{0}"
+      }
     },
     "Campfire": {
       "HealFormat": "+{0} HP回復"
@@ -141,23 +194,460 @@
       "NotEnoughGold": "ゴールド不足！",
       "PurchaseFailed": "購入不可",
       "SlotsFull": "スロット満杯！"
+    },
+    "Dialogue": {
+      "AffinityFmt": "💖 好感度 Lv.{0} ({1}/100)"
+    },
+    "Theme": {
+      "Library": "図書館",
+      "Ocean": "海",
+      "Forest": "森",
+      "MachineCity": "機械都市",
+      "Cave": "岩の洞窟",
+      "Lava": "溶岩地帯",
+      "Ice": "雪原地帯",
+      "Fog": "霧の地帯",
+      "Sky": "天空",
+      "Space": "宇宙",
+      "HolyAltar": "神聖な祭壇"
+    },
+    "Options": {
+      "WindowMode": {
+        "Fullscreen": "フルスクリーン",
+        "Windowed": "ウィンドウモード",
+        "WindowedFullscreen": "ボーダーレスウィンドウ"
+      }
     }
   },
-
   "Card": {
-    "_example": "下の C_Strike 行はコンテンツ形式の例です。RowName をキーに実際の行を追加してください。完了したらこの注記は削除して構いません。",
-    "C_Strike": {
-      "CardName": "ストライク",
+    "C_OA_001_Strike": {
+      "CardName": "鉄槌叩きつけ！",
       "Description": "{dmg} ダメージを与える。"
+    },
+    "C_OB_001_Strike": {
+      "CardName": "火筒砲発射！",
+      "Description": "{dmg} ダメージを与える。"
+    },
+    "C_OC_001_Strike": {
+      "CardName": "神速引っ掻き！",
+      "Description": "{dmg} ダメージを与える。"
+    },
+    "C_OA_002_Defend": {
+      "CardName": "鉄槌ガード",
+      "Description": "ブロックを {block} 得る。"
+    },
+    "C_OB_002_Defend": {
+      "CardName": "バリア展開",
+      "Description": "ブロックを {block} 得る。"
+    },
+    "C_OC_002_Defend": {
+      "CardName": "結界を張る",
+      "Description": "ブロックを {block} 得る。"
+    },
+    "C_OA_003_Bash": {
+      "CardName": "鉄槌引き裂き！",
+      "Description": "{dmg} ダメージを与え、弱点を {vuln} 付与する。"
+    },
+    "C_OB_003_Bash": {
+      "CardName": "棘の大砲",
+      "Description": "{dmg} ダメージを与え、弱点を {vuln} 付与する。"
+    },
+    "C_OC_003_Bash": {
+      "CardName": "夜襲！",
+      "Description": "{dmg} ダメージを与え、弱点を {vuln} 付与する。"
+    },
+    "C_OA_004_Neutralize": {
+      "CardName": "鬼気！",
+      "Description": "{dmg} ダメージを与え、弱体を {weak} 付与する。"
+    },
+    "C_OB_004_Neutralize": {
+      "CardName": "粘着爆弾！",
+      "Description": "{dmg} ダメージを与え、弱体を {weak} 付与する。"
+    },
+    "C_OC_004_Neutralize": {
+      "CardName": "盗み！",
+      "Description": "{dmg} ダメージを与え、弱体を {weak} 付与する。"
+    },
+    "C_OA_005_MarkStarter": {
+      "CardName": "帰化！",
+      "Description": "{dmg} ダメージを与え、印を付与する。"
+    },
+    "C_OB_005_MarkStarter": {
+      "CardName": "ペイント弾！",
+      "Description": "{dmg} ダメージを与え、印を付与する。"
+    },
+    "C_OC_005_MarkStarter": {
+      "CardName": "紋様術",
+      "Description": "{dmg} ダメージを与え、印を付与する。"
+    },
+    "C_OC_011_TwinStrike": {
+      "CardName": "快速2連引っ掻き！",
+      "Description": "{dmg} ダメージを {hits} 回与える。"
+    },
+    "C_OC_012_PommelStrike": {
+      "CardName": "手は目より速い！",
+      "Description": "{dmg} ダメージを与え、カードを {draw} 枚引く。"
+    },
+    "C_OA_013_HeavyBlade": {
+      "CardName": "兜割り！",
+      "Description": "{dmg} ダメージを与える。（力の効果を {scale} 倍適用）"
+    },
+    "C_OB_014_PerfectedStrike": {
+      "CardName": "チャージ射撃",
+      "Description": "{dmg} ダメージを与える。デッキ内の「ストライク」カード1枚につきダメージが +{scale} 増加する。（現在 +{bonus}）"
+    },
+    "C_OB_015_SwordBoomerang": {
+      "CardName": "連発射撃",
+      "Description": "ランダムな敵に {dmg} ダメージを {hits} 回与える。"
+    },
+    "C_OA_016_Cleave": {
+      "CardName": "鬼雷撃",
+      "Description": "全ての敵に {dmg} ダメージを与える。"
+    },
+    "C_OB_016_Cleave": {
+      "CardName": "た〜まや〜",
+      "Description": "全ての敵に {dmg} ダメージを与える。"
+    },
+    "C_OC_016_Cleave": {
+      "CardName": "イタチ風！",
+      "Description": "全ての敵に {dmg} ダメージを与える。"
+    },
+    "C_OA_017_BloodForBlood": {
+      "CardName": "鬼怒",
+      "Description": "この戦闘でダメージを受けるたびにコストが1減少する。{dmg} ダメージ。"
+    },
+    "C_OB_017_BloodForBlood": {
+      "CardName": "カウンターシールド",
+      "Description": "この戦闘でダメージを受けるたびにコストが1減少する。{dmg} ダメージ。"
+    },
+    "C_OC_017_BloodForBlood": {
+      "CardName": "復讐",
+      "Description": "この戦闘でダメージを受けるたびにコストが1減少する。{dmg} ダメージ。"
+    },
+    "C_OB_018_Rampage": {
+      "CardName": "リサイクル弾",
+      "Description": "{dmg} ダメージを与える。このターンに使用したカード1枚につき +{scale} 増加する。（現在 +{bonus}）"
+    },
+    "C_OA_019_SearingBlow": {
+      "CardName": "大回転振り！",
+      "Description": "{dmg} ダメージを与える。このカードは回数制限なく永久に強化できる。"
+    },
+    "C_OA_020_Bludgeon": {
+      "CardName": "鬼雷金砕棒",
+      "Description": "{dmg} の破壊的なダメージを与える。"
+    },
+    "C_OB_020_Bludgeon": {
+      "CardName": "崩壊傀儡砲",
+      "Description": "{dmg} の破壊的なダメージを与える。"
+    },
+    "C_OC_020_Bludgeon": {
+      "CardName": "分身ボコり",
+      "Description": "{dmg} の破壊的なダメージを与える。"
+    },
+    "C_OC_021_Clothesline": {
+      "CardName": "肝突き",
+      "Description": "{dmg} ダメージを与え、弱体を {weak} 付与する。"
+    },
+    "C_OA_022_Uppercut": {
+      "CardName": "鬼甲破撃",
+      "Description": "{dmg} ダメージを与え、弱体を {weak}、弱点を {vuln} 付与する。"
+    },
+    "C_OA_023_Dropkick": {
+      "CardName": "鬼弱点刺し",
+      "Description": "{dmg} ダメージを与える。敵が弱点状態なら、マナ1とカード1枚を得る。"
+    },
+    "C_OC_024_HeelHook": {
+      "CardName": "左手の刈り取り！",
+      "Description": "{dmg} ダメージを与える。敵が弱体状態なら、マナ1とカード1枚を得る。"
+    },
+    "C_OB_025_Shockwave": {
+      "CardName": "催涙弾",
+      "Description": "消滅。全ての敵に弱体を {weak}、弱点を {vuln} 付与する。"
+    },
+    "C_OA_026_Disarm": {
+      "CardName": "鬼脅",
+      "Description": "消滅。対象の敵の力を2永久に減少させる。"
+    },
+    "C_OB_027_MarkStrike": {
+      "CardName": "ロックオン",
+      "Description": "{dmg} ダメージを与え、印を残す。"
+    },
+    "C_OC_027_MarkStrike": {
+      "CardName": "マーキング",
+      "Description": "{dmg} ダメージを与え、印を残す。"
+    },
+    "C_OC_028_MarkFinisher": {
+      "CardName": "追い打ち！",
+      "Description": "{dmg} ダメージを与える。対象に印があれば2倍のダメージを与え、印を消費する。"
+    },
+    "C_OB_029_MarkDetonation": {
+      "CardName": "自爆弾",
+      "Description": "印のある全ての敵を爆破して {dmg} ダメージを与え、印を消費する。"
+    },
+    "C_OB_030_Terror": {
+      "CardName": "閃光弾！",
+      "Description": "消滅。敵に弱点を {vuln} ターン付与する。"
+    },
+    "C_OA_031_IronWave": {
+      "CardName": "鉄山靠",
+      "Description": "ブロックを {block} 得て、{dmg} ダメージを与える。"
+    },
+    "C_OB_032_ShrugItOff": {
+      "CardName": "＋バリア",
+      "Description": "ブロックを {block} 得て、カードを {draw} 枚引く。"
+    },
+    "C_OC_033_Armaments": {
+      "CardName": "アシュラ・バルバルタ",
+      "UpgradedDescription": "ブロックを {block} 得る。手札のカードをこの戦闘の間、強化する。",
+      "Description": "ブロックを {block} 得る。手札のカード1枚をこの戦闘の間、強化する。"
+    },
+    "C_OA_034_BodySlam": {
+      "CardName": "鬼鉄塊落",
+      "Description": "現在のブロック分のダメージ（{dmg}）を与える。"
+    },
+    "C_OC_035_GhostArmor": {
+      "CardName": "エアコート",
+      "Description": "揮発性。ブロックを {block} 得る。"
+    },
+    "C_OB_036_FlameBarrier": {
+      "CardName": "火炎バリア",
+      "Description": "ブロックを {block} 得る。このターン、被弾するたびに攻撃者へ4ダメージを反射する。"
+    },
+    "C_OC_037_PowerThrough": {
+      "CardName": "鍋蓋ガード",
+      "Description": "ブロックを {block} 得る。手札に[負傷]カードを2枚加える。"
+    },
+    "C_OC_038_Impervious": {
+      "CardName": "土壁",
+      "Description": "消滅。ブロックを {block} 得る。"
+    },
+    "C_OA_041_DemonForm": {
+      "CardName": "鬼力増幅",
+      "Description": "ターン開始時に力を {buff} 得る。"
+    },
+    "C_OB_042_Metallicize": {
+      "CardName": "装甲強化",
+      "Description": "ターン終了時にブロックを {buff} 得る。"
+    },
+    "C_OC_043_MachineLearning": {
+      "CardName": "手遊び",
+      "Description": "ターン開始時にカードを {buff} 枚多く引く。"
+    },
+    "C_OC_044_NoxiousFumes": {
+      "CardName": "ウニ",
+      "Description": "ターン開始時に全ての敵に {buff} ダメージを与える。"
+    },
+    "C_OA_045_Inflame": {
+      "CardName": "鬼気合",
+      "Description": "力を {buff} 得る。"
+    },
+    "C_OA_046_SpotWeakness": {
+      "CardName": "六感",
+      "UpgradedDescription": "敵が攻撃の意図なら力を4得る。",
+      "Description": "敵が攻撃の意図なら力を3得る。"
+    },
+    "C_OB_047_Barricade": {
+      "CardName": "固め",
+      "Description": "ターン開始時にブロックがリセットされず維持される。"
+    },
+    "C_OB_048_FeelNoPain": {
+      "CardName": "リサイクルアーマー",
+      "UpgradedDescription": "カードが消滅するたびにブロックを4得る。",
+      "Description": "カードが消滅するたびにブロックを3得る。"
+    },
+    "C_OA_051_Carnage": {
+      "CardName": "鬼気全身撃",
+      "Description": "揮発性。{dmg} の強力なダメージを与える。"
+    },
+    "C_OB_051_Carnage": {
+      "CardName": "急ごしらえ傀儡砲",
+      "Description": "揮発性。{dmg} の強力なダメージを与える。"
+    },
+    "C_OC_051_Carnage": {
+      "CardName": "全身全霊",
+      "Description": "揮発性。{dmg} の強力なダメージを与える。"
+    },
+    "C_OB_052_Havoc": {
+      "CardName": "クイックドロー",
+      "Description": "ドロー山札の一番上のカードをコストなしで使用し、消滅させる。"
+    },
+    "C_OB_053_Offering": {
+      "CardName": "自己修理",
+      "Description": "消滅。エネルギー2を得て、カードを {draw} 枚引く。"
+    },
+    "C_OA_054_FiendFire": {
+      "CardName": "鬼死必生撃",
+      "Description": "消滅。手札の全てのカードを消滅させる。消滅したカード1枚につき {dmg} ダメージを与える。"
+    },
+    "C_OB_054_FiendFire": {
+      "CardName": "スクランブルキャノン",
+      "Description": "消滅。手札の全てのカードを消滅させる。消滅したカード1枚につき {dmg} ダメージを与える。"
+    },
+    "C_OC_054_FiendFire": {
+      "CardName": "盗賊の覚悟",
+      "Description": "消滅。手札の全てのカードを消滅させる。消滅したカード1枚につき {dmg} ダメージを与える。"
+    },
+    "C_OA_055_SeeingRed": {
+      "CardName": "瞑想",
+      "Description": "消滅。エネルギーを {energy} 得る。"
+    },
+    "C_OB_055_SeeingRed": {
+      "CardName": "再充電",
+      "Description": "消滅。エネルギーを {energy} 得る。"
+    },
+    "C_OC_055_SeeingRed": {
+      "CardName": "呼吸",
+      "Description": "消滅。エネルギーを {energy} 得る。"
+    },
+    "C_OA_056_Reaper": {
+      "CardName": "気力吸収",
+      "Description": "全ての敵に {dmg} ダメージを与える。ブロックされなかったダメージ分HPを回復する。"
+    },
+    "C_OB_056_Reaper": {
+      "CardName": "エネルギーマグネット",
+      "Description": "全ての敵に {dmg} ダメージを与える。ブロックされなかったダメージ分HPを回復する。"
+    },
+    "C_091_Wound": {
+      "CardName": "封印の鎖",
+      "Description": "使用できない。"
+    },
+    "C_092_Dazed": {
+      "CardName": "赤い付箋",
+      "Description": "使用できない。揮発性。"
+    },
+    "C_093_Clumsy": {
+      "CardName": "腐食カード",
+      "Description": "効果なし。"
     }
   },
-  "Relic": {},
-  "Monster": {},
-  "Potion": {},
+  "Relic": {
+    "RelicTest": {
+      "RelicName": "鬼の面",
+      "Description": "鬼の面の効果"
+    },
+    "NewRow": {
+      "RelicName": "RelicTest2"
+    },
+    "Relic_Omamori": {
+      "RelicName": "お守り",
+      "Description": "お守りの力で最初のターンに力+1。"
+    }
+  },
+  "Monster": {
+    "TMonster_001": {
+      "MonsterName": "飛ぶ本"
+    },
+    "TMonster_002": {
+      "MonsterName": "歩くインク壺"
+    },
+    "TMonster_003": {
+      "MonsterName": "飛ぶ黄金の本"
+    },
+    "TMonster_004": {
+      "MonsterName": "ワタリガニ"
+    },
+    "TMonster_005": {
+      "MonsterName": "クラゲ"
+    },
+    "TMonster_006": {
+      "MonsterName": "ヤシの木"
+    },
+    "TMonster_007": {
+      "MonsterName": "弓兵"
+    },
+    "TMonster_008": {
+      "MonsterName": "歩く木"
+    },
+    "TMonster_009": {
+      "MonsterName": "リス"
+    },
+    "TMonster_010": {
+      "MonsterName": "盗賊団の下っ端"
+    },
+    "TMonster_011": {
+      "MonsterName": "盗賊団の女頭領"
+    },
+    "TBoss_001": {
+      "MonsterName": "書物ゴーレム"
+    },
+    "TBoss_002": {
+      "MonsterName": "マリナ"
+    },
+    "TBoss_003": {
+      "MonsterName": "森の神ディープウッド"
+    }
+  },
+  "Potion": {
+    "Potion1": {
+      "PotionName": "テストポーション1"
+    },
+    "Potion2": {
+      "PotionName": "テストポーション2"
+    },
+    "Potion3": {
+      "PotionName": "テストポーション3"
+    },
+    "Potion4": {
+      "PotionName": "テストポーション4"
+    },
+    "Potion5": {
+      "PotionName": "テストポーション5"
+    }
+  },
   "Battle": {},
-  "Event": {},
+  "Event": {
+    "TEV_001": {
+      "EventTitle": "土を掘ればカードがあるのか？",
+      "DescriptionText": "砂の中に埋もれたカードが見える。"
+    },
+    "TEV_002": {
+      "EventTitle": "老婆の交換",
+      "DescriptionText": "天幕で覆われた露店から、老婆のものと思われる手だけが伸びている。"
+    },
+    "TEV_003": {
+      "EventTitle": "ピエロの賭け",
+      "DescriptionText": "暗がりに電球が一つだけある部屋。\nピエロが笑って立っている。\n俺と賭けをしないか？当てたらゴールドを2倍にしてやる。\nピエロは三つのカップを取り出した。\n「どのカップにコインが入っているかな？」\n"
+    },
+    "TEV_004": {
+      "EventTitle": "温泉",
+      "DescriptionText": "なぜここに温泉が…"
+    },
+    "TEV_005": {
+      "EventTitle": "ドリルを持つ探検家",
+      "DescriptionText": "ドリルを貸すから土を掘ってみろと勧められた。"
+    },
+    "TEV_006": {
+      "EventTitle": "巨大なネズミ捕り",
+      "DescriptionText": "巨大なネズミ捕りの上に美味しそうなチーズが一切れ置かれている。抗いがたい誘惑を感じる。"
+    },
+    "TEV_007": {
+      "EventTitle": "二つのポーション",
+      "DescriptionText": "テーブルの上に緑色のポーションと赤色のポーションが置かれている。どんな効果かは飲んでみないと分からなそうだ。"
+    },
+    "TEV_008": {
+      "EventTitle": "儀式",
+      "DescriptionText": "テーブルの上に置かれたナイフと五芒星。誰かがこの場で自らを捧げ、力を得ていった痕跡がありありと残っている。"
+    },
+    "TEV_009": {
+      "EventTitle": "モンスターゲート A",
+      "DescriptionText": "目を覚ますと奇妙な図書館だった。\nおびただしい数の本に包囲された。"
+    }
+  },
   "Dialogue": {},
   "Enchantment": {},
-  "Character": {},
-  "Achievement": {}
+  "Character": {
+    "OA": {
+      "CharacterName": "鬼姫",
+      "Description": "鬼一族の幼き姫であり頭領。\n一度に大ダメージを与えるパワフルなビルド。\n（実はカエルを怖がっている。）",
+      "StartingRelicName": "お守り"
+    },
+    "OB": {
+      "CharacterName": "asd"
+    }
+  },
+  "Achievement": {
+    "FirstDungeon": {
+      "DisplayName": "テスト"
+    }
+  }
 }

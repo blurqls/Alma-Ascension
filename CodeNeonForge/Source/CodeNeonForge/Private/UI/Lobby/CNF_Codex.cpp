@@ -807,17 +807,18 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 
 			// 💡 마우스 호버 시 포션 공식 이름 및 효과 설명 툴팁(ToolTip) 실시간 표출!
 			const FString PotionNameStr = Row->PotionName.IsEmpty() ? Row->PotionID.ToString() : Row->PotionName.ToString();
-			FString EffectStr;
+			const FText EffectValue = FText::AsNumber(FMath::RoundToInt(Row->Value));
+			FText EffectText;
 			switch (Row->EffectType)
 			{
-			case ECNF_PotionEffectType::Heal:       EffectStr = FString::Printf(TEXT("체력 +%.0f HP 즉시 회복"), Row->Value); break;
-			case ECNF_PotionEffectType::Energy:     EffectStr = FString::Printf(TEXT("에너지(마나) +%.0f 완충"), Row->Value); break;
-			case ECNF_PotionEffectType::Block:      EffectStr = FString::Printf(TEXT("방어도 +%.0f 획득"), Row->Value); break;
-			case ECNF_PotionEffectType::DebuffWeak: EffectStr = FString::Printf(TEXT("적 전체에 약화 %d턴 부여"), FMath::RoundToInt(Row->Value)); break;
-			case ECNF_PotionEffectType::BombDamage: EffectStr = FString::Printf(TEXT("적 전체에 폭탄 피해 %.0f"), Row->Value); break;
+			case ECNF_PotionEffectType::Heal:       EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Heal", "체력 +{0} HP 즉시 회복"), EffectValue); break;
+			case ECNF_PotionEffectType::Energy:     EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Energy", "에너지(마나) +{0} 완충"), EffectValue); break;
+			case ECNF_PotionEffectType::Block:      EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Block", "방어도 +{0} 획득"), EffectValue); break;
+			case ECNF_PotionEffectType::DebuffWeak: EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Weak", "적 전체에 약화 {0}턴 부여"), EffectValue); break;
+			case ECNF_PotionEffectType::BombDamage: EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Bomb", "적 전체에 폭탄 피해 {0}"), EffectValue); break;
 			}
 
-			const FString ToolTipStr = FString::Printf(TEXT("🧪 [%s]\n%s"), *PotionNameStr, *EffectStr);
+			const FString ToolTipStr = FString::Printf(TEXT("🧪 [%s]\n%s"), *PotionNameStr, *EffectText.ToString());
 			IconSizeBox->SetToolTipText(FText::FromString(ToolTipStr));
 
 			UWrapBoxSlot* WrapSlot = GridWrap->AddChildToWrapBox(IconSizeBox);

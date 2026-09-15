@@ -8,6 +8,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 
 #define LOCTEXT_NAMESPACE "EnemyIntentDescription"
 
@@ -89,7 +90,7 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		case ECNF_EnemyIntentType::Buff:    TypeName = BuffTypeName;    break;
 		case ECNF_EnemyIntentType::Debuff:  TypeName = DebuffTypeName;  break;
 		}
-		IntentNameText->SetText(TypeName);
+		IntentNameText->SetText(UCNF_LocSubsystem::TranslateBySource(TypeName));
 		IntentNameText->SetColorAndOpacity(FSlateColor(TypeNameColor));
 	}
 
@@ -119,7 +120,7 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		case ECNF_EnemyIntentType::Buff:    Format = BuffDescFormat;    break;
 		case ECNF_EnemyIntentType::Debuff:  Format = DebuffDescFormat;  break;
 		}
-		IntentDescriptionText->SetText(FText::Format(Format, FText::AsNumber(IntentValue)));
+		IntentDescriptionText->SetText(FText::Format(UCNF_LocSubsystem::TranslateBySource(Format), FText::AsNumber(IntentValue)));
 	}
 
 	// 상태효과: 적이 실제로 보유한 효과만 골라 행동 설명 아래에 나열한다. 없으면 숨김.
@@ -139,7 +140,7 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 				const int32 Amount = FMath::RoundToInt(ASC->GetNumericAttribute(Attribute));
 				if (Amount > 0)
 				{
-					Lines.Add(FText::Format(FormatText, FText::AsNumber(Amount)));
+					Lines.Add(FText::Format(UCNF_LocSubsystem::TranslateBySource(FormatText), FText::AsNumber(Amount)));
 				}
 			};
 

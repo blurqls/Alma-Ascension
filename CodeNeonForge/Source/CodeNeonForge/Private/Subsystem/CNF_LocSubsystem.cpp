@@ -22,6 +22,7 @@
 #include "Components/TextBlock.h"
 #include "Components/RichTextBlock.h"
 #include "TimerManager.h"
+#include "Containers/Ticker.h"
 #include "CodeNeonForge.h"
 
 UCNF_LocSubsystem* UCNF_LocSubsystem::Instance = nullptr;
@@ -63,9 +64,10 @@ void UCNF_LocSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 
 void UCNF_LocSubsystem::Deinitialize()
 {
-	if (UGameInstance* GI = GetGameInstance())
+	if (WidgetLocTickerHandle.IsValid())
 	{
-		GI->GetTimerManager().ClearTimer(WidgetLocTimer);
+		FTSTicker::GetCoreTicker().RemoveTicker(WidgetLocTickerHandle);
+		WidgetLocTickerHandle.Reset();
 	}
 
 	// 에디터 PIE 종료 후 DataTable 애셋이 번역문 상태로 남지 않도록 원문 복원
@@ -126,18 +128,23 @@ void UCNF_LocSubsystem::ApplyLanguageInternal(const FString& Culture)
 
 	ApplyToDataTables();
 
-	// WBP 위젯 자동 현지화: 즉시 1회 훑고, ko 가 아니면 새 위젯까지 잡도록 주기 스캔 유지
+	// WBP 위젯 자동 현지화: 즉시 1회 훑고, ko 가 아니면 매 프레임 스캔을 등록한다.
+	// 매 프레임 스캔이라 새로 뜨는 위젯(로비/전투 진입, 팝업 등)도 다음 프레임에 바로 번역되어
+	// 기존 0.5초 폴링에서 보이던 "한글이 잠깐 보였다 바뀌는" 깜빡임이 사라진다.
 	LocalizeAllLiveWidgets();
-	if (UGameInstance* GI = GetGameInstance())
+	if (WidgetLocTickerHandle.IsValid())
 	{
-		GI->GetTimerManager().ClearTimer(WidgetLocTimer);
-		if (!Culture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
-		{
-			GI->GetTimerManager().SetTimer(
-				WidgetLocTimer,
-				FTimerDelegate::CreateUObject(this, &UCNF_LocSubsystem::LocalizeAllLiveWidgets),
-				0.5f, true);
-		}
+		FTSTicker::GetCoreTicker().RemoveTicker(WidgetLocTickerHandle);
+		WidgetLocTickerHandle.Reset();
+	}
+	if (!Culture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		WidgetLocTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
+			FTickerDelegate::CreateWeakLambda(this, [this](float /*DeltaTime*/)
+			{
+				LocalizeAllLiveWidgets();
+				return true; // 계속 매 프레임 반복
+			}), 0.0f);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[Loc] 언어 적용: %s (콘텐츠 %d / WBP텍스트 %d)"), *Culture, Overrides.Num(), ByText.Num());
@@ -451,6 +458,23 @@ FText UCNF_LocSubsystem::L(const FString& Key, const FText& KoDefault)
 FText UCNF_LocSubsystem::GetLocText(const FString& Key, FText KoDefault)
 {
 	return L(Key, KoDefault);
+}
+
+FText UCNF_LocSubsystem::TranslateBySource(const FText& KoSource)
+{
+	// 라이브 위젯 스캐너와 동일한 "Text" 섹션(한글원문 -> 번역문) 맵을 사용하되,
+	// 포맷 확장/툴팁처럼 스캐너가 훑기 전에 텍스트가 변형되는 경우를 위해 표시 직전 직접 조회한다.
+	if (Instance && !Instance->CurrentCulture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		if (const FString* Tr = Instance->ByText.Find(KoSource.ToString()))
+		{
+			if (!Tr->IsEmpty())
+			{
+				return FText::FromString(*Tr);
+			}
+		}
+	}
+	return KoSource;
 }
 
 FString UCNF_LocSubsystem::GetSavedCulture()
