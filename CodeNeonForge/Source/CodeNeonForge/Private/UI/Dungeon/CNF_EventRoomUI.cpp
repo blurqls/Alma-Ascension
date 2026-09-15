@@ -7,6 +7,7 @@
 #include "CodeNeonForge.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
+#include "Components/PanelWidget.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Components/CanvasPanelSlot.h"
@@ -120,7 +121,10 @@ void UCNF_EventRoomUI::NativeConstruct()
 			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicEventDungeonStatusBar"));
 			if (WBP_DungeonStatusBar)
 			{
-				WBP_DungeonStatusBar->AddToViewport(100);
+				if (UPanelWidget* RootPanel = Cast<UPanelWidget>(WidgetTree->RootWidget))
+				{
+					RootPanel->AddChild(WBP_DungeonStatusBar);
+				}
 			}
 		}
 	}

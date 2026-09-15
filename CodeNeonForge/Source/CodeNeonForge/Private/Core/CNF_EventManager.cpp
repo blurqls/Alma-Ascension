@@ -132,6 +132,12 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	ActiveEventWidget->OnEventLeaveRequested.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventLeaveRequested);
 	ActiveEventWidget->InitializeEvent(CurrentEventRow);
 	ActiveEventWidget->AddToViewport(ZOrder_EventRoomUI);
+
+	OwningPlayer->bShowMouseCursor = true;
+	FInputModeUIOnly InputMode;
+	InputMode.SetWidgetToFocus(ActiveEventWidget->TakeWidget());
+	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	OwningPlayer->SetInputMode(InputMode);
 }
 
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
