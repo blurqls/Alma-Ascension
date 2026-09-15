@@ -20,6 +20,8 @@ class UTextBlock;
 class ACNF_CharacterBase;
 class ACNF_NodeManager;
 class UCNF_GameInstance;
+class UCNF_DungeonStatusBar;
+class FViewport;
 struct FOnAttributeChangeData;
 /**
  *
@@ -75,12 +77,39 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card UI|Popup")
 	void OpenExhaustPileView();
 
+	/* WBP_DungeonUI 디자이너 안에 "StatusBar"라는 이름으로 직접 배치해둔 상단 상태바 위젯 참조.
+	   DungeonHUD가 더 이상 이 위젯을 별도로 생성/AddToViewport 하지 않고, 이 던전 위젯이 만들어진
+	   직후 이 getter로 참조만 가져가 자신에게 필요한 델리게이트(OnMapButtonClicked)를 구독한다. */
+	UFUNCTION(BlueprintPure, Category = "UI")
+	UCNF_DungeonStatusBar* GetStatusBar() const { return StatusBar; }
+
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 protected:
+
+	// ─── 전투 카메라와 맞춘 레터박스 세이프 에어리어 ───────────────────────────────
+	// 전투 카메라(ACNF_BattleCamera)는 화면이 MaxAspectRatio(기본 21:9)보다 넓어지면 그 이상을
+	// 레터박스(검은 바)로 잘라낸다. 이 UI가 화면 전체 너비로 계속 늘어나 버리면 카메라가 실제로
+	// 비추는 영역과 UI 영역이 어긋나므로, 이 위젯도 뷰포트 안에서 딱 그 비율까지만 차지하도록
+	// SetDesiredSizeInViewport/SetPositionInViewport로 스스로를 중앙 정렬해 잘라준다(위젯 트리
+	// 구조는 그대로 두고 "뷰포트 슬롯에서 차지하는 영역"만 좁히는 방식이라, 안쪽 자식들의
+	// Anchors/퍼센트 배치는 그 좁아진 영역 기준으로 자동 재배치된다).
+
+	// 레벨에서 ACNF_BattleCamera를 찾지 못했을 때(에디터 단독 미리보기 등) 대신 쓸 기본 최대
+	// 비율. 실제로 카메라를 찾으면 그 카메라의 MaxAspectRatio가 우선 적용된다.
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Safe Area")
+	float FallbackMaxAspectRatio = 21.f / 9.f;
+
+	// 현재 뷰포트 크기/전투 카메라의 MaxAspectRatio를 기준으로, 이 위젯이 뷰포트 안에서 실제로
+	// 차지할 영역(중앙 정렬, 최대 21:9)을 계산해 적용한다. NativeConstruct와 뷰포트 크기가 바뀔
+	// 때(창 크기 변경/전체화면 전환/해상도 변경)마다 호출된다.
+	void ApplyLetterboxSafeArea();
+
+	void HandleViewportResized(FViewport* Viewport, uint32 Unused);
+
 
 	// 덱 이벤트 수신용 래퍼 함수 (델리게이트의 매개변수 FName과 맞춰줍니다)
 	UFUNCTION()
@@ -194,8 +223,14 @@ protected:
 	// 원하는 위치/크기로 배치하고 이름을 동일하게 맞출 것.
 	UPROPERTY(meta = (BindWidget))
 	UCNF_CardDropZone* CardDropZone;
-	
-	
+
+	// 상단 상태바(지도 보기/설정/마스터덱 버튼 + 층수/골드/체력 표시) 위젯. 코드로 생성하지 않고
+	// WBP_DungeonUI 디자이너 안에 "StatusBar"라는 이름으로 직접 배치해야 한다(선택 바인딩이라
+	// 없어도 컴파일은 되지만, 없으면 지도 버튼으로 노드맵을 열 수 없다).
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCNF_DungeonStatusBar> StatusBar;
+
+
 	// 덱에 남은 카드 숫자 텍스트
 	UPROPERTY(meta = (BindWidgetOptional))
 	UTextBlock* DeckCountText;

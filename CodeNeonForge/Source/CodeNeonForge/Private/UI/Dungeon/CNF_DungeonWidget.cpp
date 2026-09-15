@@ -26,7 +26,10 @@
 #include "Framework/Application/SlateApplication.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
+#include "Core/CNF_GameMode.h"
+#include "Core/CNF_BattleCamera.h"
 #include "Components/Overlay.h"
+#include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
 
@@ -178,6 +181,10 @@ void UCNF_DungeonWidget::NativeConstruct()
 
     RefreshHandUI();
 
+    // 전투 카메라가 레터박스로 캡핑하는 영역(최대 21:9)과 화면상 위치/크기를 맞춘다.
+    ApplyLetterboxSafeArea();
+    FViewport::ViewportResizedEvent.AddUObject(this, &UCNF_DungeonWidget::HandleViewportResized);
+
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] NativeConstruct 완료"));
 }
 
@@ -237,7 +244,61 @@ void UCNF_DungeonWidget::NativeDestruct()
         ActiveDungeonWidgetInstance = nullptr;
     }
 
+    FViewport::ViewportResizedEvent.RemoveAll(this);
+
     Super::NativeDestruct();
+}
+
+void UCNF_DungeonWidget::HandleViewportResized(FViewport* Viewport, uint32 Unused)
+{
+    ApplyLetterboxSafeArea();
+}
+
+// 전투 카메라(있으면 그 MaxAspectRatio, 없으면 FallbackMaxAspectRatio)를 기준으로, 이 위젯이
+// 뷰포트 안에서 중앙 정렬로 차지할 영역(최대 21:9)을 계산해 적용한다.
+void UCNF_DungeonWidget::ApplyLetterboxSafeArea()
+{
+    float MaxAspectRatio = FallbackMaxAspectRatio;
+
+    if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+    {
+        if (ACNF_BattleCamera* BattleCamera = GM->GetBattleCameraActor())
+        {
+            MaxAspectRatio = BattleCamera->GetMaxAspectRatio();
+        }
+    }
+
+    // GetViewportSize는 실제 물리 픽셀 크기를 반환한다(ACNF_BattleCamera가 FViewport::GetSizeXY()로
+    // 구하는 값과 동일) - 카메라와 정확히 같은 기준으로 비율을 계산하기 위해 이 값을 쓴다.
+    const FVector2D RawViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+    if (RawViewportSize.Y <= 0.f)
+    {
+        return;
+    }
+
+    const float CurrentAspectRatio = RawViewportSize.X / RawViewportSize.Y;
+
+    FVector2D SafeSize = RawViewportSize;
+    if (CurrentAspectRatio > MaxAspectRatio)
+    {
+        // 화면이 카메라의 레터박스 한계보다 넓다 - 세로는 그대로, 가로만 그 비율만큼으로 줄여서
+        // 카메라가 실제로 그려주는 영역과 정확히 겹치게 한다.
+        SafeSize.X = RawViewportSize.Y * MaxAspectRatio;
+    }
+
+    // SetPositionInViewport/SetDesiredSizeInViewport가 실제로 쓰는 좌표계는 DPI 스케일을 나눈
+    // "로컬" 픽셀이다. SetPositionInViewport는 bRemoveDPIScale=true로 넘기면 알아서 나눠주지만
+    // SetDesiredSizeInViewport에는 그런 옵션이 없어 크기는 직접 나눠줘야 한다 - 그래서 위치도
+    // 같은 방식(직접 나눔)으로 통일해 둘이 서로 어긋나지 않게 한다.
+    const float DPIScale = UWidgetLayoutLibrary::GetViewportScale(this);
+    const FVector2D LocalViewportSize = (DPIScale > 0.f) ? (RawViewportSize / DPIScale) : RawViewportSize;
+    const FVector2D LocalSafeSize = (DPIScale > 0.f) ? (SafeSize / DPIScale) : SafeSize;
+
+    // Anchors는 Position/Size를 설정하는 순간 내부적으로 (0,0)으로 재설정되므로 따로 지정할
+    // 필요가 없다 - Alignment(0.5, 0.5) + Position(뷰포트 중앙) 조합만으로 중앙 정렬이 완성된다.
+    SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
+    SetPositionInViewport(LocalViewportSize * 0.5f, false);
+    SetDesiredSizeInViewport(LocalSafeSize);
 }
 
 void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)

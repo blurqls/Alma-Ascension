@@ -76,10 +76,10 @@ protected:
 	UPROPERTY()
 	TObjectPtr<UCNF_StageClearUI> StageClearWidgetInstance;
 
-	/* 던전 진행 중 상시 표시되는 상단 상태바(지도 보기/설정 버튼 + 층수/골드/체력) UI 클래스 (WBP_DungeonStatusBar) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI|Classes")
-	TSubclassOf<UCNF_DungeonStatusBar> StatusBarWidgetClass;
-
+	// 던전 진행 중 상시 표시되는 상단 상태바(지도 보기/설정 버튼 + 층수/골드/체력) UI 인스턴스 참조.
+	// 더 이상 이 HUD가 별도로 생성/AddToViewport 하지 않는다 - WBP_DungeonUI 디자이너 안에 직접
+	// 배치된 자식 위젯을, DungeonWidgetInstance 생성 직후 GetStatusBar()로 참조만 가져와 캐싱한다
+	// (OnMapButtonClicked 구독을 위해 필요).
 	UPROPERTY()
 	TObjectPtr<UCNF_DungeonStatusBar> StatusBarWidgetInstance;
 

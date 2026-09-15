@@ -33,6 +33,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle|Camera")
 	void PlayShake(float IntensityScale = 1.0f);
 
+	/* 이 카메라가 레터박스로 캡핑하는 최대 가로세로 비율(기본 21:9). UI 쪽(예: UCNF_DungeonWidget)이
+	   자기 화면 영역을 이 카메라가 실제로 비추는 영역과 맞추기 위해 참조한다 - 값이 두 군데(카메라/
+	   UI)에서 따로 놀지 않도록 UI는 이 값을 그대로 읽어가서 쓴다. */
+	UFUNCTION(BlueprintPure, Category = "Battle|Camera")
+	float GetMaxAspectRatio() const { return MaxAspectRatio; }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

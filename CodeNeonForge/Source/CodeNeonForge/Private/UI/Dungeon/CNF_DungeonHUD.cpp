@@ -50,12 +50,6 @@ ACNF_DungeonHUD::ACNF_DungeonHUD()
 	{
 		StageClearWidgetClass = StageClearFinder.Class;
 	}
-
-	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
-	if (StatusBarFinder.Succeeded())
-	{
-		StatusBarWidgetClass = StatusBarFinder.Class;
-	}
 }
 
 void ACNF_DungeonHUD::BeginPlay()
@@ -65,13 +59,27 @@ void ACNF_DungeonHUD::BeginPlay()
 	// 1. 던전 메인 전투/손패 UI (WBP_DungeonUI)
 	if (DungeonWidgetClass)
 	{
-		if (!DungeonWidgetInstance)
+		DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonUI.WBP_DungeonUI_C"));
+	}
+
+	if (DungeonWidgetClass && !DungeonWidgetInstance)
+	{
+		DungeonWidgetInstance = CreateWidget<UCNF_DungeonWidget>(GetOwningPlayerController(), DungeonWidgetClass);
+		if (DungeonWidgetInstance)
 		{
-			DungeonWidgetInstance = CreateWidget<UCNF_DungeonWidget>(GetOwningPlayerController(), DungeonWidgetClass);
-			if (DungeonWidgetInstance)
+			DungeonWidgetInstance->AddToViewport();
+
+			// 상태바는 더 이상 HUD가 별도로 생성/AddToViewport 하지 않는다 - WBP_DungeonUI 디자이너
+			// 안에 "StatusBar"라는 이름으로 직접 배치된 자식 위젯을 그대로 가져와 참조만 캐싱한다.
+			StatusBarWidgetInstance = DungeonWidgetInstance->GetStatusBar();
+			if (StatusBarWidgetInstance)
 			{
-				DungeonWidgetInstance->AddToViewport(ZOrder_MainDungeon);
-				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] DungeonWidgetInstance 생성 및 뷰포트 추가 완료"));
+				StatusBarWidgetInstance->OnMapButtonClicked.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
+				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] WBP_DungeonUI에 배치된 StatusBar 참조 획득 및 바인딩 완료"));
+			}
+			else
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] DungeonWidgetInstance에서 StatusBar를 찾지 못함 - WBP_DungeonUI에 'StatusBar' 이름으로 위젯을 배치했는지 확인 필요"));
 			}
 		}
 	}
@@ -95,6 +103,7 @@ void ACNF_DungeonHUD::BeginPlay()
 	{
 		CombatRewardScreenClass = UCNF_CombatRewardScreen::StaticClass();
 	}
+
 	if (CombatRewardScreenClass && !CombatRewardScreenInstance)
 	{
 		CombatRewardScreenInstance = CreateWidget<UCNF_CombatRewardScreen>(GetOwningPlayerController(), CombatRewardScreenClass);
@@ -138,29 +147,6 @@ void ACNF_DungeonHUD::BeginPlay()
 				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StageClearWidgetInstance 생성 완료 (ZOrder=%d)"), ZOrder_StageClear);
 			}
 		}
-	}
-	else
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StageClearWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
-	}
-
-	// 6. 던전 상시 상단 상태바 (WBP_DungeonStatusBar)
-	if (StatusBarWidgetClass)
-	{
-		if (!StatusBarWidgetInstance)
-		{
-			StatusBarWidgetInstance = CreateWidget<UCNF_DungeonStatusBar>(GetOwningPlayerController(), StatusBarWidgetClass);
-			if (StatusBarWidgetInstance)
-			{
-				StatusBarWidgetInstance->AddToViewport(ZOrder_StatusBar);
-				StatusBarWidgetInstance->OnMapButtonClicked.AddUniqueDynamic(this, &ACNF_DungeonHUD::HandleMapButtonClicked);
-				UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] StatusBarWidgetInstance 생성 및 바인딩 완료"));
-			}
-		}
-	}
-	else
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] StatusBarWidgetClass가 null입니다. BP_DungeonHUD에서 지정해주세요."));
 	}
 
 	// GameMode::BeginPlay 에서 NodeManager 를 스폰하므로 지연 후 바인딩

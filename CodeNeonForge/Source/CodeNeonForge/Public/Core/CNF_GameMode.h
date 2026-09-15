@@ -194,6 +194,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle|Camera")
 	void PlayBattleCameraShake(float IntensityScale = 1.0f);
 
+	/* 레벨에서 찾아 캐싱해둔 전투 카메라 참조. UI 쪽(예: UCNF_DungeonWidget)이 화면 레터박스
+	   범위를 이 카메라와 맞추기 위해 MaxAspectRatio를 읽어가는 데 사용한다. */
+	UFUNCTION(BlueprintPure, Category = "Battle|Camera")
+	ACNF_BattleCamera* GetBattleCameraActor() const { return BattleCameraActor; }
+
 protected:
 	virtual void BeginPlay() override;
 
