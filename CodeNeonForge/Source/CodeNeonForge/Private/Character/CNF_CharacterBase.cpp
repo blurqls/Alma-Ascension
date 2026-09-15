@@ -622,19 +622,12 @@ void ACNF_CharacterBase::HandleHealthAttributeChanged(const FOnAttributeChangeDa
 		}
 	}
 
-	// 예약된 공격은 Notify 시점에 NotifyHitReceived()가 대신 갱신하므로 여기선 건너뛴다 (숫자가 타격 전에 미리 깎이는 것 방지)
-	if (PendingDeferredHitVisualCount == 0)
-	{
-		UpdateHealthBarWidget();
-	}
+	UpdateHealthBarWidget();
 }
 
 void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeData& Data)
 {
-	if (PendingDeferredHitVisualCount == 0)
-	{
-		UpdateHealthBarWidget();
-	}
+	UpdateHealthBarWidget();
 }
 
 void ACNF_CharacterBase::HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data)
@@ -848,7 +841,6 @@ void ACNF_CharacterBase::NotifyHitReceived()
 		--PendingDeferredHitVisualCount;
 	}
 	PlayHitVisual();
-	UpdateHealthBarWidget(); // 예약된 공격은 여기서 실제 타격 시점에 맞춰 갱신한다
 
 	if (bWaitingToFinishDeathVisual)
 	{
