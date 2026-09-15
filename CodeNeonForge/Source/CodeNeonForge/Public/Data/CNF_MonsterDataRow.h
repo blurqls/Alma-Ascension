@@ -128,4 +128,8 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	/* Death 스프라이트 플립북 (ACNF_CharacterPlayer2D 전용). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<class UPaperFlipbook> DeathFlipbook;
+
+	/* DeathFlipbook 원본 아트가 반대 방향을 보고 있을 때 좌우 반전해서 재생. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	bool bMirrorDeathFlipbook = false;
 };

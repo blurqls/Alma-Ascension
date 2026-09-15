@@ -9,8 +9,6 @@
 #include "PaperFlipbook.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Engine/AssetManager.h"
-#include "Engine/StreamableManager.h"
 
 ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 {
@@ -81,32 +79,6 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 	}
 }
 
-void ACNF_CharacterPlayer2D::SetFlipbookState(const TSoftObjectPtr<UPaperFlipbook>& InFlipbook)
-{
-	if (!FlipbookComponent)
-	{
-		return;
-	}
-
-	if (InFlipbook.IsValid())
-	{
-		FlipbookComponent->SetFlipbook(InFlipbook.Get());
-	}
-	else if (!InFlipbook.IsNull())
-	{
-		UAssetManager::GetStreamableManager().RequestAsyncLoad(
-			InFlipbook.ToSoftObjectPath(),
-			FStreamableDelegate::CreateWeakLambda(this, [this, SoftFlipbook = InFlipbook]()
-			{
-				if (FlipbookComponent && SoftFlipbook.IsValid())
-				{
-					FlipbookComponent->SetFlipbook(SoftFlipbook.Get());
-				}
-			})
-		);
-	}
-}
-
 UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInstance()
 {
 	if (!PaperZDAnimComponent)
@@ -152,10 +124,30 @@ float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UP
 		return FallbackDuration;
 	}
 
-	SetFlipbookState(InFlipbook);
+	// Death 플립북은 미리 로드돼 있지 않을 수 있어 여기서 동기 로드한다.
+	// 사망 직후 승패 판정과 맵 전환이 바로 이어지므로, 로드가 늦으면 화면에 한 번도 안 보이고 넘어간다.
+	UPaperFlipbook* Flipbook = InFlipbook.IsValid() ? InFlipbook.Get() : InFlipbook.LoadSynchronous();
+	if (!Flipbook)
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: 플립북 로드 실패 (%s) - 에셋 참조가 깨졌을 수 있음"),
+			*GetName(), *InFlipbook.ToSoftObjectPath().ToString());
+		return FallbackDuration;
+	}
 
-	const UPaperFlipbook* Flipbook = InFlipbook.Get();
-	return Flipbook ? FMath::Max(0.1f, Flipbook->GetTotalDuration()) : FallbackDuration;
+	if (!FlipbookComponent)
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: FlipbookComponent가 없어 %s 재생 불가"), *GetName(), *Flipbook->GetName());
+		return FallbackDuration;
+	}
+
+	// PaperZD가 FlipbookComponent를 수동 구동 모드로 정지시켜놔서 SetFlipbook만으론 정지 이미지로 보인다.
+	// 사망 모션은 Idle로 안 돌아가고 계속 반복 재생한다.
+	FlipbookComponent->SetFlipbook(Flipbook);
+	FlipbookComponent->SetLooping(true);
+	FlipbookComponent->PlayFromStart();
+	const float Duration = FMath::Max(0.1f, Flipbook->GetTotalDuration());
+	UE_LOG(LogCNFAnimation, Log, TEXT("[CharacterPlayer2D] %s: %s 재생 시작 (길이=%.2fs)"), *GetName(), *Flipbook->GetName(), Duration);
+	return Duration;
 }
 
 float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>& OverrideMontage)
@@ -180,8 +172,7 @@ float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMont
 		return 0.6f; // 실패 사유는 UCNF_PaperZDAnimInstance::PlayAttack()에서 이미 로그로 남김
 	}
 
-	// 오버라이드 슬롯 재생이 끝나면 AnimBP 그래프의 Idle Play Sequence로 자동 복귀하므로,
-	// FlipbookComponent를 직접 건드리는 SetFlipbookState는 호출하지 않는다.
+	// 오버라이드 슬롯 재생이 끝나면 AnimBP 그래프의 Idle Play Sequence로 자동 복귀하므로 FlipbookComponent를 직접 건드리지 않는다.
 	return Duration;
 }
 
@@ -206,7 +197,31 @@ void ACNF_CharacterPlayer2D::PlayHitVisual()
 
 float ACNF_CharacterPlayer2D::ApplyDeathVisual()
 {
-	return PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
+	if (CachedSprites.Death.IsNull())
+	{
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CharacterPlayer2D] %s: DeathFlipbook이 등록되지 않음 (Death 비주얼 없이 즉시 종료)"), *GetName());
+		return 0.0f;
+	}
+
+	// AnimBP가 계속 Tick하면 Idle Play Sequence가 매 프레임 FlipbookComponent를 Idle로 덮어쓴다.
+	// 그러면 Death SetFlipbook이 바로 다음 프레임에 지워지므로, 사망 시 AnimBP 구동 자체를 끈다.
+	if (PaperZDAnimComponent)
+	{
+		PaperZDAnimComponent->SetComponentTickEnabled(false);
+	}
+
+	const float Duration = PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
+
+	// AnimBP 경로가 아니라 SetFlipbook을 직접 호출하므로 MirrorMode 자동 미러링이 적용되지 않아 여기서 수동 반전한다.
+	// 남아있는 반전 상태를 물려받지 않도록 부호를 항상 명시적으로 정한다.
+	if (FlipbookComponent)
+	{
+		FVector Scale = FlipbookComponent->GetRelativeScale3D();
+		Scale.X = CachedSprites.bMirrorDeath ? -FMath::Abs(Scale.X) : FMath::Abs(Scale.X);
+		FlipbookComponent->SetRelativeScale3D(Scale);
+	}
+
+	return Duration;
 }
 
 bool ACNF_CharacterPlayer2D::CanDeferAttackImpactToNotify() const

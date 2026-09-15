@@ -63,6 +63,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
 	TSoftObjectPtr<UPaperFlipbook> DeathFlipbook;
 
+	/* DeathFlipbook 원본 아트가 반대 방향을 보고 있을 때 좌우 반전해서 재생. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	bool bMirrorDeathFlipbook = false;
+
 	/* 시작 고유 유물 ID (예: "Relic_BurningBlood", "Relic_RingOfSnake") */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "4. Starting Equipment")
 	FName StartingRelicID;

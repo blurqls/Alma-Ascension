@@ -48,10 +48,8 @@ protected:
 	virtual float ApplyDeathVisual() override;
 	virtual bool CanDeferAttackImpactToNotify() const override;
 
-	void SetFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook);
-
-	/* InFlipbook으로 전환하고 재생 길이(GetTotalDuration, 없으면 FallbackDuration)를 반환한다.
-	   Death 훅이 사용하는 공통 처리 — Animation은 AnimBP(PaperZD) 쪽에서 재생된다. */
+	/* InFlipbook을 동기 로드해 FlipbookComponent에서 직접 반복 재생하고, 재생 길이(GetTotalDuration,
+	   없으면 FallbackDuration)를 반환한다. ApplyDeathVisual()이 사용하는 공통 처리. */
 	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration);
 
 	/* CachedSprites의 Idle/Attack/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
