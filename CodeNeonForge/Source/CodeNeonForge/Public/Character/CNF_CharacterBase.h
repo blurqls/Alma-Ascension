@@ -182,6 +182,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat")
 	int32 GetTimesDamagedThisCombat() const { return TimesDamagedThisCombat; }
 
+	/* 캐릭터 사망 처리. 체력 소진 시 또는 외부 매니저에 의해 호출된다. */
+	UFUNCTION(BlueprintCallable, Category = "Combat")
+	void HandleDeath(AActor* DeadActor);
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
@@ -190,9 +194,6 @@ protected:
 	virtual void OnRep_PlayerState() override;
 
 	void InitializeAbilities();
-
-	UFUNCTION()
-	void HandleDeath(AActor* DeadActor);
 
 	UFUNCTION()
 	void HandleRelicBattleStartBonus(FCNF_RelicBattleBonus TotalBonus);

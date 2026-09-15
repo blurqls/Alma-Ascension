@@ -101,6 +101,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	bool RemoveCardFromDeck(int32 DeckIndex);
 
+	/** MasterDeck 에서 해당 CardID 를 찾아 안전하게 제거. 유효하지 않거나 없으면 false 반환. */
+	UFUNCTION(BlueprintCallable, Category = "Deck")
+	bool RemoveCardFromDeckByID(FName CardID);
+
 	/** MasterDeck[DeckIndex] 의 카드를 강화(+) 버전으로 업그레이드. */
 	UFUNCTION(BlueprintCallable, Category = "Deck")
 	bool UpgradeCardInDeck(int32 DeckIndex);

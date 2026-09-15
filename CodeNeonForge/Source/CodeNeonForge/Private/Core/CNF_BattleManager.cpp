@@ -399,8 +399,17 @@ void ACNF_BattleManager::StartPlayerTurn()
 				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
 				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), FMath::Max(0.0f, CurPoison - 1.0f));
 
+				Combatant->NotifyHitReceived();
+
 				UE_LOG(LogCNF, Warning, TEXT("[Battle] 🧪 %s 독소 틱 피해 발동! -%.0f 피해 (남은 체력: %.1f, 남은 독소: %.0f스택)"),
 					*Combatant->GetName(), CurPoison, NewHP, FMath::Max(0.0f, CurPoison - 1.0f));
+
+				// ⭐️ 독소 피해로 체력 0 이하 도달 시 정규 사망 및 증원 리필 트리거 (소프트락 방어)
+				if (NewHP <= 0.0f)
+				{
+					UE_LOG(LogCNF, Log, TEXT("[Battle] 🧪 %s 독소로 사망 ➔ HandleDeath 호출"), *Combatant->GetName());
+					Combatant->HandleDeath(Combatant);
+				}
 			}
 
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
@@ -590,12 +599,41 @@ void ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn()
 	}
 
 	// 모든 적 행동 종료 후 승패 미정일 때만 다음 라운드 진입
-	if (!CheckWinCondition())
+	if (CheckWinCondition())
 	{
-		++CurrentRoundNumber;
-		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 ➔ 다음 라운드 진입: %d (플레이어 턴 개시)"), CurrentRoundNumber);
-		StartPlayerTurn();
+		return;
 	}
+
+	// ⭐️ 대기열 증원으로 새 몬스터가 스폰되었는지 확인하고, 만약 필드에 적이 0명인데 대기 몬스터가 있다면 즉시 강제 리필
+	int32 CurrentAliveEnemies = 0;
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
+	{
+		if (Combatant && Combatant->GetTeamID() != 0 && Combatant->IsAlive())
+		{
+			++CurrentAliveEnemies;
+		}
+	}
+
+	if (CurrentAliveEnemies == 0)
+	{
+		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+		{
+			if (GameMode->HasPendingMonsters())
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[BattleManager] 필드 적 전멸 상태에서 플레이어 턴 진입 방지 ➔ 대기열 몬스터 즉시 강제 리필"));
+				GameMode->TryRefillFromQueue(FTransform());
+			}
+		}
+
+		if (CheckWinCondition())
+		{
+			return;
+		}
+	}
+
+	++CurrentRoundNumber;
+	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 ➔ 다음 라운드 진입: %d (플레이어 턴 개시)"), CurrentRoundNumber);
+	StartPlayerTurn();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

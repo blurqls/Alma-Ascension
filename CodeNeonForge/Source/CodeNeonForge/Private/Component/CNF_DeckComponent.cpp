@@ -603,6 +603,23 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 	return true;
 }
 
+bool UCNF_DeckComponent::RemoveCardFromDeckByID(FName CardID)
+{
+	if (CardID.IsNone())
+	{
+		return false;
+	}
+
+	const int32 FoundIndex = MasterDeck.IndexOfByKey(CardID);
+	if (FoundIndex == INDEX_NONE)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[DeckComponent] RemoveCardFromDeckByID: 마스터 덱에서 카드 ID(%s)를 찾을 수 없습니다."), *CardID.ToString());
+		return false;
+	}
+
+	return RemoveCardFromDeck(FoundIndex);
+}
+
 // 덱에서 카드 강화(+) 업그레이드
 bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 {

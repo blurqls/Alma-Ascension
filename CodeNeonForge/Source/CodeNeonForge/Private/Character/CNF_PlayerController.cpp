@@ -668,26 +668,21 @@ void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName Card
 	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - Price);
 	GI->CardRemovalCount++;
 	GI->CachedShopStock.bCardRemovalPurchased = true;
-	GI->MasterDeckCardIDs.RemoveSingle(CardID);
 
 	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
 	{
 		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			const int32 FoundIdx = DeckComp->Deck.IndexOfByKey(CardID);
-			if (FoundIdx != INDEX_NONE)
-			{
-				DeckComp->RemoveCardFromDeck(FoundIdx);
-			}
-			else
-			{
-				DeckComp->Deck.RemoveSingle(CardID);
-				DeckComp->Hand.RemoveSingle(CardID);
-				DeckComp->DiscardPile.RemoveSingle(CardID);
-				DeckComp->ExhaustPile.RemoveSingle(CardID);
-				DeckComp->MasterDeck.RemoveSingle(CardID);
-			}
+			DeckComp->RemoveCardFromDeckByID(CardID);
 		}
+		else
+		{
+			GI->MasterDeckCardIDs.RemoveSingle(CardID);
+		}
+	}
+	else
+	{
+		GI->MasterDeckCardIDs.RemoveSingle(CardID);
 	}
 
 	GI->SaveSession();

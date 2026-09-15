@@ -102,11 +102,21 @@ void UCNF_DungeonStatusBar::NativeConstruct()
 
     RefreshGoldAndFloorText();
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] NativeConstruct 완료"));
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(RefreshTimerHandle, this, &UCNF_DungeonStatusBar::RefreshGoldAndFloorText, 0.25f, true);
+    }
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonStatusBar] NativeConstruct 완료 (0.25s 주기 타이머 가동)"));
 }
 
 void UCNF_DungeonStatusBar::NativeDestruct()
 {
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(RefreshTimerHandle);
+    }
+
     if (Btn_Map)        Btn_Map->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnMapButtonClickedInternal);
     if (Btn_Settings)   Btn_Settings->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnSettingsButtonClicked);
     if (Btn_MasterDeck) Btn_MasterDeck->OnClicked.RemoveDynamic(this, &UCNF_DungeonStatusBar::OnMasterDeckButtonClicked);
@@ -134,15 +144,6 @@ void UCNF_DungeonStatusBar::NativeDestruct()
     }
 
     Super::NativeDestruct();
-}
-
-void UCNF_DungeonStatusBar::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
-{
-    Super::NativeTick(MyGeometry, InDeltaTime);
-
-    // 골드/현재 층수는 전투 중이 아닐 때(보상/상점/이벤트 노드 등)도 바뀔 수 있으므로 매 프레임 확인한다.
-    // 내부적으로 값이 실제로 바뀌었을 때만 SetText 하므로 매 프레임 호출해도 비용이 크지 않다.
-    RefreshGoldAndFloorText();
 }
 
 void UCNF_DungeonStatusBar::OnMapButtonClickedInternal()
@@ -321,6 +322,10 @@ void UCNF_DungeonStatusBar::RefreshGoldAndFloorText()
             }
         }
 
-        MasterDeckCountText->SetText(FText::AsNumber(MasterCount));
+        if (MasterCount != LastDisplayedMasterDeckCount)
+        {
+            LastDisplayedMasterDeckCount = MasterCount;
+            MasterDeckCountText->SetText(FText::AsNumber(MasterCount));
+        }
     }
 }

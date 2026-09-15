@@ -42,7 +42,6 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
-	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	// 지도(노드맵) 보기 버튼. 실제 지도를 띄우는 로직은 DungeonHUD가 담당(OnMapButtonClicked 구독).
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -109,6 +108,10 @@ private:
 	int32 LastDisplayedGold = -1;
 	int32 LastDisplayedStageIndex = -1;
 	int32 LastDisplayedFloorInStage = -1;
+	int32 LastDisplayedMasterDeckCount = -1;
+
+	// 0.25초 주기 UI 갱신 타이머 핸들 (NativeTick 제거 및 성능 최적화)
+	FTimerHandle RefreshTimerHandle;
 
 	// 어트리뷰트 변경 델리게이트 해제용 핸들
 	FDelegateHandle HealthAttributeDelegateHandle;

@@ -250,6 +250,8 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
 
 void UCNF_CardWidget::RestoreVisibilityFailsafe()
 {
+    DragVisibilityFailsafeHandle.Invalidate();
+
     UE_LOG(LogCNF, Warning, TEXT("[CardWidget] RestoreVisibilityFailsafe: 드롭 후 일정 시간 동안 손패 갱신이 없어 카드 표시를 강제로 복구함 "
         "(서버가 카드 사용을 거절했을 가능성, CardID=%s, HandIndex=%d)"), *CardID.ToString(), HandIndex);
 
