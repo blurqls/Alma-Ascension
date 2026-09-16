@@ -179,6 +179,12 @@ void UCNF_DungeonWidget::NativeConstruct()
     if (Btn_MasterDeck)  Btn_MasterDeck->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenMasterDeckView);
     if (Btn_ExhaustPile) Btn_ExhaustPile->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OpenExhaustPileView);
 
+    // 6. 오토 전투 토글 버튼 (선택 바인딩 - WBP에 "AutoBattleButton"이 있으면 자동 연결)
+    if (AutoBattleButton)
+    {
+        AutoBattleButton->OnClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::OnAutoBattleButtonClicked);
+    }
+
     RefreshHandUI();
 
     // 전투 카메라가 레터박스로 캡핑하는 영역(최대 21:9)과 화면상 위치/크기를 맞춘다.
@@ -191,6 +197,9 @@ void UCNF_DungeonWidget::NativeConstruct()
 
 void UCNF_DungeonWidget::NativeDestruct()
 {
+    StopAutoPlayTimers();
+    if (AutoBattleButton) AutoBattleButton->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OnAutoBattleButtonClicked);
+
     if (EndTurnButton) EndTurnButton->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OnEndTurnButtonClicked);
     if (CardDropZone) CardDropZone->OnCardDroppedInZone.RemoveDynamic(this, &UCNF_DungeonWidget::HandleCardDroppedInZone);
 
@@ -646,6 +655,329 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
     RefreshHandUI();
 }
 
+// ─── 오토 전투 (Auto-Battle) ─────────────────────────────────────────────────
+
+void UCNF_DungeonWidget::SetAutoBattleEnabled(bool bEnabled)
+{
+    if (bAutoBattleEnabled == bEnabled)
+    {
+        return;
+    }
+
+    bAutoBattleEnabled = bEnabled;
+    OnAutoBattleToggled(bEnabled); // 버튼 하이라이트/텍스트 등 시각 연출은 WBP에 위임
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 오토 전투 %s"), bEnabled ? TEXT("ON") : TEXT("OFF"));
+
+    if (bEnabled)
+    {
+        // 지금이 내 턴이면 바로 자동 진행 시작.
+        ACNF_BattleManager* BM = ACNF_BattleManager::Get(this);
+        if (BM && BM->IsPlayerTurn())
+        {
+            AutoPlayCardsThisTurn = 0;
+            if (UWorld* World = GetWorld())
+            {
+                World->GetTimerManager().SetTimer(AutoPlayStepTimerHandle, this,
+                    &UCNF_DungeonWidget::AutoPlayStep, AutoPlayBetweenCardsDelay, false);
+            }
+        }
+    }
+    else
+    {
+        StopAutoPlayTimers();
+    }
+}
+
+void UCNF_DungeonWidget::OnAutoBattleButtonClicked()
+{
+    ToggleAutoBattle();
+}
+
+void UCNF_DungeonWidget::StopAutoPlayTimers()
+{
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(AutoPlayStepTimerHandle);
+        World->GetTimerManager().ClearTimer(AutoPlayCommitTimerHandle);
+    }
+    AutoPlayPendingCard.Reset();
+}
+
+FCNF_AutoPlayDecision UCNF_DungeonWidget::DecideNextAutoPlay() const
+{
+    // ── A안 기본 전략: "지금 낼 수 있는 카드 중 코스트가 가장 높은 카드"를 고른다. ──
+    // 전략을 바꾸려면 이 함수만 갈아끼우면 된다. (CanAutoPlayCard / GetCardEffectiveCost 재사용 가능)
+    FCNF_AutoPlayDecision Decision;
+
+    int32 BestIndex = INDEX_NONE;
+    int32 BestCost = -1;
+
+    for (int32 i = 0; i < ActiveCardWidgets.Num(); ++i)
+    {
+        UCNF_CardWidget* Card = ActiveCardWidgets[i];
+        if (!CanAutoPlayCard(Card))
+        {
+            continue;
+        }
+
+        const int32 Cost = GetCardEffectiveCost(Card);
+        if (Cost > BestCost) // 코스트 높은 순 우선
+        {
+            BestCost = Cost;
+            BestIndex = i;
+        }
+    }
+
+    if (BestIndex != INDEX_NONE)
+    {
+        Decision.bShouldPlay = true;
+        Decision.CardWidgetIndex = BestIndex;
+        Decision.Target = nullptr; // 기본 타겟 자동 (체력 최저 적)
+    }
+    return Decision;
+}
+
+void UCNF_DungeonWidget::AutoPlayStep()
+{
+    if (!bAutoBattleEnabled)
+    {
+        return;
+    }
+
+    // 내 턴이 아니면 대기(턴이 돌아오면 HandleTurnChanged가 다시 시작한다).
+    ACNF_BattleManager* BM = ACNF_BattleManager::Get(this);
+    if (!BM || !BM->IsPlayerTurn())
+    {
+        return;
+    }
+
+    ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer());
+    if (!PC)
+    {
+        return;
+    }
+
+    // 안전장치: 한 턴에 과도하게 많이 시도하면(전략/서버 판정 불일치 등) 턴을 넘겨 무한 루프를 막는다.
+    if (AutoPlayCardsThisTurn >= AutoPlayMaxCardsPerTurn)
+    {
+        UE_LOG(LogCNF, Warning, TEXT("[DungeonWidget] 오토 전투: 한 턴 최대 시도(%d) 초과 → 턴 종료"), AutoPlayMaxCardsPerTurn);
+        PC->Server_EndPlayerTurn();
+        return;
+    }
+
+    const FCNF_AutoPlayDecision Decision = DecideNextAutoPlay();
+    if (!Decision.bShouldPlay || !ActiveCardWidgets.IsValidIndex(Decision.CardWidgetIndex))
+    {
+        // 더 낼 카드 없음 → 턴 종료.
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 오토 전투: 낼 카드 없음 → 턴 종료"));
+        PC->Server_EndPlayerTurn();
+        return;
+    }
+
+    UCNF_CardWidget* Card = ActiveCardWidgets[Decision.CardWidgetIndex];
+    if (!Card)
+    {
+        PC->Server_EndPlayerTurn();
+        return;
+    }
+
+    // 타겟 지정: HandleCardDroppedInZone이 CurrentDragTarget을 우선 사용하므로 여기에 실어준다.
+    CurrentDragTarget = Decision.Target;
+
+    // 실제 드래그처럼 카드를 드롭존 중앙으로 날린다.
+    Card->PlayAutoPlayFlyTo(ComputeAutoPlayFlyDelta(Card));
+    AutoPlayPendingCard = Card;
+
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(AutoPlayCommitTimerHandle, this,
+            &UCNF_DungeonWidget::AutoPlayCommitPendingCard, FMath::Max(0.05f, AutoPlayCardFlyDuration), false);
+    }
+}
+
+void UCNF_DungeonWidget::AutoPlayCommitPendingCard()
+{
+    UCNF_CardWidget* Card = AutoPlayPendingCard.Get();
+    AutoPlayPendingCard.Reset();
+
+    if (!bAutoBattleEnabled)
+    {
+        return;
+    }
+
+    ACNF_BattleManager* BM = ACNF_BattleManager::Get(this);
+    if (!BM || !BM->IsPlayerTurn())
+    {
+        return;
+    }
+
+    // 실제 드롭과 100% 동일한 경로로 카드 사용 (서버 RPC → 코스트/타겟/애니메이션 처리).
+    if (Card && CardHandCanvas && CardHandCanvas->HasChild(Card))
+    {
+        ++AutoPlayCardsThisTurn;
+        HandleCardDroppedInZone(Card);
+    }
+
+    // 서버에서 카드 사용/거절이 처리되고 손패·마나가 갱신될 시간을 준 뒤 다음 카드를 판단.
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().SetTimer(AutoPlayStepTimerHandle, this,
+            &UCNF_DungeonWidget::AutoPlayStep, AutoPlayBetweenCardsDelay, false);
+    }
+}
+
+FVector2D UCNF_DungeonWidget::ComputeAutoPlayFlyDelta(UCNF_CardWidget* CardWidget) const
+{
+    if (!CardWidget || !CardDropZone)
+    {
+        return FVector2D::ZeroVector;
+    }
+
+    const FGeometry& CardGeo = CardWidget->GetCachedGeometry();
+    const FGeometry& ZoneGeo = CardDropZone->GetCachedGeometry();
+
+    // 두 위젯의 화면(절대) 중심을 구해, 그 차이를 카드의 로컬 렌더 좌표계 델타로 환산한다.
+    // (렌더 트랜슬레이션은 로컬 좌표계 → 절대 델타를 로컬 델타로 정규화. DPI/스케일도 함께 반영됨)
+    const FVector2D ZoneAbsCenter = ZoneGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 0.5f));
+    const FVector2D CardAbsCenter = CardGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 0.5f));
+
+    return CardGeo.AbsoluteToLocal(ZoneAbsCenter) - CardGeo.AbsoluteToLocal(CardAbsCenter);
+}
+
+UCNF_DeckComponent* UCNF_DungeonWidget::GetPlayerDeck() const
+{
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+        {
+            return PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
+        }
+    }
+    return nullptr;
+}
+
+float UCNF_DungeonWidget::GetCurrentMana() const
+{
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+        {
+            if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+            {
+                return ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+            }
+        }
+    }
+    return 0.f;
+}
+
+int32 UCNF_DungeonWidget::GetCardEffectiveCost(UCNF_CardWidget* CardWidget) const
+{
+    if (!CardWidget)
+    {
+        return 0;
+    }
+
+    UCNF_DeckComponent* Deck = GetPlayerDeck();
+    if (!Deck || !Deck->CardDataTable)
+    {
+        return 0;
+    }
+
+    FName BaseCardID;
+    bool bIsUpgraded = false;
+    int32 UpgradeLevel = 0;
+    ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+    FCNF_CardDataRow::ParseCardID(CardWidget->CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
+
+    const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("AutoPlay_GetCost"));
+    if (!Row)
+    {
+        return 0;
+    }
+
+    const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
+
+    int32 TimesDamaged = 0;
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+        {
+            TimesDamaged = PlayerChar->GetTimesDamagedThisCombat();
+        }
+    }
+    int32 TurnCardsPlayed = 0;
+    if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
+    {
+        TurnCardsPlayed = BM->TurnCardsPlayedCount;
+    }
+
+    return Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+}
+
+bool UCNF_DungeonWidget::CanAutoPlayCard(UCNF_CardWidget* CardWidget) const
+{
+    if (!CardWidget)
+    {
+        return false;
+    }
+
+    // 침묵 봉인 카드나 이미 드래그/사용 중이라 숨겨진(Collapsed) 카드는 제외.
+    if (CardWidget->bIsSilenceLocked)
+    {
+        return false;
+    }
+    if (CardWidget->GetVisibility() == ESlateVisibility::Collapsed)
+    {
+        return false;
+    }
+
+    UCNF_DeckComponent* Deck = GetPlayerDeck();
+    if (!Deck || !Deck->CardDataTable)
+    {
+        return false;
+    }
+
+    FName BaseCardID;
+    bool bIsUpgraded = false;
+    int32 UpgradeLevel = 0;
+    ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
+    FCNF_CardDataRow::ParseCardID(CardWidget->CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
+
+    const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("AutoPlay_CanPlay"));
+    if (!Row || !Row->AbilityClass)
+    {
+        return false;
+    }
+
+    const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
+
+    int32 TimesDamaged = 0;
+    if (APlayerController* PC = GetOwningPlayer())
+    {
+        if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+        {
+            TimesDamaged = PlayerChar->GetTimesDamagedThisCombat();
+        }
+    }
+    int32 TurnCardsPlayed = 0;
+    if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
+    {
+        TurnCardsPlayed = BM->TurnCardsPlayedCount;
+    }
+
+    // 시전 불가 카드(저주/상태이상 등) 제외.
+    if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc))
+    {
+        return false;
+    }
+
+    // 마나가 충분한지 확인.
+    const int32 Cost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+    return GetCurrentMana() >= static_cast<float>(Cost);
+}
+
 void UCNF_DungeonWidget::HandleManaAttributeChanged(const FOnAttributeChangeData& Data)
 {
     SetCostText(Data.NewValue);
@@ -710,6 +1042,22 @@ void UCNF_DungeonWidget::HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber
     if (bIsPlayerTurn)
     {
         RefreshHandUI();
+
+        // 오토 전투가 켜져 있으면 이번 턴도 자동 진행 (손패가 다 뽑히고 배치될 시간을 준 뒤 시작).
+        if (bAutoBattleEnabled)
+        {
+            AutoPlayCardsThisTurn = 0;
+            if (UWorld* World = GetWorld())
+            {
+                World->GetTimerManager().SetTimer(AutoPlayStepTimerHandle, this,
+                    &UCNF_DungeonWidget::AutoPlayStep, AutoPlayBetweenCardsDelay, false);
+            }
+        }
+    }
+    else
+    {
+        // 내 턴이 아니면 진행 중이던 오토 타이머를 정리 (적 턴 중 오작동 방지).
+        StopAutoPlayTimers();
     }
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleTurnChanged: PlayerTurn=%s, Round=%d ➔ EndTurnButton 활성화=%s"),
@@ -718,6 +1066,8 @@ void UCNF_DungeonWidget::HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber
 
 void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
 {
+    StopAutoPlayTimers();
+
     if (CachedBattleManager.IsValid())
     {
         CachedBattleManager->OnTurnChanged.RemoveDynamic(this, &UCNF_DungeonWidget::HandleTurnChanged);
