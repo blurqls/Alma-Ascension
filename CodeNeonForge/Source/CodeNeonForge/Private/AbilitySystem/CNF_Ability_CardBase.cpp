@@ -170,9 +170,9 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// 🛡️ GAS 어빌리티 발동 취소 또는 CommitAbility 실패 시에만 정리 및 손패 원자적 롤백
-	// (정상 발동 시에는 애니메이션 재생 후 OnAttackImpact 노티파이가 비동기로 이펙트/사운드/피격을 처리해야 함)
-	if (bWasCancelled && !bAbilityCommitted)
+	// 🛡️ GAS 어빌리티 발동 취소 시 잔속 이펙트/델리게이트 정리 (커밋 여부와 무관하게 고스트 타격 방어)
+	// 손패 원자적 롤백은 CommitAbility 실패 등 커밋 전 취소된 경우에만 제한 수행
+	if (bWasCancelled)
 	{
 		if (AttackImpactDelegateHandle.IsValid())
 		{
@@ -187,23 +187,26 @@ void UCNF_Ability_CardBase::EndAbility(
 		PendingHitTargets.Reset();
 		PendingCameraShakeIntensities.Reset();
 
-		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
+		if (!bAbilityCommitted)
 		{
-			const FName CardID = CurrentCardData.CardID;
-			if (!CardID.IsNone())
+			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
 			{
-				UE_LOG(LogCNF, Warning, TEXT("[Ability_CardBase] 커밋 전 어빌리티 취소 발생 (%s): 손패 롤백(Rollback) 수행"), *CardID.ToString());
-				if (!DeckComp->DiscardPile.IsEmpty() && DeckComp->DiscardPile.Last() == CardID)
+				const FName CardID = CurrentCardData.CardID;
+				if (!CardID.IsNone())
 				{
-					DeckComp->DiscardPile.Pop();
+					UE_LOG(LogCNF, Warning, TEXT("[Ability_CardBase] 커밋 전 어빌리티 취소 발생 (%s): 손패 롤백(Rollback) 수행"), *CardID.ToString());
+					if (!DeckComp->DiscardPile.IsEmpty() && DeckComp->DiscardPile.Last() == CardID)
+					{
+						DeckComp->DiscardPile.Pop();
+					}
+					else
+					{
+						DeckComp->DiscardPile.RemoveSingle(CardID);
+						DeckComp->ExhaustPile.RemoveSingle(CardID);
+					}
+					DeckComp->Hand.Add(CardID);
+					DeckComp->OnCardDrawn.Broadcast(CardID);
 				}
-				else
-				{
-					DeckComp->DiscardPile.RemoveSingle(CardID);
-					DeckComp->ExhaustPile.RemoveSingle(CardID);
-				}
-				DeckComp->Hand.Add(CardID);
-				DeckComp->OnCardDrawn.Broadcast(CardID);
 			}
 		}
 	}

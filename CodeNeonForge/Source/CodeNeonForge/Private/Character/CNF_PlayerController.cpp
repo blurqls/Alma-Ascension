@@ -122,6 +122,23 @@ ACNF_NodeManager* ACNF_PlayerController::GetNodeManager() const
 	return ACNF_NodeManager::Get(this);
 }
 
+bool ACNF_PlayerController::IsPlayerInActiveShopNode() const
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	if (!NM || NM->IsAwaitingMapSelection() || NM->IsAwaitingStageClearChoice() || NM->IsAwaitingRewardChoice())
+	{
+		return false;
+	}
+
+	FCNF_MapNode CurrentNode;
+	if (!NM->FindMapNode(NM->FloorInStage - 1, NM->CurrentMapColumn, CurrentNode))
+	{
+		return false;
+	}
+
+	return CurrentNode.NodeType == ECNF_NodeType::Shop;
+}
+
 // ─── Server_PlayCardAbility ─────────────────────
 
 bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
@@ -518,7 +535,7 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 
 bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone())
+	if (CardID.IsNone() || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -585,7 +602,7 @@ void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID,
 
 bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int32 Price)
 {
-	if (RelicID.IsNone())
+	if (RelicID.IsNone() || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -657,7 +674,7 @@ void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicI
 
 bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, int32 Price)
 {
-	if (PotionID.IsNone())
+	if (PotionID.IsNone() || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -722,13 +739,18 @@ void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName Potio
 
 bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone())
+	if (CardID.IsNone() || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
 	if (!GI || GI->CachedShopStock.bCardRemovalPurchased)
+	{
+		return false;
+	}
+
+	if (!GI->MasterDeckCardIDs.Contains(CardID))
 	{
 		return false;
 	}

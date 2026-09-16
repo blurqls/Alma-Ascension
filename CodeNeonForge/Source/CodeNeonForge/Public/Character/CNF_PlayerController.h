@@ -80,6 +80,9 @@ public:
 	// 현재 레벨의 NodeManager 참조. DungeonWidget 등 UI에서 현재 스테이지/층수 표시에 사용.
 	class ACNF_NodeManager* GetNodeManager() const;
 
+	/* 플레이어가 현재 상점 노드에 유효하게 체류 중인지 검증 (상점 구매 RPC 검증용) */
+	bool IsPlayerInActiveShopNode() const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void SetupInputComponent() override;

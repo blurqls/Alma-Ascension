@@ -336,7 +336,8 @@ void ACNF_BattleManager::StartPlayerTurn()
 			}
 			case ECNF_TurnBuffEffect::DamageAllEnemies:
 			{
-				for (const TObjectPtr<ACNF_CharacterBase>& TargetEnemy : Combatants)
+				const TArray<TObjectPtr<ACNF_CharacterBase>> EnemiesSnapshot = Combatants;
+				for (const TObjectPtr<ACNF_CharacterBase>& TargetEnemy : EnemiesSnapshot)
 				{
 					if (TargetEnemy && TargetEnemy->GetTeamID() != 0 && TargetEnemy->IsAlive())
 					{
@@ -375,7 +376,9 @@ void ACNF_BattleManager::StartPlayerTurn()
 	PlayerCharacter->UpdateStatusEffectWidget();
 
 	// 라운드 전이 시 모든 전투 참여자 상태이상(Weak, Vulnerable) 1턴씩 차감 & 몬스터 방어도 리셋 및 독소(Poison) 틱 피해
-	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
+	// 🛡️ 사망 처리 시 TryRefillFromQueue에 의한 Combatants 추가가 발생할 수 있으므로 로컬 스냅샷 복사본을 순회
+	const TArray<TObjectPtr<ACNF_CharacterBase>> CombatantsSnapshot = Combatants;
+	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : CombatantsSnapshot)
 	{
 		if (!Combatant || !Combatant->IsAlive())
 		{
@@ -384,18 +387,22 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 		if (UAbilitySystemComponent* CombatantASC = Combatant->GetAbilitySystemComponent())
 		{
-			// 1. 약화(Weak) 지속시간 1턴 차감
-			const float CurWeak = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
-			if (CurWeak > 0.0f)
+			// ⭐️ 플레이어의 약화/취약은 플레이어 턴 종료 시점(EndPlayerTurn)에 차감되므로, 라운드 시작 시에는 몬스터의 상태이상만 1턴 차감
+			if (Combatant->GetTeamID() != 0)
 			{
-				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
-			}
+				// 1. 약화(Weak) 지속시간 1턴 차감
+				const float CurWeak = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+				if (CurWeak > 0.0f)
+				{
+					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
+				}
 
-			// 2. 취약(Vulnerable) 지속시간 1턴 차감
-			const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-			if (CurVuln > 0.0f)
-			{
-				CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+				// 2. 취약(Vulnerable) 지속시간 1턴 차감
+				const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+				if (CurVuln > 0.0f)
+				{
+					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+				}
 			}
 
 			// 3. 🧪 독소/중독(Poison) 틱 대미지 처리 (현재 독소 스택만큼 방어도 무시 체력 피해 후 1스택 감소)
@@ -462,6 +469,24 @@ void ACNF_BattleManager::EndPlayerTurn()
 		CurrentRoundNumber, TurnCardsPlayedCount);
 
 	SetBattleState(ECNF_BattleState::EnemyTurn);
+
+	// ⭐️ 플레이어 턴이 종료되었으므로 플레이어의 약화(Weak) 및 취약(Vulnerable) 1턴 차감
+	if (UAbilitySystemComponent* PlayerASC = PlayerCharacter->GetAbilitySystemComponent())
+	{
+		const float CurWeak = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+		if (CurWeak > 0.0f)
+		{
+			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
+		}
+
+		const float CurVuln = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+		if (CurVuln > 0.0f)
+		{
+			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+		}
+
+		PlayerCharacter->UpdateStatusEffectWidget();
+	}
 
 	if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 	{

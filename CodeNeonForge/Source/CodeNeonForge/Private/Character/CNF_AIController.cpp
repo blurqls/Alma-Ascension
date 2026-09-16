@@ -328,6 +328,13 @@ void ACNF_AIController::ExecuteCurrentIntent()
 
 						if (NewEnemyHP <= 0.0f)
 						{
+							UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사 피해로 %s 사망 ➔ HandleDeath 및 승리 판정 실행"), *SelfChar->GetName());
+							SelfChar->NotifyHitReceived();
+							SelfChar->HandleDeath(SelfChar);
+							if (BM)
+							{
+								BM->CheckWinCondition();
+							}
 							break;
 						}
 					}

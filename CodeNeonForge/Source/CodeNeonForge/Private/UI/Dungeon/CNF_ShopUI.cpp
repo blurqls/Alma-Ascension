@@ -689,11 +689,12 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				{
 					World->GetTimerManager().ClearTimer(Entry.FeedbackTimerHandle);
 					const int32 EntryIdx = i;
-					World->GetTimerManager().SetTimer(Entry.FeedbackTimerHandle, [this, EntryIdx]()
+					TWeakObjectPtr<UCNF_ShopUI> WeakThis(this);
+					World->GetTimerManager().SetTimer(Entry.FeedbackTimerHandle, [WeakThis, EntryIdx]()
 					{
-						if (ActiveCardEntries.IsValidIndex(EntryIdx))
+						if (WeakThis.IsValid() && WeakThis->ActiveCardEntries.IsValidIndex(EntryIdx))
 						{
-							FCNF_ShopCardEntry& E = ActiveCardEntries[EntryIdx];
+							FCNF_ShopCardEntry& E = WeakThis->ActiveCardEntries[EntryIdx];
 							if (!E.bSoldOut)
 							{
 								if (E.PriceText.IsValid())

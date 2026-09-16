@@ -51,6 +51,8 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	bIsProcessing = false;
+
 	if (Image_DimBackground)
 	{
 		Image_DimBackground->SetColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.85f));
@@ -394,23 +396,56 @@ void UCNF_CardEnchantmentModal::CancelCardSelection()
 
 void UCNF_CardEnchantmentModal::ConfirmEnchantment()
 {
-	if (SelectedCardID.IsNone() || SelectedEnchantment == ECNF_CardEnchantment::None)
+	if (bIsProcessing || SelectedCardID.IsNone() || SelectedEnchantment == ECNF_CardEnchantment::None)
 	{
 		return;
 	}
+	bIsProcessing = true;
+
+	if (Btn_ConfirmEnchant)
+	{
+		Btn_ConfirmEnchant->SetIsEnabled(false);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->SetIsEnabled(false);
+	}
+
+	const int32 SavedDeckIndex = SelectedDeckIndex;
+	const FName SavedCardID = SelectedCardID;
+	const ECNF_CardEnchantment SavedEnchantment = SelectedEnchantment;
+
+	SelectedDeckIndex = INDEX_NONE;
+	SelectedCardID = NAME_None;
+	SelectedEnchantment = ECNF_CardEnchantment::None;
 
 	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
 	if (GI)
 	{
-		UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 카드 %s 에 마법 부여 %d 확정 적용 완료!"), *SelectedCardID.ToString(), (int32)SelectedEnchantment);
+		UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 카드 %s 에 마법 부여 %d 확정 적용 완료!"), *SavedCardID.ToString(), (int32)SavedEnchantment);
 	}
 
-	OnCardEnchanted.Broadcast(SelectedDeckIndex, SelectedCardID, SelectedEnchantment);
+	OnCardEnchanted.Broadcast(SavedDeckIndex, SavedCardID, SavedEnchantment);
 	ClosePopup();
 }
 
 void UCNF_CardEnchantmentModal::HandleCancelButtonClicked()
 {
+	if (bIsProcessing)
+	{
+		return;
+	}
+	bIsProcessing = true;
+
+	if (Btn_ConfirmEnchant)
+	{
+		Btn_ConfirmEnchant->SetIsEnabled(false);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->SetIsEnabled(false);
+	}
+
 	UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 마법 부여 취소 - 인챈트 미적용으로 진행"));
 
 	OnCardEnchanted.Broadcast(INDEX_NONE, NAME_None, ECNF_CardEnchantment::None);

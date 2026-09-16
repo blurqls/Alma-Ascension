@@ -170,4 +170,7 @@ private:
 	void HandleCancelButtonClicked();
 
 	void UpdatePreviewCards();
+
+	/* 🛡️ 더블 클릭 및 다중 브로드캐스트 방어 플래그 */
+	bool bIsProcessing = false;
 };

@@ -235,10 +235,14 @@ void UCNF_AchievementSubsystem::HandleQueryAchievementsForGrant(const FUniqueNet
 			{
 				const FString ApiCopy = SteamApiName;
 				const int32 NextAttempt = Attempt + 1;
+				TWeakObjectPtr<UCNF_AchievementSubsystem> WeakThis(this);
 				FTimerHandle RetryHandle;
-				GI->GetTimerManager().SetTimer(RetryHandle, [this, ApiCopy, NextAttempt]()
+				GI->GetTimerManager().SetTimer(RetryHandle, [WeakThis, ApiCopy, NextAttempt]()
 				{
-					QueryThenWrite(ApiCopy, NextAttempt);
+					if (WeakThis.IsValid())
+					{
+						WeakThis->QueryThenWrite(ApiCopy, NextAttempt);
+					}
 				}, 0.8f, false);
 			}
 		}
