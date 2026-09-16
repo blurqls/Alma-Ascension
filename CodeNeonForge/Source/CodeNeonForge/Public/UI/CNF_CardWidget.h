@@ -90,6 +90,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
 	void PlayReturnToHandAnimation();
 
+	// 오토 전투: 카드를 InLocalDelta(로컬 렌더 좌표) 만큼 목표로 부드럽게 이동시켜, 실제 드래그처럼
+	// 드롭존까지 날아가는 연출을 만든다. 실제 이동은 NativeTick의 기존 부채꼴 보간이 담당한다.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void PlayAutoPlayFlyTo(FVector2D InLocalDelta);
+
 	// RefreshHandUI가 위젯을 재사용(다른 카드 내용으로 교체)할 때, 이전에 드래그로 숨겨져 있었을
 	// 수도 있는 상태(숨김/타이머/불투명도)를 안전하게 초기화한다.
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")

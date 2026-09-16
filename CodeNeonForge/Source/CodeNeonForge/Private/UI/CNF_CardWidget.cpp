@@ -412,6 +412,17 @@ void UCNF_CardWidget::PlayReturnToHandAnimation()
     ResetHoverVisualState();
 }
 
+void UCNF_CardWidget::PlayAutoPlayFlyTo(FVector2D InLocalDelta)
+{
+    // 오토 전투: 실제 드래그처럼 카드를 드롭존 쪽으로 부드럽게 날려 보낸다. 목표(TargetTranslation)만
+    // 갱신하면 실제 이동은 NativeTick의 기존 보간(CurrentTranslation→TargetTranslation)이 처리한다.
+    SetVisibility(ESlateVisibility::Visible);
+    RevealDelayRemaining = 0.f;
+    TargetTranslation = CurrentTranslation + InLocalDelta;
+    TargetRotationAngle = 0.f;
+    TargetOpacity = 1.f;
+}
+
 void UCNF_CardWidget::ResetDragVisualState()
 {
     // RefreshHandUI가 이 위젯을 다른 카드 내용으로 재사용할 때, 혹시 드래그로 숨겨진/투명한

@@ -15,6 +15,7 @@ class UDataTable;
 class UButton;
 class UCNF_CardDropZone;
 class UCNF_CardWidget;
+class UCNF_DeckComponent;
 class UCNF_EnemyIntentDescription;
 class UTextBlock;
 class ACNF_CharacterBase;
@@ -23,6 +24,26 @@ class UCNF_GameInstance;
 class UCNF_DungeonStatusBar;
 class FViewport;
 struct FOnAttributeChangeData;
+
+/* 오토 전투 "두뇌"가 내리는 한 번의 판단 결과. */
+USTRUCT(BlueprintType)
+struct FCNF_AutoPlayDecision
+{
+	GENERATED_BODY()
+
+	/* false 면 더 낼 카드가 없다는 뜻 → 이번 턴 종료. */
+	UPROPERTY(BlueprintReadWrite, Category = "Auto Battle")
+	bool bShouldPlay = false;
+
+	/* 낼 카드의 ActiveCardWidgets 인덱스. */
+	UPROPERTY(BlueprintReadWrite, Category = "Auto Battle")
+	int32 CardWidgetIndex = -1;
+
+	/* 타겟 캐릭터. nullptr 이면 기본 타겟(GetDefaultEnemyTarget) 자동 사용. */
+	UPROPERTY(BlueprintReadWrite, Category = "Auto Battle")
+	TObjectPtr<ACNF_CharacterBase> Target = nullptr;
+};
+
 /**
  *
  */
@@ -82,6 +103,32 @@ public:
 	   직후 이 getter로 참조만 가져가 자신에게 필요한 델리게이트(OnMapButtonClicked)를 구독한다. */
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UCNF_DungeonStatusBar* GetStatusBar() const { return StatusBar; }
+
+	// ─── 오토 전투 (Auto-Battle) ─────────────────────────────────────────────
+	// 카드를 알아서 골라 드롭존으로 날려 사용하고, 더 낼 카드가 없으면 자동으로 턴을 넘긴다.
+
+	/* 오토 전투 On/Off 설정. 켜는 순간 내 턴이면 즉시 자동 진행을 시작한다. */
+	UFUNCTION(BlueprintCallable, Category = "Auto Battle")
+	void SetAutoBattleEnabled(bool bEnabled);
+
+	/* 오토 전투 On/Off 토글 (AutoBattleButton 클릭 시 호출). */
+	UFUNCTION(BlueprintCallable, Category = "Auto Battle")
+	void ToggleAutoBattle() { SetAutoBattleEnabled(!bAutoBattleEnabled); }
+
+	UFUNCTION(BlueprintPure, Category = "Auto Battle")
+	bool IsAutoBattleEnabled() const { return bAutoBattleEnabled; }
+
+	/* 이 카드 위젯을 지금 낼 수 있는지(마나 충분 + 시전 가능 + 침묵 봉인 아님) 판정. */
+	UFUNCTION(BlueprintPure, Category = "Auto Battle")
+	bool CanAutoPlayCard(UCNF_CardWidget* CardWidget) const;
+
+	/* 이 카드 위젯의 현재 유효 코스트(강화/인챈트/동적 할인 반영). */
+	UFUNCTION(BlueprintPure, Category = "Auto Battle")
+	int32 GetCardEffectiveCost(UCNF_CardWidget* CardWidget) const;
+
+	/* 오토 전투 상태가 바뀔 때 호출 (버튼 하이라이트/텍스트 등 UI 연출을 WBP에서 처리). */
+	UFUNCTION(BlueprintImplementableEvent, Category = "Auto Battle")
+	void OnAutoBattleToggled(bool bEnabled);
 
 protected:
 	virtual void NativeConstruct() override;
@@ -145,6 +192,68 @@ protected:
 
 	UFUNCTION()
 	void HandleCardHoverEnded(class UCNF_CardWidget* HoveredCard);
+
+	// ─── 오토 전투 내부 구현 ─────────────────────────────────────────────────
+
+	/* ★★★ 오토 전투 "두뇌" ★★★
+	   지금 낼 카드 한 장을 결정해 반환한다. 오토 전투의 카드 선택 전략을 바꾸려면 "이 함수 하나만"
+	   갈아끼우면 된다(공격 우선/콤보 우선 등). 기본 구현(A안)은 "지금 낼 수 있는 카드 중 코스트가
+	   가장 높은 카드"를 고르고, 없으면 턴 종료를 반환한다.
+	   판정/코스트 헬퍼로 CanAutoPlayCard(), GetCardEffectiveCost() 를 그대로 재사용할 수 있다. */
+	virtual FCNF_AutoPlayDecision DecideNextAutoPlay() const;
+
+	/* 오토 전투 한 스텝: 두뇌에게 물어보고, 낼 카드가 있으면 드롭존으로 날린 뒤 실제 사용을 예약한다. */
+	UFUNCTION()
+	void AutoPlayStep();
+
+	/* 날리는 연출이 끝난 카드를 실제로 사용(HandleCardDroppedInZone)하고 다음 스텝을 예약한다. */
+	UFUNCTION()
+	void AutoPlayCommitPendingCard();
+
+	/* 진행 중인 오토 전투 타이머를 모두 정리한다. */
+	void StopAutoPlayTimers();
+
+	/* 카드 위젯을 현재 위치에서 드롭존 중앙까지 옮기기 위한 로컬 렌더 좌표 델타 계산. */
+	FVector2D ComputeAutoPlayFlyDelta(UCNF_CardWidget* CardWidget) const;
+
+	/* 플레이어 폰의 DeckComponent (없으면 nullptr). */
+	UCNF_DeckComponent* GetPlayerDeck() const;
+
+	/* 플레이어의 현재 마나(코스트). */
+	float GetCurrentMana() const;
+
+	/* 오토 전투 활성화 여부. */
+	UPROPERTY(BlueprintReadOnly, Category = "Auto Battle")
+	bool bAutoBattleEnabled = false;
+
+	/* 카드가 드롭존까지 날아가는 연출 시간(초). 이 시간이 지나면 실제 사용 처리. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Auto Battle")
+	float AutoPlayCardFlyDuration = 0.28f;
+
+	/* 카드 한 장을 사용한 뒤 다음 카드를 판단하기까지의 텀(초). 눈으로 따라갈 수 있는 속도. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Auto Battle")
+	float AutoPlayBetweenCardsDelay = 0.4f;
+
+	/* 무한 루프 안전장치: 한 턴에 오토로 낼 수 있는 최대 카드 수. 초과 시 강제로 턴 종료. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Auto Battle")
+	int32 AutoPlayMaxCardsPerTurn = 50;
+
+	/* 이번 턴에 오토로 사용한 카드 수(안전장치용). 내 턴 시작 시 0으로 리셋. */
+	int32 AutoPlayCardsThisTurn = 0;
+
+	/* 날리는 연출 중인, 곧 사용될 카드. */
+	UPROPERTY()
+	TWeakObjectPtr<UCNF_CardWidget> AutoPlayPendingCard;
+
+	FTimerHandle AutoPlayStepTimerHandle;
+	FTimerHandle AutoPlayCommitTimerHandle;
+
+	/* 오토 전투 토글 버튼 (WBP에 "AutoBattleButton" 이름으로 배치하면 자동 바인딩). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	class UButton* AutoBattleButton;
+
+	UFUNCTION()
+	void OnAutoBattleButtonClicked();
 
 	// 전투 종료 시 호출 엘리트/보스 승리면 릴릭 팝업을 띄우게 하는 쪽입니당
 	UFUNCTION()
