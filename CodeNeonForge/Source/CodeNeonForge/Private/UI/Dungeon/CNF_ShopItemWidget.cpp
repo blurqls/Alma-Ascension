@@ -91,7 +91,7 @@ void UCNF_ShopItemWidget::SetupCardItem(FName InCardID, int32 InPrice, UTexture2
 
 	if (Text_Price)
 	{
-		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(Price)));
+		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(Price)));
 		Text_Price->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 	}
 	if (Text_ItemName)
@@ -130,7 +130,7 @@ void UCNF_ShopItemWidget::SetupRelicItem(FName InRelicID, int32 InPrice, UTextur
 
 	if (Text_Price)
 	{
-		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(Price)));
+		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(Price)));
 		Text_Price->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 	}
 	if (Text_ItemName)
@@ -169,7 +169,7 @@ void UCNF_ShopItemWidget::SetupPotionItem(FName InPotionID, int32 InPrice, UText
 
 	if (Text_Price)
 	{
-		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(Price)));
+		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(Price)));
 		Text_Price->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 	}
 	if (Text_ItemName)
@@ -291,7 +291,7 @@ void UCNF_ShopItemWidget::ResetPriceText()
 
 	if (Text_Price)
 	{
-		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(Price)));
+		Text_Price->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(Price)));
 		Text_Price->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 	}
 	if (Btn_BuyItem)

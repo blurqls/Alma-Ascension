@@ -27,6 +27,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "Components/CanvasPanelSlot.h"
+#include "Components/CanvasPanel.h"
 #include "Components/OverlaySlot.h"
 #include "CodeNeonForge.h"
 
@@ -157,7 +158,20 @@ void UCNF_ShopUI::RefreshGoldUI()
 			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicShopDungeonStatusBar"));
 			if (WBP_DungeonStatusBar)
 			{
-				WBP_DungeonStatusBar->AddToViewport(ZOrder_ShopStatusBar);
+				UCanvasPanel* RootCanvas = Cast<UCanvasPanel>(GetRootWidget());
+				if (!RootCanvas && WidgetTree)
+				{
+					RootCanvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
+				}
+
+				if (RootCanvas)
+				{
+					RootCanvas->AddChild(WBP_DungeonStatusBar);
+				}
+				else
+				{
+					WBP_DungeonStatusBar->AddToViewport(ZOrder_ShopStatusBar);
+				}
 			}
 		}
 	}
@@ -172,6 +186,7 @@ void UCNF_ShopUI::RefreshGoldUI()
 			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f));
 			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f));
 			CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
+			CanvasSlot->SetZOrder(ZOrder_ShopStatusBar);
 		}
 		else if (UOverlaySlot* OverlaySlot = Cast<UOverlaySlot>(WBP_DungeonStatusBar->Slot))
 		{
@@ -452,7 +467,7 @@ void UCNF_ShopUI::GenerateShopStock()
 				}
 				else
 				{
-					PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFmt", "💰 {0} G"), FText::AsNumber(CachedItem.Price)));
+					PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFmt", "{0} G"), FText::AsNumber(CachedItem.Price)));
 					PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 					if (CardWidget)
 					{
@@ -699,7 +714,7 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 							{
 								if (E.PriceText.IsValid())
 								{
-									E.PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "💰 {0} G"), FText::AsNumber(E.Price)));
+									E.PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(E.Price)));
 									E.PriceText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.85f, 0.1f, 1.0f)));
 								}
 								if (E.BuyButton.IsValid())

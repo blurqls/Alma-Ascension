@@ -136,7 +136,7 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		GoldRewardButton->SetStyle(BtnStyle);
 
 		GoldRewardText = NewObject<UTextBlock>(this);
-		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldFormat", "💰  +{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)));
+		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldFormat", "+{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)));
 		FSlateFontInfo Font = GoldRewardText->GetFont();
 		Font.Size = 18;
 		GoldRewardText->SetFont(Font);
@@ -298,7 +298,7 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 
 	if (GoldRewardText)
 	{
-		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "💰  +{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
+		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "+{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
 		GoldRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
 	}
 	if (GoldRewardButton)

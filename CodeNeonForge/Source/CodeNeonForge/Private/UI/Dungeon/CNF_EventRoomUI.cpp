@@ -109,6 +109,9 @@ namespace
 		FFormatNamedArguments Args;
 		Args.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(MaxHealthDelta))));
 
+		const FText LineFormat = MaxHealthDelta > 0.f
+			? CNFLOC("UI.Event.MaxHealthIncrease", "최대 체력 {maxhp} 증가")
+			: CNFLOC("UI.Event.MaxHealthDecrease", "최대 체력 {maxhp} 감소");
 
 		return FText::FromString(BaseText.ToString() + TEXT("\n") + FText::Format(LineFormat, Args).ToString());
 	}
