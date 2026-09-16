@@ -58,6 +58,15 @@ void UCNF_CardUpgradeModal::NativeConstruct()
 
 void UCNF_CardUpgradeModal::NativeDestruct()
 {
+	for (auto& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (Btn_ConfirmUpgrade)
 	{
 		Btn_ConfirmUpgrade->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);
@@ -122,6 +131,15 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 			}
 		}
 	}
+
+	for (auto& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
 
 	if (WrapBox_DeckCards)
 	{
@@ -190,6 +208,7 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 				CardWidget->HandIndex = i; // 덱 슬롯 번호
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardUpgradeModal::HandleCardWidgetClicked);
+				SpawnedCardWidgets.Add(CardWidget);
 				
 				// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
 				const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);
@@ -353,22 +372,21 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	const int32 TargetIndex = SelectedDeckIndex;
 	SelectedDeckIndex = INDEX_NONE;
 
-	GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
-
+	// 🛡️ DeckComponent에 단일 위임하여 MasterDeck, Deck, Hand/Discard/Exhaust, GI->MasterDeckCardIDs 원자적 강화 및 세이브 동기화
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
-	if (PlayerChar)
+	UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+	if (DeckComp)
 	{
-		if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-		{
-			DeckComp->UpgradeCardInDeck(TargetIndex);
-			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent::UpgradeCardInDeck 호출로 전체 더미(Deck/Hand/Discard/Exhaust) 강화 즉시 반영 완료: %s → %s"),
-				*SelectedCardID.ToString(), *UpgradedCardID.ToString());
-		}
+		DeckComp->UpgradeCardInDeck(TargetIndex);
+		UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent 원자적 카드 강화 완료: %s → %s (인덱스 %d)"),
+			*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
 	}
-
-	// 세이브 데이터 즉시 영구 저장
-	GI->SaveSession();
+	else
+	{
+		GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
+		GI->SaveSession();
+	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정 및 세이브 저장 완료: %s → %s (덱 %d번)"),
 		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);

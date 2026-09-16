@@ -41,7 +41,7 @@ void UCNF_GameInstance::Init()
 		if (SaveData->SavedPlayerMaxHealth > 0.0f)
 		{
 			PlayerMaxHP = SaveData->SavedPlayerMaxHealth;
-			PlayerCurrentHP = FMath::Clamp(SaveData->SavedPlayerHealth, 1.0f, PlayerMaxHP);
+			PlayerCurrentHP = FMath::Clamp(SaveData->SavedPlayerHealth, 0.0f, PlayerMaxHP);
 		}
 
 		UE_LOG(LogCNF, Log, TEXT("[GameInstance] Init: 저장된 런 이어서 시작 (BabelFloor=%d, Char=%s, Gold=%d, Potions=%d, HP=%.0f/%.0f)"),

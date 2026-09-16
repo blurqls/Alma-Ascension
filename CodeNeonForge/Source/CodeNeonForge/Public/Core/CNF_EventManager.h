@@ -132,7 +132,7 @@ private:
 	static ECNF_CardEnchantment ResolveEnchantmentChoice(const FCNF_EventChoice& Choice);
 
 	UFUNCTION()
-	void HandleEventCardEnchanted(FName SelectedCardID, ECNF_CardEnchantment Enchantment);
+	void HandleEventCardEnchanted(int32 SelectedDeckIndex, FName SelectedCardID, ECNF_CardEnchantment Enchantment);
 
 	UFUNCTION()
 	void HandleChoiceSelected(int32 ChoiceIndex);

@@ -364,14 +364,22 @@ void UCNF_DeckComponent::DiscardHand()
 	const int32 HandSizeBefore = Hand.Num();
 	bool bAnyDiscarded = false;
 
-	for (int32 i = Hand.Num() - 1; i >= 0; --i)
-	{
-		const FName CardID = Hand[i];
-		bool bEthereal = false;
+	// 각인(Engraved/Retain)된 카드를 보존하기 위한 임시 배열
+	TArray<FName> RetainedCards;
 
+	// 🛡️ 소멸/버리기 연계로 인해 중간에 추가 카드가 드로우되더라도 누락 없이 모두 정리되도록 drain 루프 사용
+	while (!Hand.IsEmpty())
+	{
+		const FName CardID = Hand.Pop();
+		if (CardID.IsNone())
+		{
+			continue;
+		}
+
+		bool bEthereal = false;
 		bool bIsEngraved = (FCNF_CardDataRow::ParseEnchantmentFromCardID(CardID) == ECNF_CardEnchantment::Engraved);
 
-		if (CardDataTable && !CardID.IsNone())
+		if (CardDataTable)
 		{
 			FName BaseDiscardID;
 			bool bDiscardUpgraded = false;
@@ -400,30 +408,26 @@ void UCNF_DeckComponent::DiscardHand()
 		if (bIsEngraved)
 		{
 			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 각인(Engraved/Retain) 카드 턴 종료 손패 유지: %s"), *CardID.ToString());
+			RetainedCards.Add(CardID);
 			continue;
 		}
 
 		// bEthereal(휘발성) 카드는 턴 종료 시 미사용 시 소멸(Exhaust) 덱으로 이동
 		if (bEthereal)
 		{
-			Hand.RemoveAt(i);
-			if (!CardID.IsNone())
-			{
-				ExhaustPile.Add(CardID);
-				HandleCardExhaustedEffects(CardID);
-				bAnyDiscarded = true;
-				UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
-			}
+			ExhaustPile.Add(CardID);
+			HandleCardExhaustedEffects(CardID);
+			bAnyDiscarded = true;
+			UE_LOG(LogCNF, Log, TEXT("[DeckComponent] 휘발성(Ethereal) 카드 턴 종료 소멸: %s → ExhaustPile"), *CardID.ToString());
 			continue;
 		}
 
-		Hand.RemoveAt(i);
-		if (!CardID.IsNone())
-		{
-			DiscardPile.Add(CardID);
-			bAnyDiscarded = true;
-		}
+		DiscardPile.Add(CardID);
+		bAnyDiscarded = true;
 	}
+
+	// 보존된 각인 카드를 다시 손패로 복원
+	Hand = MoveTemp(RetainedCards);
 
 	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려지거나 소멸된 게 있을 때 한 번만 알립니다.
 	if (bAnyDiscarded)

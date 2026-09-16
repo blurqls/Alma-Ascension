@@ -250,24 +250,21 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
 
 void UCNF_CardWidget::RestoreVisibilityFailsafe()
 {
+    // 사용자가 아직 마우스를 쥐고 드래그/조준 중인 경우, 의도적으로 카드를 타겟에 조준하는 중이므로
+    // 드래그를 강제로 취소하지 않고 타이머를 연장해 계속 조준할 수 있도록 둡니다.
+    if (FSlateApplication::Get().IsDragDropping())
+    {
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(DragVisibilityFailsafeHandle, this, &UCNF_CardWidget::RestoreVisibilityFailsafe, 2.0f, false);
+        }
+        return;
+    }
+
     DragVisibilityFailsafeHandle.Invalidate();
 
     UE_LOG(LogCNF, Warning, TEXT("[CardWidget] RestoreVisibilityFailsafe: 드롭 후 일정 시간 동안 손패 갱신이 없어 카드 표시를 강제로 복구함 "
         "(서버가 카드 사용을 거절했을 가능성, CardID=%s, HandIndex=%d)"), *CardID.ToString(), HandIndex);
-
-    // 이 타이머가 발동했다는 건 사용자가 아직 마우스를 놓지 않아 Slate 드래그 자체가 실제로는
-    // 계속 진행 중일 수도 있다는 뜻이다(마우스를 놓아야만 NativeOnDragCancelled/NativeOnDrop이
-    // 불려서 정상 종료되는데, 그 전에 2초가 그냥 지나버린 경우). 이 상태에서 그냥 손패 카드만
-    // 되돌리고 고스트만 숨기면, 드래그 "상태" 자체는 여전히 살아있어서 나중에 카드 드롭존 위에서
-    // 마우스를 놓으면 그대로 카드가 발동돼버린다. 그래서 고스트를 숨기는 게 아니라 Slate 드래그
-    // 자체를 강제로 취소시킨다 - 이러면 NativeOnDragCancelled가 자동으로 불려서 고스트 정리와
-    // 손패 복귀 애니메이션을 처리하고, 이후 마우스를 놓아도 더 이상 아무 일도 일어나지 않는다.
-    if (FSlateApplication::Get().IsDragDropping())
-    {
-        UE_LOG(LogCNF, Log, TEXT("[CardWidget] RestoreVisibilityFailsafe: 아직 드래그 중 - Slate 드래그를 강제 취소"));
-        FSlateApplication::Get().CancelDragDrop();
-        return; // NativeOnDragCancelled 가 고스트 정리/손패 복귀/브로드캐스트를 전부 처리한다.
-    }
 
     // 이미 정상적으로 드롭까지 끝난 뒤(서버 응답만 늦어지는 중) 케이스이므로, 여기서 직접 복구한다.
     if (ActiveDragVisualWidget.IsValid())

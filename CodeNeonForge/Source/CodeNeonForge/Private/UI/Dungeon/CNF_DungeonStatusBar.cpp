@@ -160,6 +160,21 @@ void UCNF_DungeonStatusBar::OnSettingsButtonClicked()
         return;
     }
 
+    // ⭐️ 설정 메뉴 중복 생성 방지: 이미 열려있다면 닫기(토글) 처리
+    TArray<UUserWidget*> ActivePopups;
+    UWidgetBlueprintLibrary::GetAllWidgetsOfClass(GetWorld(), ActivePopups, UCNF_OptionsMenu::StaticClass(), false);
+    for (UUserWidget* Widget : ActivePopups)
+    {
+        if (Widget && Widget->IsInViewport() && Widget->IsVisible())
+        {
+            if (UCNF_OptionsMenu* ExistingOptions = Cast<UCNF_OptionsMenu>(Widget))
+            {
+                ExistingOptions->ClosePopup();
+                return;
+            }
+        }
+    }
+
     if (UCNF_OptionsMenu* OptionsMenu = CreateWidget<UCNF_OptionsMenu>(GetOwningPlayer(), OptionsMenuClass))
     {
         // 다른 던전 UI(카드, 팝업)보다 위에 오도록 높은 ZOrder로 추가. 닫기(ESC/Btn_Close)는

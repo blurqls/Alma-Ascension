@@ -5,6 +5,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Input/Reply.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Framework/Application/SlateApplication.h"
 #include "CodeNeonForge.h"
 
 TArray<TWeakObjectPtr<UCNF_PopupBaseUI>> UCNF_PopupBaseUI::ActivePopupStack;
@@ -14,6 +15,12 @@ void UCNF_PopupBaseUI::NativeConstruct()
 	Super::NativeConstruct();
 	
 	SetIsFocusable(true);
+
+	// 🛡️ 모달 팝업 오픈 시 Slate 드래그 즉시 강제 취소 (드롭존 고착 및 고스트 위젯 잔류 방어)
+	if (FSlateApplication::IsInitialized() && FSlateApplication::Get().IsDragDropping())
+	{
+		FSlateApplication::Get().CancelDragDrop();
+	}
 
 	// 스택 정리: 유효하지 않거나 이미 소멸된 팝업 제거
 	ActivePopupStack.RemoveAll([this](const TWeakObjectPtr<UCNF_PopupBaseUI>& Ptr)

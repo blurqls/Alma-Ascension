@@ -348,11 +348,19 @@ void ACNF_BattleManager::StartPlayerTurn()
 							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 
 							const float TargetHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, TargetHealth - DamageToHealth));
+							const float NewHealth = FMath::Max(0.0f, TargetHealth - DamageToHealth);
+							TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHealth);
 							TargetEnemy->NotifyHitReceived();
 
 							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동(수은 모래시계): %s 전체 피해 %.0f (Block흡수: %.0f, 체력피해: %.0f)"),
 								*TargetEnemy->GetName(), Buff.Value, TargetBlock - RemainingBlock, DamageToHealth);
+
+							// ⭐️ 턴 파워 전체 피해로 적 체력 0 도달 시 정규 사망 루틴 호출 (소프트락 방어)
+							if (NewHealth <= 0.0f)
+							{
+								UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 전체 피해로 %s 사망 ➔ HandleDeath 호출"), *TargetEnemy->GetName());
+								TargetEnemy->HandleDeath(TargetEnemy);
+							}
 						}
 					}
 				}

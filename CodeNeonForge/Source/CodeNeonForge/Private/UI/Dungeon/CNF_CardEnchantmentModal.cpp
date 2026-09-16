@@ -102,6 +102,15 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 
 void UCNF_CardEnchantmentModal::NativeDestruct()
 {
+	for (auto& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (Btn_Cancel)
 	{
 		Btn_Cancel->OnClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::HandleCancelButtonClicked);
@@ -184,6 +193,15 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 		}
 	}
 
+	for (auto& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardEnchantmentModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (WrapBox_DeckCards)
 	{
 		WrapBox_DeckCards->ClearChildren();
@@ -253,6 +271,7 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 
 			// 1단계 카드를 클릭하면 2단계 마법 부여 선택으로 진입하도록 바인딩
 			CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardEnchantmentModal::HandleCardWidgetClicked);
+			SpawnedCardWidgets.Add(CardWidget);
 
 			// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
 			const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);
@@ -386,7 +405,7 @@ void UCNF_CardEnchantmentModal::ConfirmEnchantment()
 		UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 카드 %s 에 마법 부여 %d 확정 적용 완료!"), *SelectedCardID.ToString(), (int32)SelectedEnchantment);
 	}
 
-	OnCardEnchanted.Broadcast(SelectedCardID, SelectedEnchantment);
+	OnCardEnchanted.Broadcast(SelectedDeckIndex, SelectedCardID, SelectedEnchantment);
 	ClosePopup();
 }
 
@@ -394,6 +413,6 @@ void UCNF_CardEnchantmentModal::HandleCancelButtonClicked()
 {
 	UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 마법 부여 취소 - 인챈트 미적용으로 진행"));
 
-	OnCardEnchanted.Broadcast(NAME_None, ECNF_CardEnchantment::None);
+	OnCardEnchanted.Broadcast(INDEX_NONE, NAME_None, ECNF_CardEnchantment::None);
 	ClosePopup();
 }

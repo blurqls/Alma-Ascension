@@ -18,7 +18,7 @@ class UCNF_CardWidget;
 class UImage;
 class UBackgroundBlur;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCardEnchanted, FName, CardID, ECNF_CardEnchantment, Enchantment);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCardEnchanted, int32, DeckIndex, FName, CardID, ECNF_CardEnchantment, Enchantment);
 
 /**
  * 이벤트 룸 등에서 지정된 카드 마법 부여(인챈트) 2단계 모달 UI:
@@ -113,6 +113,10 @@ protected:
 	/* 각 카드 슬롯 외부 여백 */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardEnchantment|Layout")
 	FMargin CardSlotPadding = FMargin(8.f, 10.f);
+
+	/* 덱 뷰에 동적으로 생성된 카드 위젯 목록 (델리게이트 언바인딩 및 GC 보호) */
+	UPROPERTY()
+	TArray<TObjectPtr<UCNF_CardWidget>> SpawnedCardWidgets;
 
 public:
 	// ─── 델리게이트 & 선택 상태 ───────────────────────────────────────────────────

@@ -101,6 +101,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CardUpgrade|Layout")
 	FMargin CardSlotPadding = FMargin(8.f, 10.f);
 
+	/* 덱 뷰에 동적으로 생성된 카드 위젯 목록 (델리게이트 언바인딩 및 GC 보호) */
+	UPROPERTY()
+	TArray<TObjectPtr<UCNF_CardWidget>> SpawnedCardWidgets;
+
 public:
 	// ─── 델리게이트 & 선택 상태 ───────────────────────────────────────────────────
 

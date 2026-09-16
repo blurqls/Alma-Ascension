@@ -81,7 +81,7 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 			CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
 			CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
 			CurrentSaveData->SavedPlayerMaxHealth  = FMath::Clamp(CurrentSaveData->SavedPlayerMaxHealth, 1.0f, 9999.0f);
-			CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 1.0f, CurrentSaveData->SavedPlayerMaxHealth);
+			CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 0.0f, CurrentSaveData->SavedPlayerMaxHealth);
 
 			if (CurrentSaveData->SavedSelectedCharacterID.IsNone())
 			{

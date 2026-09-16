@@ -312,8 +312,11 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 	// 3. 성유물 대미지 배율 적용 (촉수 펜 / 아카베코 등 공격 주기 증폭)
 	if (RelicMultiplier > 0.0f && !FMath::IsNearlyEqual(RelicMultiplier, 1.0f))
 	{
-		BaseDmg *= RelicMultiplier;
-		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 성유물 대미지 배율 적용: x%.2f ➔ 최종 BaseDmg=%.1f"), RelicMultiplier, BaseDmg);
+		const float Strength = SourceASC ? SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
+		// Slay the Spire 룰: 성유물 배율(펜 촉 2배 등)은 시전자의 힘(Strength)을 포함한 총 공격력에 적용됨
+		BaseDmg = (BaseDmg + Strength) * RelicMultiplier - Strength;
+		BaseDmg = FMath::Max(0.0f, BaseDmg);
+		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 성유물 대미지 배율 적용 (힘 %.1f 반영): x%.2f ➔ 최종 BaseDmg=%.1f"), Strength, RelicMultiplier, BaseDmg);
 	}
 
 	return BaseDmg;

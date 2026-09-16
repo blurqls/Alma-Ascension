@@ -170,9 +170,23 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// ⭐️ GAS 어빌리티 발동 취소 또는 CommitAbility 실패 시 손패 원자적 롤백 (카드 영구 증발 방지)
+	// 🛡️ GAS 어빌리티 발동 취소 또는 CommitAbility 실패 시에만 정리 및 손패 원자적 롤백
+	// (정상 발동 시에는 애니메이션 재생 후 OnAttackImpact 노티파이가 비동기로 이펙트/사운드/피격을 처리해야 함)
 	if (bWasCancelled && !bAbilityCommitted)
 	{
+		if (AttackImpactDelegateHandle.IsValid())
+		{
+			if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+			{
+				Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+			}
+			AttackImpactDelegateHandle.Reset();
+		}
+
+		PendingEffectLocations.Reset();
+		PendingHitTargets.Reset();
+		PendingCameraShakeIntensities.Reset();
+
 		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
 		{
 			const FName CardID = CurrentCardData.CardID;
@@ -743,7 +757,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 	const bool bHasSoulAwaken = (CurrentCardData.Enchantment == ECNF_CardEnchantment::SoulAwaken) || CurrentCardData.EnchantmentTags.HasTagExact(CNFTags::CNFEnchantment::Enchantment_SoulAwaken);
 
 	// 🧪 [독소 / Venom]: 대상 적에게 독소(Poison) +3스택 부여 (약화/취약 제외, 매 턴 시작 틱 대미지 발동)
-	if (bHasVenom && TargetEnemy)
+	if (bHasVenom && TargetEnemy && TargetEnemy->IsAlive())
 	{
 		if (UAbilitySystemComponent* TargetASC = TargetEnemy->GetAbilitySystemComponent())
 		{

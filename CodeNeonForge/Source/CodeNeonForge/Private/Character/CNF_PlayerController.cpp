@@ -144,8 +144,15 @@ bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACN
 		return false;
 	}
 
+	// 🛡️ 보안 검증: ExpectedCardID는 필수여야 하며 NAME_None으로 전달하여 일치 검증을 우회하는 것을 방지
+	if (ExpectedCardID.IsNone())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 사용 검증 실패: ExpectedCardID가 NAME_None임"));
+		return false;
+	}
+
 	int32 ValidatedIndex = HandIndex;
-	if (!Deck->Hand.IsValidIndex(ValidatedIndex) || (!ExpectedCardID.IsNone() && Deck->Hand[ValidatedIndex] != ExpectedCardID))
+	if (!Deck->Hand.IsValidIndex(ValidatedIndex) || Deck->Hand[ValidatedIndex] != ExpectedCardID)
 	{
 		ValidatedIndex = Deck->Hand.IndexOfByKey(ExpectedCardID);
 		if (ValidatedIndex == INDEX_NONE)
@@ -241,8 +248,13 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		return;
 	}
 
+	if (ExpectedCardID.IsNone())
+	{
+		return;
+	}
+
 	int32 TargetHandIndex = HandIndex;
-	if (!Deck->Hand.IsValidIndex(TargetHandIndex) || (!ExpectedCardID.IsNone() && Deck->Hand[TargetHandIndex] != ExpectedCardID))
+	if (!Deck->Hand.IsValidIndex(TargetHandIndex) || Deck->Hand[TargetHandIndex] != ExpectedCardID)
 	{
 		TargetHandIndex = Deck->Hand.IndexOfByKey(ExpectedCardID);
 		if (TargetHandIndex == INDEX_NONE)
