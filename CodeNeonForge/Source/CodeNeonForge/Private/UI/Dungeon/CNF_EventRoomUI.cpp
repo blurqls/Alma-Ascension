@@ -70,7 +70,7 @@ namespace
 			}
 		}
 
-		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentFloor - 1);
+		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * (FMath::Max(0, CurrentFloor - 1) / 10);
 		if (FloorScaledHealthDelta < 0.f && CurrentHealth <= -FloorScaledHealthDelta)
 		{
 			return false;
@@ -96,6 +96,21 @@ namespace
 
 		Str.ReplaceInline(TEXT("\\n"), TEXT("\n"));
 		return FText::FromString(Str);
+	}
+
+	// MaxHealthDelta가 있으면 로컬라이즈된 한 줄을 새 줄로 덧붙인다. 기존에 작성된 BaseText 내용은 건드리지 않는다.
+	FText AppendMaxHealthDeltaLine(const FText& BaseText, float MaxHealthDelta)
+	{
+		if (MaxHealthDelta == 0.f)
+		{
+			return BaseText;
+		}
+
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(MaxHealthDelta))));
+
+
+		return FText::FromString(BaseText.ToString() + TEXT("\n") + FText::Format(LineFormat, Args).ToString());
 	}
 }
 
@@ -244,7 +259,7 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		FFormatNamedArguments DescArgs;
 		DescArgs.Add(TEXT("chance"), FText::AsNumber(FMath::RoundToInt(Choice.SuccessChance * 100.f)));
 		DescArgs.Add(TEXT("gold"), FText::AsNumber(FMath::Abs(Choice.GoldDelta)));
-		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentBabelFloor - 1);
+		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * (FMath::Max(0, CurrentBabelFloor - 1) / 10);
 		DescArgs.Add(TEXT("hp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(FloorScaledHealthDelta))));
 		DescArgs.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(Choice.MaxHealthDelta))));
 		DescArgs.Add(TEXT("cards"), FText::AsNumber(Choice.CardRemoveCount));
@@ -255,7 +270,8 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 		NewChoiceButton->ChoiceIndex = i;
 		NewChoiceButton->SetChoiceText(Choice.ChoiceName);
-		NewChoiceButton->SetChoiceDescription(ConvertLiteralNewlines(FText::Format(Choice.ChoiceDescription, DescArgs)));
+		const FText FormattedDescription = AppendMaxHealthDeltaLine(FText::Format(Choice.ChoiceDescription, DescArgs), Choice.MaxHealthDelta);
+		NewChoiceButton->SetChoiceDescription(ConvertLiteralNewlines(FormattedDescription));
 		NewChoiceButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 		NewChoiceButton->SetIsEnabled(bAffordable);
 

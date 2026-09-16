@@ -21,6 +21,27 @@
 #include "AbilitySystemComponent.h"
 #include "GameFramework/PlayerController.h"
 
+namespace
+{
+	// MaxHealthDelta가 있으면 로컬라이즈된 한 줄을 새 줄로 덧붙인다. 기존에 작성된 BaseText 내용은 건드리지 않는다.
+	FText AppendMaxHealthDeltaLine(const FText& BaseText, float MaxHealthDelta)
+	{
+		if (MaxHealthDelta == 0.f)
+		{
+			return BaseText;
+		}
+
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(MaxHealthDelta))));
+
+		const FText LineFormat = MaxHealthDelta > 0.f
+			? CNFLOC("UI.Event.MaxHealthIncrease", "최대 체력 {maxhp} 증가")
+			: CNFLOC("UI.Event.MaxHealthDecrease", "최대 체력 {maxhp} 감소");
+
+		return FText::FromString(BaseText.ToString() + TEXT("\n") + FText::Format(LineFormat, Args).ToString());
+	}
+}
+
 ACNF_EventManager::ACNF_EventManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
@@ -666,7 +687,8 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			}
 			ResultArgs.Add(TEXT("gainedcards"), FText::FromString(GainedCardsString));
 
-			ActiveEventWidget->ShowResult(FText::Format(Choice.SuccessResultText, ResultArgs), false);
+			const FText FormattedResultText = AppendMaxHealthDeltaLine(FText::Format(Choice.SuccessResultText, ResultArgs), Choice.MaxHealthDelta);
+			ActiveEventWidget->ShowResult(FormattedResultText, false);
 		}
 		else
 		{
