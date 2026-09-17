@@ -7,6 +7,7 @@
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
+#include "Components/Image.h"
 #include "Blueprint/DragDropOperation.h"
 #include "Math/UnrealMathUtility.h"
 #include "Character/CNF_PlayerController.h"
@@ -718,6 +719,27 @@ void UCNF_DungeonWidget::OnAutoBattleButtonClicked()
     ToggleAutoBattle();
 }
 
+void UCNF_DungeonWidget::TickAutoBattleRing(float InDeltaTime)
+{
+    if (!AutoBattleRing)
+    {
+        return;
+    }
+
+    if (bAutoBattleEnabled)
+    {
+        // 오토 전투 ON: 링을 매 프레임 회전(안쪽 코어는 별도 위젯이라 고정 유지).
+        AutoBattleRingAngle = FMath::Fmod(AutoBattleRingAngle + AutoBattleRingSpinSpeed * InDeltaTime, 360.f);
+        AutoBattleRing->SetRenderTransformAngle(AutoBattleRingAngle);
+    }
+    else if (!FMath::IsNearlyZero(AutoBattleRingAngle))
+    {
+        // OFF: 0도로 정지(1회만 리셋).
+        AutoBattleRingAngle = 0.f;
+        AutoBattleRing->SetRenderTransformAngle(0.f);
+    }
+}
+
 void UCNF_DungeonWidget::StopAutoPlayTimers()
 {
     if (UWorld* World = GetWorld())
@@ -1280,6 +1302,9 @@ void UCNF_DungeonWidget::HandleCardHoverEnded(UCNF_CardWidget* HoveredCard)
 void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InDeltaTime)
 {
     Super::NativeTick(AllottedGeometry, InDeltaTime);
+
+    // 오토 전투 링 회전은 아래 early-return(드래그 여부)보다 먼저 매 프레임 갱신한다.
+    TickAutoBattleRing(InDeltaTime);
 
     if (!CachedBattleManager.IsValid())
     {

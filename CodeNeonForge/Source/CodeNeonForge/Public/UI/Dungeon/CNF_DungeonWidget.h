@@ -252,8 +252,25 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	class UButton* AutoBattleButton;
 
+	/* 오토 전투 회전 링 이미지 (WBP에 "AutoBattleRing" 이름으로 배치하면 자동 바인딩).
+	   오토 전투가 켜져 있는 동안 NativeTick에서 매 프레임 회전하고, 꺼지면 0도로 정지한다.
+	   안쪽 고정 코어(교차 검)는 별도 Image 위젯으로 두면 함께 돌지 않고 고정된다.
+	   ⚠️ RenderTransform Pivot을 (0.5, 0.5)로 두어야 중심축으로 회전한다(기본값). */
+	UPROPERTY(meta = (BindWidgetOptional))
+	class UImage* AutoBattleRing;
+
+	/* 오토 전투 링 회전 속도(초당 도). 양수=시계방향(이미지 화살표 방향과 일치). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Auto Battle")
+	float AutoBattleRingSpinSpeed = 180.f;
+
+	/* 현재 누적된 링 회전 각도(도). NativeTick이 갱신. */
+	float AutoBattleRingAngle = 0.f;
+
 	UFUNCTION()
 	void OnAutoBattleButtonClicked();
+
+	/* 매 프레임 링 회전 갱신(NativeTick에서 호출). 오토 전투 ON이면 회전, OFF면 0도 정지. */
+	void TickAutoBattleRing(float InDeltaTime);
 
 	// 전투 종료 시 호출 엘리트/보스 승리면 릴릭 팝업을 띄우게 하는 쪽입니당
 	UFUNCTION()
