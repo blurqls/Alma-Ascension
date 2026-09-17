@@ -4,11 +4,22 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 
 void UCNF_HealthBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	ApplyBarStyle();
+}
+
+void UCNF_HealthBarWidget::NativeDestruct()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(HitFlashTimerHandle);
+	}
+
+	Super::NativeDestruct();
 }
 
 namespace

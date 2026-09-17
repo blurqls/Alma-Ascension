@@ -32,6 +32,8 @@ void UCNF_CardUpgradeModal::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	bUpgraded = false; // 모달 재오픈 시 강화 가능 상태로 리셋
+
 	if (Btn_ConfirmUpgrade)
 	{
 		Btn_ConfirmUpgrade->OnClicked.RemoveDynamic(this, &UCNF_CardUpgradeModal::OnConfirmButtonClicked);

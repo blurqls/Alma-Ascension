@@ -267,7 +267,7 @@ void UCNF_GameInstance::SaveSession()
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->UpdateHighestRecord(CurrentBabelFloor, 0, AscensionLevel);
-		if (SaveSub->HasSavedRun())
+		if (CurrentBabelFloor > 0 || SaveSub->HasSavedRun())
 		{
 			SaveRunProgress();
 		}

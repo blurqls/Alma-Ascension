@@ -144,14 +144,15 @@ void ACNF_CharacterBase::BeginPlay()
 				{
 					PotionComponent->PotionSlots[i].PotionID = NAME_None;
 				}
-				for (const FName& PotionID : GI->AcquiredPotionIDs)
+				const TArray<FName> PotionIDsToLoad = GI->AcquiredPotionIDs;
+				for (const FName& PotionID : PotionIDsToLoad)
 				{
 					if (!PotionID.IsNone())
 					{
 						PotionComponent->EquipPotion(PotionID);
 					}
 				}
-				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 물약 주입: %d개"), GI->AcquiredPotionIDs.Num());
+				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 물약 주입: %d개"), PotionIDsToLoad.Num());
 			}
 
 			//  선택된 캐릭터의 MaxHP 및 이월된 CurrentHP를 GAS AttributeSet에 주입!

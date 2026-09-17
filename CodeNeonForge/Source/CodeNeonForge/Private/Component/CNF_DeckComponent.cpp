@@ -593,12 +593,18 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 
 	const FName RemovedCardID = MasterDeck[DeckIndex];
 	MasterDeck.RemoveAt(DeckIndex);
-	Deck.RemoveSingle(RemovedCardID);
 
-	// Hand / DiscardPile / ExhaustPile에도 해당 카드가 남아있을 수 있으므로 모두 제거
-	Hand.RemoveSingle(RemovedCardID);
-	DiscardPile.RemoveSingle(RemovedCardID);
-	ExhaustPile.RemoveSingle(RemovedCardID);
+	// 🛡️ 활성 인게임 더미(Deck/Hand/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 제거 (중복 카드 보유 시 다중 삭제 방어)
+	if (Deck.RemoveSingle(RemovedCardID) == 0)
+	{
+		if (Hand.RemoveSingle(RemovedCardID) == 0)
+		{
+			if (DiscardPile.RemoveSingle(RemovedCardID) == 0)
+			{
+				ExhaustPile.RemoveSingle(RemovedCardID);
+			}
+		}
+	}
 
 	// GameInstance 동기화
 	if (AActor* OwnerActor = GetOwner())
@@ -673,28 +679,52 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 	const FName UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(CurrentCardID);
 	MasterDeck[DeckIndex] = UpgradedCardID;
 
-	// 현재 인게임 덱(Deck)에도 교체 반영
-	for (int32 i = 0; i < Deck.Num(); ++i)
+	// 🛡️ 현재 인게임 활성 더미(Hand/Deck/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 교체 (중복 카드 보유 시 다중 강화 방어)
+	bool bReplacedInCombat = false;
+	for (FName& CardID : Hand)
 	{
-		if (Deck[i] == CurrentCardID)
+		if (CardID == CurrentCardID)
 		{
-			Deck[i] = UpgradedCardID;
+			CardID = UpgradedCardID;
+			bReplacedInCombat = true;
 			break;
 		}
 	}
-
-	// Hand / DiscardPile / ExhaustPile에 있는 카드도 강화 반영 (전투 중 캠프파이어 강화 대비)
-	for (FName& CardID : Hand)
+	if (!bReplacedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
+		for (FName& CardID : Deck)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = UpgradedCardID;
+				bReplacedInCombat = true;
+				break;
+			}
+		}
 	}
-	for (FName& CardID : DiscardPile)
+	if (!bReplacedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
+		for (FName& CardID : DiscardPile)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = UpgradedCardID;
+				bReplacedInCombat = true;
+				break;
+			}
+		}
 	}
-	for (FName& CardID : ExhaustPile)
+	if (!bReplacedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = UpgradedCardID; break; }
+		for (FName& CardID : ExhaustPile)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = UpgradedCardID;
+				bReplacedInCombat = true;
+				break;
+			}
+		}
 	}
 
 	// GameInstance 동기화
@@ -736,28 +766,52 @@ bool UCNF_DeckComponent::EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment
 
 	MasterDeck[DeckIndex] = EnchantedCardID;
 
-	// 현재 인게임 덱(Deck)에도 교체 반영
-	for (int32 i = 0; i < Deck.Num(); ++i)
+	// 🛡️ 현재 인게임 활성 더미(Hand/Deck/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 교체 (중복 카드 보유 시 다중 인챈트 방어)
+	bool bEnchantedInCombat = false;
+	for (FName& CardID : Hand)
 	{
-		if (Deck[i] == CurrentCardID)
+		if (CardID == CurrentCardID)
 		{
-			Deck[i] = EnchantedCardID;
+			CardID = EnchantedCardID;
+			bEnchantedInCombat = true;
 			break;
 		}
 	}
-
-	// Hand / DiscardPile / ExhaustPile에 있는 카드도 인챈트 반영
-	for (FName& CardID : Hand)
+	if (!bEnchantedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+		for (FName& CardID : Deck)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = EnchantedCardID;
+				bEnchantedInCombat = true;
+				break;
+			}
+		}
 	}
-	for (FName& CardID : DiscardPile)
+	if (!bEnchantedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+		for (FName& CardID : DiscardPile)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = EnchantedCardID;
+				bEnchantedInCombat = true;
+				break;
+			}
+		}
 	}
-	for (FName& CardID : ExhaustPile)
+	if (!bEnchantedInCombat)
 	{
-		if (CardID == CurrentCardID) { CardID = EnchantedCardID; break; }
+		for (FName& CardID : ExhaustPile)
+		{
+			if (CardID == CurrentCardID)
+			{
+				CardID = EnchantedCardID;
+				bEnchantedInCombat = true;
+				break;
+			}
+		}
 	}
 
 	// GameInstance 동기화

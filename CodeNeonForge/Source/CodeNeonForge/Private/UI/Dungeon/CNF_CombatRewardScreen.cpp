@@ -533,9 +533,17 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 		GI->SaveSession();
 	}
 
-	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+	const ACNF_NodeManager* NM = ACNF_NodeManager::Get(this);
+	if (NM && NM->IsAwaitingRewardChoice())
 	{
-		PC->Server_ConfirmRoomReward(NAME_None);
+		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+		{
+			PC->Server_ConfirmRoomReward(NAME_None);
+		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 이벤트방 또는 비보상 노드: Server_ConfirmRoomReward 호출 생략"));
 	}
 
 	ClosePopup();

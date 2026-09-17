@@ -202,6 +202,20 @@ FCNF_RelicItem UCNF_RelicComponent::SynthesizeWithRecipe(
 		CardPlayCounters.Add(ResultRelic.RelicID, 0);
 		ProcessOnAcquireEffects(ResultRelic);
 		OnRelicObtained.Broadcast(ResultRelic);
+
+		// GameInstance 세션 동기화
+		if (const AActor* OwnerActor = GetOwner())
+		{
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
+			{
+				for (const FName& InID : IngredientIDs)
+				{
+					GI->AcquiredRelicIDs.RemoveSingle(InID);
+				}
+				GI->AcquiredRelicIDs.AddUnique(ResultRelic.RelicID);
+				GI->SaveSession();
+			}
+		}
 	}
 
 	return ResultRelic;
@@ -221,6 +235,16 @@ FCNF_RelicItem UCNF_RelicComponent::GrantRandomRelic(const TArray<FCNF_RelicItem
 		CardPlayCounters.Add(ResultRelic.RelicID, 0);
 		ProcessOnAcquireEffects(ResultRelic);
 		OnRelicObtained.Broadcast(ResultRelic);
+
+		// GameInstance 세션 동기화
+		if (const AActor* OwnerActor = GetOwner())
+		{
+			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
+			{
+				GI->AcquiredRelicIDs.AddUnique(ResultRelic.RelicID);
+				GI->SaveSession();
+			}
+		}
 	}
 
 	return ResultRelic;

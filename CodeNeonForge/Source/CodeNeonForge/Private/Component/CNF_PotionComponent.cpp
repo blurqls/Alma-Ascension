@@ -121,8 +121,18 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			UCNF_AttributeSet* AS = GetOwnerAttributeSet();
 			if (AS)
 			{
-				AS->SetHealth(FMath::Clamp(AS->GetHealth() + Row->Value, 0.f, AS->GetMaxHealth()));
+				const float NewHealth = FMath::Clamp(AS->GetHealth() + Row->Value, 0.f, AS->GetMaxHealth());
+				AS->SetHealth(NewHealth);
 				bEffectApplied = true;
+
+				if (const AActor* OwnerActor = GetOwner())
+				{
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
+					{
+						GI->PlayerCurrentHP = NewHealth;
+						GI->PlayerMaxHP = AS->GetMaxHealth();
+					}
+				}
 			}
 			break;
 		}

@@ -434,6 +434,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			{
 				if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
 				{
+					Modal->bAllowCancel = false; // 이벤트방 카드 제거/희생: 취소로 인한 이벤트 동결(소프트락) 방어
 					Modal->OnCardRemoved.AddUniqueDynamic(this, &ACNF_EventManager::HandleEventCardRemovalCompleted);
 					Modal->AddToViewport(ZOrder_EventModal);
 					Modal->SetVisibility(ESlateVisibility::Visible);
