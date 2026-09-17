@@ -14,13 +14,7 @@ void UCNF_RelicBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (UCNF_RelicComponent* RelicComp = GetRelicComponent())
-	{
-		CachedRelicComp = RelicComp;
-		RelicComp->OnRelicObtained.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicObtained);
-		RelicComp->OnRelicsChanged.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicsChanged);
-	}
-
+	EnsureComponentBound();
 	RefreshRelics();
 }
 
@@ -109,8 +103,23 @@ UCNF_RelicComponent* UCNF_RelicBarWidget::GetRelicComponent() const
 	return nullptr;
 }
 
+void UCNF_RelicBarWidget::EnsureComponentBound()
+{
+	if (!CachedRelicComp.IsValid())
+	{
+		if (UCNF_RelicComponent* RelicComp = GetRelicComponent())
+		{
+			CachedRelicComp = RelicComp;
+			RelicComp->OnRelicObtained.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicObtained);
+			RelicComp->OnRelicsChanged.AddUniqueDynamic(this, &UCNF_RelicBarWidget::HandleRelicsChanged);
+		}
+	}
+}
+
 void UCNF_RelicBarWidget::RefreshRelics()
 {
+	EnsureComponentBound();
+
 	if (!Box_Relics)
 	{
 		return;

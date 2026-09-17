@@ -60,7 +60,7 @@ void UCNF_PopupBaseUI::NativeDestruct()
 
 FReply UCNF_PopupBaseUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::Escape)
+	if (bCloseOnEscape && InKeyEvent.GetKey() == EKeys::Escape)
 	{
 		ClosePopup();
 		return FReply::Handled(); 

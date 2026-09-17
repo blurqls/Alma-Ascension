@@ -376,16 +376,35 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 	{
 		if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
 		{
-			RelicComp->Relics.Empty();
-			for (const FName& RelicID : GI->AcquiredRelicIDs)
+			// 1. 소모된 3개 재료 유물만 안전하게 제거 (저주/시한성 유물 및 기존 유물 보존)
+			for (const FName& ConsumedID : SelectedRelicIDs)
 			{
-				if (!RelicID.IsNone())
+				if (!ConsumedID.IsNone())
 				{
-					FCNF_RelicItem Item;
-					Item.RelicID = RelicID;
-					RelicComp->Relics.Add(Item);
+					for (int32 i = 0; i < RelicComp->Relics.Num(); ++i)
+					{
+						if (RelicComp->Relics[i].RelicID == ConsumedID)
+						{
+							RelicComp->Relics.RemoveAt(i);
+							break;
+						}
+					}
 				}
 			}
+
+			// 2. 신규 합성 유물 등록 및 획득 즉시 효과(최대체력/골드 등) 처리
+			if (!SynthesizedResultID.IsNone())
+			{
+				FCNF_RelicItem NewItem;
+				NewItem.RelicID = SynthesizedResultID;
+				RelicComp->Relics.Add(NewItem);
+				RelicComp->ProcessOnAcquireEffects(NewItem);
+				RelicComp->OnRelicObtained.Broadcast(NewItem);
+			}
+
+			// 3. UI 갱신 이벤트 방송 (HUD RelicBar 즉시 동기화)
+			RelicComp->OnRelicsChanged.Broadcast();
+
 			UE_LOG(LogCNF, Log, TEXT("[RelicFusionModal] 현재 플레이어 RelicComponent 성유물 %d개 재동기화 완료"), RelicComp->Relics.Num());
 		}
 	}

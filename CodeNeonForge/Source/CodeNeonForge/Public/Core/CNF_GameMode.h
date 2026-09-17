@@ -138,6 +138,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
 	void TryRefillFromQueue(FTransform SpawnTransform);
 
+	/* 몹 증원 지연 타이머 핸들 */
+	FTimerHandle MonsterRefillTimerHandle;
+
+	/* 몹 사망 후 일정 시간 뒤 증원 대기열에서 스폰하도록 예약한다. */
+	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
+	void ScheduleRefillFromQueue(FTransform SpawnTransform, float DelaySeconds);
+
+	/* 대기 중인 증원 타이머를 취소한다 (즉시 강제 리필이나 전투 종료 시 호출). */
+	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
+	void CancelPendingRefill();
+
 	// ─── 몹 스폰 배치 ───────────────────────────────────────────────────────────
 	// 레벨에 ACNF_MonsterSpawnPoint(이 태그를 단)를 "딱 하나만" 배치해두면, 그 액터의 위치를
 	// 원점/정면 방향을 기준 축으로 삼아(예전엔 이 역할을 플레이어 캐릭터가 했음) 몹이 여럿일 때

@@ -717,12 +717,34 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 	return true;
 }
 
+void ACNF_GameMode::ScheduleRefillFromQueue(FTransform SpawnTransform, float DelaySeconds)
+{
+	if (!HasAuthority() || PendingMonsterQueue.IsEmpty() || !BattleManagerInstance || BattleManagerInstance->IsBattleFinished())
+	{
+		return;
+	}
+
+	GetWorldTimerManager().ClearTimer(MonsterRefillTimerHandle);
+	GetWorldTimerManager().SetTimer(
+		MonsterRefillTimerHandle,
+		FTimerDelegate::CreateUObject(this, &ACNF_GameMode::TryRefillFromQueue, SpawnTransform),
+		FMath::Max(0.05f, DelaySeconds),
+		false);
+}
+
+void ACNF_GameMode::CancelPendingRefill()
+{
+	GetWorldTimerManager().ClearTimer(MonsterRefillTimerHandle);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // TryRefillFromQueue
 // 몹 사망으로 빈 자리에 PendingMonsterQueue 맨 앞 몹을 스폰한다.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 {
+	CancelPendingRefill();
+
 	if (!HasAuthority() || PendingMonsterQueue.IsEmpty() || !BattleManagerInstance || BattleManagerInstance->IsBattleFinished())
 	{
 		return;
@@ -912,6 +934,11 @@ void ACNF_GameMode::HandleCampfireFinished()
 // ─────────────────────────────────────────────────────────────────────────────
 FCNF_BattleReward ACNF_GameMode::GenerateRoomReward()
 {
+	if (BattleManagerInstance)
+	{
+		return BattleManagerInstance->GenerateBattleReward();
+	}
+
 	UClass* BMClass = BattleManagerClass.Get();
 	if (!BMClass)
 	{

@@ -327,23 +327,32 @@ void ACNF_AIController::ExecuteCurrentIntent()
 				{
 					if (Buff.EffectType == ECNF_TurnBuffEffect::FlameBarrier && Buff.Value > 0.0f)
 					{
-						const float CurEnemyHP = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-						const float NewEnemyHP = FMath::Max(0.0f, CurEnemyHP - Buff.Value);
-						SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewEnemyHP);
-						UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사: 몬스터(%s)에 %.1f 반사 피해 적용! (남은 HP: %.1f)"),
-							*SelfChar->GetName(), Buff.Value, NewEnemyHP);
+						const float CurEnemyBlock = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+						const float BlockToAbsorb = FMath::Min(CurEnemyBlock, Buff.Value);
+						const float RemainingDamage = Buff.Value - BlockToAbsorb;
 
-						if (NewEnemyHP <= 0.0f)
+						if (BlockToAbsorb > 0.0f)
 						{
-							UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사 피해로 %s 사망 ➔ HandleDeath 및 승리 판정 실행"), *SelfChar->GetName());
-							SelfChar->NotifyHitReceived();
-							SelfChar->HandleDeath(SelfChar);
-							if (BM)
-							{
-								BM->CheckWinCondition();
-							}
-							break;
+							SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurEnemyBlock - BlockToAbsorb);
 						}
+
+						if (RemainingDamage > 0.0f)
+						{
+							const float CurEnemyHP = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+							const float NewEnemyHP = FMath::Max(0.0f, CurEnemyHP - RemainingDamage);
+							SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewEnemyHP);
+							UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사: 몬스터(%s)에 %.1f 반사 피해 적용! (남은 HP: %.1f)"),
+								*SelfChar->GetName(), RemainingDamage, NewEnemyHP);
+						}
+						else
+						{
+							UE_LOG(LogCNF, Log, TEXT("[FlameBarrier] 화염 장막 반사: 몬스터(%s)의 방어도로 %.1f 피해 전액 흡수됨"),
+								*SelfChar->GetName(), BlockToAbsorb);
+						}
+
+						SelfChar->NotifyHitReceived();
+						SelfChar->UpdateStatusEffectWidget();
+						break;
 					}
 				}
 			}

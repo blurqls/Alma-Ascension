@@ -46,6 +46,7 @@ protected:
 
 private:
 	UCNF_PotionComponent* GetPotionComponent() const;
+	void EnsureComponentBound();
 
 	UPROPERTY()
 	TWeakObjectPtr<UCNF_PotionComponent> CachedPotionComp;

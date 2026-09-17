@@ -53,7 +53,10 @@ ACNF_BattleManager* ACNF_BattleManager::Get(const UObject* WorldContextObject)
 void ACNF_BattleManager::BeginPlay()
 {
 	Super::BeginPlay();
-	ActiveBattleManagerInstance = this;
+	if (!ActiveBattleManagerInstance.IsValid())
+	{
+		ActiveBattleManagerInstance = this;
+	}
 }
 
 void ACNF_BattleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -266,11 +269,11 @@ void ACNF_BattleManager::StartPlayerTurn()
 			}
 		}
 
-		if (!bHasBarricade)
+		if (!bHasBarricade && CurrentRoundNumber > 1)
 		{
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
 		}
-		else
+		else if (bHasBarricade)
 		{
 			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 바리케이드(Barricade) 발동: 턴 시작 시 방어도 초기화 스킵 및 영구 유지 (현재 방어도: %.0f)"),
 				ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute()));
@@ -380,7 +383,6 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 		if (UAbilitySystemComponent* CombatantASC = Combatant->GetAbilitySystemComponent())
 		{
-			// ⭐️ 플레이어의 약화/취약은 플레이어 턴 종료 시점(EndPlayerTurn)에 차감되므로, 라운드 시작 시에는 몬스터의 상태이상만 1턴 차감
 			if (Combatant->GetTeamID() != 0)
 			{
 				// 1. 약화(Weak) 지속시간 1턴 차감
@@ -391,6 +393,15 @@ void ACNF_BattleManager::StartPlayerTurn()
 				}
 
 				// 2. 취약(Vulnerable) 지속시간 1턴 차감
+				const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+				if (CurVuln > 0.0f)
+				{
+					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+				}
+			}
+			else
+			{
+				// ⭐️ 플레이어 취약(Vulnerable) 지속시간 1턴 차감 (적들의 공격 턴이 모두 종료된 라운드 마감 시점)
 				const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
 				if (CurVuln > 0.0f)
 				{
@@ -456,19 +467,13 @@ void ACNF_BattleManager::EndPlayerTurn()
 
 	SetBattleState(ECNF_BattleState::EnemyTurn);
 
-	// ⭐️ 플레이어 턴이 종료되었으므로 플레이어의 약화(Weak) 및 취약(Vulnerable) 1턴 차감
+	// ⭐️ 플레이어 공격 턴이 종료되었으므로 플레이어의 약화(Weak) 지속시간만 1턴 차감 (취약은 적 공격 후 EndRound에서 차감)
 	if (UAbilitySystemComponent* PlayerASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
 		const float CurWeak = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 		if (CurWeak > 0.0f)
 		{
 			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
-		}
-
-		const float CurVuln = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-		if (CurVuln > 0.0f)
-		{
-			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
 		}
 
 		PlayerCharacter->UpdateStatusEffectWidget();
@@ -703,6 +708,11 @@ bool ACNF_BattleManager::CheckWinCondition()
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] ===== 전투 패배 ====="));
 		SetBattleState(ECNF_BattleState::Defeat);
 
+		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+		{
+			GameMode->CancelPendingRefill();
+		}
+
 		bPendingIsVictory = false;
 		PendingBattleReward = FCNF_BattleReward{};
 		BeginPendingBattleEnd();
@@ -719,6 +729,10 @@ bool ACNF_BattleManager::CheckWinCondition()
 					GameMode->PendingMonsterQueue.Num());
 				GameMode->TryRefillFromQueue(FTransform());
 				return false;
+			}
+			else
+			{
+				GameMode->CancelPendingRefill();
 			}
 		}
 

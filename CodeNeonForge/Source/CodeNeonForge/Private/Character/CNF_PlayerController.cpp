@@ -143,98 +143,8 @@ bool ACNF_PlayerController::IsPlayerInActiveShopNode() const
 
 bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
 {
-	ACNF_BattleManager* BM = GetBattleManager();
-	if (!BM || !BM->bIsPlayerTurn)
-	{
-		return false;
-	}
-
-	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
-	if (!PlayerChar)
-	{
-		return false;
-	}
-
-	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
-	if (!Deck || !Deck->CardDataTable)
-	{
-		return false;
-	}
-
-	// 🛡️ 보안 검증: ExpectedCardID는 필수여야 하며 NAME_None으로 전달하여 일치 검증을 우회하는 것을 방지
-	if (ExpectedCardID.IsNone())
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 사용 검증 실패: ExpectedCardID가 NAME_None임"));
-		return false;
-	}
-
-	int32 ValidatedIndex = HandIndex;
-	if (!Deck->Hand.IsValidIndex(ValidatedIndex) || Deck->Hand[ValidatedIndex] != ExpectedCardID)
-	{
-		ValidatedIndex = Deck->Hand.IndexOfByKey(ExpectedCardID);
-		if (ValidatedIndex == INDEX_NONE)
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 사용 검증 실패: ExpectedCardID(%s) 손패 미존재"), *ExpectedCardID.ToString());
-			return false;
-		}
-	}
-
-	const FName CardID = Deck->Hand[ValidatedIndex];
-	FName BaseCardID;
-	bool bIsUpgraded = false;
-	int32 UpgradeLevel = 0;
-	ECNF_CardEnchantment ParsedEnc = ECNF_CardEnchantment::None;
-	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel, ParsedEnc);
-
-	const FCNF_CardDataRow* Row = Deck->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("Server_PlayCardAbility_Validate"));
-	if (!Row || !Row->AbilityClass)
-	{
-		return false;
-	}
-
-	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
-
-	UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent();
-	if (!ASC)
-	{
-		return false;
-	}
-
-	// TargetChar 가 지정된 경우 생존 여부 및 적 팀 여부 검증
-	if (TargetChar)
-	{
-		if (TargetChar->GetTeamID() == PlayerChar->GetTeamID())
-		{
-			return false;
-		}
-
-		if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
-		{
-			const float Health = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-			if (Health <= 0.0f)
-			{
-				return false;
-			}
-		}
-	}
-
-	const int32 TimesDamaged = PlayerChar ? PlayerChar->GetTimesDamagedThisCombat() : 0;
-	int32 TurnCardsPlayed = 0;
-	if (BM)
-	{
-		TurnCardsPlayed = BM->TurnCardsPlayedCount;
-	}
-
-	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc))
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 시전 불가 카드 (%s): bUnplayable=%s, Cost=%d"),
-			*CardID.ToString(), Row->bUnplayable ? TEXT("True") : TEXT("False"), Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc));
-		return false;
-	}
-
-	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
-	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
-	return CurrentMana >= static_cast<float>(EnergyCost);
+	// 🛡️ 기본 패킷 무결성 검증 (빈 카드 ID 전송 방어)
+	return !ExpectedCardID.IsNone();
 }
 
 void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
@@ -248,14 +158,12 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		return;
 	}
 
-	// 승패가 이미 결정된 뒤(결과 발표가 타격 Notify를 기다리는 짧은 틈 포함)엔 카드를 낼 수 없다.
-	if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
+	// 🛡️ 턴 및 전투 진행 상태 검증
+	ACNF_BattleManager* BM = GetBattleManager();
+	if (!BM || BM->bBattleFinished || !BM->bIsPlayerTurn)
 	{
-		if (BM->bBattleFinished)
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 전투가 이미 종료되어 카드 시전 거부"));
-			return;
-		}
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 플레이어 턴이 아니거나 전투가 종료되어 카드 시전 거부"));
+		return;
 	}
 
 	UCNF_DeckComponent* Deck = PlayerChar->FindComponentByClass<UCNF_DeckComponent>();
@@ -296,6 +204,33 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
 
+	// TargetChar 가 지정된 경우 생존 여부 및 적 팀 여부 검증
+	if (TargetChar)
+	{
+		if (TargetChar->GetTeamID() == PlayerChar->GetTeamID() || !TargetChar->IsAlive())
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 유효하지 않은 타겟 (아군이거나 이미 사망함)"));
+			return;
+		}
+	}
+
+	const int32 TimesDamaged = PlayerChar->GetTimesDamagedThisCombat();
+	const int32 TurnCardsPlayed = BM->TurnCardsPlayedCount;
+
+	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 시전 불가 카드 (%s)"), *CardID.ToString());
+		return;
+	}
+
+	const int32 EnergyCost = Row->GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
+	if (CurrentMana < static_cast<float>(EnergyCost))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 마나 부족 (현재: %.0f, 필요: %d)"), CurrentMana, EnergyCost);
+		return;
+	}
+
 	// FGameplayEventData 페이로드에 TargetChar를 담아 스레드 안전하게 전달
 	FGameplayEventData EventData;
 	EventData.Target = TargetChar;
@@ -313,7 +248,16 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	if (Spec)
 	{
 		// 시전 직전에 이 카드의 강화 상태가 반영된 Effective 값과 런타임 CardID(강화 구분자 포함)를 어빌리티 인스턴스에 주입
-		if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
+		UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance());
+		if (!AbilityInstance && Spec->Ability)
+		{
+			// 아직 인스턴스화되지 않은 InstancedPerActor 어빌리티를 사전 인스턴스화하여 첫 시전 시 CardData 누락(대미지 0) 방어
+			AbilityInstance = NewObject<UCNF_Ability_CardBase>(PlayerChar, Spec->Ability->GetClass());
+			Spec->NonReplicatedInstances.Add(AbilityInstance);
+			AbilityInstance->OnGiveAbility(ASC->AbilityActorInfo.Get(), *Spec);
+		}
+
+		if (AbilityInstance)
 		{
 			FCNF_CardDataRow EffectiveRow = *Row;
 			EffectiveRow.CardID = CardID; // 런타임 카드 ID (강화+ 및 인챈트 포함) 원본 보존
@@ -376,37 +320,32 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 bool ACNF_PlayerController::Server_UsePotion_Validate(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
 {
-	ACNF_BattleManager* BM = GetBattleManager();
-	if (!BM || !BM->bIsPlayerTurn)
-	{
-		return false;
-	}
-
-	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
-	if (!PlayerChar)
-	{
-		return false;
-	}
-
-	if (TargetChar && !TargetChar->IsAlive())
-	{
-		return false;
-	}
-
-	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
-	return PotionComp && !PotionComp->IsSlotEmpty(SlotIndex);
+	return SlotIndex >= 0;
 }
 
 void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
 {
+	ACNF_BattleManager* BM = GetBattleManager();
+	if (!BM || !BM->bIsPlayerTurn || BM->bBattleFinished)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion: 플레이어 턴이 아니거나 전투가 종료됨"));
+		return;
+	}
+
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
 	if (!PlayerChar)
 	{
 		return;
 	}
 
+	if (TargetChar && !TargetChar->IsAlive())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion: 대상이 이미 사망함"));
+		return;
+	}
+
 	UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>();
-	if (PotionComp)
+	if (PotionComp && !PotionComp->IsSlotEmpty(SlotIndex))
 	{
 		PotionComp->UsePotion(SlotIndex, TargetChar);
 	}
@@ -416,8 +355,7 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 
 bool ACNF_PlayerController::Server_EndPlayerTurn_Validate()
 {
-	ACNF_BattleManager* BM = GetBattleManager();
-	return BM && BM->bIsPlayerTurn;
+	return true;
 }
 
 void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
@@ -434,6 +372,12 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 	ACNF_BattleManager* BM = GetBattleManager();
 	if (BM)
 	{
+		if (!BM->bIsPlayerTurn || BM->bBattleFinished)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_EndPlayerTurn: 이미 턴이 종료되었거나 전투 완료됨 ➔ 무시"));
+			return;
+		}
+
 		BM->EndPlayerTurn();
 	}
 	else
@@ -446,33 +390,31 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 
 bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
 {
-	ACNF_NodeManager* NM = GetNodeManager();
-	if (!NM || !NM->IsValidMapSelection(OptionIndex))
-	{
-		return false;
-	}
-
-	// ⭐️ 전투 진행 중 노드 강제 이동 패킷 전송 차단 (전투 스킵/치트 방지)
-	if (ACNF_BattleManager* BM = GetBattleManager())
-	{
-		if (BM->CurrentBattleState == ECNF_BattleState::Initializing ||
-			BM->CurrentBattleState == ECNF_BattleState::PlayerTurn ||
-			BM->CurrentBattleState == ECNF_BattleState::EnemyTurn)
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode_Validate 거부: 전투 진행 중 노드 이동 불가"));
-			return false;
-		}
-	}
-
-	return true;
+	return OptionIndex >= 0;
 }
 
 void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
 {
 	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 던전 지도 노드 선택 RPC 수신: 다음 열=%d"), OptionIndex);
 
+	if (ACNF_BattleManager* BM = GetBattleManager())
+	{
+		if (BM->CurrentBattleState == ECNF_BattleState::Initializing ||
+			BM->CurrentBattleState == ECNF_BattleState::PlayerTurn ||
+			BM->CurrentBattleState == ECNF_BattleState::EnemyTurn)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode 거부: 전투 진행 중 노드 이동 불가"));
+			return;
+		}
+	}
+
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
+		if (!NM->IsValidMapSelection(OptionIndex))
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode: 유효하지 않은 지도 노드 선택 (OptionIndex=%d)"), OptionIndex);
+			return;
+		}
 		NM->SelectMapNode(OptionIndex);
 	}
 }

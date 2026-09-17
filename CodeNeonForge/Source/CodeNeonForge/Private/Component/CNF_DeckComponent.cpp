@@ -14,6 +14,7 @@
 #include "NiagaraSystem.h"
 #include "Tags/CNFGameplayTags.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Algo/Reverse.h"
 #include "CodeNeonForge.h"
 
 UCNF_DeckComponent::UCNF_DeckComponent()
@@ -426,7 +427,8 @@ void UCNF_DeckComponent::DiscardHand()
 		bAnyDiscarded = true;
 	}
 
-	// 보존된 각인 카드를 다시 손패로 복원
+	// 보존된 각인 카드를 원래 손패 순서대로 복원
+	Algo::Reverse(RetainedCards);
 	Hand = MoveTemp(RetainedCards);
 
 	// 카드마다 매번 UI 전체를 다시 그리게 하지 않도록, 실제로 버려지거나 소멸된 게 있을 때 한 번만 알립니다.

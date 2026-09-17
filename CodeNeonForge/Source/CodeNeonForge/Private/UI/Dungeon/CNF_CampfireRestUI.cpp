@@ -23,6 +23,9 @@
 UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	// 🛡️ 휴식터 화면에서 ESC를 눌러 완료/스킵 델리게이트 브로드캐스트 없이 닫혀 방에 갇히는 현상 방어
+	bCloseOnEscape = false;
+
 	static ConstructorHelpers::FClassFinder<UUserWidget> UpgradeFinder(TEXT("/Game/UI/Dungeon/WBP_CardUpgradeModal"));
 	if (UpgradeFinder.Succeeded())
 	{

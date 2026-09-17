@@ -23,6 +23,10 @@ protected:
 	// 위젯에 포커스가 있을 때 키보드 입력을 감지합니다.
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
+	/* ESC 키로 팝업을 닫을 수 있는지 여부 (기본값: true. 보상 화면이나 휴식터처럼 필수 액션이 필요한 팝업은 false) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Popup UI")
+	bool bCloseOnEscape = true;
+
 public:
 	// UI를 닫고 이전 상태로 되돌리는 함수 (버튼 클릭 등에서도 호출 가능하도록 BlueprintCallable 지정)
 	UFUNCTION(BlueprintCallable, Category = "Popup UI")

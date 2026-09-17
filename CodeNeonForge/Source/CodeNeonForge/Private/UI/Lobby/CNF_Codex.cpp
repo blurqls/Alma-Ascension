@@ -89,7 +89,19 @@ void UCNF_Codex::NativeConstruct()
 		Btn_BackToHub->OnClicked.AddDynamic(this, &UCNF_Codex::OnBackToHubClicked);
 	}
 
-	// ─── 2. 상단 헤더 서브 탭 버튼 바인딩 ───
+	// ─── 2. 캐릭터 통계 & 런 히스토리 (준비 중 안내 및 비활성화) ───
+	if (Btn_CharacterStats)
+	{
+		Btn_CharacterStats->SetIsEnabled(false);
+		Btn_CharacterStats->SetToolTipText(CNFLOC("UI.Codex.StatsComingSoon", "캐릭터 통계 기능은 준비 중입니다."));
+	}
+	if (Btn_RunHistory)
+	{
+		Btn_RunHistory->SetIsEnabled(false);
+		Btn_RunHistory->SetToolTipText(CNFLOC("UI.Codex.HistoryComingSoon", "런 히스토리 기능은 준비 중입니다."));
+	}
+
+	// ─── 3. 상단 헤더 서브 탭 버튼 바인딩 ───
 	if (Btn_TabCards)
 	{
 		Btn_TabCards->OnClicked.RemoveAll(this);

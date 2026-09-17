@@ -69,6 +69,7 @@ protected:
 
 private:
 	UCNF_RelicComponent* GetRelicComponent() const;
+	void EnsureComponentBound();
 
 	UPROPERTY()
 	TWeakObjectPtr<UCNF_RelicComponent> CachedRelicComp;

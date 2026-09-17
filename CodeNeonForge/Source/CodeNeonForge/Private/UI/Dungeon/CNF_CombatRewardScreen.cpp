@@ -27,6 +27,9 @@
 UCNF_CombatRewardScreen::UCNF_CombatRewardScreen(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
+	// 🛡️ 보상 화면에서 ESC를 눌러 보상 확정 없이 닫히고 던전 진행이 소프트락되는 현상 방어
+	bCloseOnEscape = false;
+
 	static ConstructorHelpers::FObjectFinder<UDataTable> RelicDTFinder(TEXT("/Game/Data/DT_RelicData"));
 	if (RelicDTFinder.Succeeded()) RelicDataTable = RelicDTFinder.Object;
 

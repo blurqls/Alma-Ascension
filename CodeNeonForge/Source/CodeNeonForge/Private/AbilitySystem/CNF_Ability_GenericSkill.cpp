@@ -167,6 +167,15 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 				bIsEnemyAttacking = (AIC->CurrentIntent.IntentType == ECNF_EnemyIntentType::Attack);
 			}
 
+			// 🛡️ 대상 적이 스턴(감전) 상태인 경우 이번 턴 공격이 스킵되므로 약점 포착 발동 방어
+			if (UAbilitySystemComponent* TargetASC = PrimaryTarget->GetAbilitySystemComponent())
+			{
+				if (TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+				{
+					bIsEnemyAttacking = false;
+				}
+			}
+
 			if (bIsEnemyAttacking)
 			{
 				const float TempStrValue = bIsUpgraded ? 4.0f : 3.0f;
@@ -231,7 +240,16 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 								if (Spec)
 								{
 									// 마나 코스트 0 무료 시전 데이터 주입
-									if (UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance()))
+									UCNF_Ability_CardBase* AbilityInstance = Cast<UCNF_Ability_CardBase>(Spec->GetPrimaryInstance());
+									if (!AbilityInstance && Spec->Ability)
+									{
+										// 아직 인스턴스화되지 않은 InstancedPerActor 어빌리티를 사전 인스턴스화
+										AbilityInstance = NewObject<UCNF_Ability_CardBase>(CasterChar, Spec->Ability->GetClass());
+										Spec->NonReplicatedInstances.Add(AbilityInstance);
+										AbilityInstance->OnGiveAbility(CasterASC->AbilityActorInfo.Get(), *Spec);
+									}
+
+									if (AbilityInstance)
 									{
 										FCNF_CardDataRow EffectiveRow = *Row;
 										EffectiveRow.CardID = TopCardID;

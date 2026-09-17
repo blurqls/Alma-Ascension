@@ -244,6 +244,7 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 		return;
 	}
 	SetVisibility(ESlateVisibility::Collapsed);
+	RemoveFromParent();
 }
 
 void UCNF_CharacterSelectUI::OnEmbarkClicked()

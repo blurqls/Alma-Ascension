@@ -89,7 +89,8 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 	}
 	else if (Attribute == GetShockAttribute())
 	{
-		if (NewValue >= 4.0f)
+		AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
+		if (TargetActor && TargetActor->HasAuthority() && NewValue >= 4.0f)
 		{
 			const float RemainingShock = FMath::Max(0.0f, NewValue - 4.0f);
 			SetShock(RemainingShock);

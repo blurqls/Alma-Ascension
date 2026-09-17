@@ -11,13 +11,7 @@ void UCNF_PotionBarWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (UCNF_PotionComponent* PotionComp = GetPotionComponent())
-	{
-		CachedPotionComp = PotionComp;
-		PotionComp->OnPotionUsed.AddUniqueDynamic(this, &UCNF_PotionBarWidget::HandlePotionUsed);
-		PotionComp->OnPotionEquipped.AddUniqueDynamic(this, &UCNF_PotionBarWidget::HandlePotionEquipped);
-	}
-
+	EnsureComponentBound();
 	RefreshSlots();
 }
 
@@ -41,8 +35,23 @@ UCNF_PotionComponent* UCNF_PotionBarWidget::GetPotionComponent() const
 	return nullptr;
 }
 
+void UCNF_PotionBarWidget::EnsureComponentBound()
+{
+	if (!CachedPotionComp.IsValid())
+	{
+		if (UCNF_PotionComponent* PotionComp = GetPotionComponent())
+		{
+			CachedPotionComp = PotionComp;
+			PotionComp->OnPotionUsed.AddUniqueDynamic(this, &UCNF_PotionBarWidget::HandlePotionUsed);
+			PotionComp->OnPotionEquipped.AddUniqueDynamic(this, &UCNF_PotionBarWidget::HandlePotionEquipped);
+		}
+	}
+}
+
 void UCNF_PotionBarWidget::RefreshSlots()
 {
+	EnsureComponentBound();
+
 	UCNF_PotionComponent* PotionComp = CachedPotionComp.IsValid() ? CachedPotionComp.Get() : GetPotionComponent();
 	if (!PotionComp)
 	{
