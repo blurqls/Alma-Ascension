@@ -1,0 +1,582 @@
+﻿{
+	"Card":
+	{
+		"C_OA_001_Strike":
+		{
+			"CardName": "철퇴 내려치기!",
+			"Description": "피해 {dmg}를 준다."
+		},
+		"C_OB_001_Strike":
+		{
+			"CardName": "화통포 발사!",
+			"Description": "피해 {dmg}를 준다."
+		},
+		"C_OC_001_Strike":
+		{
+			"CardName": "신속 할퀴기!",
+			"Description": "피해 {dmg}를 준다."
+		},
+		"C_OA_002_Defend":
+		{
+			"CardName": "철퇴막기",
+			"Description": "방어도를 {block} 얻습니다"
+		},
+		"C_OB_002_Defend":
+		{
+			"CardName": "배리어 전개",
+			"Description": "방어도를 {block} 얻습니다"
+		},
+		"C_OC_002_Defend":
+		{
+			"CardName": "장판 세우기",
+			"Description": "방어도를 {block} 얻습니다"
+		},
+		"C_OA_003_Bash":
+		{
+			"CardName": "철퇴 찢어발기기!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 취약 {vuln}을 부여합니다."
+		},
+		"C_OB_003_Bash":
+		{
+			"CardName": "가시 대포",
+			"Description": "적에게 {dmg}의 피해를 입히고, 취약 {vuln}을 부여합니다."
+		},
+		"C_OC_003_Bash":
+		{
+			"CardName": "야습!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 취약 {vuln}을 부여합니다."
+		},
+		"C_OA_004_Neutralize":
+		{
+			"CardName": "귀기!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 약화 {weak}를 부여합니다."
+		},
+		"C_OB_004_Neutralize":
+		{
+			"CardName": "점착폭탄!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 약화 {weak}를 부여합니다."
+		},
+		"C_OC_004_Neutralize":
+		{
+			"CardName": "훔치기!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 약화 {weak}를 부여합니다."
+		},
+		"C_OA_005_MarkStarter":
+		{
+			"CardName": "귀화!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 표식을 부여합니다."
+		},
+		"C_OB_005_MarkStarter":
+		{
+			"CardName": "페인트탄!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 표식을 부여합니다."
+		},
+		"C_OC_005_MarkStarter":
+		{
+			"CardName": "문양 술",
+			"Description": "적에게 {dmg}의 피해를 입히고, 표식을 부여합니다."
+		},
+		"C_OC_011_TwinStrike":
+		{
+			"CardName": "쾌속 2연 활퀴기!",
+			"Description": "적에게 {dmg}의 피해를 {hits}번 입힙니다."
+		},
+		"C_OC_012_PommelStrike":
+		{
+			"CardName": "손은 눈보다 빠르다!",
+			"Description": "적에게 {dmg}의 피해를 입히고, 카드를 {draw}장 뽑습니다."
+		},
+		"C_OA_013_HeavyBlade":
+		{
+			"CardName": "투구깨기!",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. (힘의 효과 {scale}배 적용)"
+		},
+		"C_OB_014_PerfectedStrike":
+		{
+			"CardName": "차징 사격",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 덱의 '타격' 카드 1장당 피해량이 +{scale} 증가합니다. (현재 +{bonus})"
+		},
+		"C_OB_015_SwordBoomerang":
+		{
+			"CardName": "연발 사격",
+			"Description": "무작위 적에게 {dmg}의 피해를 {hits}번 입힙니다."
+		},
+		"C_OA_016_Cleave":
+		{
+			"CardName": "귀뢰격",
+			"Description": "모든 적에게 {dmg}의 피해를 입힙니다."
+		},
+		"C_OB_016_Cleave":
+		{
+			"CardName": "타마야~",
+			"Description": "모든 적에게 {dmg}의 피해를 입힙니다."
+		},
+		"C_OC_016_Cleave":
+		{
+			"CardName": "족제비바람!",
+			"Description": "모든 적에게 {dmg}의 피해를 입힙니다."
+		},
+		"C_OA_017_BloodForBlood":
+		{
+			"CardName": "귀노",
+			"Description": "이번 전투에서 피해를 입을 때마다 코스트가 1 감소합니다. {dmg} 피해."
+		},
+		"C_OB_017_BloodForBlood":
+		{
+			"CardName": "카운터 쉴드",
+			"Description": "이번 전투에서 피해를 입을 때마다 코스트가 1 감소합니다. {dmg} 피해."
+		},
+		"C_OC_017_BloodForBlood":
+		{
+			"CardName": "복수",
+			"Description": "이번 전투에서 피해를 입을 때마다 코스트가 1 감소합니다. {dmg} 피해."
+		},
+		"C_OB_018_Rampage":
+		{
+			"CardName": "재활용 탄",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 이번 턴에 사용한 카드당 +{scale} 증가합니다. (현재 +{bonus})"
+		},
+		"C_OA_019_SearingBlow":
+		{
+			"CardName": "대회전 후리기!",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 이 카드는 횟수 제한 없이 영구 강화할 수 있습니다."
+		},
+		"C_OA_020_Bludgeon":
+		{
+			"CardName": "귀뢰금쇄봉",
+			"Description": "적에게 {dmg}의 파괴적인 피해를 입힙니다."
+		},
+		"C_OB_020_Bludgeon":
+		{
+			"CardName": "붕괴 괴뢰포",
+			"Description": "적에게 {dmg}의 파괴적인 피해를 입힙니다."
+		},
+		"C_OC_020_Bludgeon":
+		{
+			"CardName": "분신 다구리",
+			"Description": "적에게 {dmg}의 파괴적인 피해를 입힙니다."
+		},
+		"C_OC_021_Clothesline":
+		{
+			"CardName": "간찌르기",
+			"Description": "적에게 {dmg}의 피해를 입히고, 약화 {weak}를 부여합니다."
+		},
+		"C_OA_022_Uppercut":
+		{
+			"CardName": "귀갑파격",
+			"Description": "적에게 {dmg}의 피해를 입히고, 약화 {weak}와 취약 {vuln}을 부여합니다."
+		},
+		"C_OA_023_Dropkick":
+		{
+			"CardName": "귀약점자",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 적이 취약 상태라면 1 마나와 카드 1장을 얻습니다."
+		},
+		"C_OC_024_HeelHook":
+		{
+			"CardName": "왼손의 거둘뿐 !",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 적이 약화 상태라면 1 마나와 카드 1장을 얻습니다."
+		},
+		"C_OB_025_Shockwave":
+		{
+			"CardName": "최루탄",
+			"Description": "소멸. 모든 적에게 약화 {weak}와 취약 {vuln}을 부여합니다."
+		},
+		"C_OA_026_Disarm":
+		{
+			"CardName": "귀협",
+			"Description": "소멸. 대상 적의 힘을 2 영구히 감소시킵니다."
+		},
+		"C_OB_027_MarkStrike":
+		{
+			"CardName": "록 온",
+			"Description": "적에게 {dmg}의 피해를 입히고, 표식을 남깁니다"
+		},
+		"C_OC_027_MarkStrike":
+		{
+			"CardName": "마킹",
+			"Description": "적에게 {dmg}의 피해를 입히고, 표식을 남깁니다"
+		},
+		"C_OC_028_MarkFinisher":
+		{
+			"CardName": "또 떄리기!",
+			"Description": "적에게 {dmg}의 피해를 입힙니다. 대상에게 표식이 있다면 2배 피해를 입히고 표식을 소모합니다."
+		},
+		"C_OB_029_MarkDetonation":
+		{
+			"CardName": "자폭탄",
+			"Description": "표식이 있는 모든 적을 폭파하여 {dmg}의 피해를 입히고 표식을 소모합니다."
+		},
+		"C_OB_030_Terror":
+		{
+			"CardName": "섬광탄!",
+			"Description": "소멸. 적에게 취약을 {vuln}턴 부여합니다."
+		},
+		"C_OA_031_IronWave":
+		{
+			"CardName": "철산고",
+			"Description": "방어도를 {block} 얻고, 적에게 {dmg}의 피해를 입힙니다."
+		},
+		"C_OB_032_ShrugItOff":
+		{
+			"CardName": "+ 배리어",
+			"Description": "방어도를 {block} 얻고, 카드를 {draw}장 뽑습니다."
+		},
+		"C_OC_033_Armaments":
+		{
+			"CardName": "아수라발발타",
+			"UpgradedDescription": "방어도를 {block} 얻습니다. 손에 든 카드 이번 전투 동안 강화합니다.",
+			"Description": "방어도를 {block} 얻습니다. 손에 든 카드 1장을 이번 전투 동안 강화합니다."
+		},
+		"C_OA_034_BodySlam":
+		{
+			"CardName": "귀철괴락",
+			"Description": "적에게 현재 방어도만큼의 피해({dmg})를 입힙니다."
+		},
+		"C_OC_035_GhostArmor":
+		{
+			"CardName": "에어코트",
+			"Description": "휘발성. 방어도를 {block} 얻습니다."
+		},
+		"C_OB_036_FlameBarrier":
+		{
+			"CardName": "화염 배리어",
+			"Description": "방어도를 {block} 얻습니다. 이번 턴에 피격당할 때마다 공격자에게 4의 피해를 반사합니다"
+		},
+		"C_OC_037_PowerThrough":
+		{
+			"CardName": "냄비뚜껑막기",
+			"Description": "방어도를 {block} 얻습니다. 손패에 [부상] 카드 2장을 추가합니다."
+		},
+		"C_OC_038_Impervious":
+		{
+			"CardName": "흙벽",
+			"Description": "소멸. 방어도를 {block} 얻습니다."
+		},
+		"C_OA_041_DemonForm":
+		{
+			"CardName": "귀력증폭",
+			"Description": "턴 시작 시 힘을 {buff} 얻습니다."
+		},
+		"C_OB_042_Metallicize":
+		{
+			"CardName": "장갑 강화",
+			"Description": "턴 종료 시 방어도를 {buff} 얻습니다."
+		},
+		"C_OC_043_MachineLearning":
+		{
+			"CardName": "손 장난질",
+			"Description": "턴 시작 시 카드를 {buff}장 더 뽑습니다."
+		},
+		"C_OC_044_NoxiousFumes":
+		{
+			"CardName": "성게",
+			"Description": "턴 시작 시 모든 적에게 {buff}의 피해를 입힙니다."
+		},
+		"C_OA_045_Inflame":
+		{
+			"CardName": "귀기합",
+			"Description": "힘을 {buff} 얻습니다."
+		},
+		"C_OA_046_SpotWeakness":
+		{
+			"CardName": "육감",
+			"UpgradedDescription": "적이 공격 의도라면 힘을 4 얻습니다.",
+			"Description": "적이 공격 의도라면 힘을 3 얻습니다."
+		},
+		"C_OB_047_Barricade":
+		{
+			"CardName": "굳히기",
+			"Description": "턴 시작 시 방어도가 초기화되지 않고 유지됩니다."
+		},
+		"C_OB_048_FeelNoPain":
+		{
+			"CardName": "리사이클 아머",
+			"UpgradedDescription": "카드가 소멸할 때마다 방어도를 4 얻습니다.",
+			"Description": "카드가 소멸할 때마다 방어도를 3 얻습니다."
+		},
+		"C_OA_051_Carnage":
+		{
+			"CardName": "귀기전신격",
+			"Description": "휘발성. 적에게 {dmg}의 강력한 피해를 입힙니다."
+		},
+		"C_OB_051_Carnage":
+		{
+			"CardName": "임시변통 괴뢰포",
+			"Description": "휘발성. 적에게 {dmg}의 강력한 피해를 입힙니다."
+		},
+		"C_OC_051_Carnage":
+		{
+			"CardName": "전심전력",
+			"Description": "휘발성. 적에게 {dmg}의 강력한 피해를 입힙니다."
+		},
+		"C_OB_052_Havoc":
+		{
+			"CardName": "퀵드로우",
+			"Description": "뽑을 카드 더미 맨 위의 카드를 비용 없이 사용하고 소멸시킵니다."
+		},
+		"C_OB_053_Offering":
+		{
+			"CardName": "자가수리",
+			"Description": "소멸. 2 에너지를 얻고 카드를 {draw}장 뽑습니다."
+		},
+		"C_OA_054_FiendFire":
+		{
+			"CardName": "귀사필생격",
+			"Description": "소멸. 손에 든 모든 카드를 소멸시킵니다. 소멸한 카드 1장당 {dmg}의 피해를 입힙니다."
+		},
+		"C_OB_054_FiendFire":
+		{
+			"CardName": "스크램블 캐논",
+			"Description": "소멸. 손에 든 모든 카드를 소멸시킵니다. 소멸한 카드 1장당 {dmg}의 피해를 입힙니다."
+		},
+		"C_OC_054_FiendFire":
+		{
+			"CardName": "도적의 각오",
+			"Description": "소멸. 손에 든 모든 카드를 소멸시킵니다. 소멸한 카드 1장당 {dmg}의 피해를 입힙니다."
+		},
+		"C_OA_055_SeeingRed":
+		{
+			"CardName": "명상",
+			"Description": "소멸. {energy} 에너지를 얻습니다."
+		},
+		"C_OB_055_SeeingRed":
+		{
+			"CardName": "재충전",
+			"Description": "소멸. {energy} 에너지를 얻습니다."
+		},
+		"C_OC_055_SeeingRed":
+		{
+			"CardName": "호흡",
+			"Description": "소멸. {energy} 에너지를 얻습니다."
+		},
+		"C_OA_056_Reaper":
+		{
+			"CardName": "기력흡수",
+			"Description": "모든 적에게 {dmg}의 피해를 입힙니다. 막히지 않은 피해만큼 체력을 회복합니다."
+		},
+		"C_OB_056_Reaper":
+		{
+			"CardName": "에너지 마그넷",
+			"Description": "모든 적에게 {dmg}의 피해를 입힙니다. 막히지 않은 피해만큼 체력을 회복합니다."
+		},
+		"C_091_Wound":
+		{
+			"CardName": "봉인사슬",
+			"Description": "사용할 수 없습니다."
+		},
+		"C_092_Dazed":
+		{
+			"CardName": "빨간딱지",
+			"Description": "사용할 수 없습니다. 휘발성."
+		},
+		"C_093_Clumsy":
+		{
+			"CardName": "부식카드",
+			"Description": "효과 없음."
+		}
+	},
+	"Relic":
+	{
+		"RelicTest":
+		{
+			"RelicName": "오니 마스크",
+			"Description": "오니 마스크의 효과"
+		},
+		"NewRow":
+		{
+			"RelicName": "RelicTest2"
+		},
+		"Relic_Omamori":
+		{
+			"RelicName": "Omamori",
+			"Description": "부적의 힘으로 첫턴에 힘+1"
+		}
+	},
+	"Monster":
+	{
+		"TMonster_001":
+		{
+			"MonsterName": "날아다니는 책"
+		},
+		"TMonster_002":
+		{
+			"MonsterName": "걸어다니는 잉크통"
+		},
+		"TMonster_003":
+		{
+			"MonsterName": "날아다니는 황금책"
+		},
+		"TMonster_004":
+		{
+			"MonsterName": "꽃게"
+		},
+		"TMonster_005":
+		{
+			"MonsterName": "해파리"
+		},
+		"TMonster_006":
+		{
+			"MonsterName": "야자수"
+		},
+		"TMonster_007":
+		{
+			"MonsterName": "궁수"
+		},
+		"TMonster_008":
+		{
+			"MonsterName": "걸어다니는 나무"
+		},
+		"TMonster_009":
+		{
+			"MonsterName": "다람쥐"
+		},
+		"TMonster_010":
+		{
+			"MonsterName": "도적단 조무래기"
+		},
+		"TMonster_011":
+		{
+			"MonsterName": "도적단 여두목"
+		},
+		"TBoss_001":
+		{
+			"MonsterName": "북골렘("
+		},
+		"TBoss_002":
+		{
+			"MonsterName": "마리나"
+		},
+		"TBoss_003":
+		{
+			"MonsterName": "숲의 신 딮우드"
+		}
+	},
+	"Potion":
+	{
+		"Potion1":
+		{
+			"PotionName": "TestPotion1"
+		},
+		"Potion2":
+		{
+			"PotionName": "TestPotion2"
+		},
+		"Potion3":
+		{
+			"PotionName": "TestPotion3"
+		},
+		"Potion4":
+		{
+			"PotionName": "TestPotion4"
+		},
+		"Potion5":
+		{
+			"PotionName": "TestPotion5"
+		}
+	},
+	"Battle":
+	{
+	},
+	"Event":
+	{
+		"TEV_001":
+		{
+			"EventTitle": "땅을 판다고 카드가 있을까?",
+			"DescriptionText": "모래 안에 깔린 카드가 보입니다.",
+			"Choices.0.ChoiceName": "땅을 판다",
+			"Choices.0.ChoiceDescription": "체력이 3 깎입니다. 카드를 한 장 얻습니다. "
+		},
+		"TEV_002":
+		{
+			"EventTitle": "노파의 교환",
+			"DescriptionText": "천막으로 가려진 가판대에 노파의 것으로 보이는 손만 뻗어져 있다.",
+			"Choices.0.ChoiceName": "손을 내민다",
+			"Choices.0.ChoiceDescription": "\"노파가 카드 몇 장을 가져가고 대신 다른 카드를 준다.\" ",
+			"Choices.0.SuccessResultText": "노파가 손을 뻗어 카드 {exchanged}장을 바꿔갔다. 대신 {gainedcards}를 손에 쥐어주었다."
+		},
+		"TEV_003":
+		{
+			"EventTitle": "삐에로의 도박",
+			"DescriptionText": "어두운 곳에 전구 하나만 있는 방.\\n삐에로가 웃으며 서 있다. \\n나랑 도박하지 않을래? 네가 맞추면 골드를 2배로 줄게.\\n삐에로는 세 개의 컵을 꺼냈다. \\n\"어디 컵에 동전이 들어있을까?\"\\n",
+			"Choices.0.ChoiceName": "1번 컵을 선택한다.",
+			"Choices.0.ChoiceDescription": "100 골드를 건다.\\n성공확률 {chance}%. 성공하면 2배, 실패하면 잃는다.",
+			"Choices.0.SuccessResultText": "삐에로가 낄낄대며 두둑한 골드 주머니를 건넨다! (+{gold} 골드)",
+			"Choices.0.FailureOutcome.ResultText": "삐에로가 웃으며 100골드를 가져간다.",
+			"Choices.1.ChoiceName": "2번 컵을 선택한다.",
+			"Choices.1.ChoiceDescription": "100 골드를 건다.\\n성공확률 {chance}%. 성공하면 2배, 실패하면 잃는다.",
+			"Choices.1.SuccessResultText": "삐에로가 낄낄대며 두둑한 골드 주머니를 건넨다! (+{gold} 골드)",
+			"Choices.1.FailureOutcome.ResultText": "삐에로가 웃으며 100골드를 가져간다.",
+			"Choices.2.ChoiceName": "3번 컵을 선택한다.",
+			"Choices.2.ChoiceDescription": "100 골드를 건다.\\n성공확률 {chance}%. 성공하면 2배, 실패하면 잃는다.",
+			"Choices.2.SuccessResultText": "삐에로가 낄낄대며 두둑한 골드 주머니를 건넨다! (+{gold} 골드)",
+			"Choices.2.FailureOutcome.ResultText": "삐에로가 웃으며 100골드를 가져간다."
+		},
+		"TEV_004":
+		{
+			"EventTitle": "온천",
+			"DescriptionText": "여기에 왜 온천이",
+			"Choices.0.ChoiceName": "온천에 몸을 담근다.",
+			"Choices.0.ChoiceDescription": "체력을 모두 회복하고 최대 체력이 {maxhp} 증가한다."
+		},
+		"TEV_005":
+		{
+			"EventTitle": "드릴을 든 탐험가",
+			"DescriptionText": "드릴을 빌려줄테니 땅을 파보라고 권유를 받았다.",
+			"Choices.0.ChoiceName": "땅을 판다.",
+			"Choices.0.ChoiceDescription": "현재 소지중 이지 않은 유물중 랜덤하게 하나를 얻습니다."
+		},
+		"TEV_006":
+		{
+			"EventTitle": "거대한 쥐덫",
+			"DescriptionText": "거대한 쥐덫 위에 탐스러운 치즈 한 조각이 놓여있다. 참을 수 없는 유혹이 느껴진다.",
+			"Choices.0.ChoiceName": "치즈를 먹는다",
+			"Choices.0.ChoiceDescription": "참을 수 없는 유혹에 넘어가 큰 피해를 입는다. (피해: {hp})",
+			"Choices.0.SuccessResultText": "유혹을 이기지 못하고 치즈를 먹었다. 쥐덫이 튀어올라 {hp}의 피해를 입었다!"
+		},
+		"TEV_007":
+		{
+			"EventTitle": "두 개의 물약",
+			"DescriptionText": "탁자 위에 초록빛 물약과 붉은빛 물약이 놓여있다. 무슨 효과인지는 마셔봐야 알 것 같다.",
+			"Choices.0.ChoiceName": "초록 물약을 마신다",
+			"Choices.0.SuccessResultText": "초록 물약을 마시자 몸이 활력으로 가득 찼다. 최대 체력이 {maxhp}로 증가했다!",
+			"Choices.1.ChoiceName": "빨간 물약을 마신다",
+			"Choices.1.SuccessResultText": "빨간 물약을 마시자 약을 마시자 속이 메스꺼워졌다. 최대 체력이 {maxhp}만큼 감소했다!"
+		},
+		"TEV_008":
+		{
+			"EventTitle": "의식",
+			"DescriptionText": "탁자 위에 놓인 칼과 오망성. 누군가 이 자리에서 스스로를 바치고 힘을 얻어간 흔적이 역력하다.",
+			"Choices.0.ChoiceName": "제물을 바친다",
+			"Choices.0.ChoiceDescription": "최대 체력 일부를 영구히 바치고, 앞으로 5번의 전투 시작 시 모든 상태이상이 걸리고 힘이 10만큼 증가한다. "
+		},
+		"TEV_009":
+		{
+			"EventTitle": "몬스터 게이트 A",
+			"DescriptionText": "눈을 떠보니 이상한 도서관이었다.\\n엄청나게 많은 책들이 포위했다.",
+			"Choices.0.ChoiceName": "전투한다."
+		}
+	},
+	"Dialogue":
+	{
+	},
+	"Character":
+	{
+		"OA":
+		{
+			"CharacterName": "오니 히메",
+			"Description": "오니일족의 어린 공주이자 우두머리\\n한번에 큰데미지를 주는 파워풀한 빌드\\n(사실은 개구리를 무서워함.",
+			"StartingRelicName": "부적"
+		},
+		"OB":
+		{
+			"CharacterName": "asd"
+		}
+	},
+	"Achievement":
+	{
+		"FirstDungeon":
+		{
+			"DisplayName": "테스트"
+		}
+	}
+}

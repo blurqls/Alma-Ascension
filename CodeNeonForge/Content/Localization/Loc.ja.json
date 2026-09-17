@@ -45,6 +45,7 @@
     "휴식처": "休憩所",
     "옵션 설정 (OPTIONS)": "オプション設定 (OPTIONS)",
     "화면 모드": "画面モード",
+    "언어": "言語",
     "해상도": "解像度",
     "마스터 음량": "マスター音量",
     "BGM 음량": "BGM音量",
@@ -598,39 +599,100 @@
   "Event": {
     "TEV_001": {
       "EventTitle": "土を掘ればカードがあるのか？",
-      "DescriptionText": "砂の中に埋もれたカードが見える。"
+      "DescriptionText": "砂の中に埋もれたカードが見える。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "土を掘る",
+          "ChoiceDescription": "体力が3減る。カードを1枚獲得する。"
+        }
+      }
     },
     "TEV_002": {
       "EventTitle": "老婆の交換",
-      "DescriptionText": "天幕で覆われた露店から、老婆のものと思われる手だけが伸びている。"
+      "DescriptionText": "天幕で覆われた露店から、老婆のものと思われる手だけが伸びている。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "手を差し出す",
+          "ChoiceDescription": "老婆がカードを数枚持っていき、代わりに別のカードをくれる。",
+          "SuccessResultText": "老婆が手を伸ばし、カードを{exchanged}枚交換した。代わりに{gainedcards}を手に握らせてくれた。"
+        }
+      }
     },
     "TEV_003": {
       "EventTitle": "ピエロの賭け",
-      "DescriptionText": "暗がりに電球が一つだけある部屋。\nピエロが笑って立っている。\n俺と賭けをしないか？当てたらゴールドを2倍にしてやる。\nピエロは三つのカップを取り出した。\n「どのカップにコインが入っているかな？」\n"
+      "DescriptionText": "暗がりに電球が一つだけある部屋。\nピエロが笑って立っている。\n俺と賭けをしないか？当てたらゴールドを2倍にしてやる。\nピエロは三つのカップを取り出した。\n「どのカップにコインが入っているかな？」\n",
+      "Choices": {
+        "0": {
+          "ChoiceName": "ゴールドを賭ける",
+          "ChoiceDescription": "成功確率{chance}%。成功すれば2倍、失敗すれば失う。",
+          "SuccessResultText": "ピエロがくすくす笑いながら、ずっしりとしたゴールド袋を渡してくる！（{gold}ゴールド）",
+          "FailureOutcome": {
+            "ResultText": "ピエロが笑いながら100ゴールドを持っていく。"
+          }
+        }
+      }
     },
     "TEV_004": {
       "EventTitle": "温泉",
-      "DescriptionText": "なぜここに温泉が…"
+      "DescriptionText": "なぜここに温泉が…",
+      "Choices": {
+        "0": {
+          "ChoiceName": "温泉に浸かる",
+          "ChoiceDescription": "体力を全回復し、最大体力が{maxhp}増加する。"
+        }
+      }
     },
     "TEV_005": {
       "EventTitle": "ドリルを持つ探検家",
-      "DescriptionText": "ドリルを貸すから土を掘ってみろと勧められた。"
+      "DescriptionText": "ドリルを貸すから土を掘ってみろと勧められた。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "土を掘る",
+          "ChoiceDescription": "現在所持していない遺物の中からランダムに1つ獲得する。"
+        }
+      }
     },
     "TEV_006": {
       "EventTitle": "巨大なネズミ捕り",
-      "DescriptionText": "巨大なネズミ捕りの上に美味しそうなチーズが一切れ置かれている。抗いがたい誘惑を感じる。"
+      "DescriptionText": "巨大なネズミ捕りの上に美味しそうなチーズが一切れ置かれている。抗いがたい誘惑を感じる。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "チーズを食べる",
+          "ChoiceDescription": "抗えない誘惑に負けて大きなダメージを受ける。（ダメージ{hp}）",
+          "SuccessResultText": "誘惑に勝てずチーズを食べた。ネズミ捕りが跳ね上がり、{hp}のダメージを受けた！"
+        }
+      }
     },
     "TEV_007": {
       "EventTitle": "二つのポーション",
-      "DescriptionText": "テーブルの上に緑色のポーションと赤色のポーションが置かれている。どんな効果かは飲んでみないと分からなそうだ。"
+      "DescriptionText": "テーブルの上に緑色のポーションと赤色のポーションが置かれている。どんな効果かは飲んでみないと分からなそうだ。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "緑の薬を飲む",
+          "SuccessResultText": "緑の薬を飲むと、体が活力で満ちた。最大体力が{maxhp}に増加した！"
+        },
+        "1": {
+          "ChoiceName": "赤い薬を飲む"
+        }
+      }
     },
     "TEV_008": {
       "EventTitle": "儀式",
-      "DescriptionText": "テーブルの上に置かれたナイフと五芒星。誰かがこの場で自らを捧げ、力を得ていった痕跡がありありと残っている。"
+      "DescriptionText": "テーブルの上に置かれたナイフと五芒星。誰かがこの場で自らを捧げ、力を得ていった痕跡がありありと残っている。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "生贄を捧げる"
+        }
+      }
     },
     "TEV_009": {
       "EventTitle": "モンスターゲート A",
-      "DescriptionText": "目を覚ますと奇妙な図書館だった。\nおびただしい数の本に包囲された。"
+      "DescriptionText": "目を覚ますと奇妙な図書館だった。\nおびただしい数の本に包囲された。",
+      "Choices": {
+        "0": {
+          "ChoiceName": "戦う"
+        }
+      }
     }
   },
   "Dialogue": {},

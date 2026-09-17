@@ -45,6 +45,7 @@
     "휴식처": "Rest Site",
     "옵션 설정 (OPTIONS)": "Options",
     "화면 모드": "Screen Mode",
+    "언어": "Language",
     "해상도": "Resolution",
     "마스터 음량": "Master Volume",
     "BGM 음량": "BGM Volume",
@@ -598,39 +599,100 @@
   "Event": {
     "TEV_001": {
       "EventTitle": "Will Digging Turn Up a Card?",
-      "DescriptionText": "You see a card half-buried in the sand."
+      "DescriptionText": "You see a card half-buried in the sand.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Dig",
+          "ChoiceDescription": "Lose 3 HP. Gain a card."
+        }
+      }
     },
     "TEV_002": {
       "EventTitle": "The Old Woman's Trade",
-      "DescriptionText": "From a stall veiled by a tent, only what seems to be an old woman's hand reaches out."
+      "DescriptionText": "From a stall veiled by a tent, only what seems to be an old woman's hand reaches out.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Hold out your hand",
+          "ChoiceDescription": "The old woman takes a few of your cards and gives you different ones in return.",
+          "SuccessResultText": "The old woman reached out and swapped {exchanged} card(s). In return, she pressed {gainedcards} into your hands."
+        }
+      }
     },
     "TEV_003": {
       "EventTitle": "The Clown's Gamble",
-      "DescriptionText": "A room lit by a single bulb in the dark.\nA clown stands there, grinning. \nWon't you gamble with me? Guess right and I'll double your gold.\nThe clown produces three cups. \n\"Which cup hides the coin?\"\n"
+      "DescriptionText": "A room lit by a single bulb in the dark.\nA clown stands there, grinning. \nWon't you gamble with me? Guess right and I'll double your gold.\nThe clown produces three cups. \n\"Which cup hides the coin?\"\n",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Place a bet",
+          "ChoiceDescription": "Success chance {chance}%. Win to double it, lose to forfeit it.",
+          "SuccessResultText": "The clown snickers and hands you a hefty pouch of gold! ({gold} gold)",
+          "FailureOutcome": {
+            "ResultText": "The clown grins and takes 100 gold."
+          }
+        }
+      }
     },
     "TEV_004": {
       "EventTitle": "Hot Spring",
-      "DescriptionText": "Why is there a hot spring here..."
+      "DescriptionText": "Why is there a hot spring here...",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Soak in the hot spring",
+          "ChoiceDescription": "Fully restore HP and increase Max HP by {maxhp}."
+        }
+      }
     },
     "TEV_005": {
       "EventTitle": "Explorer with a Drill",
-      "DescriptionText": "You're offered a drill and urged to dig into the ground."
+      "DescriptionText": "You're offered a drill and urged to dig into the ground.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Dig",
+          "ChoiceDescription": "Gain a random relic you don't already own."
+        }
+      }
     },
     "TEV_006": {
       "EventTitle": "Giant Mousetrap",
-      "DescriptionText": "A tempting piece of cheese sits on a giant mousetrap. The temptation is irresistible."
+      "DescriptionText": "A tempting piece of cheese sits on a giant mousetrap. The temptation is irresistible.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Eat the cheese",
+          "ChoiceDescription": "Give in to the irresistible temptation and take heavy damage. (Damage {hp})",
+          "SuccessResultText": "Unable to resist, you ate the cheese. The trap sprang and dealt {hp} damage!"
+        }
+      }
     },
     "TEV_007": {
       "EventTitle": "Two Potions",
-      "DescriptionText": "A green potion and a red potion sit on the table. You'll only know their effects by drinking them."
+      "DescriptionText": "A green potion and a red potion sit on the table. You'll only know their effects by drinking them.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Drink the green potion",
+          "SuccessResultText": "As you drink the green potion, vigor fills your body. Max HP increased to {maxhp}!"
+        },
+        "1": {
+          "ChoiceName": "Drink the red potion"
+        }
+      }
     },
     "TEV_008": {
       "EventTitle": "The Ritual",
-      "DescriptionText": "A knife and a pentagram lie on the table. There are clear traces of someone who sacrificed themselves here to gain power."
+      "DescriptionText": "A knife and a pentagram lie on the table. There are clear traces of someone who sacrificed themselves here to gain power.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Offer a sacrifice"
+        }
+      }
     },
     "TEV_009": {
       "EventTitle": "Monster Gate A",
-      "DescriptionText": "You open your eyes to a strange library.\nA huge number of books have surrounded you."
+      "DescriptionText": "You open your eyes to a strange library.\nA huge number of books have surrounded you.",
+      "Choices": {
+        "0": {
+          "ChoiceName": "Fight"
+        }
+      }
     }
   },
   "Dialogue": {},
