@@ -33,7 +33,10 @@
 ACNF_CharacterBase::ACNF_CharacterBase()
 	: TeamID(0)
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// 이름/의도 위젯을 체력바 화면 위치 기준 픽셀 오프셋으로 고정하려면 매 프레임 재투영이 필요하다.
+	// 다만 기본은 꺼두고, 실제로 머리 위 위젯을 띄우는 캐릭터(주로 몬스터)에서만 BeginPlay 때 켠다.
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
 	AbilitySystemComponent->SetIsReplicated(true);
@@ -50,18 +53,24 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 16.0f));
 	HealthBarWidgetComponent->SetVisibility(false);
+	// 화면 공간 위젯끼리의 그리기 순서(가장 낮음=맨 뒤). 이름/의도가 체력바에 가려지지 않도록
+	// 체력바를 맨 뒤로 두고 이름·의도를 그 위에 올린다. (월드 Z 오프셋이 화면상 좁아져 서로
+	// 겹치더라도 최소한 이름/의도가 체력바 뒤로 숨지 않게 하는 안전장치)
+	HealthBarWidgetComponent->SetTranslucentSortPriority(0);
 
 	EnemyNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyNameWidgetComponent"));
 	EnemyNameWidgetComponent->SetupAttachment(RootComponent);
 	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	EnemyNameWidgetComponent->SetDrawSize(FVector2D(200.0f, 40.0f));
 	EnemyNameWidgetComponent->SetVisibility(false);
+	EnemyNameWidgetComponent->SetTranslucentSortPriority(10);
 
 	IntentWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("IntentWidgetComponent"));
 	IntentWidgetComponent->SetupAttachment(RootComponent);
 	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
 	IntentWidgetComponent->SetDrawSize(FVector2D(80.0f, 80.0f));
 	IntentWidgetComponent->SetVisibility(false);
+	IntentWidgetComponent->SetTranslucentSortPriority(20);
 
 	StatusEffectWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("StatusEffectWidgetComponent"));
 	StatusEffectWidgetComponent->SetupAttachment(RootComponent);
@@ -215,6 +224,73 @@ void ACNF_CharacterBase::BeginPlay()
 		StatusEffectWidgetComponent->SetVisibility(true);
 		StatusEffectWidgetComponent->InitWidget();
 		UpdateStatusEffectWidget();
+	}
+
+	// 이름/의도를 띄우는 캐릭터만 매 프레임 재투영(체력바 화면 위치 기준 픽셀 오프셋)을 돌린다.
+	const bool bNeedsHeadWidgetTick = (EnemyNameWidgetComponent && EnemyNameWidgetClass) ||
+	                                  (IntentWidgetComponent && IntentWidgetClass);
+	if (bNeedsHeadWidgetTick)
+	{
+		SetActorTickEnabled(true);
+		UpdateHeadWidgetScreenOffsets(); // 첫 프레임 깜빡임 방지용 1회 즉시 보정(투영 준비 안 됐으면 다음 틱에 반영)
+	}
+}
+
+void ACNF_CharacterBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	UpdateHeadWidgetScreenOffsets();
+}
+
+void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
+{
+	if (!HealthBarWidgetComponent)
+	{
+		return;
+	}
+
+	const bool bWantName = EnemyNameWidgetComponent && EnemyNameWidgetClass;
+	const bool bWantIntent = IntentWidgetComponent && IntentWidgetClass;
+	if (!bWantName && !bWantIntent)
+	{
+		return;
+	}
+
+	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
+	if (!PC)
+	{
+		return;
+	}
+
+	// 체력바 위젯 컴포넌트의 실제 월드 위치를 기준점으로 삼는다(이름/의도를 이 위로 N픽셀 올린다).
+	const FVector BaseWorld = HealthBarWidgetComponent->GetComponentLocation();
+
+	// 기준점과, 기준점에서 월드로 ProbeWorld만큼 위로 올린 점을 각각 화면에 투영해
+	// "월드 1유닛 = 화면 몇 픽셀" 비율을 구한다. 화면 Y는 아래로 증가하므로 위로 갈수록 Y가 작아진다.
+	// 이 비율을 매 프레임 다시 구하기 때문에 카메라 거리/줌/FOV가 어떻든 항상 일정한 픽셀 간격이 유지된다.
+	constexpr float ProbeWorld = 100.0f;
+	FVector2D ScreenBase, ScreenProbe;
+	if (!PC->ProjectWorldLocationToScreen(BaseWorld, ScreenBase) ||
+		!PC->ProjectWorldLocationToScreen(BaseWorld + FVector(0.0f, 0.0f, ProbeWorld), ScreenProbe))
+	{
+		return; // 투영 실패(카메라 뒤 등) → BeginPlay에서 세팅한 월드 오프셋 폴백 유지
+	}
+
+	const float PixelsPerProbe = ScreenBase.Y - ScreenProbe.Y; // 위로 갈수록 양수
+	if (PixelsPerProbe <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+	const float WorldPerPixel = ProbeWorld / PixelsPerProbe;
+
+	// X/Y는 체력바와 동일하게 맞춰 수평 정렬까지 일치시키고, Z만 원하는 픽셀만큼 위로 올린다.
+	if (bWantName)
+	{
+		EnemyNameWidgetComponent->SetWorldLocation(BaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel));
+	}
+	if (bWantIntent)
+	{
+		IntentWidgetComponent->SetWorldLocation(BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel));
 	}
 }
 

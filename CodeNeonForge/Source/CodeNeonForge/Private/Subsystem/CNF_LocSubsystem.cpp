@@ -29,6 +29,60 @@ UCNF_LocSubsystem* UCNF_LocSubsystem::Instance = nullptr;
 
 namespace
 {
+	/* 하나의 프로퍼티 값(ValuePtr)에서 FText 를 재귀 수집한다.
+	 * - FText            : 그대로 수집
+	 * - 구조체           : 각 멤버로 재귀 ("Key.Field")
+	 * - 구조체/FText 배열 : 각 원소로 재귀 ("Key.<index>")
+	 * 이로써 최상위 FText 뿐 아니라 TArray<FCNF_EventChoice> 같은 중첩 구조체 배열 안의
+	 * 선택지 FText(ChoiceName/ChoiceDescription/SuccessResultText/FailureOutcome.ResultText)까지
+	 * "Table.Row.Choices.0.ChoiceName" 형태의 평탄 키로 잡힌다. */
+	void CollectTexts(FProperty* Prop, void* ValuePtr, const FString& Key, TArray<TPair<FString, FText*>>& Out)
+	{
+		if (!Prop || !ValuePtr)
+		{
+			return;
+		}
+
+		if (CastField<FTextProperty>(Prop))
+		{
+			Out.Emplace(Key, reinterpret_cast<FText*>(ValuePtr));
+		}
+		else if (const FStructProperty* StructProp = CastField<FStructProperty>(Prop))
+		{
+			for (TFieldIterator<FProperty> It(StructProp->Struct); It; ++It)
+			{
+				FProperty* Inner = *It;
+				void* InnerPtr = Inner->ContainerPtrToValuePtr<void>(ValuePtr);
+				CollectTexts(Inner, InnerPtr, Key + TEXT(".") + Inner->GetName(), Out);
+			}
+		}
+		else if (const FArrayProperty* ArrayProp = CastField<FArrayProperty>(Prop))
+		{
+			FScriptArrayHelper Helper(ArrayProp, ValuePtr);
+			for (int32 i = 0; i < Helper.Num(); ++i)
+			{
+				CollectTexts(ArrayProp->Inner, Helper.GetRawPtr(i), Key + TEXT(".") + FString::FromInt(i), Out);
+			}
+		}
+	}
+
+	/* 행(Row) 하나의 모든 최상위 프로퍼티에서 CollectTexts 로 (평탄키, FText*) 목록을 모은다.
+	 * RowKeyPrefix 를 비워 두면 행 내부 상대 키("EventTitle"/"Choices.0.ChoiceName")를, 채우면 절대 키가 나온다. */
+	void CollectRowTexts(const UScriptStruct* RowStruct, uint8* RowData, const FString& RowKeyPrefix, TArray<TPair<FString, FText*>>& Out)
+	{
+		if (!RowStruct || !RowData)
+		{
+			return;
+		}
+		for (TFieldIterator<FProperty> PropIt(RowStruct); PropIt; ++PropIt)
+		{
+			FProperty* Prop = *PropIt;
+			void* ValuePtr = Prop->ContainerPtrToValuePtr<void>(RowData);
+			const FString Key = RowKeyPrefix.IsEmpty() ? Prop->GetName() : (RowKeyPrefix + TEXT(".") + Prop->GetName());
+			CollectTexts(Prop, ValuePtr, Key, Out);
+		}
+	}
+
 	/* 중첩 JSON 을 "A.B.C" 평탄 키 -> 문자열 값으로 재귀 전개 */
 	void FlattenJson(const TSharedPtr<FJsonObject>& Obj, const FString& Prefix, TMap<FString, FString>& Out)
 	{
@@ -241,16 +295,18 @@ void UCNF_LocSubsystem::ApplyToDataTables()
 				continue;
 			}
 
-			for (TFieldIterator<FTextProperty> PropIt(RowStruct); PropIt; ++PropIt)
+			// 최상위 FText 뿐 아니라 중첩 구조체/구조체 배열(예: Event.Choices[]) 안의 FText 까지 재귀 수집
+			TArray<TPair<FString, FText*>> Texts;
+			CollectRowTexts(RowStruct, RowData, FString::Printf(TEXT("%s.%s"), *TableId, *RowName.ToString()), Texts);
+
+			for (const TPair<FString, FText*>& TextPair : Texts)
 			{
-				const FTextProperty* TextProp = *PropIt;
-				FText* ValuePtr = TextProp->ContainerPtrToValuePtr<FText>(RowData);
+				const FString& Key = TextPair.Key;
+				FText* ValuePtr = TextPair.Value;
 				if (!ValuePtr)
 				{
 					continue;
 				}
-
-				const FString Key = FString::Printf(TEXT("%s.%s.%s"), *TableId, *RowName.ToString(), *TextProp->GetName());
 
 				// 최초 1회 원문 스냅샷
 				if (!OriginalTexts.Contains(Key))
@@ -397,23 +453,27 @@ void UCNF_LocSubsystem::ExportTemplate()
 			}
 
 			TSharedRef<FJsonObject> RowObj = MakeShared<FJsonObject>();
-			for (TFieldIterator<FTextProperty> PropIt(RowStruct); PropIt; ++PropIt)
+
+			// 행 내부 상대 키("EventTitle"/"Choices.0.ChoiceName")로 중첩 FText 까지 모두 수집
+			TArray<TPair<FString, FText*>> Texts;
+			CollectRowTexts(RowStruct, RowData, FString(), Texts);
+			for (const TPair<FString, FText*>& TextPair : Texts)
 			{
-				const FTextProperty* TextProp = *PropIt;
-				const FText* ValuePtr = TextProp->ContainerPtrToValuePtr<FText>(RowData);
-				if (!ValuePtr)
+				const FString& SubKey = TextPair.Key;
+				if (!TextPair.Value)
 				{
 					continue;
 				}
 
-				const FString Key = FString::Printf(TEXT("%s.%s.%s"), *TableId, *RowIt.Key.ToString(), *TextProp->GetName());
-				const FText* Orig = OriginalTexts.Find(Key);          // 스냅샷된 한글 원문 우선
-				const FString Val = Orig ? Orig->ToString() : ValuePtr->ToString();
+				const FString FullKey = FString::Printf(TEXT("%s.%s.%s"), *TableId, *RowIt.Key.ToString(), *SubKey);
+				const FText* Orig = OriginalTexts.Find(FullKey);          // 스냅샷된 한글 원문 우선
+				const FString Val = Orig ? Orig->ToString() : TextPair.Value->ToString();
 				if (Val.IsEmpty())
 				{
 					continue;
 				}
-				RowObj->SetStringField(TextProp->GetName(), Val);
+				// 점(.)이 포함된 평탄 키를 필드명으로 그대로 쓴다. FlattenJson 이 로드 시 같은 키로 되살린다.
+				RowObj->SetStringField(SubKey, Val);
 				++FieldCount;
 			}
 

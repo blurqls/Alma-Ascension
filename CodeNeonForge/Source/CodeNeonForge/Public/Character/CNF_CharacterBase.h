@@ -84,14 +84,28 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_EnemyTooltipWidget> EnemyNameWidgetClass;
 	
+	/* [폴백 전용] 이름 레이블 월드 Z 오프셋. 아래 EnemyNameScreenOffset(화면 픽셀) 방식이 기본이며,
+	   투영이 실패하는 극히 드문 경우에만 이 월드 오프셋으로 폴백한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	float EnemyNameHeightOffset = 85.0f;
+	float EnemyNameHeightOffset = 240.0f;
+
+	/* 이름 레이블을 "체력바 화면 위치 기준으로" 정확히 이 픽셀만큼 위에 고정 배치한다.
+	   매 프레임 체력바의 실제 화면 좌표를 투영해 재계산하므로 카메라 거리/줌과 무관하게 항상 일정하다.
+	   (월드 오프셋 튜닝이 안 먹던 문제의 근본 해결) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (ClampMin = "0.0", ClampMax = "300.0"))
+	float EnemyNameScreenOffset = 15.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_EnemyIntentWidget> IntentWidgetClass;
 
+	/* [폴백 전용] 의도 아이콘 월드 Z 오프셋. 아래 IntentScreenOffset(화면 픽셀) 방식이 기본. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	float IntentWidgetHeightOffset = 150.0f;
+	float IntentWidgetHeightOffset = 440.0f;
+
+	/* 의도 아이콘을 "체력바 화면 위치 기준으로" 정확히 이 픽셀만큼 위에 고정 배치한다.
+	   이름보다 위에 오도록 EnemyNameScreenOffset 보다 큰 값을 쓴다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (ClampMin = "0.0", ClampMax = "400.0"))
+	float IntentScreenOffset = 30.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	FVector2D IntentWidgetDrawSize = FVector2D(80.0f, 80.0f);
@@ -188,7 +202,12 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/* 체력바의 실제 화면 좌표를 투영해, 이름/의도 위젯을 체력바보다 EnemyNameScreenOffset/
+	   IntentScreenOffset 픽셀만큼 위에 정확히 고정한다. 카메라 거리와 무관하게 매 프레임 재계산. */
+	void UpdateHeadWidgetScreenOffsets();
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
 	virtual void OnRep_PlayerState() override;
