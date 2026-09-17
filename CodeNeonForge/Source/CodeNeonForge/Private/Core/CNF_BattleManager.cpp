@@ -355,13 +355,6 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 발동(수은 모래시계): %s 전체 피해 %.0f (Block흡수: %.0f, 체력피해: %.0f)"),
 								*TargetEnemy->GetName(), Buff.Value, TargetBlock - RemainingBlock, DamageToHealth);
-
-							// ⭐️ 턴 파워 전체 피해로 적 체력 0 도달 시 정규 사망 루틴 호출 (소프트락 방어)
-							if (NewHealth <= 0.0f)
-							{
-								UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 파워 전체 피해로 %s 사망 ➔ HandleDeath 호출"), *TargetEnemy->GetName());
-								TargetEnemy->HandleDeath(TargetEnemy);
-							}
 						}
 					}
 				}
@@ -418,13 +411,6 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 				UE_LOG(LogCNF, Warning, TEXT("[Battle] 🧪 %s 독소 틱 피해 발동! -%.0f 피해 (남은 체력: %.1f, 남은 독소: %.0f스택)"),
 					*Combatant->GetName(), CurPoison, NewHP, FMath::Max(0.0f, CurPoison - 1.0f));
-
-				// ⭐️ 독소 피해로 체력 0 이하 도달 시 정규 사망 및 증원 리필 트리거 (소프트락 방어)
-				if (NewHP <= 0.0f)
-				{
-					UE_LOG(LogCNF, Log, TEXT("[Battle] 🧪 %s 독소로 사망 ➔ HandleDeath 호출"), *Combatant->GetName());
-					Combatant->HandleDeath(Combatant);
-				}
 			}
 
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());

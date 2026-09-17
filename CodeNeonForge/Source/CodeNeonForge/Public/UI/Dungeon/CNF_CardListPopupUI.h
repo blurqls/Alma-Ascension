@@ -49,6 +49,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "CardList")
 	void SetupCardListView(ECNF_CardListViewMode InMode, const TArray<FName>& InCardIDs, UDataTable* InCardDataTable);
 
+	/* 현재 팝업의 조회 모드 반환 */
+	UFUNCTION(BlueprintPure, Category = "CardList")
+	ECNF_CardListViewMode GetCurrentViewMode() const { return CachedMode; }
+
 	virtual void ClosePopup() override;
 
 protected:

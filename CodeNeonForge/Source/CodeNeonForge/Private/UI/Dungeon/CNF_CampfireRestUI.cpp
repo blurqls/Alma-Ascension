@@ -116,6 +116,21 @@ void UCNF_CampfireRestUI::NativeConstruct()
 
 void UCNF_CampfireRestUI::NativeDestruct()
 {
+	if (ActiveUpgradeModal)
+	{
+		ActiveUpgradeModal->OnCardUpgraded.RemoveDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
+		ActiveUpgradeModal->OnUpgradeCancelled.RemoveDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
+		ActiveUpgradeModal->RemoveFromParent();
+		ActiveUpgradeModal = nullptr;
+	}
+	if (ActiveFusionModal)
+	{
+		ActiveFusionModal->OnRelicFusionCompleted.RemoveDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
+		ActiveFusionModal->OnFusionCancelled.RemoveDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
+		ActiveFusionModal->RemoveFromParent();
+		ActiveFusionModal = nullptr;
+	}
+
 	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicDungeonStatusBar")))
 	{
 		WBP_DungeonStatusBar->RemoveFromParent();
@@ -312,6 +327,7 @@ void UCNF_CampfireRestUI::ExecuteForgeOption()
 		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardUpgradeModalClass);
 		if (UCNF_CardUpgradeModal* UpgradeModal = Cast<UCNF_CardUpgradeModal>(CreatedWidget))
 		{
+			ActiveUpgradeModal = UpgradeModal;
 			UpgradeModal->OnCardUpgraded.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			UpgradeModal->OnUpgradeCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
 			UpgradeModal->AddToViewport(ZOrder_CampfireSubModal);
@@ -344,6 +360,7 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, RelicFusionModalClass);
 		if (UCNF_RelicFusionModal* FusionModal = Cast<UCNF_RelicFusionModal>(CreatedWidget))
 		{
+			ActiveFusionModal = FusionModal;
 			FusionModal->OnRelicFusionCompleted.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCompleted);
 			FusionModal->OnFusionCancelled.AddDynamic(this, &UCNF_CampfireRestUI::HandleChildModalCancelled);
 			FusionModal->AddToViewport(ZOrder_CampfireSubModal);
@@ -362,12 +379,18 @@ void UCNF_CampfireRestUI::ExecuteFusionOption()
 
 void UCNF_CampfireRestUI::HandleChildModalCompleted(FName ResultID)
 {
+	ActiveUpgradeModal = nullptr;
+	ActiveFusionModal = nullptr;
+
 	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 서브 모달 작업 완료 수신(%s) ➔ 휴식터 완료 및 다음 층 진행"), *ResultID.ToString());
 	CompleteAndProceed();
 }
 
 void UCNF_CampfireRestUI::HandleChildModalCancelled()
 {
+	ActiveUpgradeModal = nullptr;
+	ActiveFusionModal = nullptr;
+
 	UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 서브 모달 취소 수신 ➔ 휴식터 상태 복원"));
 	bActionInProgress = false;
 	SetCampfireButtonsEnabled(true);

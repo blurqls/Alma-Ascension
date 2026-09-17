@@ -981,12 +981,26 @@ void UCNF_ShopUI::ClosePopup()
 		WBP_DungeonStatusBar = nullptr;
 	}
 
+	if (ActiveRemovalModal)
+	{
+		ActiveRemovalModal->OnCardRemoved.RemoveDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
+		ActiveRemovalModal->RemoveFromParent();
+		ActiveRemovalModal = nullptr;
+	}
+
 	OnShopClosed.Broadcast();
 	Super::ClosePopup();
 }
 
 void UCNF_ShopUI::NativeDestruct()
 {
+	if (ActiveRemovalModal)
+	{
+		ActiveRemovalModal->OnCardRemoved.RemoveDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
+		ActiveRemovalModal->RemoveFromParent();
+		ActiveRemovalModal = nullptr;
+	}
+
 	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicShopDungeonStatusBar")))
 	{
 		WBP_DungeonStatusBar->RemoveFromParent();
@@ -1075,6 +1089,7 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 		UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardRemovalModalClass);
 		if (UCNF_CardRemovalModal* RemovalModal = Cast<UCNF_CardRemovalModal>(CreatedWidget))
 		{
+			ActiveRemovalModal = RemovalModal;
 			RemovalModal->OnCardRemoved.AddDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
 			RemovalModal->AddToViewport(ZOrder_ShopSubModal);
 			return;
@@ -1089,6 +1104,8 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 
 void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 {
+	ActiveRemovalModal = nullptr;
+
 	UCNF_GameInstance* GI = GetCNFGameInstance();
 	if (!GI)
 	{

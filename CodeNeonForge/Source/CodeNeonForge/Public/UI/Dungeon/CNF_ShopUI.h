@@ -194,4 +194,8 @@ private:
 
 	/* 🛡️ 상점 구매 및 카드 제거 연타 방어용 디바운싱 플래그 */
 	bool bIsProcessingPurchase = false;
+
+	/* 🛡️ 카드 제거 서브 모달 인스턴스 (수명주기 동기화 및 고아 위젯 방어) */
+	UPROPERTY()
+	TObjectPtr<class UCNF_CardRemovalModal> ActiveRemovalModal;
 };

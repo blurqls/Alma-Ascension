@@ -151,4 +151,12 @@ private:
 
 	/* 상호작용 진행 중 중복 클릭 방어 플래그 */
 	bool bActionInProgress = false;
+
+	/* 🛡️ 카드 제련 서브 모달 인스턴스 (수명주기 동기화 및 고아 위젯 방어) */
+	UPROPERTY()
+	TObjectPtr<class UCNF_CardUpgradeModal> ActiveUpgradeModal;
+
+	/* 🛡️ 성유물 융합 서브 모달 인스턴스 (수명주기 동기화 및 고아 위젯 방어) */
+	UPROPERTY()
+	TObjectPtr<class UCNF_RelicFusionModal> ActiveFusionModal;
 };

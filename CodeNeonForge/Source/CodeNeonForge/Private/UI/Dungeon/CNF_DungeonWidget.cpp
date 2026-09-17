@@ -29,6 +29,7 @@
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_BattleCamera.h"
 #include "Components/Overlay.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
@@ -344,6 +345,29 @@ void UCNF_DungeonWidget::OpenCardListPopup(ECNF_CardListViewMode ViewMode)
     case ECNF_CardListViewMode::ExhaustPile:
         TargetIDs = DeckComp->ExhaustPile;
         break;
+    }
+
+    // ⭐️ 기존 카드 목록 팝업이 이미 열려있는 경우: 같은 모드면 토글 닫기, 다른 모드면 내용만 갱신 (중복 스택 생성 방어)
+    TArray<UUserWidget*> ActivePopups;
+    UWidgetBlueprintLibrary::GetAllWidgetsOfClass(GetWorld(), ActivePopups, UCNF_CardListPopupUI::StaticClass(), false);
+    for (UUserWidget* Widget : ActivePopups)
+    {
+        if (Widget && Widget->IsInViewport() && Widget->IsVisible())
+        {
+            if (UCNF_CardListPopupUI* ExistingPopup = Cast<UCNF_CardListPopupUI>(Widget))
+            {
+                if (ExistingPopup->GetCurrentViewMode() == ViewMode)
+                {
+                    ExistingPopup->ClosePopup();
+                    return;
+                }
+                else
+                {
+                    ExistingPopup->SetupCardListView(ViewMode, TargetIDs, DeckComp->CardDataTable);
+                    return;
+                }
+            }
+        }
     }
 
     UCNF_CardListPopupUI* Popup = CreateWidget<UCNF_CardListPopupUI>(this, UseClass);
