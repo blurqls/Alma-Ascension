@@ -344,6 +344,10 @@ void ACNF_DungeonHUD::HandleCardRewardSelected(FName ChosenCardID)
 void ACNF_DungeonHUD::HandleCardRewardSkipped()
 {
 	// 스킵 시 보상창의 카드 버튼을 잠그지 않고 유지하여, [PROCEED]를 누르기 전까지 언제든 다시 눌러 카드를 확인할 수 있도록 함
+	if (CombatRewardScreenInstance)
+	{
+		CombatRewardScreenInstance->ReEnableCardRewardButton();
+	}
 	UE_LOG(LogCNF, Log, TEXT("[DungeonHUD] 카드 보상 선택 스킵됨 ➔ 보상창에서 다시 선택 가능하도록 활성 유지"));
 }
 

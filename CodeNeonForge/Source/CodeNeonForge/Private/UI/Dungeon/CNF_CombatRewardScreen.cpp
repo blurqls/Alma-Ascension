@@ -116,6 +116,23 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		return;
 	}
 
+	if (GoldRewardButton)
+	{
+		GoldRewardButton->OnClicked.RemoveAll(this);
+	}
+	if (PotionRewardButton)
+	{
+		PotionRewardButton->OnClicked.RemoveAll(this);
+	}
+	if (RelicRewardButton)
+	{
+		RelicRewardButton->OnClicked.RemoveAll(this);
+	}
+	if (CardRewardButton)
+	{
+		CardRewardButton->OnClicked.RemoveAll(this);
+	}
+
 	RewardListContainer->ClearChildren();
 
 	// ─── 1. 골드 보상 행 (Gold Reward) ──────────────────────────────────────────
@@ -434,7 +451,15 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 
 void UCNF_CombatRewardScreen::OnCardClicked()
 {
-	if (bCardClaimed) return;
+	if (bCardClaimed || (CardRewardButton && !CardRewardButton->GetIsEnabled()))
+	{
+		return;
+	}
+
+	if (CardRewardButton)
+	{
+		CardRewardButton->SetIsEnabled(false);
+	}
 
 	OnCardDraftRequested.Broadcast(CachedReward.CardDraftOptions);
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 드래프트 요청"));
@@ -461,6 +486,15 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 		Btn_Proceed->SetIsEnabled(true);
 	}
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 수령 완료 처리됨"));
+}
+
+void UCNF_CombatRewardScreen::ReEnableCardRewardButton()
+{
+	if (!bCardClaimed && CardRewardButton)
+	{
+		CardRewardButton->SetIsEnabled(true);
+		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 드래프트 스킵 복귀 ➔ 카드 버튼 재활성화"));
+	}
 }
 
 void UCNF_CombatRewardScreen::OnProceedClicked()

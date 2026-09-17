@@ -230,6 +230,13 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	ACNF_BattleManager* BM = ACNF_BattleManager::Get(World);
 	ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
 
+	// 🛡️ 다수 몬스터 전투 시 선행 몬스터의 공격으로 플레이어가 이미 사망한 경우 후속 행동 스킵
+	if (!PlayerTarget || !PlayerTarget->IsAlive())
+	{
+		UE_LOG(LogCNF, Log, TEXT("[AIController] %s: 플레이어가 이미 사망 상태이므로 몬스터 행동 스킵"), *SelfChar->GetName());
+		return;
+	}
+
 	UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();
 	UAbilitySystemComponent* TargetASC = PlayerTarget ? PlayerTarget->GetAbilitySystemComponent() : nullptr;
 

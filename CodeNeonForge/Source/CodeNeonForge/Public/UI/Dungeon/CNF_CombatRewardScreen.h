@@ -85,6 +85,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Reward")
 	void MarkCardRewardClaimed();
 
+	/* 카드 드래프트 창을 취소(스킵)하고 보상 화면으로 복귀했을 때 카드 버튼을 다시 활성화 */
+	UFUNCTION(BlueprintCallable, Category = "Reward")
+	void ReEnableCardRewardButton();
+
 private:
 	// ─── 내부 상태 및 이벤트 핸들러 ─────────────────────────────────────────────
 

@@ -216,6 +216,16 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 
 	SelectedDeckIndex = INDEX_NONE;
 	SelectedCardID = NAME_None;
+	bIsProcessing = false;
+
+	if (Btn_ConfirmEnchant)
+	{
+		Btn_ConfirmEnchant->SetIsEnabled(true);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->SetIsEnabled(true);
+	}
 
 	if (ConfirmOverlay)
 	{
