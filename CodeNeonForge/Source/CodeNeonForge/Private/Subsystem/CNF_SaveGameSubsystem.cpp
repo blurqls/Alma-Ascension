@@ -76,22 +76,34 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 
 		if (CurrentSaveData->bHasSavedRun)
 		{
-			CurrentSaveData->SavedBabelFloor       = FMath::Clamp(CurrentSaveData->SavedBabelFloor, 1, 101);
-			CurrentSaveData->SavedGold             = FMath::Clamp(CurrentSaveData->SavedGold, 0, 999999);
-			CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
-			CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
-			CurrentSaveData->SavedPlayerMaxHealth  = FMath::Clamp(CurrentSaveData->SavedPlayerMaxHealth, 1.0f, 9999.0f);
-			CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 0.0f, CurrentSaveData->SavedPlayerMaxHealth);
-
-			if (CurrentSaveData->SavedSelectedCharacterID.IsNone())
+			if (CurrentSaveData->SavedPlayerHealth <= 0.0f)
 			{
-				CurrentSaveData->SavedSelectedCharacterID = FName("OA");
+				UE_LOG(LogCNF, Warning, TEXT("[SaveGameSubsystem] 🛡️ 저장된 런의 체력이 0 이하(사망 상태)로 감지됨 ➔ 잔여 런 체크포인트 해제"));
+				CurrentSaveData->bHasSavedRun = false;
+				CurrentSaveData->SavedMasterDeckCardIDs.Empty();
+				CurrentSaveData->SavedAcquiredRelicIDs.Empty();
+				CurrentSaveData->SavedAcquiredPotionIDs.Empty();
+				CurrentSaveData->SavedActiveTimedRelics.Empty();
 			}
+			else
+			{
+				CurrentSaveData->SavedBabelFloor       = FMath::Clamp(CurrentSaveData->SavedBabelFloor, 1, 101);
+				CurrentSaveData->SavedGold             = FMath::Clamp(CurrentSaveData->SavedGold, 0, 999999);
+				CurrentSaveData->SavedAscensionLevel   = FMath::Clamp(CurrentSaveData->SavedAscensionLevel, 0, 20);
+				CurrentSaveData->SavedSelectedDeckIndex = FMath::Max(0, CurrentSaveData->SavedSelectedDeckIndex);
+				CurrentSaveData->SavedPlayerMaxHealth  = FMath::Clamp(CurrentSaveData->SavedPlayerMaxHealth, 1.0f, 9999.0f);
+				CurrentSaveData->SavedPlayerHealth     = FMath::Clamp(CurrentSaveData->SavedPlayerHealth, 1.0f, CurrentSaveData->SavedPlayerMaxHealth);
 
-			// 빈/유효하지 않은 카드/유물/물약 ID 항목 정돈
-			CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
-			CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
-			CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+				if (CurrentSaveData->SavedSelectedCharacterID.IsNone())
+				{
+					CurrentSaveData->SavedSelectedCharacterID = FName("OA");
+				}
+
+				// 빈/유효하지 않은 카드/유물/물약 ID 항목 정돈
+				CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+				CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+				CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+			}
 		}
 
 		// 무결성 검증 실패(변조/손상 복구) 또는 레거시 마이그레이션인 경우, 정돈된 데이터로 새 체크섬 발급 및 즉시 디스크 재저장

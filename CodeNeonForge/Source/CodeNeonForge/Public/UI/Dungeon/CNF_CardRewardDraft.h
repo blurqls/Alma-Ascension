@@ -91,4 +91,7 @@ private:
 
 	/* 중복 클릭(광클) 방어 플래그 */
 	bool bIsProcessingSelection = false;
+
+	UPROPERTY()
+	TArray<TObjectPtr<class UCNF_CardWidget>> SpawnedCardWidgets;
 };

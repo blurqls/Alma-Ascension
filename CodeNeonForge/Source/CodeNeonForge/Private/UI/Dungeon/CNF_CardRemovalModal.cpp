@@ -97,6 +97,15 @@ void UCNF_CardRemovalModal::NativeConstruct()
 
 void UCNF_CardRemovalModal::NativeDestruct()
 {
+	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (Btn_ConfirmRemoval)
 	{
 		Btn_ConfirmRemoval->OnClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::OnConfirmButtonClicked);
@@ -140,6 +149,15 @@ FReply UCNF_CardRemovalModal::NativeOnKeyDown(const FGeometry& InGeometry, const
 
 void UCNF_CardRemovalModal::RefreshDeckList()
 {
+	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (!WrapBox_DeckCards && WidgetTree)
 	{
 		TArray<UWidget*> AllWidgets;
@@ -217,6 +235,7 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 				CardWidget->HandIndex = i; // 덱 슬롯 번호 저장
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRemovalModal::HandleCardWidgetClicked);
+				SpawnedCardWidgets.Add(CardWidget);
 
 				// 🎨 도감 그리드와 동일한 SizeBox + ScaleBox 컨테이너: 카드 원본 비율을 완벽히 유지하며 축소 배치하여 테두리/하단 잘림 방지
 				const float EffectiveScale = FMath::Clamp(CardScaleInDeckView, 0.4f, 1.5f);

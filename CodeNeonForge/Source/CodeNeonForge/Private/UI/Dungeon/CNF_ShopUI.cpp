@@ -749,6 +749,15 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 		return ECNF_ShopPurchaseResult::Failed;
 	}
 
+	for (const FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
+	{
+		if (CachedCard.ItemID == CardID && CachedCard.bSoldOut)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 구매 실패: 이미 품절된 상품 (%s)"), *CardID.ToString());
+			return ECNF_ShopPurchaseResult::Failed;
+		}
+	}
+
 	if (GI->PlayerGold < Price)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
@@ -779,7 +788,8 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 
 		if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
 		{
-			if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+			// 🛡️ 리슨 서버 방장(Host)은 로컬 실행이 이미 서버 상태를 직접 변경하므로 RPC 호출을 스킵하여 2중 차감 방지
+			if (!CNFPC->HasAuthority())
 			{
 				CNFPC->Server_PurchaseShopCard(CardID, Price);
 			}
@@ -805,6 +815,15 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 	if (!GI)
 	{
 		return ECNF_ShopPurchaseResult::Failed;
+	}
+
+	for (const FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
+	{
+		if (CachedRelic.ItemID == RelicID && CachedRelic.bSoldOut)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 이미 품절된 상품 (%s)"), *RelicID.ToString());
+			return ECNF_ShopPurchaseResult::Failed;
+		}
 	}
 
 	if (GI->PlayerGold < Price)
@@ -842,7 +861,8 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 
 		if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
 		{
-			if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+			// 🛡️ 리슨 서버 방장(Host)은 로컬 실행이 이미 서버 상태를 직접 변경하므로 RPC 호출을 스킵하여 2중 차감 방지
+			if (!CNFPC->HasAuthority())
 			{
 				CNFPC->Server_PurchaseShopRelic(RelicID, Price);
 			}
@@ -868,6 +888,15 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Pri
 	if (!GI)
 	{
 		return ECNF_ShopPurchaseResult::Failed;
+	}
+
+	for (const FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
+	{
+		if (CachedPotion.ItemID == PotionID && CachedPotion.bSoldOut)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 물약 구매 실패: 이미 품절된 상품 (%s)"), *PotionID.ToString());
+			return ECNF_ShopPurchaseResult::Failed;
+		}
 	}
 
 	if (GI->PlayerGold < Price)
@@ -909,7 +938,8 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Pri
 
 	if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
 	{
-		if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+		// 🛡️ 리슨 서버 방장(Host)은 로컬 실행이 이미 서버 상태를 직접 변경하므로 RPC 호출을 스킵하여 2중 차감 방지
+		if (!CNFPC->HasAuthority())
 		{
 			CNFPC->Server_PurchaseShopPotion(PotionID, Price);
 		}
@@ -1076,7 +1106,8 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 
 	if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
-		if (GetWorld() && GetWorld()->GetNetMode() != NM_Standalone)
+		// 🛡️ 리슨 서버 방장(Host)은 로컬 실행이 이미 서버 상태를 직접 변경하므로 RPC 호출을 스킵하여 2중 차감 방지
+		if (!CNFPC->HasAuthority())
 		{
 			CNFPC->Server_PurchaseCardRemoval(RemovedCardID, CostPaid);
 		}

@@ -95,6 +95,15 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 void UCNF_CardRewardDraft::NativeDestruct()
 {
+	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (Btn_Skip)
 	{
 		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
@@ -105,6 +114,15 @@ void UCNF_CardRewardDraft::NativeDestruct()
 
 void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 {
+	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
+		}
+	}
+	SpawnedCardWidgets.Reset();
+
 	if (!CardDraftContainer && WidgetTree)
 	{
 		TArray<UWidget*> AllWidgets;
@@ -152,6 +170,7 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 				CardWidget->HandIndex = i;
 				CardWidget->UpdateCardUI(CardDataTable);
 				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
+				SpawnedCardWidgets.Add(CardWidget);
 
 				if (UPanelSlot* ChildSlot = CardDraftContainer->AddChild(CardWidget))
 				{

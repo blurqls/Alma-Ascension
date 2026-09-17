@@ -243,16 +243,6 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 				{
 					TargetChar->NotifyHitReceived();
-
-					if (NewHealth <= 0.0f)
-					{
-						UE_LOG(LogTemp, Log, TEXT("[PotionComponent] 폭탄 물약으로 %s 처치 ➔ HandleDeath 및 승리 조건 확인"), *TargetChar->GetName());
-						TargetChar->HandleDeath(TargetChar);
-						if (ACNF_BattleManager* BattleMgr = Cast<ACNF_BattleManager>(UGameplayStatics::GetActorOfClass(GetWorld(), ACNF_BattleManager::StaticClass())))
-						{
-							BattleMgr->CheckWinCondition();
-						}
-					}
 				}
 
 				if (UWorld* World = GetWorld())

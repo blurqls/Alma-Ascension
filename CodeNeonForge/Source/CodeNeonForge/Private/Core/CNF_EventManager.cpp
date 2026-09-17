@@ -1172,11 +1172,6 @@ void ACNF_EventManager::EndEvent()
 
 	CurrentEventRow = FCNF_EventDataRow();
 
-	if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
-	{
-		GI->SaveSession();
-	}
-
 	if (bEventPlayerDied)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 중 플레이어 사망 확인 ➔ GameMode 패배 처리 루틴 호출"));
@@ -1185,6 +1180,11 @@ void ACNF_EventManager::EndEvent()
 			GameMode->HandlePlayerDefeat();
 		}
 		return;
+	}
+
+	if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+	{
+		GI->SaveSession();
 	}
 
 	// 이벤트 방 종료 - NodeManager 가 이걸 구독해 다음 층으로 진행한다.

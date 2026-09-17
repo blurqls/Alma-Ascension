@@ -157,4 +157,7 @@ private:
 
 	void UpdatePreviewCard();
 	UCNF_GameInstance* GetCNFGameInstance() const;
+
+	UPROPERTY()
+	TArray<TObjectPtr<class UCNF_CardWidget>> SpawnedCardWidgets;
 };

@@ -23,7 +23,15 @@ void UCNF_GameInstance::Init()
 
 	const UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>();
 	const UCNF_SaveGame* SaveData = SaveSub ? SaveSub->CurrentSaveData : nullptr;
-	const bool bResumeSavedRun = SaveData && SaveData->bHasSavedRun;
+	const bool bResumeSavedRun = SaveData && SaveData->bHasSavedRun && (SaveData->SavedPlayerHealth > 0.0f);
+	if (SaveData && SaveData->bHasSavedRun && SaveData->SavedPlayerHealth <= 0.0f)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[GameInstance] Init: 저장된 런의 체력이 0 이하(사망 상태)이므로 런 체크포인트를 초기화합니다."));
+		if (UCNF_SaveGameSubsystem* MutableSaveSub = const_cast<UCNF_SaveGameSubsystem*>(SaveSub))
+		{
+			MutableSaveSub->ClearRunProgress();
+		}
+	}
 
 	if (bResumeSavedRun)
 	{
