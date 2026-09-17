@@ -1068,7 +1068,7 @@ ACNF_CharacterBase* ACNF_BattleManager::GetDefaultEnemyTarget() const
 
 	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
 	{
-		if (!Combatant || Combatant->GetTeamID() == 0)
+		if (!Combatant || Combatant->GetTeamID() == 0 || !Combatant->IsAlive())
 		{
 			continue;
 		}

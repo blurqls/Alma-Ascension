@@ -950,6 +950,10 @@ void ACNF_EventManager::HandleEventCardRewardSelected(FName ChosenCardID)
 void ACNF_EventManager::HandleEventCardRewardSkipped()
 {
 	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 스킵 (보상 화면으로 복귀)"));
+	if (ActiveRewardScreen)
+	{
+		ActiveRewardScreen->ReEnableCardRewardButton();
+	}
 }
 
 void ACNF_EventManager::HandleEventRewardProceeded()

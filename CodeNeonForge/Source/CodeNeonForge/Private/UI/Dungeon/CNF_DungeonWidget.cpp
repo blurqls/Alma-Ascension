@@ -1095,6 +1095,7 @@ void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_Battle
     if (CachedBattleManager.IsValid())
     {
         CachedBattleManager->OnTurnChanged.RemoveDynamic(this, &UCNF_DungeonWidget::HandleTurnChanged);
+        CachedBattleManager->OnBattleFinished.RemoveDynamic(this, &UCNF_DungeonWidget::HandleBattleFinished);
         CachedBattleManager.Reset();
     }
 

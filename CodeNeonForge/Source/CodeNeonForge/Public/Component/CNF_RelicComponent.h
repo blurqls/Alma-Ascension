@@ -106,17 +106,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	float ConsumeAttackDamageMultiplier();
 
-	/* 현재 예약된 대미지 배율 조회 (소비하지 않음) */
-	UFUNCTION(BlueprintPure, Category = "Relic")
-	float GetPendingAttackDamageMultiplier() const { return PendingAttackDamageMultiplier; }
-
+	/* 유물 데이터 행 조회 (일반/저주 테이블 자동 분기) */
+	const FCNF_RelicDataRow* FindRelicRow(FName RelicID, bool bIsTimed = false) const;
 
 private:
 	
 	TMap<FName, int32> CardPlayCounters;
-
-	
-	const FCNF_RelicDataRow* FindRelicRow(FName RelicID, bool bIsTimed = false) const;
 
 	
 	TArray<FCNF_RelicItem> FilterRelicPool(const TArray<FCNF_RelicItem>& Pool) const;

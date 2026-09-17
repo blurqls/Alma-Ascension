@@ -143,11 +143,9 @@ void UCNF_RelicBarWidget::RefreshRelics()
 		return;
 	}
 
-	UDataTable* DataTable = RelicComp->RelicDataTable;
-
 	for (const FCNF_RelicItem& Item : RelicComp->Relics)
 	{
-		if (Item.RelicID.IsNone())
+		if (Item.RelicID.IsNone() || !Item.bIsActive)
 		{
 			continue;
 		}
@@ -161,26 +159,19 @@ void UCNF_RelicBarWidget::RefreshRelics()
 		UTexture2D* Icon = nullptr;
 		FText Name;
 		FText Description;
-		if (DataTable)
+		if (const FCNF_RelicDataRow* Row = RelicComp->FindRelicRow(Item.RelicID, Item.bIsTimed))
 		{
-			if (const FCNF_RelicDataRow* Row = DataTable->FindRow<FCNF_RelicDataRow>(Item.RelicID, TEXT("RelicBarRefresh")))
-			{
-				Icon        = Row->RelicIcon.LoadSynchronous();
-				Name        = Row->RelicName;
-				Description = Row->Description;
+			Icon        = Row->RelicIcon.LoadSynchronous();
+			Name        = Row->RelicName;
+			Description = Row->Description;
 
-				UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 행 찾음: ID=%s Name='%s' Desc='%s'"),
-					*Item.RelicID.ToString(), *Name.ToString(), *Description.ToString());
-			}
-			else
-			{
-				UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 데이터 행 없음: ID=%s (DT_RelicData에 해당 행이 없음)"),
-					*Item.RelicID.ToString());
-			}
+			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 행 찾음: ID=%s Name='%s' Desc='%s'"),
+				*Item.RelicID.ToString(), *Name.ToString(), *Description.ToString());
 		}
 		else
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] RelicComponent에 RelicDataTable이 지정되지 않음 → 이름/설명 조회 불가."));
+			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 데이터 행 없음: ID=%s (DT에 해당 행이 없음)"),
+				*Item.RelicID.ToString());
 		}
 
 		SlotWidget->SetupSlot(Item.RelicID, Icon, Name, Description);

@@ -416,10 +416,10 @@ TArray<ACNF_CharacterBase*> UCNF_Ability_CardBase::ResolveTargetEnemies(
 	{
 		OutPrimaryTarget = const_cast<ACNF_CharacterBase*>(Cast<ACNF_CharacterBase>(TriggerEventData->Target.Get()));
 	}
-	if (!OutPrimaryTarget && BM)
+	if ((!OutPrimaryTarget || !OutPrimaryTarget->IsAlive()) && BM)
 	{
 		OutPrimaryTarget = BM->PendingTargetCharacter.Get();
-		if (!OutPrimaryTarget)
+		if (!OutPrimaryTarget || !OutPrimaryTarget->IsAlive())
 		{
 			OutPrimaryTarget = BM->GetDefaultEnemyTarget();
 		}

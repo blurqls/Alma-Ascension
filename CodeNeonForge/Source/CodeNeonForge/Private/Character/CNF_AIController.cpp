@@ -259,11 +259,15 @@ void ACNF_AIController::ExecuteCurrentIntent()
 		if (TargetASC && SelfASC)
 		{
 			int32 StageIndex = 1;
-			if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetWorld()->GetFirstPlayerController()))
+			if (ACNF_NodeManager* NM = ACNF_NodeManager::Get(World))
 			{
-				if (ACNF_NodeManager* NM = PC->GetNodeManager())
+				StageIndex = NM->StageIndex;
+			}
+			else if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(World ? World->GetFirstPlayerController() : nullptr))
+			{
+				if (ACNF_NodeManager* PCNM = PC->GetNodeManager())
 				{
-					StageIndex = NM->StageIndex;
+					StageIndex = PCNM->StageIndex;
 				}
 			}
 
@@ -419,11 +423,15 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	int32 StageIndex = 1;
 	if (const UWorld* World = GetWorld())
 	{
-		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(World->GetFirstPlayerController()))
+		if (ACNF_NodeManager* NM = ACNF_NodeManager::Get(World))
 		{
-			if (ACNF_NodeManager* NM = PC->GetNodeManager())
+			StageIndex = NM->StageIndex;
+		}
+		else if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(World->GetFirstPlayerController()))
+		{
+			if (ACNF_NodeManager* PCNM = PC->GetNodeManager())
 			{
-				StageIndex = NM->StageIndex;
+				StageIndex = PCNM->StageIndex;
 			}
 		}
 	}
