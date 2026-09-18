@@ -3,6 +3,7 @@
 #include "UI/Dungeon/CNF_CombatRewardScreen.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_CardRewardDraft.h"
+#include "UI/Dungeon/CNF_RewardRowWidget.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_NodeManager.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
@@ -38,6 +39,23 @@ UCNF_CombatRewardScreen::UCNF_CombatRewardScreen(const FObjectInitializer& Objec
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
 	if (CardDTFinder.Succeeded()) CardDataTable = CardDTFinder.Object;
+
+	static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinder(TEXT("/Game/UI/Dungeon/WBP_CardRewardDraft"));
+	if (CardDraftFinder.Succeeded())
+	{
+		CardRewardDraftWidgetClass = CardDraftFinder.Class;
+	}
+	else
+	{
+		static ConstructorHelpers::FClassFinder<UCNF_CardRewardDraft> CardDraftFinderOld(TEXT("/Game/UI/WBP_CardRewardDraft"));
+		if (CardDraftFinderOld.Succeeded()) CardRewardDraftWidgetClass = CardDraftFinderOld.Class;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_RewardRowWidget> RewardRowFinder(TEXT("/Game/UI/Dungeon/WBP_RewardRow"));
+	if (RewardRowFinder.Succeeded())
+	{
+		RewardRowWidgetClass = RewardRowFinder.Class;
+	}
 }
 
 void UCNF_CombatRewardScreen::NativeConstruct()
@@ -75,10 +93,10 @@ void UCNF_CombatRewardScreen::NativeDestruct()
 		Btn_Proceed->OnClicked.RemoveDynamic(this, &UCNF_CombatRewardScreen::OnProceedClicked);
 	}
 
-	if (GoldRewardButton)   GoldRewardButton->OnClicked.RemoveAll(this);
-	if (PotionRewardButton) PotionRewardButton->OnClicked.RemoveAll(this);
-	if (RelicRewardButton)  RelicRewardButton->OnClicked.RemoveAll(this);
-	if (CardRewardButton)   CardRewardButton->OnClicked.RemoveAll(this);
+	if (GoldRewardRow)   GoldRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (PotionRewardRow) PotionRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (RelicRewardRow)  RelicRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (CardRewardRow)   CardRewardRow->OnRewardRowClicked.RemoveAll(this);
 
 	Super::NativeDestruct();
 }
@@ -108,56 +126,39 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 		return;
 	}
 
-	if (GoldRewardButton)
+	if (!RewardRowWidgetClass)
 	{
-		GoldRewardButton->OnClicked.RemoveAll(this);
+		UE_LOG(LogCNF, Error, TEXT("[CombatRewardScreen] RewardRowWidgetClass가 지정되지 않아 보상 행을 만들 수 없습니다."));
+		return;
 	}
-	if (PotionRewardButton)
-	{
-		PotionRewardButton->OnClicked.RemoveAll(this);
-	}
-	if (RelicRewardButton)
-	{
-		RelicRewardButton->OnClicked.RemoveAll(this);
-	}
-	if (CardRewardButton)
-	{
-		CardRewardButton->OnClicked.RemoveAll(this);
-	}
+
+	if (GoldRewardRow)   GoldRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (PotionRewardRow) PotionRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (RelicRewardRow)  RelicRewardRow->OnRewardRowClicked.RemoveAll(this);
+	if (CardRewardRow)   CardRewardRow->OnRewardRowClicked.RemoveAll(this);
+	GoldRewardRow = nullptr;
+	PotionRewardRow = nullptr;
+	RelicRewardRow = nullptr;
+	CardRewardRow = nullptr;
 
 	RewardListContainer->ClearChildren();
 
 	// ─── 1. 골드 보상 행 (Gold Reward) ──────────────────────────────────────────
 	if (CachedReward.GoldReward > 0)
 	{
-		USizeBox* RowSizeBox = NewObject<USizeBox>(this);
-		RowSizeBox->SetHeightOverride(56.f);
-
-		GoldRewardButton = NewObject<UButton>(this);
-		GoldRewardButton->OnClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnGoldClicked);
-
-		// 네온 골드 스타일
-		FButtonStyle BtnStyle = GoldRewardButton->GetStyle();
-		BtnStyle.Normal.TintColor = FSlateColor(FLinearColor(0.08f, 0.12f, 0.22f, 0.95f));
-		BtnStyle.Hovered.TintColor = FSlateColor(FLinearColor(0.15f, 0.22f, 0.38f, 1.0f));
-		BtnStyle.Pressed.TintColor = FSlateColor(FLinearColor(0.05f, 0.08f, 0.15f, 1.0f));
-		BtnStyle.Disabled.TintColor = FSlateColor(FLinearColor(0.04f, 0.06f, 0.10f, 0.6f));
-		GoldRewardButton->SetStyle(BtnStyle);
-
-		GoldRewardText = NewObject<UTextBlock>(this);
-		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldFormat", "+{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)));
-		FSlateFontInfo Font = GoldRewardText->GetFont();
-		Font.Size = 18;
-		GoldRewardText->SetFont(Font);
-		GoldRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.84f, 0.0f, 1.0f))); // 골드
-
-		GoldRewardButton->AddChild(GoldRewardText);
-		RowSizeBox->AddChild(GoldRewardButton);
-
-		if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(RowSizeBox))
+		GoldRewardRow = CreateWidget<UCNF_RewardRowWidget>(this, RewardRowWidgetClass);
+		if (GoldRewardRow)
 		{
-			VSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 6.f));
-			VSlot->SetHorizontalAlignment(HAlign_Fill);
+			GoldRewardRow->SetupRow(
+				FText::Format(CNFLOC("UI.Reward.GoldFormat", "+{0} 골드 획득"), FText::AsNumber(CachedReward.GoldReward)),
+				GoldRewardBackgroundImage);
+			GoldRewardRow->OnRewardRowClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnGoldClicked);
+
+			if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(GoldRewardRow))
+			{
+				VSlot->SetPadding(FMargin(0.f, RewardRowSpacing, 0.f, RewardRowSpacing));
+				VSlot->SetHorizontalAlignment(HAlign_Fill);
+			}
 		}
 	}
 
@@ -173,34 +174,19 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 			}
 		}
 
-		USizeBox* RowSizeBox = NewObject<USizeBox>(this);
-		RowSizeBox->SetHeightOverride(56.f);
+		OriginalPotionRewardText = FText::Format(CNFLOC("UI.Reward.PotionFormat", "{0} 물약 획득"), PotionDisplayName);
 
-		PotionRewardButton = NewObject<UButton>(this);
-		PotionRewardButton->OnClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnPotionClicked);
-
-		FButtonStyle BtnStyle = PotionRewardButton->GetStyle();
-		BtnStyle.Normal.TintColor = FSlateColor(FLinearColor(0.06f, 0.15f, 0.12f, 0.95f));
-		BtnStyle.Hovered.TintColor = FSlateColor(FLinearColor(0.10f, 0.25f, 0.20f, 1.0f));
-		BtnStyle.Pressed.TintColor = FSlateColor(FLinearColor(0.04f, 0.10f, 0.08f, 1.0f));
-		BtnStyle.Disabled.TintColor = FSlateColor(FLinearColor(0.04f, 0.06f, 0.10f, 0.6f));
-		PotionRewardButton->SetStyle(BtnStyle);
-
-		PotionRewardText = NewObject<UTextBlock>(this);
-		OriginalPotionRewardText = FText::Format(CNFLOC("UI.Reward.PotionFormat", "🧪  {0} 물약 획득"), PotionDisplayName);
-		PotionRewardText->SetText(OriginalPotionRewardText);
-		FSlateFontInfo Font = PotionRewardText->GetFont();
-		Font.Size = 18;
-		PotionRewardText->SetFont(Font);
-		PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.65f, 1.0f))); // 네온 그린
-
-		PotionRewardButton->AddChild(PotionRewardText);
-		RowSizeBox->AddChild(PotionRewardButton);
-
-		if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(RowSizeBox))
+		PotionRewardRow = CreateWidget<UCNF_RewardRowWidget>(this, RewardRowWidgetClass);
+		if (PotionRewardRow)
 		{
-			VSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 6.f));
-			VSlot->SetHorizontalAlignment(HAlign_Fill);
+			PotionRewardRow->SetupRow(OriginalPotionRewardText, PotionRewardBackgroundImage);
+			PotionRewardRow->OnRewardRowClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnPotionClicked);
+
+			if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(PotionRewardRow))
+			{
+				VSlot->SetPadding(FMargin(0.f, RewardRowSpacing, 0.f, RewardRowSpacing));
+				VSlot->SetHorizontalAlignment(HAlign_Fill);
+			}
 		}
 	}
 
@@ -224,66 +210,38 @@ void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 			}
 		}
 
-		USizeBox* RowSizeBox = NewObject<USizeBox>(this);
-		RowSizeBox->SetHeightOverride(56.f);
-
-		RelicRewardButton = NewObject<UButton>(this);
-		RelicRewardButton->OnClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnRelicClicked);
-
-		FButtonStyle BtnStyle = RelicRewardButton->GetStyle();
-		BtnStyle.Normal.TintColor = FSlateColor(FLinearColor(0.12f, 0.08f, 0.22f, 0.95f));
-		BtnStyle.Hovered.TintColor = FSlateColor(FLinearColor(0.20f, 0.14f, 0.35f, 1.0f));
-		BtnStyle.Pressed.TintColor = FSlateColor(FLinearColor(0.08f, 0.05f, 0.15f, 1.0f));
-		BtnStyle.Disabled.TintColor = FSlateColor(FLinearColor(0.04f, 0.06f, 0.10f, 0.6f));
-		RelicRewardButton->SetStyle(BtnStyle);
-
-		RelicRewardText = NewObject<UTextBlock>(this);
-		RelicRewardText->SetText(FText::Format(CNFLOC("UI.Reward.RelicFormat", "💎  {0} (성유물 획득)"), RelicDisplayName));
-		FSlateFontInfo Font = RelicRewardText->GetFont();
-		Font.Size = 18;
-		RelicRewardText->SetFont(Font);
-		RelicRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.85f, 0.4f, 1.0f, 1.0f))); // 네온 퍼플
-
-		RelicRewardButton->AddChild(RelicRewardText);
-		RowSizeBox->AddChild(RelicRewardButton);
-
-		if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(RowSizeBox))
+		RelicRewardRow = CreateWidget<UCNF_RewardRowWidget>(this, RewardRowWidgetClass);
+		if (RelicRewardRow)
 		{
-			VSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 6.f));
-			VSlot->SetHorizontalAlignment(HAlign_Fill);
+			RelicRewardRow->SetupRow(
+				FText::Format(CNFLOC("UI.Reward.RelicFormat", "{0} (성유물 획득)"), RelicDisplayName),
+				RelicRewardBackgroundImage);
+			RelicRewardRow->OnRewardRowClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnRelicClicked);
+
+			if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(RelicRewardRow))
+			{
+				VSlot->SetPadding(FMargin(0.f, RewardRowSpacing, 0.f, RewardRowSpacing));
+				VSlot->SetHorizontalAlignment(HAlign_Fill);
+			}
 		}
 	}
 
 	// ─── 4. 카드 보상 행 (Card Reward Draft) ──────────────────────────────────────
 	if (CachedReward.CardDraftOptions.Num() > 0)
 	{
-		USizeBox* RowSizeBox = NewObject<USizeBox>(this);
-		RowSizeBox->SetHeightOverride(56.f);
-
-		CardRewardButton = NewObject<UButton>(this);
-		CardRewardButton->OnClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnCardClicked);
-
-		FButtonStyle BtnStyle = CardRewardButton->GetStyle();
-		BtnStyle.Normal.TintColor = FSlateColor(FLinearColor(0.08f, 0.16f, 0.25f, 0.95f));
-		BtnStyle.Hovered.TintColor = FSlateColor(FLinearColor(0.12f, 0.25f, 0.40f, 1.0f));
-		BtnStyle.Pressed.TintColor = FSlateColor(FLinearColor(0.05f, 0.10f, 0.18f, 1.0f));
-		BtnStyle.Disabled.TintColor = FSlateColor(FLinearColor(0.04f, 0.06f, 0.10f, 0.6f));
-		CardRewardButton->SetStyle(BtnStyle);
-
-		CardRewardText = NewObject<UTextBlock>(this);
-		CardRewardText->SetText(CNFLOC("UI.Reward.CardAdd", "🃏  카드 보상 추가 (3장 중 1장 선택)"));
-		FSlateFontInfo Font = CardRewardText->GetFont();
-		Font.Size = 18;
-		CardRewardText->SetFont(Font);
-		CardRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 0.95f, 1.0f, 1.0f))); // 네온 시안
-
-		CardRewardButton->AddChild(CardRewardText);
-		RowSizeBox->AddChild(CardRewardButton);
-
-		if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(RowSizeBox))
+		CardRewardRow = CreateWidget<UCNF_RewardRowWidget>(this, RewardRowWidgetClass);
+		if (CardRewardRow)
 		{
-			VSlot->SetPadding(FMargin(0.f, 6.f, 0.f, 6.f));
-			VSlot->SetHorizontalAlignment(HAlign_Fill);
+			CardRewardRow->SetupRow(
+				CNFLOC("UI.Reward.CardAdd", "카드 보상 추가 (3장 중 1장 선택)"),
+				CardRewardBackgroundImage);
+			CardRewardRow->OnRewardRowClicked.AddDynamic(this, &UCNF_CombatRewardScreen::OnCardClicked);
+
+			if (UVerticalBoxSlot* VSlot = RewardListContainer->AddChildToVerticalBox(CardRewardRow))
+			{
+				VSlot->SetPadding(FMargin(0.f, RewardRowSpacing, 0.f, RewardRowSpacing));
+				VSlot->SetHorizontalAlignment(HAlign_Fill);
+			}
 		}
 	}
 
@@ -305,14 +263,9 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 골드 수령: +%dG (현재 총 %dG)"), CachedReward.GoldReward, GI->PlayerGold);
 	}
 
-	if (GoldRewardText)
+	if (GoldRewardRow)
 	{
-		GoldRewardText->SetText(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "+{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
-		GoldRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
-	}
-	if (GoldRewardButton)
-	{
-		GoldRewardButton->SetIsEnabled(false);
+		GoldRewardRow->MarkClaimed(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "+{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
 	}
 }
 
@@ -346,14 +299,9 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 
 				UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 포션 장착 완료: %s"), *CachedReward.PotionIDReward.ToString());
 
-				if (PotionRewardText)
+				if (PotionRewardRow)
 				{
-					PotionRewardText->SetText(CNFLOC("UI.Reward.PotionEquipped", "🧪  물약 (장착 완료)"));
-					PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
-				}
-				if (PotionRewardButton)
-				{
-					PotionRewardButton->SetIsEnabled(false);
+					PotionRewardRow->MarkClaimed(CNFLOC("UI.Reward.PotionEquipped", "물약 (장착 완료)"));
 				}
 				return;
 			}
@@ -361,14 +309,10 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 			{
 				UE_LOG(LogCNF, Warning, TEXT("[CombatRewardScreen] 포션 슬롯이 가득 차 장착할 수 없습니다."));
 
-				if (PotionRewardText)
+				if (PotionRewardRow)
 				{
-					PotionRewardText->SetText(CNFLOC("UI.Reward.PotionFull", "⚠️  물약 슬롯 가득 참 (수령 불가)"));
-					PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(1.0f, 0.2f, 0.2f, 1.0f)));
-				}
-				if (PotionRewardButton)
-				{
-					PotionRewardButton->SetIsEnabled(false);
+					PotionRewardRow->SetRowTextWithColor(CNFLOC("UI.Reward.PotionFull", "물약 슬롯 가득 참 (수령 불가)"), FLinearColor(1.0f, 0.2f, 0.2f, 1.0f));
+					PotionRewardRow->SetRowEnabled(false);
 				}
 
 				if (UWorld* World = GetWorld())
@@ -385,14 +329,12 @@ void UCNF_CombatRewardScreen::ResetPotionRewardText()
 {
 	if (bPotionClaimed) return;
 
-	if (PotionRewardText)
+	if (PotionRewardRow)
 	{
-		PotionRewardText->SetText(OriginalPotionRewardText.IsEmpty() ? CNFLOC("UI.Reward.PotionAvailable", "🧪  물약 (수령 가능)") : OriginalPotionRewardText);
-		PotionRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.0f, 1.0f, 0.65f, 1.0f)));
-	}
-	if (PotionRewardButton)
-	{
-		PotionRewardButton->SetIsEnabled(true);
+		// 색은 건드리지 않는다 - 경고(빨강)로 바뀌기 전 WBP 기본 텍스트 색으로 자연스럽게 돌아간다.
+		PotionRewardRow->SetRowText(
+			OriginalPotionRewardText.IsEmpty() ? CNFLOC("UI.Reward.PotionAvailable", "물약 (수령 가능)") : OriginalPotionRewardText);
+		PotionRewardRow->SetRowEnabled(true);
 	}
 }
 
@@ -429,28 +371,23 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 		}
 	}
 
-	if (RelicRewardText)
+	if (RelicRewardRow)
 	{
-		RelicRewardText->SetText(CNFLOC("UI.Reward.RelicDone", "💎  성유물 (획득 완료)"));
-		RelicRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
-	}
-	if (RelicRewardButton)
-	{
-		RelicRewardButton->SetIsEnabled(false);
+		RelicRewardRow->MarkClaimed(CNFLOC("UI.Reward.RelicDone", "성유물 (획득 완료)"));
 	}
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 성유물 수령 완료: %s"), *RelicID.ToString());
 }
 
 void UCNF_CombatRewardScreen::OnCardClicked()
 {
-	if (bCardClaimed || (CardRewardButton && !CardRewardButton->GetIsEnabled()))
+	if (bCardClaimed || (CardRewardRow && !CardRewardRow->IsRowEnabled()))
 	{
 		return;
 	}
 
-	if (CardRewardButton)
+	if (CardRewardRow)
 	{
-		CardRewardButton->SetIsEnabled(false);
+		CardRewardRow->SetRowEnabled(false);
 	}
 
 	OnCardDraftRequested.Broadcast(CachedReward.CardDraftOptions);
@@ -461,14 +398,9 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed(FName InChosenCardID)
 {
 	ClaimedCardID = InChosenCardID;
 	bCardClaimed = true;
-	if (CardRewardText)
+	if (CardRewardRow)
 	{
-		CardRewardText->SetText(CNFLOC("UI.Reward.CardDone", "🃏  카드 보상 (선택 완료)"));
-		CardRewardText->SetColorAndOpacity(FSlateColor(FLinearColor(0.5f, 0.5f, 0.5f, 0.8f)));
-	}
-	if (CardRewardButton)
-	{
-		CardRewardButton->SetIsEnabled(false);
+		CardRewardRow->MarkClaimed(CNFLOC("UI.Reward.CardDone", "카드 보상 (선택 완료)"));
 	}
 	if (Text_Proceed)
 	{
@@ -483,9 +415,9 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed(FName InChosenCardID)
 
 void UCNF_CombatRewardScreen::ReEnableCardRewardButton()
 {
-	if (!bCardClaimed && CardRewardButton)
+	if (!bCardClaimed && CardRewardRow)
 	{
-		CardRewardButton->SetIsEnabled(true);
+		CardRewardRow->SetRowEnabled(true);
 		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 드래프트 스킵 복귀 ➔ 카드 버튼 재활성화"));
 	}
 }

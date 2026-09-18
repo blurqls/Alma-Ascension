@@ -185,8 +185,10 @@ public:
 	// ─── 전투 카메라 ─────────────────────────────────────────────────────────────
 	// 레벨에 ACNF_BattleCamera(이 태그를 단)를 "딱 하나만" 배치해 그대로 쓴다. 위치/회전/줌과
 	// 흔들림(셰이크) 파라미터는 그 카메라 액터 자신이 들고 있으며(ACNF_BattleCamera 참고),
-	// GameMode는 태그로 찾아서 뷰 타겟 전환/셰이크 재생을 요청만 한다 - 몬스터 스폰 포인트/
-	// 스테이지 배경과 동일한 패턴.
+	// GameMode는 태그로 찾아서 셰이크 재생을 요청만 한다 - 몬스터 스폰 포인트/스테이지 배경과
+	// 동일한 패턴. 뷰 타겟은 던전 진입 시(FindBattleCameraActorInLevel) 이 카메라로 한 번 맞춘
+	// 뒤 계속 고정되며, 전투가 끝나도 캐릭터로 되돌아가지 않는다 - ACNF_CharacterBase에는 카메라
+	// 컴포넌트가 없어서 캐릭터로 돌아가면 엔진 기본 폴백 시점이 그대로 노출되기 때문.
 
 	/* 전투 카메라로 쓸 ACNF_BattleCamera를 찾기 위한 Actor Tag. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Camera")
@@ -312,7 +314,4 @@ private:
 	void FadeToBattleCamera(TFunction<void()> OnComplete);
 
 	void ActivateBattleCamera(TFunction<void()> OnComplete = nullptr);
-
-	/* 화면을 페이드아웃한 뒤(가려진 사이에) 플레이어 시점으로 뷰 타겟을 되돌리고 다시 페이드인한다. */
-	void DeactivateBattleCamera();
 };

@@ -47,6 +47,7 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	// ESC로 지도를 닫기 위해 키 입력을 감지한다 (지도가 표시 중일 때만 SetKeyboardFocus로 포커스를 받음).
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
@@ -166,7 +167,25 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	FVector2D RowYRandomRange = FVector2D(-20.f, 20.f);
 
+	// 노드를 선택해 다음 스테이지로 넘어갈 때, 지도를 즉시 꺼버리지 않고 이 시간(초) 동안
+	// 서서히 투명해지며 사라지게 한다(RenderOpacity 1→0). ACNF_GameMode::BattleCameraFadeOutTime을
+	// 찾으면 그 값으로 덮어써서 전투 카메라가 검게 페이드아웃되는 속도와 맞춘다 - 그래야 지도가
+	// 다 사라지는 순간 화면이 이미 새까매져 있어서, 그 사이에 몹 없이 캐릭터만 있는 배틀 카메라
+	// 화면이 잠깐 비치는 것을 막을 수 있다. 값을 못 찾으면(GameMode가 없는 등) 이 기본값을 쓴다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
+	float MapFadeOutDuration = 0.3f;
+
 private:
+	// true인 동안 NativeTick이 매 프레임 RenderOpacity를 서서히 낮추다가, MapFadeOutDuration이
+	// 다 지나면 실제로 지도를 숨긴다(HideMapView). 노드 선택으로 다음 스테이지에 진입할 때만
+	// 쓰인다 - ESC/Btn_CloseMap/Btn_Map 재클릭으로 닫을 때는 즉시 닫히는 기존 동작을 유지한다.
+	bool bIsFadingOutOnSelect = false;
+	float FadeOutElapsed = 0.f;
+
+	// 노드를 선택해 지도를 닫을 때 호출. 즉시 숨기는 대신 페이드아웃을 시작한다(실제 숨김은
+	// NativeTick이 페이드가 끝난 시점에 HideMapView를 호출해 처리).
+	void BeginFadeOutAndHide();
+
 	// 마지막으로 받은 지도 데이터. 선택 가능 상태를 다시 계산할 때(재생성 없이) 재사용.
 	TArray<FCNF_MapRow> CachedMap;
 

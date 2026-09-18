@@ -204,6 +204,21 @@ void ACNF_GameMode::StartBattleEncounterWithID(FName BattleID, bool bInIsEliteBa
 	// 새 전투 개시이므로 이전 전투의 종료 처리 플래그를 리셋
 	bBattleFinishedHandled = false;
 
+	// 화면 페이드아웃을 조우 시작과 동시에(정리/스폰보다 먼저) 걸어둔다. 노드를 클릭하면 클라이언트
+	// 쪽 지도 UI는 즉시 사라지는데, 실제로 전투 카메라로 전환되기까지는 서버 RPC + 캐릭터 스폰
+	// 지연(RegisterCombatantsAndStartBattle의 0.2초 대기 등)이 남아있어, 그 사이 화면에 아직
+	// 배틀 카메라가 아닌 캐릭터 기본 시점(카메라 컴포넌트가 없어 엔진 기본 폴백 뷰)이 잠깐
+	// 노출되던 문제를 막기 위해 최대한 일찍 페이드아웃을 시작한다. FadeToBattleCamera는 이 페이드가
+	// 이미 진행 중이라고 가정하고 다시 걸지 않는다(중복 호출 시 알파가 순간적으로 되감겨 화면이
+	// 다시 보였다가 재차 어두워지는 깜빡임이 생기므로).
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		if (PC->PlayerCameraManager)
+		{
+			PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, BattleCameraFadeOutTime, FLinearColor::Black, false, true);
+		}
+	}
+
 	// 층마다 반복되는 전투이므로 BattleManager/스폰된 몬스터는 조우마다 새로 초기화한다.
 	ClearPreviousEncounter();
 
@@ -444,6 +459,16 @@ void ACNF_GameMode::FindBattleCameraActorInLevel()
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] FindBattleCameraActorInLevel: 태그 '%s' 카메라를 맵에서 찾지 못함"),
 			*BattleCameraTag.ToString());
+		return;
+	}
+
+	// 던전 진입 시점부터 항상 이 카메라만 사용한다. ACNF_CharacterBase에는 카메라 컴포넌트가
+	// 없어서, 뷰 타겟이 캐릭터로 돌아가면 엔진 기본 폴백 시점(의도치 않은 각도/줌)이 그대로
+	// 노출되는 문제가 있었다 - 그래서 전투 종료 후에도 더 이상 캐릭터로 되돌리지 않고
+	// (DeactivateBattleCamera 제거) 계속 이 카메라에 머무르도록 한다.
+	if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+	{
+		PC->SetViewTarget(BattleCameraActor);
 	}
 }
 
@@ -508,15 +533,12 @@ void ACNF_GameMode::UpdateStageBackground(int32 InStageIndex)
 // ─────────────────────────────────────────────────────────────────────────────
 // FadeToBattleCamera
 // 화면을 먼저 완전히 페이드아웃한 뒤, 암전된 상태에서만 몬스터를 스폰하고 배틀 카메라로 전환한다.
+// 페이드아웃 자체는 StartBattleEncounterWithID가 조우 시작 시점에 이미 걸어뒀으므로(가능한 한
+// 일찍 화면을 가리기 위함) 여기서 다시 StartCameraFade(0→1)를 호출하지 않는다 - 다시 걸면 진행
+// 중이던 알파가 순간적으로 되감겨 화면이 잠깐 다시 보였다가 재차 어두워지는 깜빡임이 생긴다.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::FadeToBattleCamera(TFunction<void()> OnComplete)
 {
-	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
-	if (PC && PC->PlayerCameraManager)
-	{
-		PC->PlayerCameraManager->StartCameraFade(0.0f, 1.0f, BattleCameraFadeOutTime, FLinearColor::Black, false, true);
-	}
-
 	GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, [this, OnComplete]()
 	{
 		// 화면이 완전히 검게 된 뒤에야 몬스터를 스폰한다.
@@ -600,28 +622,6 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 	{
 		GetWorldTimerManager().SetTimer(BattleCameraFadeTimerHandle, MoveTemp(OnComplete), BattleCameraFadeInTime, false);
 	}
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DeactivateBattleCamera
-// 
-// 전투 종료 후에 다시 Player Camera로 되돌린다.
-// 
-// ─────────────────────────────────────────────────────────────────────────────
-void ACNF_GameMode::DeactivateBattleCamera()
-{
-	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter)
-	{
-		return;
-	}
-
-	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
-	if (!PC)
-	{
-		return;
-	}
-
-	PC->SetViewTarget(BattleManagerInstance->PlayerCharacter);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -983,7 +983,8 @@ void ACNF_GameMode::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleRewar
 	}
 	bBattleFinishedHandled = true;
 
-	DeactivateBattleCamera();
+	// 전투가 끝나도 카메라는 계속 배틀 카메라에 머무른다(FindBattleCameraActorInLevel 참고) -
+	// 캐릭터로 되돌리지 않는다.
 
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] 전투 종료: %s (Gold=%d, 카드후보=%d장, 물약=%s)"),
 		bIsPlayerVictory ? TEXT("승리") : TEXT("패배"),
@@ -1044,7 +1045,6 @@ void ACNF_GameMode::TransitionToLevel(FName LevelName)
 void ACNF_GameMode::HandlePlayerDefeat()
 {
 	UE_LOG(LogCNF, Log, TEXT("[GameMode] 패배 처리: 세션 리셋 후 Hall(%s)로 이동"), *HallLevelName.ToString());
-	DeactivateBattleCamera();
 	if (EventManagerInstance)
 	{
 		// 이벤트 전투에서 패배했거나 이벤트 도중 사망했다면 대기 중이던 승리 보너스 인챈트는 정리한다.

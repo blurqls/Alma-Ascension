@@ -10,11 +10,13 @@
 #include "Components/Button.h"
 #include "Character/CNF_PlayerController.h"
 #include "Core/CNF_NodeManager.h"
+#include "Core/CNF_GameMode.h"
 #include "Input/Reply.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
 #include "Styling/SlateTypes.h"
 #include "Styling/SlateBrush.h"
+#include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
 void UCNF_NodeSelectUI::NativeConstruct()
@@ -64,6 +66,52 @@ void UCNF_NodeSelectUI::NativeDestruct()
 	AllNodeButtons.Empty();
 
 	Super::NativeDestruct();
+}
+
+void UCNF_NodeSelectUI::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (!bIsFadingOutOnSelect)
+	{
+		return;
+	}
+
+	FadeOutElapsed += InDeltaTime;
+
+	if (FadeOutElapsed >= MapFadeOutDuration)
+	{
+		// 페이드 완료 - 실제로 숨기고 다음에 다시 뜰 때를 위해 불투명도를 원상 복구한다.
+		// bLocalAwaitingSelection은 HandleMapNodeClicked에서 이미 false로 바뀐 뒤라
+		// HideMapView가 거부하지 않고 정상적으로 닫아준다.
+		bIsFadingOutOnSelect = false;
+		SetRenderOpacity(1.f);
+		HideMapView();
+		return;
+	}
+
+	const float Alpha = 1.f - FMath::Clamp(FadeOutElapsed / MapFadeOutDuration, 0.f, 1.f);
+	SetRenderOpacity(Alpha);
+}
+
+void UCNF_NodeSelectUI::BeginFadeOutAndHide()
+{
+	// 전투 카메라가 검게 페이드아웃되는 속도와 맞춰야, 지도가 다 사라지는 순간 화면이 이미
+	// 새까매져 있어서 그 사이(몹이 아직 스폰되지 않은 배틀 카메라 화면)가 비치지 않는다.
+	if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+	{
+		MapFadeOutDuration = GM->BattleCameraFadeOutTime;
+	}
+
+	if (MapFadeOutDuration <= 0.f)
+	{
+		// 페이드 시간이 0 이하면 바로 숨긴다(기존 동작과 동일).
+		HideMapView();
+		return;
+	}
+
+	FadeOutElapsed = 0.f;
+	bIsFadingOutOnSelect = true;
 }
 
 FReply UCNF_NodeSelectUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
@@ -116,6 +164,11 @@ void UCNF_NodeSelectUI::ToggleMapView()
 
 void UCNF_NodeSelectUI::ShowMapView()
 {
+	// 혹시 직전에 페이드아웃 도중이었다면(예: 선택 직후 아주 빠르게 다시 열린 경우) 취소하고
+	// 불투명도를 원상 복구한다 - 안 그러면 반쯤 투명한 채로 다시 표시될 수 있다.
+	bIsFadingOutOnSelect = false;
+	SetRenderOpacity(1.f);
+
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshSelectableState();
 
@@ -504,9 +557,11 @@ void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)
 		UE_LOG(LogCNF, Warning, TEXT("[NodeSelectUI] HandleMapNodeClicked: GetOwningPlayer() 캐스트 실패 - 서버 요청 불가"));
 	}
 
-	// 선택 즉시 지도를 숨긴다. 다음 스테이지에서 지도가 새로 만들어지면 HandleStageMapReady가,
-	// 다음 선택 대기 시점이 오면 HandleAwaitingMapSelection이 다시 띄운다.
-	HideMapView();
+	// 선택 즉시 꺼버리지 않고 서서히 페이드아웃한 뒤 숨긴다(전투 카메라의 페이드아웃과 속도를
+	// 맞춰서, 지도가 사라지는 순간엔 이미 화면이 새까매져 있게 하기 위함 - BeginFadeOutAndHide
+	// 참고). 다음 스테이지에서 지도가 새로 만들어지면 HandleStageMapReady가, 다음 선택 대기
+	// 시점이 오면 HandleAwaitingMapSelection이 다시 띄운다.
+	BeginFadeOutAndHide();
 }
 
 void UCNF_NodeSelectUI::HandleCloseButtonClicked()

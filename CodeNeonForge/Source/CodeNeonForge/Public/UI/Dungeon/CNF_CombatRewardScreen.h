@@ -13,6 +13,8 @@ class UVerticalBox;
 class UDataTable;
 class UCNF_GameInstance;
 class UCNF_CardRewardDraft;
+class UCNF_RewardRowWidget;
+class UTexture2D;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCombatRewardProceeded);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDraftRequested, const TArray<FName>&, CardOptions);
@@ -65,6 +67,32 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_CardRewardDraft> CardRewardDraftWidgetClass;
 
+	/* 보상 행(골드/물약/성유물/카드) 한 줄을 만드는 데 쓸 위젯 클래스 (WBP_RewardRow).
+	   SetupRewards()가 필요한 종류마다 이 클래스로 CreateWidget해서 RewardListContainer에 추가한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	TSubclassOf<UCNF_RewardRowWidget> RewardRowWidgetClass;
+
+	/* 보상 행들 사이의 위/아래 간격(픽셀). 행 하나의 VerticalBoxSlot Padding(Top/Bottom)에
+	   이 값이 그대로 들어가므로, 위아래로 붙어있는 두 행 사이의 실제 간격은 이 값의 2배가 된다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (ClampMin = "0.0"))
+	float RewardRowSpacing = 6.f;
+
+	// ─── 보상 종류별 배경 이미지 ─────────────────────────────────────────────────
+	// 예전에는 보상 종류를 버튼 틴트 색(네온 톤)으로 구분했는데, 그 대신 종류별로 이 텍스처를
+	// 행의 배경 이미지로 보여준다. 비워두면(None) 그 종류는 배경 이미지 없이 표시된다.
+
+	UPROPERTY(EditDefaultsOnly, Category = "Reward|Background")
+	TObjectPtr<UTexture2D> GoldRewardBackgroundImage;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Reward|Background")
+	TObjectPtr<UTexture2D> PotionRewardBackgroundImage;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Reward|Background")
+	TObjectPtr<UTexture2D> RelicRewardBackgroundImage;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Reward|Background")
+	TObjectPtr<UTexture2D> CardRewardBackgroundImage;
+
 public:
 	// ─── 델리게이트 ─────────────────────────────────────────────────────────────
 
@@ -99,30 +127,18 @@ private:
 	bool bRelicClaimed  = false;
 	bool bCardClaimed   = false;
 
-	// UI 위젯 참조 캐싱 (상태 갱신용)
+	// 보상 행 위젯 참조 캐싱 (상태 갱신용). RewardRowWidgetClass로 SetupRewards마다 새로 만들어진다.
 	UPROPERTY()
-	TObjectPtr<UButton> GoldRewardButton;
+	TObjectPtr<UCNF_RewardRowWidget> GoldRewardRow;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> GoldRewardText;
+	TObjectPtr<UCNF_RewardRowWidget> PotionRewardRow;
 
 	UPROPERTY()
-	TObjectPtr<UButton> PotionRewardButton;
+	TObjectPtr<UCNF_RewardRowWidget> RelicRewardRow;
 
 	UPROPERTY()
-	TObjectPtr<UTextBlock> PotionRewardText;
-
-	UPROPERTY()
-	TObjectPtr<UButton> RelicRewardButton;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> RelicRewardText;
-
-	UPROPERTY()
-	TObjectPtr<UButton> CardRewardButton;
-
-	UPROPERTY()
-	TObjectPtr<UTextBlock> CardRewardText;
+	TObjectPtr<UCNF_RewardRowWidget> CardRewardRow;
 
 	UFUNCTION()
 	void OnGoldClicked();
