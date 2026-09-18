@@ -7,6 +7,9 @@
 #include "Data/CNF_SpriteFlipbookSet.h"
 #include "CNF_MonsterDataRow.generated.h"
 
+class UNiagaraSystem;
+class USoundBase;
+
 // 몬스터 분류
 UENUM(BlueprintType)
 enum class ECNF_MonsterType : uint8
@@ -132,4 +135,12 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	/* DeathFlipbook 원본 아트가 반대 방향을 보고 있을 때 좌우 반전해서 재생. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	bool bMirrorDeathFlipbook = false;
+
+	/* 공격 명중 시 플레이어 위치에 재생할 VFX (선택 사항, 미지정 시 재생 안 함) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<UNiagaraSystem> AttackImpactVFX;
+
+	/* 공격 명중 시 재생할 SFX (선택 사항, 미지정 시 재생 안 함) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<USoundBase> AttackImpactSFX;
 };

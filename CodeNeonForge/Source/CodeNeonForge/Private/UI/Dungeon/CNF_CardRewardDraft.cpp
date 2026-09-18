@@ -16,6 +16,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
 
 UCNF_CardRewardDraft::UCNF_CardRewardDraft(const FObjectInitializer& ObjectInitializer)
@@ -202,6 +203,7 @@ void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 		return;
 	}
 	bIsProcessingSelection = true;
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::RewardCardSelect);
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 선택: %s (서버 확정 RPC로 전달 준비)"), *ChosenCardID.ToString());
 

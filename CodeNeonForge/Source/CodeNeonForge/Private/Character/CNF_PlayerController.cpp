@@ -9,6 +9,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Component/CNF_RelicComponent.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Data/CNF_CardDataRow.h"
@@ -333,6 +334,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	if (bActivated)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 카드 활성화 성공: %s"), *CardID.ToString());
+		UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::CardDropSuccess);
 	}
 	else
 	{

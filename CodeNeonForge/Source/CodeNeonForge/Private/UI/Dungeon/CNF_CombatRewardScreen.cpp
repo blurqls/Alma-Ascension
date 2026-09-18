@@ -13,6 +13,7 @@
 #include "Component/CNF_RelicComponent.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/VerticalBox.h"
@@ -342,6 +343,7 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 {
 	if (bRelicClaimed) return;
 	bRelicClaimed = true;
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::RelicAcquire);
 
 	const FName RelicID = CachedReward.RelicReward.RelicID;
 

@@ -9,6 +9,7 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_GameMode.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Math/UnrealMathUtility.h"
 
@@ -125,6 +126,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				const float NewHealth = FMath::Clamp(AS->GetHealth() + Row->Value, 0.f, AS->GetMaxHealth());
 				AS->SetHealth(NewHealth);
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
 
 				if (const AActor* OwnerActor = GetOwner())
 				{
@@ -145,6 +147,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			{
 				AS->SetMana(FMath::Max(0.f, AS->GetMana() + Row->Value));
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
 			}
 			break;
 		}
@@ -156,6 +159,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			{
 				AS->SetBlock(AS->GetBlock() + Row->Value);
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
 			}
 			break;
 		}
@@ -256,6 +260,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				const float NewHealth = FMath::Max(0.f, AS->GetHealth() - DamageToHealth);
 				AS->SetHealth(NewHealth);
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
 
 				if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 				{

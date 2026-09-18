@@ -12,6 +12,7 @@
 #include "Data/CNF_PotionDataRow.h"
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_GameMode.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -130,6 +131,7 @@ void ACNF_BattleManager::Multicast_OnTurnChanged_Implementation(bool bInIsPlayer
 
 void ACNF_BattleManager::Multicast_OnBattleFinished_Implementation(bool bInIsPlayerVictory, const FCNF_BattleReward& InRewardData)
 {
+	UCNF_UISFXSubsystem::Play(this, bInIsPlayerVictory ? ECNF_UISFXType::StageClearFanfare : ECNF_UISFXType::DefeatScreen);
 	OnBattleFinished.Broadcast(bInIsPlayerVictory, InRewardData);
 }
 

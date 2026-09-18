@@ -29,6 +29,7 @@
 #include "Core/CNF_NodeManager.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_BattleCamera.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Components/Overlay.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UnrealClient.h"
@@ -1062,6 +1063,7 @@ void UCNF_DungeonWidget::SetCostText(float ManaValue)
 void UCNF_DungeonWidget::OnEndTurnButtonClicked()
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnEndTurnButtonClicked: 턴 종료 버튼 클릭"));
+    UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::TurnEndButton);
 
     if (EndTurnButton)
     {

@@ -19,6 +19,7 @@
 #include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
 
 UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer)
@@ -401,6 +402,7 @@ void UCNF_CampfireRestUI::CompleteAndProceed()
 
 void UCNF_CampfireRestUI::OnRestButtonClicked()
 {
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::CampfireRest);
 	ExecuteRestOption();
 }
 

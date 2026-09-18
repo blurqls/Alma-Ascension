@@ -31,7 +31,7 @@ void UCNF_PopupBaseUI::NativeConstruct()
 
 	// 최신 팝업을 스택 최상단에 등록
 	ActivePopupStack.Add(this);
-	
+
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
 		FInputModeUIOnly InputMode;

@@ -67,6 +67,9 @@ private:
 	/* 몬스터의 공격 모션 타격 시점(OnAttackImpact)에 호출되어, 대기 중인 피격 모션/카메라 쉐이킹을 반영한다. */
 	void HandleAttackImpact();
 
+	/* MonsterData.AttackImpactVFX/AttackImpactSFX를 Target 위치에 재생 (미지정 시 조용히 무시) */
+	void SpawnAttackImpactEffects(ACNF_CharacterBase* Target) const;
+
 	FDelegateHandle AttackImpactDelegateHandle;
 	TWeakObjectPtr<ACNF_CharacterBase> PendingHitTarget;
 	float PendingShakeIntensity = 0.0f;

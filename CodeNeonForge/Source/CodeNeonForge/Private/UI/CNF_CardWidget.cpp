@@ -16,6 +16,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Math/UnrealMathUtility.h"
@@ -226,6 +227,7 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
 
     // 드래그 시작을 알려 DungeonWidget의 거리 기반 타겟팅을 활성화
     OnCardDragStarted.Broadcast(this);
+    UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::CardDragStart);
 }
 
 void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEvent, UDragDropOperation* InOperation)
@@ -410,6 +412,8 @@ void UCNF_CardWidget::PlayReturnToHandAnimation()
     // 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 호버 확대/들어올림 상태가 남아있을 수 있다.
     // 손패로 복귀하는 시점엔 항상 평상시 상태로 되돌린다.
     ResetHoverVisualState();
+
+    UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::CardDropFail);
 }
 
 void UCNF_CardWidget::PlayAutoPlayFlyTo(FVector2D InLocalDelta)

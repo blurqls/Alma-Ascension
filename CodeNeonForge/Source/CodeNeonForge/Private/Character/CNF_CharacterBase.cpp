@@ -47,36 +47,45 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	RelicComponent  = CreateDefaultSubobject<UCNF_RelicComponent> (TEXT("RelicComponent"));
 	PotionComponent = CreateDefaultSubobject<UCNF_PotionComponent>(TEXT("PotionComponent"));
 
+	// World space 위젯은 씬 블룸의 영향을 받아 흰색 텍스트/배경이 뽀샤시하게 번진다
+	// (Screen space였을 땐 톤매핑 이후 합성이라 영향 없었음). 전역 블룸 설정은 그대로 두고,
+	// 위젯 밝기만 블룸 임계값 아래로 살짝 낮춰서 번짐을 없앤다.
+	const FLinearColor WorldWidgetBloomSafeTint(0.85f, 0.85f, 0.85f, 1.0f);
+
 	// HealthBarWidgetClass가 지정된 캐릭터(주로 몬스터)에서만 BeginPlay 시 활성화된다.
 	HealthBarWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidgetComponent"));
 	HealthBarWidgetComponent->SetupAttachment(RootComponent);
-	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
 	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 16.0f));
 	HealthBarWidgetComponent->SetVisibility(false);
-	// 화면 공간 위젯끼리의 그리기 순서(가장 낮음=맨 뒤). 이름/의도가 체력바에 가려지지 않도록
+	HealthBarWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
+	// 위젯끼리의 그리기 순서(가장 낮음=맨 뒤). 이름/의도가 체력바에 가려지지 않도록
 	// 체력바를 맨 뒤로 두고 이름·의도를 그 위에 올린다. (월드 Z 오프셋이 화면상 좁아져 서로
 	// 겹치더라도 최소한 이름/의도가 체력바 뒤로 숨지 않게 하는 안전장치)
 	HealthBarWidgetComponent->SetTranslucentSortPriority(0);
 
 	EnemyNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyNameWidgetComponent"));
 	EnemyNameWidgetComponent->SetupAttachment(RootComponent);
-	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
 	EnemyNameWidgetComponent->SetDrawSize(FVector2D(200.0f, 40.0f));
 	EnemyNameWidgetComponent->SetVisibility(false);
+	EnemyNameWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	EnemyNameWidgetComponent->SetTranslucentSortPriority(10);
 
 	IntentWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("IntentWidgetComponent"));
 	IntentWidgetComponent->SetupAttachment(RootComponent);
-	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
 	IntentWidgetComponent->SetDrawSize(FVector2D(80.0f, 80.0f));
 	IntentWidgetComponent->SetVisibility(false);
+	IntentWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	IntentWidgetComponent->SetTranslucentSortPriority(20);
 
 	StatusEffectWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("StatusEffectWidgetComponent"));
 	StatusEffectWidgetComponent->SetupAttachment(RootComponent);
-	StatusEffectWidgetComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	StatusEffectWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
 	StatusEffectWidgetComponent->SetDrawSize(FVector2D(140.0f, 32.0f));
 	StatusEffectWidgetComponent->SetVisibility(false);
+	StatusEffectWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 }
 
 UAbilitySystemComponent* ACNF_CharacterBase::GetAbilitySystemComponent() const
@@ -231,9 +240,12 @@ void ACNF_CharacterBase::BeginPlay()
 		UpdateStatusEffectWidget();
 	}
 
-	// 이름/의도를 띄우는 캐릭터만 매 프레임 재투영(체력바 화면 위치 기준 픽셀 오프셋)을 돌린다.
-	const bool bNeedsHeadWidgetTick = (EnemyNameWidgetComponent && EnemyNameWidgetClass) ||
-	                                  (IntentWidgetComponent && IntentWidgetClass);
+	// World space로 띄우는 위젯이 하나라도 있으면 매 프레임 카메라를 바라보게 회전을 맞춰야 한다
+	// (이름/의도는 추가로 체력바 화면 위치 기준 픽셀 오프셋 재투영도 필요).
+	const bool bNeedsHeadWidgetTick = (HealthBarWidgetComponent && HealthBarWidgetClass) ||
+	                                  (EnemyNameWidgetComponent && EnemyNameWidgetClass) ||
+	                                  (IntentWidgetComponent && IntentWidgetClass) ||
+	                                  (StatusEffectWidgetComponent && StatusEffectWidgetClass);
 	if (bNeedsHeadWidgetTick)
 	{
 		SetActorTickEnabled(true);
@@ -256,15 +268,37 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 
 	const bool bWantName = EnemyNameWidgetComponent && EnemyNameWidgetClass;
 	const bool bWantIntent = IntentWidgetComponent && IntentWidgetClass;
-	if (!bWantName && !bWantIntent)
+	const bool bWantHealthBar = HealthBarWidgetClass != nullptr;
+	const bool bWantStatusEffect = StatusEffectWidgetComponent && StatusEffectWidgetClass;
+	if (!bWantName && !bWantIntent && !bWantHealthBar && !bWantStatusEffect)
 	{
 		return;
 	}
 
 	APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0);
-	if (!PC)
+	if (!PC || !PC->PlayerCameraManager)
 	{
 		return;
+	}
+
+	// World space 위젯 평면은 액터 회전을 그대로 따라가므로, 캐릭터가 카메라를 정면으로 보지
+	// 않는 배틀 구도(옆에서 보는 배틀 카메라 등)에서는 위젯이 옆면(얇은 선)으로 보인다.
+	// 매 프레임 위젯 → 카메라 방향으로 다시 회전시켜 항상 카메라를 향하게 한다.
+	const FVector CameraLocation = PC->PlayerCameraManager->GetCameraLocation();
+	if (bWantHealthBar)
+	{
+		const FVector HealthBarLocation = HealthBarWidgetComponent->GetComponentLocation();
+		HealthBarWidgetComponent->SetWorldRotation((CameraLocation - HealthBarLocation).Rotation());
+	}
+	if (bWantStatusEffect)
+	{
+		const FVector StatusEffectLocation = StatusEffectWidgetComponent->GetComponentLocation();
+		StatusEffectWidgetComponent->SetWorldRotation((CameraLocation - StatusEffectLocation).Rotation());
+	}
+
+	if (!bWantName && !bWantIntent)
+	{
+		return; // 이름/의도 위젯이 없으면 아래 화면 픽셀 오프셋 계산은 불필요
 	}
 
 	// 체력바 위젯 컴포넌트의 실제 월드 위치를 기준점으로 삼는다(이름/의도를 이 위로 N픽셀 올린다).
@@ -291,11 +325,15 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 	// X/Y는 체력바와 동일하게 맞춰 수평 정렬까지 일치시키고, Z만 원하는 픽셀만큼 위로 올린다.
 	if (bWantName)
 	{
-		EnemyNameWidgetComponent->SetWorldLocation(BaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel));
+		const FVector NameLocation = BaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel);
+		EnemyNameWidgetComponent->SetWorldLocation(NameLocation);
+		EnemyNameWidgetComponent->SetWorldRotation((CameraLocation - NameLocation).Rotation());
 	}
 	if (bWantIntent)
 	{
-		IntentWidgetComponent->SetWorldLocation(BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel));
+		const FVector IntentLocation = BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel);
+		IntentWidgetComponent->SetWorldLocation(IntentLocation);
+		IntentWidgetComponent->SetWorldRotation((CameraLocation - IntentLocation).Rotation());
 	}
 }
 

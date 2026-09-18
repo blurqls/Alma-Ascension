@@ -8,7 +8,10 @@
 #include "Core/CNF_BattleManager.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_NodeManager.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "CodeNeonForge.h"
 #include "Net/UnrealNetwork.h"
 
@@ -317,6 +320,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 				else
 				{
 					PlayerTarget->NotifyHitReceived();
+					SpawnAttackImpactEffects(PlayerTarget);
 					if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(World)))
 					{
 						GM->PlayBattleCameraShake(ShakeIntensity);
@@ -409,6 +413,7 @@ void ACNF_AIController::HandleAttackImpact()
 	if (ACNF_CharacterBase* Target = PendingHitTarget.Get())
 	{
 		Target->NotifyHitReceived();
+		SpawnAttackImpactEffects(Target);
 
 		if (ACNF_GameMode* GM = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(GetWorld())))
 		{
@@ -416,6 +421,41 @@ void ACNF_AIController::HandleAttackImpact()
 		}
 	}
 	PendingHitTarget.Reset();
+}
+
+void ACNF_AIController::SpawnAttackImpactEffects(ACNF_CharacterBase* Target) const
+{
+	UWorld* World = GetWorld();
+	if (!Target || !World)
+	{
+		return;
+	}
+
+	const FVector Location = Target->GetActorLocation();
+
+	if (!MonsterData.AttackImpactVFX.IsNull())
+	{
+		if (UNiagaraSystem* VFXSystem = MonsterData.AttackImpactVFX.LoadSynchronous())
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, VFXSystem, Location);
+		}
+	}
+
+	if (!MonsterData.AttackImpactSFX.IsNull())
+	{
+		if (USoundBase* SFX = MonsterData.AttackImpactSFX.LoadSynchronous())
+		{
+			float EffectiveSFXVolume = 1.0f;
+			if (UGameInstance* GI = World->GetGameInstance())
+			{
+				if (UCNF_SettingsSubsystem* SettingsSub = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+				{
+					EffectiveSFXVolume = SettingsSub->GetEffectiveSFXVolume();
+				}
+			}
+			UGameplayStatics::SpawnSoundAtLocation(World, SFX, Location, FRotator::ZeroRotator, EffectiveSFXVolume);
+		}
+	}
 }
 
 float ACNF_AIController::GetPreviewIntentDamage() const

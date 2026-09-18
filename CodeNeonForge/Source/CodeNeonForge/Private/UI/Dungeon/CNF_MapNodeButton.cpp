@@ -6,6 +6,7 @@
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
 
 void UCNF_MapNodeButton::NativeConstruct()
@@ -88,5 +89,6 @@ void UCNF_MapNodeButton::SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType In
 
 void UCNF_MapNodeButton::HandleClicked()
 {
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::MapNodeSelect);
 	OnMapNodeClicked.Broadcast(this);
 }

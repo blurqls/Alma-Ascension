@@ -5,6 +5,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
 #include "Blueprint/WidgetTree.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
 
 void UCNF_ShopItemWidget::NativeConstruct()
@@ -242,6 +243,7 @@ void UCNF_ShopItemWidget::OnBuyButtonClicked()
 
 	if (PurchaseResult == ECNF_ShopPurchaseResult::Success)
 	{
+		UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::ShopBuy);
 		if (UWorld* World = GetWorld())
 		{
 			World->GetTimerManager().ClearTimer(FeedbackTimerHandle);
