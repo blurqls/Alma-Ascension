@@ -35,6 +35,7 @@ void UCNF_PopupBaseUI::NativeConstruct()
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
 		FInputModeUIOnly InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 		if (TSharedPtr<SWidget> CachedWidget = GetCachedWidget())
 		{
 			InputMode.SetWidgetToFocus(CachedWidget.ToSharedRef());
@@ -71,15 +72,18 @@ FReply UCNF_PopupBaseUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 
 void UCNF_PopupBaseUI::ClosePopup()
 {
+	const bool bWasInView = (IsInViewport() || GetParent() != nullptr);
 	ActivePopupStack.Remove(this);
 
-	if (IsInViewport() || GetParent() != nullptr)
+	if (bWasInView)
 	{
 		RemoveFromParent();
 	}
-	
-	// RemoveFromParent 직후 혹시 모를 잔류 상태 대비 2차 검증 복원
-	RestoreAppropriateInputMode(GetWorld());
+	else
+	{
+		// 뷰포트나 부모가 없어 NativeDestruct가 호출되지 않는 경우에만 직접 입력 모드 복원
+		RestoreAppropriateInputMode(GetWorld());
+	}
 }
 
 void UCNF_PopupBaseUI::RestoreAppropriateInputMode(UWorld* World)
@@ -140,6 +144,7 @@ void UCNF_PopupBaseUI::RestoreAppropriateInputMode(UWorld* World)
 	if (TopPopup)
 	{
 		FInputModeUIOnly InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 		if (TSharedPtr<SWidget> TopWidget = TopPopup->GetCachedWidget())
 		{
 			InputMode.SetWidgetToFocus(TopWidget.ToSharedRef());

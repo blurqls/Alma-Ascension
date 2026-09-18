@@ -94,7 +94,7 @@ void UCNF_DeckComponent::InitDeck()
 									}
 								}
 
-								if (!bHasAbility)
+								if (!bHasAbility && Char->HasAuthority())
 								{
 									FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, Char);
 									ASC->GiveAbility(AbilitySpec);
@@ -368,8 +368,12 @@ void UCNF_DeckComponent::DiscardHand()
 	// 각인(Engraved/Retain)된 카드를 보존하기 위한 임시 배열
 	TArray<FName> RetainedCards;
 
-	// 🛡️ 소멸/버리기 연계로 인해 중간에 추가 카드가 드로우되더라도 누락 없이 모두 정리되도록 drain 루프 사용
-	while (!Hand.IsEmpty())
+	// 🛡️ 소멸/버리기 연계로 인해 중간에 추가 카드가 드로우되더라도 누락 없이 정리하되,
+	// 무한 루프(Soft-lock) 방지를 위해 안전 반복 상한(최대 50회)을 적용
+	int32 SafetyCounter = 0;
+	constexpr int32 MaxDiscardIterations = 50;
+
+	while (!Hand.IsEmpty() && ++SafetyCounter <= MaxDiscardIterations)
 	{
 		const FName CardID = Hand.Pop();
 		if (CardID.IsNone())
@@ -548,7 +552,7 @@ void UCNF_DeckComponent::AddCardToDeck(FName NewCardID)
 									}
 								}
 
-								if (!bHasAbility)
+								if (!bHasAbility && Char->HasAuthority())
 								{
 									FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, Char);
 									ASC->GiveAbility(AbilitySpec);

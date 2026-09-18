@@ -182,9 +182,8 @@ void UCNF_LocSubsystem::ApplyLanguageInternal(const FString& Culture)
 
 	ApplyToDataTables();
 
-	// WBP 위젯 자동 현지화: 즉시 1회 훑고, ko 가 아니면 매 프레임 스캔을 등록한다.
-	// 매 프레임 스캔이라 새로 뜨는 위젯(로비/전투 진입, 팝업 등)도 다음 프레임에 바로 번역되어
-	// 기존 0.5초 폴링에서 보이던 "한글이 잠깐 보였다 바뀌는" 깜빡임이 사라진다.
+	// WBP 위젯 자동 현지화: 즉시 1회 훑고, ko 가 아니면 주기적(0.5초) 스캔을 등록한다.
+	// 🛡️ 0.0f(매 프레임) 전수 위젯 스캔은 극심한 CPU 스파이크/프레임 드랍을 유발하므로 0.5초 주기로 안정화한다.
 	LocalizeAllLiveWidgets();
 	if (WidgetLocTickerHandle.IsValid())
 	{
@@ -197,8 +196,8 @@ void UCNF_LocSubsystem::ApplyLanguageInternal(const FString& Culture)
 			FTickerDelegate::CreateWeakLambda(this, [this](float /*DeltaTime*/)
 			{
 				LocalizeAllLiveWidgets();
-				return true; // 계속 매 프레임 반복
-			}), 0.0f);
+				return true; // 0.5초마다 주기적 반복
+			}), 0.5f);
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[Loc] 언어 적용: %s (콘텐츠 %d / WBP텍스트 %d)"), *Culture, Overrides.Num(), ByText.Num());

@@ -4,6 +4,7 @@
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "UI/CNF_CardWidget.h"
 #include "Components/TextBlock.h"
@@ -349,6 +350,32 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(SelectedDeckIndex))
 	{
 		return;
+	}
+
+	// 🛡️ 상점 노드에서 띄워진 경우(비용 지불 서비스인 경우), 기구매 여부 및 골드 잔액을 사전 검증하여 무단/무료 카드 제거 방어
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(PC))
+		{
+			if (CNFPC->IsPlayerInActiveShopNode())
+			{
+				if (GI->CachedShopStock.bCardRemovalPurchased)
+				{
+					UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] 상점 카드 제거 서비스가 이미 이용 완료되어 취소"));
+					ClosePopup();
+					return;
+				}
+
+				const int32 RequiredCost = GI->GetCurrentCardRemovalCost();
+				if (GI->PlayerGold < RequiredCost)
+				{
+					UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] 골드 부족으로 카드 제거 취소 (소지=%dG, 필요=%dG)"),
+						GI->PlayerGold, RequiredCost);
+					ClosePopup();
+					return;
+				}
+			}
+		}
 	}
 
 	if (Btn_ConfirmRemoval)

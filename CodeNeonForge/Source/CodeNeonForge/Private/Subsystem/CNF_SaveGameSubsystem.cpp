@@ -1,6 +1,7 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Core/CNF_GameInstance.h"
+#include "Data/CNF_CardDataRow.h"
+#include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
 #include "CodeNeonForge.h"
 
@@ -66,6 +67,11 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 					CurrentSaveData->SavedAcquiredPotionIDs.Empty();
 					CurrentSaveData->SavedActiveTimedRelics.Empty();
 				}
+
+				// 🛡️ 외부 변조 감지 시 메타 기록(최고 층/점수/승천)도 기본 안전값으로 초기화 (치트 데이터의 합법적 서명 공인 방어)
+				CurrentSaveData->HighestBabelFloor     = 1;
+				CurrentSaveData->HighestScore          = 0;
+				CurrentSaveData->HighestAscensionLevel = 0;
 			}
 		}
 
@@ -103,6 +109,35 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 				CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
 				CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
 				CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([](const FName& ID) { return ID.IsNone(); });
+
+				// 🛡️ 위변조되거나 삭제된 유효하지 않은 카드/유물/물약 ID 필터링 (DataTable 역검증)
+				if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+				{
+					if (const UDataTable* CardDT = GI->GetCardDataTable())
+					{
+						CurrentSaveData->SavedMasterDeckCardIDs.RemoveAll([CardDT](const FName& CardID)
+						{
+							FName BaseID;
+							bool bUpgraded = false;
+							FCNF_CardDataRow::ParseCardID(CardID, BaseID, bUpgraded);
+							return CardDT->FindRowUnchecked(BaseID) == nullptr;
+						});
+					}
+					if (const UDataTable* RelicDT = GI->GetRelicDataTable())
+					{
+						CurrentSaveData->SavedAcquiredRelicIDs.RemoveAll([RelicDT](const FName& RelicID)
+						{
+							return RelicDT->FindRowUnchecked(RelicID) == nullptr;
+						});
+					}
+					if (const UDataTable* PotionDT = GI->GetPotionDataTable())
+					{
+						CurrentSaveData->SavedAcquiredPotionIDs.RemoveAll([PotionDT](const FName& PotionID)
+						{
+							return PotionDT->FindRowUnchecked(PotionID) == nullptr;
+						});
+					}
+				}
 			}
 		}
 

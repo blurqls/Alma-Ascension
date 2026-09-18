@@ -97,8 +97,12 @@ void ACNF_CharacterBase::BeginPlay()
 		{
 			if (DeckComponent)
 			{
-				DeckComponent->MasterDeck = GI->MasterDeckCardIDs;
-				DeckComponent->InitDeck();
+				// 🛡️ DeckComponent::BeginPlay()에서 이미 GI 동기화 및 초기화가 완료되지 않았을 경우에만 InitDeck 실행 (중복 셔플/에셋 로드 방지)
+				if (DeckComponent->Deck.Num() == 0 && GI->MasterDeckCardIDs.Num() > 0)
+				{
+					DeckComponent->MasterDeck = GI->MasterDeckCardIDs;
+					DeckComponent->InitDeck();
+				}
 				UE_LOG(LogCNF, Log, TEXT("[CharacterBase] GameInstance에서 덱 주입: %d장 (DrawPile=%d장)"),
 					GI->MasterDeckCardIDs.Num(), DeckComponent->Deck.Num());
 			}
@@ -472,11 +476,15 @@ void ACNF_CharacterBase::InitializeAbilities()
 		FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
 		if (const FCNF_CardDataRow* Row = DeckComponent->CardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("InitializeAbilities")))
 		{
-			if (Row->AbilityClass)
+			if (Row->AbilityClass && HasAuthority())
 			{
-				FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, this);
-				AbilitySystemComponent->GiveAbility(AbilitySpec);
-				++RegisteredCount;
+				// 🛡️ 중복 어빌리티 Spec 등록 방지: 이미 등록된 어빌리티는 건너뜀
+				if (!AbilitySystemComponent->FindAbilitySpecFromClass(Row->AbilityClass))
+				{
+					FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, this);
+					AbilitySystemComponent->GiveAbility(AbilitySpec);
+					++RegisteredCount;
+				}
 			}
 		}
 	}
@@ -661,16 +669,10 @@ void ACNF_CharacterBase::FinishDeathVisual()
 		SetLifeSpan(MonsterDeathCleanupDelay);
 
 		// 대기 중인 증원 몹이 있으면 시체가 사라지는 시점에 맞춰 이 자리에 하나 리필한다.
-		// 타이머는 this(죽는 몹)가 아니라 GameMode 에 바인딩한다 - this는 위 SetLifeSpan으로
-		// 먼저 파괴되는데, this에 바인딩하면 EndPlay에서 타이머가 같이 취소되는 레이스가 생긴다.
+		// 🛡️ GameMode의 ScheduleRefillFromQueue를 호출하여 타이머 핸들 관리 및 전투 종료 시 자동 취소(CancelPendingRefill) 연동 (비전투 룸 고스트 스폰 방지)
 		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 		{
-			FTimerHandle RefillTimerHandle;
-			GetWorldTimerManager().SetTimer(
-				RefillTimerHandle,
-				FTimerDelegate::CreateUObject(GameMode, &ACNF_GameMode::TryRefillFromQueue, GetActorTransform()),
-				MonsterRefillDelay,
-				false);
+			GameMode->ScheduleRefillFromQueue(GetActorTransform(), MonsterRefillDelay);
 		}
 	}
 	else

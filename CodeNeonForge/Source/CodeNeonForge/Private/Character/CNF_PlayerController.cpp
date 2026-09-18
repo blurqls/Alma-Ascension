@@ -234,6 +234,13 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	const int32 TimesDamaged = PlayerChar->GetTimesDamagedThisCombat();
 	const int32 TurnCardsPlayed = BM->TurnCardsPlayedCount;
 
+	// 🛡️ 플레이어 행동불가(Stun) 상태 시 카드 시전 원천 차단
+	if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility 거부: 플레이어 행동불가(Stun) 상태 (%s)"), *CardID.ToString());
+		return;
+	}
+
 	if (Row->IsUnplayable(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 시전 불가 카드 (%s)"), *CardID.ToString());
@@ -408,8 +415,8 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 
 bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
 {
-	// 🛡️ 던전 노드 선택지 인덱스 범위(0~2) 검증
-	return OptionIndex >= 0 && OptionIndex < 3;
+	// 🛡️ 던전 노드 선택지 인덱스 범위(최대 8개 열 허용) 검증 (행당 최대 노드 수가 4개 이상일 때 정상 선택 시 킥 방어)
+	return OptionIndex >= 0 && OptionIndex < 8;
 }
 
 void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
@@ -429,9 +436,10 @@ void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 Option
 
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
-		if (!NM->IsValidMapSelection(OptionIndex))
+		if (!NM->IsAwaitingMapSelection() || !NM->IsValidMapSelection(OptionIndex))
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode: 유효하지 않은 지도 노드 선택 (OptionIndex=%d)"), OptionIndex);
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode: 유효하지 않은 지도 노드 선택 (OptionIndex=%d, IsAwaiting=%d)"),
+				OptionIndex, NM->IsAwaitingMapSelection());
 			return;
 		}
 		NM->SelectMapNode(OptionIndex);
@@ -717,7 +725,7 @@ bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, in
 	}
 
 	const int32 ExpectedCost = GI->GetCurrentCardRemovalCost();
-	return (GI->PlayerGold >= ExpectedCost);
+	return (Price >= ExpectedCost && GI->PlayerGold >= ExpectedCost);
 }
 
 void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName CardID, int32 Price)

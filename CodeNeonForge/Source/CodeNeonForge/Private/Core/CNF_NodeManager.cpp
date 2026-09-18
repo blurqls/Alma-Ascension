@@ -124,13 +124,14 @@ void ACNF_NodeManager::InitializeRun(int32 InAbsoluteFloor)
 	}
 
 	const int32 AbsoluteFloor = FMath::Max(1, InAbsoluteFloor);
+	const int32 SafeFloorsPerStage = FMath::Max(1, FloorsPerStage);
 
-	StageIndex   = (AbsoluteFloor - 1) / FloorsPerStage + 1;
-	FloorInStage = (AbsoluteFloor - 1) % FloorsPerStage + 1;
+	StageIndex   = (AbsoluteFloor - 1) / SafeFloorsPerStage + 1;
+	FloorInStage = (AbsoluteFloor - 1) % SafeFloorsPerStage + 1;
 	bShopAppearedInStage = false;
 
 	UE_LOG(LogCNF, Log, TEXT("[NodeManager] InitializeRun: AbsoluteFloor=%d → Stage=%d, Floor=%d/%d"),
-		AbsoluteFloor, StageIndex, FloorInStage, FloorsPerStage);
+		AbsoluteFloor, StageIndex, FloorInStage, SafeFloorsPerStage);
 
 	EnterFloor(FloorInStage);
 }
@@ -179,8 +180,9 @@ void ACNF_NodeManager::EnterFloor(int32 InFloorInStage)
 // ─────────────────────────────────────────────────────────────────────────────
 TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 {
+	const int32 SafeFloors = FMath::Max(3, FloorsPerStage);
 	TArray<FCNF_MapRow> Map;
-	Map.SetNum(FloorsPerStage);
+	Map.SetNum(SafeFloors);
 	bShopAppearedInStage = false;
 
 	// 행 0 (1층): Combat 고정 1개
@@ -192,8 +194,8 @@ TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 		Map[0].Nodes.Add(Node);
 	}
 
-	const int32 PrepRowIndex = FloorsPerStage - 2; // 9층 (보스 직전 정비 갈림길)
-	const int32 BossRowIndex = FloorsPerStage - 1; // 마지막 층 (보스)
+	const int32 PrepRowIndex = SafeFloors - 2; // 9층 (보스 직전 정비 갈림길)
+	const int32 BossRowIndex = SafeFloors - 1; // 마지막 층 (보스)
 
 	// 행 1 ~ PrepRowIndex-1 (2~8층): 분기 노드
 	for (int32 Row = 1; Row < PrepRowIndex; ++Row)
@@ -533,17 +535,15 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 
 		if (UWorld* World = GetWorld())
 		{
-			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			// 🛡️ 멀티플레이/관전자 환경에서 모든 플레이어에게 보상 카드가 복제되는 오염 방지: 활성 플레이어에게만 지급
+			if (APlayerController* PC = World->GetFirstPlayerController())
 			{
-				if (APlayerController* PC = It->Get())
+				if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
 				{
-					if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+					if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
 					{
-						if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-						{
-							DeckComp->AddCardToDeck(ChosenCardID);
-							UE_LOG(LogCNF, Log, TEXT("[NodeManager] 서버 권한 진행 중인 DeckComponent 반영 완료: %s"), *ChosenCardID.ToString());
-						}
+						DeckComp->AddCardToDeck(ChosenCardID);
+						UE_LOG(LogCNF, Log, TEXT("[NodeManager] 서버 권한 진행 중인 DeckComponent 반영 완료: %s"), *ChosenCardID.ToString());
 					}
 				}
 			}

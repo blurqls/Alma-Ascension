@@ -74,7 +74,8 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 	}
 
 	// 🌟 공통 카드 효과 일괄 적용 (방어도, 드로우, 마나 및 인챈트 효과: 재생, 부유, 마나 충전, 유연 등)
-	ApplyCommonCardPayload(AvatarChar, bIsUpgraded);
+	// 🛡️ 파워 카드는 자기 버프형이므로 PrimaryTarget을 nullptr로 전달하여 시전자 본인에게 중독(Venom)이나 디버프가 역적용되는 자해 버그 방어
+	ApplyCommonCardPayload(nullptr, bIsUpgraded);
 
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }

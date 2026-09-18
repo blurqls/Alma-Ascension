@@ -944,7 +944,7 @@ void ACNF_EventManager::HandleEventCardRewardSelected(FName ChosenCardID)
 	UE_LOG(LogCNF, Log, TEXT("[EventManager] 이벤트 카드 획득 수령: %s"), *ChosenCardID.ToString());
 	if (ActiveRewardScreen)
 	{
-		ActiveRewardScreen->MarkCardRewardClaimed();
+		ActiveRewardScreen->MarkCardRewardClaimed(ChosenCardID);
 	}
 }
 
@@ -1209,6 +1209,9 @@ void ACNF_EventManager::StartChoiceBattle(FName BattleID)
 		ActiveEventWidget->RemoveFromParent();
 		ActiveEventWidget = nullptr;
 	}
+
+	// 🛡️ 이벤트 선택지로 전투 진입 시 UIOnly 입력 모드를 안전하게 해제하고 인게임 모드로 복원 (조작 불가 방어)
+	UCNF_PopupBaseUI::RestoreAppropriateInputMode(GetWorld());
 
 	CurrentEventRow = FCNF_EventDataRow();
 

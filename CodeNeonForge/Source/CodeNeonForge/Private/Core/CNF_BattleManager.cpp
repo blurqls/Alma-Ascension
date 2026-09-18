@@ -236,6 +236,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 	Multicast_OnTurnChanged(true, CurrentRoundNumber);
 
 	int32 ExtraDrawCount = 0;
+	bool bPlayerIsStunnedThisTurn = false;
 
 	if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
@@ -407,6 +408,15 @@ void ACNF_BattleManager::StartPlayerTurn()
 				{
 					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
 				}
+
+				// ⚡ 플레이어 행동불가(Stun) 지속시간 1턴 차감 및 턴 스킵 플래그 활성화
+				const float CurStun = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
+				if (CurStun > 0.0f)
+				{
+					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, CurStun - 1.0f));
+					bPlayerIsStunnedThisTurn = true;
+					UE_LOG(LogCNF, Warning, TEXT("[Battle] ⚡ 플레이어 감전 행동불가(Stun) 상태! 이번 턴 강제 스킵 (남은 스턴: %.0f)"), FMath::Max(0.0f, CurStun - 1.0f));
+				}
 			}
 
 			// 3. 🧪 독소/중독(Poison) 틱 대미지 처리 (현재 독소 스택만큼 방어도 무시 체력 피해 후 1스택 감소)
@@ -441,6 +451,19 @@ void ACNF_BattleManager::StartPlayerTurn()
 	if (CheckWinCondition())
 	{
 		UE_LOG(LogCNF, Log, TEXT("[BattleManager] 턴 시작 피해(독소 틱/파워 버프)로 전투 종료 ➔ 즉시 승리/패배 처리 및 손패 드로우 중단"));
+		return;
+	}
+
+	// ⚡ 플레이어가 스턴 상태인 경우: 0마나 설정, 카드 미드로우, 1.2초 후 자동 턴 종료 진행
+	if (bPlayerIsStunnedThisTurn)
+	{
+		if (UAbilitySystemComponent* PlayerASC = PlayerCharacter->GetAbilitySystemComponent())
+		{
+			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 0.0f);
+		}
+		UE_LOG(LogCNF, Warning, TEXT("[BattleManager] ⚡ 플레이어 스턴으로 인해 이번 턴 카드 드로우 중단 및 1.2초 후 자동 턴 종료"));
+		FTimerHandle StunTurnTimerHandle;
+		GetWorldTimerManager().SetTimer(StunTurnTimerHandle, this, &ACNF_BattleManager::EndPlayerTurn, 1.2f, false);
 		return;
 	}
 
@@ -987,19 +1010,6 @@ FCNF_BattleReward ACNF_BattleManager::GenerateBattleReward()
 			{
 				const int32 RandIdx = FMath::RandRange(0, PotionRows.Num() - 1);
 				Reward.PotionIDReward = PotionRows[RandIdx];
-
-				if (const FCNF_PotionDataRow* PRow = PotionDataTable->FindRow<FCNF_PotionDataRow>(Reward.PotionIDReward, TEXT("")))
-				{
-					switch (PRow->EffectType)
-					{
-					case ECNF_PotionEffectType::Heal:       Reward.PotionReward = ECNFPotionType::HealthPotion; break;
-					case ECNF_PotionEffectType::Energy:     Reward.PotionReward = ECNFPotionType::ManaPotion;   break;
-					case ECNF_PotionEffectType::DebuffWeak: Reward.PotionReward = ECNFPotionType::None;         break;
-					case ECNF_PotionEffectType::Poison:     Reward.PotionReward = ECNFPotionType::PoisonPotion; break;
-					case ECNF_PotionEffectType::BombDamage: Reward.PotionReward = ECNFPotionType::BombPotion;   break;
-					default:                                Reward.PotionReward = ECNFPotionType::HealthPotion; break;
-					}
-				}
 			}
 		}
 

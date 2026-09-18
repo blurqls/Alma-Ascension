@@ -521,6 +521,12 @@ void UCNF_DungeonWidget::RefreshHandUI()
         {
             if (UCNF_CardWidget* Extra = ActiveCardWidgets[i])
             {
+                if (CurrentHoveredCard == Extra)
+                {
+                    CurrentHoveredCard = nullptr;
+                }
+                Extra->OnCardHoverStarted.RemoveAll(this);
+                Extra->OnCardHoverEnded.RemoveAll(this);
                 Extra->RemoveFromParent();
             }
             ActiveCardWidgets.RemoveAt(i);

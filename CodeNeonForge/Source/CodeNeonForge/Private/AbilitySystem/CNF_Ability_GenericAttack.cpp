@@ -67,7 +67,6 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 				DeckComp->ExhaustPile.Add(CardToExhaust);
 				DeckComp->HandleCardExhaustedEffects(CardToExhaust);
 			}
-			DeckComp->OnCardDrawn.Broadcast(NAME_None); // UI 손패 갱신
 
 			// 소멸시킨 카드 개수만큼 타겟 연타 공격
 			for (int32 HitIdx = 0; HitIdx < HandCountToExhaust; ++HitIdx)
