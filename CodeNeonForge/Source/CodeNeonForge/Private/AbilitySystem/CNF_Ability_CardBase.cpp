@@ -719,7 +719,7 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 									break;
 								}
 							}
-							if (!bHasAbility)
+							if (!bHasAbility && CasterChar && CasterChar->HasAuthority())
 							{
 								FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, CasterChar);
 								CasterASC->GiveAbility(AbilitySpec);
@@ -797,24 +797,45 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 	// 💥 [기혈 / Vitality]: 플레이어 힘 +4 획득
 	if (bHasVitality)
 	{
-		if (UAbilitySystemComponent* ASC = GetCasterASC())
+		if (ACNF_CharacterBase* CasterChar = GetCasterCharacter())
 		{
-			const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + 4.0f);
-			UE_LOG(LogCNF, Log, TEXT("[Enchantment] 기혈 발동: 플레이어 힘 +4 획득 (현재 힘: %.1f)"), CurStr + 4.0f);
+			if (CasterChar->HasAuthority())
+			{
+				if (UAbilitySystemComponent* ASC = GetCasterASC())
+				{
+					const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + 4.0f);
+					CasterChar->UpdateStatusEffectWidget();
+					UE_LOG(LogCNF, Log, TEXT("[Enchantment] 기혈 발동: 플레이어 힘 +4 획득 (현재 힘: %.1f)"), CurStr + 4.0f);
+				}
+			}
 		}
 	}
 
 	// 👻 [영혼 각성 / SoulAwaken]: 플레이어 Max HP +2 & 현재 체력 +2 획득
 	if (bHasSoulAwaken)
 	{
-		if (UAbilitySystemComponent* ASC = GetCasterASC())
+		if (ACNF_CharacterBase* CasterChar = GetCasterCharacter())
 		{
-			const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-			const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), CurMaxHP + 2.0f);
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), CurHP + 2.0f);
-			UE_LOG(LogCNF, Log, TEXT("[Enchantment] 영혼 각성 발동: Max HP +2 획득 (현재 Max HP: %.1f)"), CurMaxHP + 2.0f);
+			if (CasterChar->HasAuthority())
+			{
+				if (UAbilitySystemComponent* ASC = GetCasterASC())
+				{
+					const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+					const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), CurMaxHP + 2.0f);
+					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), CurHP + 2.0f);
+					if (UWorld* World = GetWorld())
+					{
+						if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+						{
+							GI->PlayerMaxHP = CurMaxHP + 2.0f;
+							GI->PlayerCurrentHP = CurHP + 2.0f;
+						}
+					}
+					UE_LOG(LogCNF, Log, TEXT("[Enchantment] 영혼 각성 발동: Max HP +2 획득 (현재 Max HP: %.1f)"), CurMaxHP + 2.0f);
+				}
+			}
 		}
 	}
 

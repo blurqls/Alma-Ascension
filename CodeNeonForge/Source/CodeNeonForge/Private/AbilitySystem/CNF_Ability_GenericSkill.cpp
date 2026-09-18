@@ -182,17 +182,19 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 			if (bIsEnemyAttacking)
 			{
 				const float TempStrValue = bIsUpgraded ? 4.0f : 3.0f;
-				if (UAbilitySystemComponent* CasterASC = GetCasterASC())
+				if (ACNF_CharacterBase* Caster = GetCasterCharacter())
 				{
-					const float CurStr = CasterASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
-					CasterASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + TempStrValue);
-
-					if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+					if (Caster->HasAuthority())
 					{
-						Caster->AddTurnBuff(ECNF_TurnBuffEffect::TempStrength, TempStrValue, CurrentCardData.CardID);
+						if (UAbilitySystemComponent* CasterASC = GetCasterASC())
+						{
+							const float CurStr = CasterASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+							CasterASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + TempStrValue);
+							Caster->AddTurnBuff(ECNF_TurnBuffEffect::TempStrength, TempStrValue, CurrentCardData.CardID);
+							UE_LOG(LogCNF, Log, TEXT("[GenericSkill] 약점 포착 성공: 대상(%s) 공격 의도 확인 ➔ 이번 턴 한정 임시 힘 +%.1f 부여"),
+								*PrimaryTarget->GetName(), TempStrValue);
+						}
 					}
-					UE_LOG(LogCNF, Log, TEXT("[GenericSkill] 약점 포착 성공: 대상(%s) 공격 의도 확인 ➔ 이번 턴 한정 임시 힘 +%.1f 부여"),
-						*PrimaryTarget->GetName(), TempStrValue);
 				}
 			}
 			else

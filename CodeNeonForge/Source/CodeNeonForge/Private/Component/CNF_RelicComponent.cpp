@@ -47,21 +47,33 @@ void UCNF_RelicComponent::ProcessOnAcquireEffects(const FCNF_RelicItem& Item)
 	{
 		if (UAbilitySystemComponent* ASC = Char->GetAbilitySystemComponent())
 		{
+			UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance());
+
 			if (Row->AcquireMaxHealthBonus != 0.f)
 			{
 				const float CurMax = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), FMath::Max(1.f, CurMax + Row->AcquireMaxHealthBonus));
-				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 MaxHP 영구 증가: %+.0f"),
-					*Row->RelicName.ToString(), Row->AcquireMaxHealthBonus);
+				const float NewMax = FMath::Max(1.f, CurMax + Row->AcquireMaxHealthBonus);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMax);
+				if (GI)
+				{
+					GI->PlayerMaxHP = NewMax;
+				}
+				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 MaxHP 영구 증가: %+.0f (최종 MaxHP: %.0f)"),
+					*Row->RelicName.ToString(), Row->AcquireMaxHealthBonus, NewMax);
 			}
 
 			if (Row->AcquireHealBonus != 0.f)
 			{
 				const float CurMax = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 				const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP + Row->AcquireHealBonus, 0.f, CurMax));
-				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 HP 회복: %+.0f"),
-					*Row->RelicName.ToString(), Row->AcquireHealBonus);
+				const float NewHP = FMath::Clamp(CurHP + Row->AcquireHealBonus, 0.f, CurMax);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+				if (GI)
+				{
+					GI->PlayerCurrentHP = NewHP;
+				}
+				UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 HP 회복: %+.0f (최종 HP: %.0f)"),
+					*Row->RelicName.ToString(), Row->AcquireHealBonus, NewHP);
 			}
 		}
 	}
@@ -382,11 +394,15 @@ void UCNF_RelicComponent::OnBattleStart()
 				{
 					if (Target)
 					{
-						if (UAbilitySystemComponent* TargetASC = Target->GetAbilitySystemComponent())
+						if (Target->HasAuthority())
 						{
-							const float CurValue = TargetASC->GetNumericAttribute(Attribute);
-							TargetASC->SetNumericAttributeBase(Attribute, CurValue + Value);
+							if (UAbilitySystemComponent* TargetASC = Target->GetAbilitySystemComponent())
+							{
+								const float CurValue = TargetASC->GetNumericAttribute(Attribute);
+								TargetASC->SetNumericAttributeBase(Attribute, CurValue + Value);
+							}
 						}
+						Target->UpdateStatusEffectWidget();
 					}
 				}
 			};

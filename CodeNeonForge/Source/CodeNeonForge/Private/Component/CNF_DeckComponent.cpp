@@ -480,12 +480,15 @@ void UCNF_DeckComponent::HandleCardExhaustedEffects(FName ExhaustedCardID)
 			{
 				if (UAbilitySystemComponent* ASC = OwnerChar->GetAbilitySystemComponent())
 				{
-					const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
-					const float CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-					const float GainedBlock = FMath::Max(0.0f, Buff.Value + Dexterity);
-					ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurBlock + GainedBlock);
-					UE_LOG(LogCNF, Log, TEXT("[FeelNoPain] 무감각 발동: 카드 소멸(%s) ➔ 방어도 +%.1f 획득 (현재 방어도: %.1f)"),
-						*ExhaustedCardID.ToString(), GainedBlock, CurBlock + GainedBlock);
+					if (OwnerChar->HasAuthority())
+					{
+						const float Dexterity = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
+						const float CurBlock = ASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
+						const float GainedBlock = FMath::Max(0.0f, Buff.Value + Dexterity);
+						ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurBlock + GainedBlock);
+						UE_LOG(LogCNF, Log, TEXT("[FeelNoPain] 무감각 발동: 카드 소멸(%s) ➔ 방어도 +%.1f 획득 (현재 방어도: %.1f)"),
+							*ExhaustedCardID.ToString(), GainedBlock, CurBlock + GainedBlock);
+					}
 				}
 			}
 		}

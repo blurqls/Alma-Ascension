@@ -6,6 +6,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Core/CNF_BattleManager.h"
+#include "Core/CNF_GameInstance.h"
 #include "AbilitySystemComponent.h"
 #include "Tags/CNFGameplayTags.h"
 #include "CodeNeonForge.h"
@@ -105,12 +106,25 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		// 🌟 사신의 낫 (Reaper): 방어도에 막히지 않고 적 체력에 들어간 피해만큼 시전자 체력 회복
 		if (bIsReaper && TotalUnblockedDmgHealed > 0.0f && SourceASC)
 		{
-			const float CurHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-			const float MaxHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-			const float NewHP = FMath::Min(MaxHP, CurHP + TotalUnblockedDmgHealed);
-			SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
-			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 사신의 낫(Reaper) 흡혈: 적 전체 %.1f 실제 체력 피해 흡수 ➔ HP 회복 (%.1f / %.1f)"),
-				TotalUnblockedDmgHealed, NewHP, MaxHP);
+			ACNF_CharacterBase* CasterChar = GetCasterCharacter();
+			if (CasterChar && CasterChar->HasAuthority())
+			{
+				const float CurHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+				const float MaxHP = SourceASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+				const float NewHP = FMath::Min(MaxHP, CurHP + TotalUnblockedDmgHealed);
+				SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+
+				if (UWorld* World = GetWorld())
+				{
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+					{
+						GI->PlayerCurrentHP = NewHP;
+					}
+				}
+
+				UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 사신의 낫(Reaper) 흡혈: 적 전체 %.1f 실제 체력 피해 흡수 ➔ HP 회복 (%.1f / %.1f)"),
+					TotalUnblockedDmgHealed, NewHP, MaxHP);
+			}
 		}
 	}
 	else if (bIsOniSoraizan)

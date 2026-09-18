@@ -268,6 +268,8 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			GI->AscensionLevel = CurrentAscensionLevel;
 			GI->CurrentBabelFloor = 1;
 			GI->AcquiredRelicIDs.Empty();
+			GI->AcquiredPotionIDs.Empty();
+			GI->ActiveTimedRelics.Empty();
 
 			// 데이터테이블에서 스타팅 골드 & 마스터 덱 & 시작 유물 로드
 			bool bLoadedFromDT = false;

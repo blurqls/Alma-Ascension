@@ -42,20 +42,22 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 	{
 	case ECNF_TurnBuffEffect::ImmediateStrength:
 	{
-		if (ASC)
+		if (ASC && AvatarChar && AvatarChar->HasAuthority())
 		{
 			const float CurStr = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurStr + BuffVal);
+			AvatarChar->UpdateStatusEffectWidget();
 			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 즉시 영구 힘 증가 (발화): +%.1f (현재 총 힘: %.1f)"), BuffVal, CurStr + BuffVal);
 		}
 		break;
 	}
 	case ECNF_TurnBuffEffect::ImmediateDexterity:
 	{
-		if (ASC)
+		if (ASC && AvatarChar && AvatarChar->HasAuthority())
 		{
 			const float CurDex = ASC->GetNumericAttribute(UCNF_AttributeSet::GetDexterityAttribute());
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetDexterityAttribute(), CurDex + BuffVal);
+			AvatarChar->UpdateStatusEffectWidget();
 			UE_LOG(LogCNF, Log, TEXT("[GenericPower] 즉시 영구 민첩 증가 (발놀림): +%.1f (현재 총 민첩: %.1f)"), BuffVal, CurDex + BuffVal);
 		}
 		break;

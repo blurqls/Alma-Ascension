@@ -208,6 +208,13 @@ void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, 
 	FName SelectedCharacterID,
 	const TArray<FCNF_TimedRelicState>& ActiveTimedRelics)
 {
+	if (PlayerHealth <= 0.0f)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] PlayerHealth <= 0 감지: 런 종료 상태이므로 진행도를 저장하지 않고 소거합니다."));
+		ClearRunProgress();
+		return;
+	}
+
 	if (!CurrentSaveData)
 	{
 		LoadGameFromSlot();
