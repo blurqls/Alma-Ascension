@@ -58,12 +58,12 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	{
 		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
 		{
-			const int32 HandCountToExhaust = DeckComp->Hand.Num();
+			const TArray<FName> CardsToExhaust = DeckComp->Hand;
+			DeckComp->Hand.Empty();
+			const int32 HandCountToExhaust = CardsToExhaust.Num();
 
-			for (int32 i = DeckComp->Hand.Num() - 1; i >= 0; --i)
+			for (const FName& CardToExhaust : CardsToExhaust)
 			{
-				const FName CardToExhaust = DeckComp->Hand[i];
-				DeckComp->Hand.RemoveAt(i);
 				DeckComp->ExhaustPile.Add(CardToExhaust);
 				DeckComp->HandleCardExhaustedEffects(CardToExhaust);
 			}

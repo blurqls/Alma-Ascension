@@ -115,8 +115,11 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 								}
 								if (!bHasAbility)
 								{
-									FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, CasterChar);
-									CasterASC->GiveAbility(AbilitySpec);
+									if (CasterChar && CasterChar->HasAuthority())
+									{
+										FGameplayAbilitySpec AbilitySpec(Row->AbilityClass, 1, -1, CasterChar);
+										CasterASC->GiveAbility(AbilitySpec);
+									}
 								}
 							}
 						}
@@ -231,7 +234,7 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 							if (CasterASC)
 							{
 								FGameplayAbilitySpec* Spec = CasterASC->FindAbilitySpecFromClass(Row->AbilityClass);
-								if (!Spec)
+								if (!Spec && CasterChar && CasterChar->HasAuthority())
 								{
 									const FGameplayAbilitySpecHandle NewHandle = CasterASC->GiveAbility(FGameplayAbilitySpec(Row->AbilityClass, 1, -1, CasterChar));
 									Spec = CasterASC->FindAbilitySpecFromHandle(NewHandle);

@@ -170,7 +170,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 		HandIndex, *ExpectedCardID.ToString(), TargetChar ? *TargetChar->GetName() : TEXT("없음"));
 
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
-	if (!PlayerChar)
+	if (!PlayerChar || !PlayerChar->IsAlive())
 	{
 		return;
 	}
@@ -358,7 +358,7 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 	}
 
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
-	if (!PlayerChar)
+	if (!PlayerChar || !PlayerChar->IsAlive())
 	{
 		return;
 	}
@@ -519,7 +519,7 @@ bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32
 	{
 		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
 		{
-			return (GI->PlayerGold >= CachedCard.Price);
+			return (Price >= CachedCard.Price && GI->PlayerGold >= CachedCard.Price);
 		}
 	}
 	return false;
@@ -586,7 +586,7 @@ bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int
 	{
 		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
 		{
-			return (GI->PlayerGold >= CachedRelic.Price);
+			return (Price >= CachedRelic.Price && GI->PlayerGold >= CachedRelic.Price);
 		}
 	}
 	return false;
@@ -658,7 +658,7 @@ bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, i
 	{
 		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
 		{
-			return (GI->PlayerGold >= CachedPotion.Price);
+			return (Price >= CachedPotion.Price && GI->PlayerGold >= CachedPotion.Price);
 		}
 	}
 	return false;
