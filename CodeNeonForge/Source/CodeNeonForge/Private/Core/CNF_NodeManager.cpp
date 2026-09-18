@@ -2,6 +2,8 @@
 #include "CodeNeonForge.h"
 #include "Core/CNF_GameMode.h"
 #include "Core/CNF_GameInstance.h"
+#include "Character/CNF_CharacterBase.h"
+#include "Component/CNF_DeckComponent.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Component/CNF_PotionComponent.h"
 #include "AbilitySystemComponent.h"
@@ -467,9 +469,10 @@ void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 		break;
 
 	case ECNF_NodeType::Campfire:
+		bCampfireActionConsumed = false;
 		if (ACNF_GameMode* GM = GetCNFGameMode())
 		{
-			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 모닥불(휴식터) 노드 시작"), StageIndex, FloorInStage);
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 모닥불(휴식터) 노드 시작 (행동 초기화)"), StageIndex, FloorInStage);
 			GM->StartCampfireNode();
 		}
 		break;
@@ -519,12 +522,31 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 	}
 	bAwaitingRewardChoice = false;
 
-	if (UCNF_GameInstance* GI = GetCNFGameInstance())
+	if (!ChosenCardID.IsNone() && IsValidRewardCard(ChosenCardID))
 	{
-		// 골드는 WBP_CombatRewardScreen의 OnGoldClicked / OnProceedClicked 에서 이미 단일 지급 완료됨.
-		if (!ChosenCardID.IsNone())
+		if (UCNF_GameInstance* GI = GetCNFGameInstance())
 		{
-			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 보상 카드 선택: %s"), *ChosenCardID.ToString());
+			GI->AddCardToDeck(ChosenCardID);
+			GI->SaveSession();
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 서버 권한 보상 카드 마스터 목록 추가: %s"), *ChosenCardID.ToString());
+		}
+
+		if (UWorld* World = GetWorld())
+		{
+			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (APlayerController* PC = It->Get())
+				{
+					if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+					{
+						if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+						{
+							DeckComp->AddCardToDeck(ChosenCardID);
+							UE_LOG(LogCNF, Log, TEXT("[NodeManager] 서버 권한 진행 중인 DeckComponent 반영 완료: %s"), *ChosenCardID.ToString());
+						}
+					}
+				}
+			}
 		}
 	}
 

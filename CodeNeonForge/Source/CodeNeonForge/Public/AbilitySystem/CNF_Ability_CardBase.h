@@ -25,6 +25,10 @@ public:
 	 * 해당 카드의 실제 수치(BaseDamage, EnergyCost, ComboRole, bExhaust, bEthereal 등)를 채워 넣습니다. */
 	void SetCardData(const FCNF_CardDataRow& InRow);
 
+	/* ⭐️ 손패가 아닌 덱/외부 트리거(예: Havoc 아수라장)로 시전된 경우 커밋 전 취소 시 손패 롤백을 건너뛰는 플래그 */
+	UPROPERTY(BlueprintReadWrite, Category = "Card")
+	bool bBypassHandRollback = false;
+
 	// 마나 차감 적용 GameplayEffect (GE_ManaCost). SetByCaller "Data.ManaCost" 사용.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card")
 	TSubclassOf<UGameplayEffect> ManaCostEffectClass;

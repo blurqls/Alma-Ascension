@@ -6,6 +6,7 @@
 #include "UI/Dungeon/CNF_RelicFusionModal.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Components/TextBlock.h"
@@ -285,30 +286,9 @@ void UCNF_CampfireRestUI::ExecuteRestOption()
 	bActionInProgress = true;
 	SetCampfireButtonsEnabled(false);
 
-	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();
-	if (!PlayerChar)
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
-		CompleteAndProceed();
-		return;
-	}
-
-	if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
-	{
-		const float CurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-		const float NewHP = FMath::Min(MaxHP, CurrentHP + CalculatedHealAmount);
-
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
-
-		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
-		{
-			GI->PlayerCurrentHP = NewHP;
-			GI->PlayerMaxHP = MaxHP;
-			GI->SaveSession();
-		}
-
-		UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 휴식 실행 완료 및 세이브 저장: HP %0.f → %0.f (회복량: +%0.f)"),
-			CurrentHP, NewHP, CalculatedHealAmount);
+		PC->Server_ExecuteCampfireRest();
 	}
 
 	CompleteAndProceed();
@@ -410,6 +390,12 @@ void UCNF_CampfireRestUI::CompleteAndProceed()
 	}
 
 	OnCampfireCompleted.Broadcast();
+
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+	{
+		PC->Server_FinishCampfire();
+	}
+
 	ClosePopup();
 }
 

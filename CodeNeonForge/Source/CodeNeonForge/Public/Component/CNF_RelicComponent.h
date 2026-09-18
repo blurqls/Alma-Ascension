@@ -80,6 +80,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	bool TryConsumeResurrectRelic(float MaxHealth, float& OutHealAmount, FName& OutRelicID);
 
+	/* 만료되거나 소모된 비활성 유물을 목록과 카운터 맵에서 완전히 정리(Prune) */
+	UFUNCTION(BlueprintCallable, Category = "Relic")
+	void PruneInactiveRelics();
+
 	
 
 	UPROPERTY(BlueprintAssignable, Category = "Relic|Delegates")

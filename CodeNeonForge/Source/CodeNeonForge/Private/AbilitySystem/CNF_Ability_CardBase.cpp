@@ -187,7 +187,7 @@ void UCNF_Ability_CardBase::EndAbility(
 		PendingHitTargets.Reset();
 		PendingCameraShakeIntensities.Reset();
 
-		if (!bAbilityCommitted)
+		if (!bAbilityCommitted && !bBypassHandRollback)
 		{
 			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
 			{
@@ -209,6 +209,9 @@ void UCNF_Ability_CardBase::EndAbility(
 				}
 			}
 		}
+
+		// 플래그 리셋 (InstancedPerActor 인스턴스 재사용 대비)
+		bBypassHandRollback = false;
 	}
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);

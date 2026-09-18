@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Component/CNF_PotionComponent.h"
+#include "CodeNeonForge.h"
 #include "AbilitySystemInterface.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
@@ -70,7 +71,7 @@ void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
 {
 	if (!PotionSlots.IsValidIndex(SlotIndex))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] ClearSlot: 유효하지 않은 슬롯 인덱스 %d (총 슬롯: %d)"), SlotIndex, PotionSlots.Num());
+		UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] ClearSlot: 유효하지 않은 슬롯 인덱스 %d (총 슬롯: %d)"), SlotIndex, PotionSlots.Num());
 		return;
 	}
 	PotionSlots[SlotIndex].PotionID = NAME_None;
@@ -172,8 +173,10 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 			{
-				if (!TargetChar->IsAlive())
+				ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner());
+				if (!TargetChar->IsAlive() || (OwnerChar && TargetChar->GetTeamID() == OwnerChar->GetTeamID()))
 				{
+					UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] DebuffWeak 물약: 대상이 사망했거나 아군이므로 사용 거부"));
 					return false;
 				}
 			}
@@ -200,8 +203,10 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 			{
-				if (!TargetChar->IsAlive())
+				ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner());
+				if (!TargetChar->IsAlive() || (OwnerChar && TargetChar->GetTeamID() == OwnerChar->GetTeamID()))
 				{
+					UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] Poison 물약: 대상이 사망했거나 아군이므로 사용 거부"));
 					return false;
 				}
 			}
@@ -233,8 +238,10 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 			{
-				if (!TargetChar->IsAlive())
+				ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner());
+				if (!TargetChar->IsAlive() || (OwnerChar && TargetChar->GetTeamID() == OwnerChar->GetTeamID()))
 				{
+					UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] BombDamage 물약: 대상이 사망했거나 아군이므로 사용 거부"));
 					return false;
 				}
 			}
@@ -270,7 +277,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 		case ECNF_PotionEffectType::Resurrect:
 		{
 			// 부활 물약은 수동 사용 불가 — 플레이어가 치명상을 입었을 때 자동 발동
-			UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] 부활 물약은 직접 마실 수 없습니다. 치명상을 입었을 때 자동으로 발동됩니다."));
+			UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] 부활 물약은 직접 마실 수 없습니다. 치명상을 입었을 때 자동으로 발동됩니다."));
 			return false;
 		}
 	}
@@ -366,7 +373,7 @@ bool UCNF_PotionComponent::TryConsumeResurrectPotion(float MaxHealth, float& Out
 			const float Ratio = (Row && Row->Value > 0.0f) ? Row->Value : 0.3f;
 			OutHealAmount = FMath::Max(1.0f, MaxHealth * Ratio);
 
-			UE_LOG(LogTemp, Warning, TEXT("[PotionComponent] 부활 물약(%s) 자동 발동! 슬롯=%d, 회복량=%.0f (최대 체력의 %.0f%%)"),
+			UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] 부활 물약(%s) 자동 발동! 슬롯=%d, 회복량=%.0f (최대 체력의 %.0f%%)"),
 				*SlotPotionID.ToString(), i, OutHealAmount, Ratio * 100.0f);
 
 			ClearSlot(i);

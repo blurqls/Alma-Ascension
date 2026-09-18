@@ -3,6 +3,7 @@
 #include "UI/Dungeon/CNF_CardUpgradeModal.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
+#include "Character/CNF_PlayerController.h"
 #include "Component/CNF_DeckComponent.h"
 #include "UI/CNF_CardWidget.h"
 #include "Components/TextBlock.h"
@@ -374,23 +375,30 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	const int32 TargetIndex = SelectedDeckIndex;
 	SelectedDeckIndex = INDEX_NONE;
 
-	// 🛡️ DeckComponent에 단일 위임하여 MasterDeck, Deck, Hand/Discard/Exhaust, GI->MasterDeckCardIDs 원자적 강화 및 세이브 동기화
-	APlayerController* PC = GetOwningPlayer();
-	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
-	UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
-	if (DeckComp)
+	// 🛡️ 서버 RPC를 통해 서버 권한으로 마스터 덱/세이브 동기화 수행
+	APlayerController* OwningPC = GetOwningPlayer();
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(OwningPC))
 	{
-		DeckComp->UpgradeCardInDeck(TargetIndex);
-		UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent 원자적 카드 강화 완료: %s → %s (인덱스 %d)"),
-			*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
+		PC->Server_ExecuteCampfireUpgrade(TargetIndex);
 	}
 	else
 	{
-		GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
-		GI->SaveSession();
+		ACNF_CharacterBase* PlayerChar = OwningPC ? Cast<ACNF_CharacterBase>(OwningPC->GetPawn()) : nullptr;
+		UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+		if (DeckComp)
+		{
+			DeckComp->UpgradeCardInDeck(TargetIndex);
+			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent 로컬 카드 강화 완료: %s → %s (인덱스 %d)"),
+				*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
+		}
+		else
+		{
+			GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
+			GI->SaveSession();
+		}
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정 및 세이브 저장 완료: %s → %s (덱 %d번)"),
+	UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] 카드 영구 제련 확정 완료: %s → %s (덱 %d번)"),
 		*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
 
 	OnCardUpgraded.Broadcast(UpgradedCardID);

@@ -165,6 +165,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Node")
 	bool IsAwaitingRewardChoice() const { return bAwaitingRewardChoice; }
 
+	/* 휴식터(Campfire) 노드에서 1회 행동(휴식/제련)을 아직 수행하지 않았는지 여부. RPC 검증용. */
+	UFUNCTION(BlueprintPure, Category = "Node")
+	bool IsAwaitingCampfireAction() const { return !bCampfireActionConsumed; }
+
+	void ConsumeCampfireAction() { bCampfireActionConsumed = true; }
+
 	/* CardID 가 현재 제시된 보상 카드 후보 중 하나이거나 NAME_None(스킵)인지. RPC 검증용. */
 	UFUNCTION(BlueprintPure, Category = "Node")
 	bool IsValidRewardCard(FName CardID) const { return CardID.IsNone() || PendingRoomReward.CardDraftOptions.Contains(CardID); }
@@ -248,4 +254,7 @@ private:
 
 	/* 지도에서 다음 노드를 고르는 중인지 (현재 노드 완료 ~ SelectMapNode 확정 전까지). */
 	bool bAwaitingMapSelection = false;
+
+	/* 현재 휴식터 노드에서 휴식 또는 제련 행동을 이미 소모했는지 여부. */
+	bool bCampfireActionConsumed = false;
 };

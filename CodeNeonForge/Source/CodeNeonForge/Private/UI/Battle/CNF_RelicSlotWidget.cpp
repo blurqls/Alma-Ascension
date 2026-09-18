@@ -2,6 +2,7 @@
 
 
 #include "UI/Battle/CNF_RelicSlotWidget.h"
+#include "CodeNeonForge.h"
 #include "UI/Battle/CNF_RelicBarWidget.h"
 #include "Components/Image.h"
 
@@ -43,7 +44,7 @@ void UCNF_RelicSlotWidget::NativeOnMouseEnter(const FGeometry& InGeometry, const
 {
 	Super::NativeOnMouseEnter(InGeometry, InMouseEvent);
 
-	UE_LOG(LogTemp, Warning, TEXT("[RelicSlot] MouseEnter: RelicID=%s, OwnerBar=%s"),
+	UE_LOG(LogCNF, Verbose, TEXT("[RelicSlot] MouseEnter: RelicID=%s, OwnerBar=%s"),
 		*RelicID.ToString(), OwnerBar.IsValid() ? TEXT("valid") : TEXT("NULL"));
 
 	if (OwnerBar.IsValid())
@@ -56,7 +57,7 @@ void UCNF_RelicSlotWidget::NativeOnMouseLeave(const FPointerEvent& InMouseEvent)
 {
 	Super::NativeOnMouseLeave(InMouseEvent);
 
-	UE_LOG(LogTemp, Warning, TEXT("[RelicSlot] MouseLeave: RelicID=%s"), *RelicID.ToString());
+	UE_LOG(LogCNF, Verbose, TEXT("[RelicSlot] MouseLeave: RelicID=%s"), *RelicID.ToString());
 
 	if (OwnerBar.IsValid())
 	{

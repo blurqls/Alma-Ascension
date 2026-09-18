@@ -83,7 +83,7 @@ public:
 
 	/* 카드 드래프트 창에서 카드를 선택하거나 스킵했을 때 호출되어 카드 행을 완료 상태로 갱신 */
 	UFUNCTION(BlueprintCallable, Category = "Reward")
-	void MarkCardRewardClaimed();
+	void MarkCardRewardClaimed(FName InChosenCardID = NAME_None);
 
 	/* 카드 드래프트 창을 취소(스킵)하고 보상 화면으로 복귀했을 때 카드 버튼을 다시 활성화 */
 	UFUNCTION(BlueprintCallable, Category = "Reward")
@@ -93,6 +93,7 @@ private:
 	// ─── 내부 상태 및 이벤트 핸들러 ─────────────────────────────────────────────
 
 	FCNF_BattleReward CachedReward;
+	FName ClaimedCardID = NAME_None;
 	bool bGoldClaimed   = false;
 	bool bPotionClaimed = false;
 	bool bRelicClaimed  = false;

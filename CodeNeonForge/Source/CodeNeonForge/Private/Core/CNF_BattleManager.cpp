@@ -427,7 +427,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 			const float CurHealth = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			const float MaxHealthVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
 			const float CurBlockVal = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
-			UE_LOG(LogTemp, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Block=%.0f, Weak=%.0f, Vuln=%.0f, Poison=%.0f)"),
+			UE_LOG(LogCNF, Log, TEXT("[Battle]   %s HP: %.1f/%.1f (Block=%.0f, Weak=%.0f, Vuln=%.0f, Poison=%.0f)"),
 				*Combatant->GetName(), CurHealth, MaxHealthVal, CurBlockVal,
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()),
 				CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute()),
@@ -457,7 +457,7 @@ void ACNF_BattleManager::StartPlayerTurn()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_BattleManager::EndPlayerTurn()
 {
-	if (!HasAuthority() || !PlayerCharacter)
+	if (!HasAuthority() || !PlayerCharacter || !bIsPlayerTurn || bBattleFinished || CurrentBattleState != ECNF_BattleState::PlayerTurn)
 	{
 		return;
 	}
@@ -514,10 +514,27 @@ void ACNF_BattleManager::ExecuteEnemyIntents()
 
 		if (Combatant->IsAlive())
 		{
-			// 적 턴 시작 시 방어도 0 리셋
-			if (UAbilitySystemComponent* EnemyASC = Combatant->GetAbilitySystemComponent())
+			// 적 턴 시작 시 방어도 0 리셋 (바리케이드 버프 보유 시 방어도 유지)
+			bool bHasBarricade = false;
+			for (const FCNF_TurnTriggerBuff& Buff : Combatant->ActiveTurnBuffs)
 			{
-				EnemyASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+				if (Buff.EffectType == ECNF_TurnBuffEffect::Barricade)
+				{
+					bHasBarricade = true;
+					break;
+				}
+			}
+
+			if (!bHasBarricade)
+			{
+				if (UAbilitySystemComponent* EnemyASC = Combatant->GetAbilitySystemComponent())
+				{
+					EnemyASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
+				}
+			}
+			else
+			{
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 몬스터(%s) 바리케이드 발동: 턴 시작 시 방어도 유지"), *Combatant->GetName());
 			}
 
 			PendingEnemyActionQueue.Add(Combatant);

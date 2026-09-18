@@ -62,6 +62,18 @@ public:
 	UFUNCTION(Server, Reliable, WithValidation)
 	void Server_PurchaseCardRemoval(FName CardID, int32 Price);
 
+	/* 휴식터(모닥불) 휴식 실행 RPC (서버 권한 검증 및 체력 회복) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_ExecuteCampfireRest();
+
+	/* 휴식터(모닥불) 카드 제련 실행 RPC (서버 권한 검증 및 카드 강화) */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_ExecuteCampfireUpgrade(int32 DeckIndex);
+
+	/* 휴식터(모닥불) 종료 및 다음 층 전이 통보 RPC */
+	UFUNCTION(Server, Reliable, WithValidation)
+	void Server_FinishCampfire();
+
 	/* 개발자 디버그 치트 위젯 클래스 (WBP_DebugCheatMenu) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Debug")
 	TSubclassOf<UUserWidget> DebugCheatMenuClass;
@@ -82,6 +94,9 @@ public:
 
 	/* 플레이어가 현재 상점 노드에 유효하게 체류 중인지 검증 (상점 구매 RPC 검증용) */
 	bool IsPlayerInActiveShopNode() const;
+
+	/* 플레이어가 현재 휴식터 노드에 유효하게 체류 중인지 검증 (캠프파이어 RPC 검증용) */
+	bool IsPlayerInActiveCampfireNode() const;
 
 protected:
 	virtual void BeginPlay() override;

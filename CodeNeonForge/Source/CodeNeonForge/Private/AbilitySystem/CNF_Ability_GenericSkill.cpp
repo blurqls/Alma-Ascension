@@ -255,6 +255,7 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 										EffectiveRow.CardID = TopCardID;
 										EffectiveRow.EnergyCost = 0;
 										AbilityInstance->SetCardData(EffectiveRow);
+										AbilityInstance->bBypassHandRollback = true;
 									}
 
 									FGameplayEventData EventData;
@@ -268,9 +269,12 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 					}
 				}
 
-				// 시전 후 무조건 소멸(Exhaust) 덱으로 이동
-				DeckComp->ExhaustPile.Add(TopCardID);
-				DeckComp->HandleCardExhaustedEffects(TopCardID);
+				// 시전 후 무조건 소멸(Exhaust) 덱으로 이동 (중복 방어)
+				if (!DeckComp->ExhaustPile.Contains(TopCardID))
+				{
+					DeckComp->ExhaustPile.Add(TopCardID);
+					DeckComp->HandleCardExhaustedEffects(TopCardID);
+				}
 
 				UE_LOG(LogCNF, Log, TEXT("[GenericSkill] 아수라장(Havoc) 성공: 덱 맨 위 카드(%s) 무료 시전 후 소멸!"), *TopCardID.ToString());
 			}

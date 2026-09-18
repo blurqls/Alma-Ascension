@@ -2,6 +2,7 @@
 
 
 #include "UI/Dungeon/CNF_EnemyIntentDescription.h"
+#include "CodeNeonForge.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Character/CNF_AIController.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
@@ -175,7 +176,7 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 
 void UCNF_EnemyIntentDescription::UpdateFromRelic(const FText& RelicName, const FText& RelicDescription, UTexture2D* RelicIcon)
 {
-	UE_LOG(LogTemp, Warning, TEXT("[RelicDesc] 바인딩 상태 - RelicNameText=%s, IntentNameText=%s, RelicDescText=%s, IntentDescriptionText=%s"),
+	UE_LOG(LogCNF, Verbose, TEXT("[RelicDesc] 바인딩 상태 - RelicNameText=%s, IntentNameText=%s, RelicDescText=%s, IntentDescriptionText=%s"),
 		RelicNameText ? TEXT("O") : TEXT("X"),
 		IntentNameText ? TEXT("O") : TEXT("X"),
 		RelicDescText ? TEXT("O") : TEXT("X"),

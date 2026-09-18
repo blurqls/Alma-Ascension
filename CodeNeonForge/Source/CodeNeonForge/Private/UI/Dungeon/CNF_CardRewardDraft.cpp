@@ -203,36 +203,7 @@ void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 	}
 	bIsProcessingSelection = true;
 
-	if (UCNF_GameInstance* GI = GetCNFGameInstance())
-	{
-		GI->AddCardToDeck(ChosenCardID);
-		UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 마스터 목록에 추가 완료: %s (현재 목록 크기: %d장)"),
-			*ChosenCardID.ToString(), GI->MasterDeckCardIDs.Num());
-	}
-
-	// GameInstance::MasterDeckCardIDs 는 "다음에 캐릭터가 스폰될 때 주입될 마스터 목록"일 뿐이라
-	// (ACNF_CharacterBase::BeginPlay 에서 딱 한 번만 주입됨), 이미 스폰되어 이번 런을 진행 중인
-	// 캐릭터의 DeckComponent 에는 자동으로 반영되지 않는다. 지금 뽑고 있는 덱에도 즉시 반영되도록
-	// 살아있는 플레이어 캐릭터의 DeckComponent 에 직접 추가한다.
-	if (APlayerController* PC = GetOwningPlayer())
-	{
-		if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
-		{
-			if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
-			{
-				DeckComp->AddCardToDeck(ChosenCardID);
-				UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 진행 중인 DeckComponent 에도 즉시 반영: %s"), *ChosenCardID.ToString());
-			}
-			else
-			{
-				UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] DeckComponent를 찾지 못함 - 이번 런에는 반영 안 됨"));
-			}
-		}
-		else
-		{
-			UE_LOG(LogCNF, Warning, TEXT("[CardRewardDraft] PC->GetPawn() 캐스트 실패 - 이번 런에는 반영 안 됨"));
-		}
-	}
+	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 선택: %s (서버 확정 RPC로 전달 준비)"), *ChosenCardID.ToString());
 
 	OnCardRewardSelected.Broadcast(ChosenCardID);
 	ClosePopup();

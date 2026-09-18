@@ -2,6 +2,7 @@
 
 
 #include "UI/Battle/CNF_RelicBarWidget.h"
+#include "CodeNeonForge.h"
 #include "UI/Battle/CNF_RelicSlotWidget.h"
 #include "UI/Dungeon/CNF_EnemyIntentDescription.h"
 #include "Component/CNF_RelicComponent.h"
@@ -39,7 +40,7 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 {
 	if (!RelicDescriptionClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[RelicBar] ShowRelicDescription: RelicDescriptionClass가 비어 있음. WBP_RelicBarWidget에서 지정하세요."));
+		UE_LOG(LogCNF, Warning, TEXT("[RelicBar] ShowRelicDescription: RelicDescriptionClass가 비어 있음. WBP_RelicBarWidget에서 지정하세요."));
 		return;
 	}
 
@@ -49,14 +50,14 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 		RelicDescription = CreateWidget<UCNF_EnemyIntentDescription>(GetOwningPlayer(), RelicDescriptionClass);
 		if (!RelicDescription)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] ShowRelicDescription: CreateWidget 실패(GetOwningPlayer=%s)."),
+			UE_LOG(LogCNF, Warning, TEXT("[RelicBar] ShowRelicDescription: CreateWidget 실패(GetOwningPlayer=%s)."),
 				GetOwningPlayer() ? TEXT("valid") : TEXT("NULL"));
 			return;
 		}
 		RelicDescription->AddToViewport(1000);
 		// 위쪽-중앙(0.5, 0.0)을 기준으로 삼으면 기준 위치의 '바로 아래·가로 중앙'에 패널이 놓인다.
 		RelicDescription->SetAlignmentInViewport(FVector2D(0.5f, 0.0f));
-		UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 설명 패널 생성 및 뷰포트 추가 완료."));
+		UE_LOG(LogCNF, Log, TEXT("[RelicBar] 설명 패널 생성 및 뷰포트 추가 완료."));
 	}
 
 	RelicDescription->UpdateFromRelic(Name, Description, Icon);
@@ -81,7 +82,7 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 	RelicDescription->SetVisibility(ESlateVisibility::HitTestInvisible);
 	RelicDescription->SetPositionInViewport(FinalPos, false);
 
-	UE_LOG(LogTemp, Warning, TEXT("[RelicBar] ShowRelicDescription: Name='%s' Desc='%s' Icon=%s | Final=(%.0f,%.0f) PanelW=%.0f"),
+	UE_LOG(LogCNF, Log, TEXT("[RelicBar] ShowRelicDescription: Name='%s' Desc='%s' Icon=%s | Final=(%.0f,%.0f) PanelW=%.0f"),
 		*Name.ToString(), *Description.ToString(), Icon ? TEXT("있음") : TEXT("없음(NULL)"),
 		FinalPos.X, FinalPos.Y, PanelSize.X);
 }
@@ -138,7 +139,7 @@ void UCNF_RelicBarWidget::RefreshRelics()
 
 	if (!RelicSlotClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[RelicBar] RelicSlotClass가 지정되지 않았습니다. WBP_RelicBar에서 WBP_RelicSlot을 지정하세요."));
+		UE_LOG(LogCNF, Warning, TEXT("[RelicBar] RelicSlotClass가 지정되지 않았습니다. WBP_RelicBar에서 WBP_RelicSlot을 지정하세요."));
 		SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
@@ -165,12 +166,12 @@ void UCNF_RelicBarWidget::RefreshRelics()
 			Name        = Row->RelicName;
 			Description = Row->Description;
 
-			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 행 찾음: ID=%s Name='%s' Desc='%s'"),
+			UE_LOG(LogCNF, Log, TEXT("[RelicBar] 행 찾음: ID=%s Name='%s' Desc='%s'"),
 				*Item.RelicID.ToString(), *Name.ToString(), *Description.ToString());
 		}
 		else
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[RelicBar] 데이터 행 없음: ID=%s (DT에 해당 행이 없음)"),
+			UE_LOG(LogCNF, Warning, TEXT("[RelicBar] 데이터 행 없음: ID=%s (DT에 해당 행이 없음)"),
 				*Item.RelicID.ToString());
 		}
 
@@ -181,7 +182,7 @@ void UCNF_RelicBarWidget::RefreshRelics()
 
 	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 
-	UE_LOG(LogTemp, Warning, TEXT("[RelicBar] RefreshRelics: 슬롯 %d개 생성. RelicDescriptionClass=%s"),
+	UE_LOG(LogCNF, Log, TEXT("[RelicBar] RefreshRelics: 슬롯 %d개 생성. RelicDescriptionClass=%s"),
 		Box_Relics->GetChildrenCount(), RelicDescriptionClass ? TEXT("지정됨") : TEXT("비어있음(NULL)"));
 }
 

@@ -2,6 +2,7 @@
 
 
 #include "UI/Lobby/CNF_LobbyWidget.h"
+#include "CodeNeonForge.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
@@ -125,7 +126,7 @@ void UCNF_LobbyWidget::OnCodexClicked()
 {
 	if (!CodexUIClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[LobbyWidget] CodexUIClass is null! Check BP_LobbyWidget."));
+		UE_LOG(LogCNF, Warning, TEXT("[LobbyWidget] CodexUIClass is null! Check BP_LobbyWidget."));
 	}
 	ShowUI(CodexUIClass, CodexUIInstance);
 }
@@ -135,7 +136,7 @@ void UCNF_LobbyWidget::OnSettingClicked()
 {
 	if (!SettingUIClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[LobbyWidget] SettingUIClass is null! Check BP_LobbyWidget."));
+		UE_LOG(LogCNF, Warning, TEXT("[LobbyWidget] SettingUIClass is null! Check BP_LobbyWidget."));
 	}
 	ShowUI(SettingUIClass, SettingUIInstance);
 }
@@ -152,7 +153,7 @@ void UCNF_LobbyWidget::ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UI
 {
 	if (!UIClass)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("UI 클래스가 등록되지 않았습니다! 블루프린트를 확인하세요."));
+		UE_LOG(LogCNF, Warning, TEXT("UI 클래스가 등록되지 않았습니다! 블루프린트를 확인하세요."));
 		return;
 	}
 	

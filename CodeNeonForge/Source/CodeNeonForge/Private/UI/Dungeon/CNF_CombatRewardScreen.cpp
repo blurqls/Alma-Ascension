@@ -468,8 +468,9 @@ void UCNF_CombatRewardScreen::OnCardClicked()
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 드래프트 요청"));
 }
 
-void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
+void UCNF_CombatRewardScreen::MarkCardRewardClaimed(FName InChosenCardID)
 {
+	ClaimedCardID = InChosenCardID;
 	bCardClaimed = true;
 	if (CardRewardText)
 	{
@@ -488,7 +489,7 @@ void UCNF_CombatRewardScreen::MarkCardRewardClaimed()
 	{
 		Btn_Proceed->SetIsEnabled(true);
 	}
-	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 수령 완료 처리됨"));
+	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 카드 보상 수령 완료 처리됨: %s"), *ClaimedCardID.ToString());
 }
 
 void UCNF_CombatRewardScreen::ReEnableCardRewardButton()
@@ -525,7 +526,7 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 		OnRelicClicked();
 	}
 
-	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 계속 진행하기 (PROCEED) 클릭 ➔ 다음 층 전이"));
+	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 계속 진행하기 (PROCEED) 클릭 ➔ 다음 층 전이 (선택 카드=%s)"), *ClaimedCardID.ToString());
 	OnCombatRewardProceeded.Broadcast();
 
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
@@ -538,7 +539,7 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 	{
 		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 		{
-			PC->Server_ConfirmRoomReward(NAME_None);
+			PC->Server_ConfirmRoomReward(ClaimedCardID);
 		}
 	}
 	else

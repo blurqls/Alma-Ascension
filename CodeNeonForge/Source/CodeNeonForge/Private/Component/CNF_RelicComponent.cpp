@@ -414,6 +414,9 @@ void UCNF_RelicComponent::OnBattleStart()
 
 	OnRelicBattleStartBonus.Broadcast(TotalBonus);
 
+	// 만료된 시한부 유물 정리(Prune) 및 UI 갱신
+	PruneInactiveRelics();
+
 	// 전투 개시 시점(폰 빙의·유물 주입·HUD 생성 모두 완료된 이후)에 UI 강제 갱신 → 시작 유물이 바에 안 뜨던 문제 해결
 	OnRelicsChanged.Broadcast();
 }
@@ -514,6 +517,7 @@ void UCNF_RelicComponent::OnBattleEnd()
 	}
 
 	OnRelicBattleEndHeal.Broadcast(TotalHeal);
+	PruneInactiveRelics();
 }
 
 bool UCNF_RelicComponent::TryConsumeResurrectRelic(float MaxHealth, float& OutHealAmount, FName& OutRelicID)
@@ -561,10 +565,37 @@ bool UCNF_RelicComponent::TryConsumeResurrectRelic(float MaxHealth, float& OutHe
 			UE_LOG(LogCNF, Warning, TEXT("[RelicComponent] 부활 성유물(%s) 발동! 회복량=%.0f (소모 여부=%s)"),
 				*OutRelicID.ToString(), OutHealAmount, bShouldConsume ? TEXT("True") : TEXT("False"));
 
-			OnRelicsChanged.Broadcast();
+			if (bShouldConsume)
+			{
+				PruneInactiveRelics();
+			}
+			else
+			{
+				OnRelicsChanged.Broadcast();
+			}
 			return true;
 		}
 	}
 
 	return false;
+}
+
+void UCNF_RelicComponent::PruneInactiveRelics()
+{
+	bool bPruned = false;
+	for (int32 i = Relics.Num() - 1; i >= 0; --i)
+	{
+		if (!Relics[i].bIsActive)
+		{
+			CardPlayCounters.Remove(Relics[i].RelicID);
+			Relics.RemoveAt(i);
+			bPruned = true;
+		}
+	}
+
+	if (bPruned)
+	{
+		UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 비활성화/만료된 유물 정리(Prune) 완료 (남은 유물: %d개)"), Relics.Num());
+		OnRelicsChanged.Broadcast();
+	}
 }

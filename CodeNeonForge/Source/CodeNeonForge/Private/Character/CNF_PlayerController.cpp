@@ -139,12 +139,29 @@ bool ACNF_PlayerController::IsPlayerInActiveShopNode() const
 	return CurrentNode.NodeType == ECNF_NodeType::Shop;
 }
 
+bool ACNF_PlayerController::IsPlayerInActiveCampfireNode() const
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	if (!NM || NM->IsAwaitingMapSelection() || NM->IsAwaitingStageClearChoice() || NM->IsAwaitingRewardChoice())
+	{
+		return false;
+	}
+
+	FCNF_MapNode CurrentNode;
+	if (!NM->FindMapNode(NM->FloorInStage - 1, NM->CurrentMapColumn, CurrentNode))
+	{
+		return false;
+	}
+
+	return CurrentNode.NodeType == ECNF_NodeType::Campfire;
+}
+
 // ─── Server_PlayCardAbility ─────────────────────
 
 bool ACNF_PlayerController::Server_PlayCardAbility_Validate(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
 {
-	// 🛡️ 기본 패킷 무결성 검증 (빈 카드 ID 전송 방어)
-	return !ExpectedCardID.IsNone();
+	// 🛡️ 기본 패킷 무결성 검증 (빈 카드 ID 및 비정상 손패 인덱스 전송 방어)
+	return !ExpectedCardID.IsNone() && HandIndex >= 0 && HandIndex < 20;
 }
 
 void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandIndex, ACNF_CharacterBase* TargetChar, FName ExpectedCardID)
@@ -320,7 +337,8 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 bool ACNF_PlayerController::Server_UsePotion_Validate(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
 {
-	return SlotIndex >= 0;
+	// 🛡️ 슬롯 인덱스 유효 범위(0~2) 검증
+	return SlotIndex >= 0 && SlotIndex < 3;
 }
 
 void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
@@ -372,9 +390,9 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 	ACNF_BattleManager* BM = GetBattleManager();
 	if (BM)
 	{
-		if (!BM->bIsPlayerTurn || BM->bBattleFinished)
+		if (!BM->bIsPlayerTurn || BM->bBattleFinished || BM->CurrentBattleState != ECNF_BattleState::PlayerTurn)
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_EndPlayerTurn: 이미 턴이 종료되었거나 전투 완료됨 ➔ 무시"));
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_EndPlayerTurn: 이미 턴이 종료되었거나 유효하지 않은 턴 상태 ➔ 무시"));
 			return;
 		}
 
@@ -390,7 +408,8 @@ void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()
 
 bool ACNF_PlayerController::Server_SelectDungeonNode_Validate(int32 OptionIndex)
 {
-	return OptionIndex >= 0;
+	// 🛡️ 던전 노드 선택지 인덱스 범위(0~2) 검증
+	return OptionIndex >= 0 && OptionIndex < 3;
 }
 
 void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 OptionIndex)
@@ -477,7 +496,7 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 
 bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone() || !IsPlayerInActiveShopNode())
+	if (CardID.IsNone() || Price < 0 || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -544,7 +563,7 @@ void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID,
 
 bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int32 Price)
 {
-	if (RelicID.IsNone() || !IsPlayerInActiveShopNode())
+	if (RelicID.IsNone() || Price < 0 || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -616,7 +635,7 @@ void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicI
 
 bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, int32 Price)
 {
-	if (PotionID.IsNone() || !IsPlayerInActiveShopNode())
+	if (PotionID.IsNone() || Price < 0 || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -681,7 +700,7 @@ void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName Potio
 
 bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, int32 Price)
 {
-	if (CardID.IsNone() || !IsPlayerInActiveShopNode())
+	if (CardID.IsNone() || Price < 0 || !IsPlayerInActiveShopNode())
 	{
 		return false;
 	}
@@ -739,5 +758,120 @@ void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName Card
 	GI->SaveSession();
 	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 상점 카드 제거 처리 완료: %s (실제 차감: %dG, 남은 골드: %dG)"),
 		*CardID.ToString(), ActualCost, GI->PlayerGold);
+}
+
+// ─── Server_ExecuteCampfireRest ─────────────────
+
+bool ACNF_PlayerController::Server_ExecuteCampfireRest_Validate()
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	return IsPlayerInActiveCampfireNode() && NM && NM->IsAwaitingCampfireAction();
+}
+
+void ACNF_PlayerController::Server_ExecuteCampfireRest_Implementation()
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	if (!NM || !NM->IsAwaitingCampfireAction())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ExecuteCampfireRest: 이미 캠프파이어 행동을 소모함"));
+		return;
+	}
+
+	NM->ConsumeCampfireAction();
+
+	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
+	if (!PlayerChar)
+	{
+		return;
+	}
+
+	if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
+	{
+		UWorld* World = GetWorld();
+		UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+
+		const float CurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+		const float HealRatio = (GI && GI->AscensionLevel >= 5) ? 0.25f : 0.30f;
+		const float HealAmount = FMath::RoundToFloat(MaxHP * HealRatio);
+		const float NewHP = FMath::Min(MaxHP, CurrentHP + HealAmount);
+
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
+
+		if (GI)
+		{
+			GI->PlayerCurrentHP = NewHP;
+			GI->PlayerMaxHP = MaxHP;
+			GI->SaveSession();
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 권한 휴식 실행 완료: HP %.0f → %.0f (+%.0f)"), CurrentHP, NewHP, HealAmount);
+	}
+}
+
+// ─── Server_ExecuteCampfireUpgrade ──────────────
+
+bool ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Validate(int32 DeckIndex)
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	if (!IsPlayerInActiveCampfireNode() || !NM || !NM->IsAwaitingCampfireAction() || DeckIndex < 0)
+	{
+		return false;
+	}
+
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	return GI && GI->MasterDeckCardIDs.IsValidIndex(DeckIndex);
+}
+
+void ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Implementation(int32 DeckIndex)
+{
+	ACNF_NodeManager* NM = GetNodeManager();
+	if (!NM || !NM->IsAwaitingCampfireAction())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ExecuteCampfireUpgrade: 이미 캠프파이어 행동을 소모함"));
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
+	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(DeckIndex))
+	{
+		return;
+	}
+
+	NM->ConsumeCampfireAction();
+
+	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
+	UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
+	if (DeckComp)
+	{
+		DeckComp->UpgradeCardInDeck(DeckIndex);
+	}
+	else
+	{
+		const FName CardID = GI->MasterDeckCardIDs[DeckIndex];
+		const FName UpgradedCardID = FCNF_CardDataRow::MakeUpgradedCardID(CardID);
+		GI->MasterDeckCardIDs[DeckIndex] = UpgradedCardID;
+		GI->SaveSession();
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 서버 권한 카드 제련 실행 완료: DeckIndex=%d"), DeckIndex);
+}
+
+// ─── Server_FinishCampfire ──────────────────────
+
+bool ACNF_PlayerController::Server_FinishCampfire_Validate()
+{
+	return IsPlayerInActiveCampfireNode();
+}
+
+void ACNF_PlayerController::Server_FinishCampfire_Implementation()
+{
+	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 휴식터 종료 통보 수신 ➔ 노드 해결 통보"));
+	if (ACNF_NodeManager* NM = GetNodeManager())
+	{
+		NM->NotifyNodeResolved();
+	}
 }
 

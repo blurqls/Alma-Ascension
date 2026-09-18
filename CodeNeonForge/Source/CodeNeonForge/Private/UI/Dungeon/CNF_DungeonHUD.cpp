@@ -330,7 +330,7 @@ void ACNF_DungeonHUD::HandleCardRewardSelected(FName ChosenCardID)
 {
 	if (CombatRewardScreenInstance)
 	{
-		CombatRewardScreenInstance->MarkCardRewardClaimed();
+		CombatRewardScreenInstance->MarkCardRewardClaimed(ChosenCardID);
 	}
 	else
 	{

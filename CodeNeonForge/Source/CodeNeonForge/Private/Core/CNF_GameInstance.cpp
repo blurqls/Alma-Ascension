@@ -5,7 +5,6 @@
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_CharacterDataRow.h"
-#include "Animation/AnimMontage.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
 #include "PaperFlipbook.h"
 #include "Blueprint/UserWidget.h"
@@ -379,8 +378,7 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 	const TCHAR* UIClassPaths[] = {
 		TEXT("/Game/UI/WBP_CardWidget.WBP_CardWidget_C"),
 		TEXT("/Game/UI/Dungeon/WBP_CardListPopupUI.WBP_CardListPopupUI_C"),
-		TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C"),
-		TEXT("/Game/UI/Dungeon/WBP_RelicPopup.WBP_RelicPopup_C")
+		TEXT("/Game/UI/Dungeon/WBP_CardRemovalModal.WBP_CardRemovalModal_C")
 	};
 
 	for (const TCHAR* UIPath : UIClassPaths)
