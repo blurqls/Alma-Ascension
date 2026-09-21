@@ -118,6 +118,11 @@ void UCNF_LobbyWidget::NativeDestruct()
 
 void UCNF_LobbyWidget::OnGameStartClicked()
 {
+	if (Btn_GameStart)
+	{
+		Btn_GameStart->SetIsEnabled(false);
+	}
+
 	// Hall 레벨(마을/스테이징 허브)로 전환
 	UGameplayStatics::OpenLevel(this, TEXT("Hall"));
 }

@@ -435,12 +435,13 @@ UCNF_GameInstance* UCNF_CampfireRestUI::GetCNFGameInstance() const
 
 ACNF_CharacterBase* UCNF_CampfireRestUI::GetPlayerCharacter() const
 {
-	UWorld* World = GetWorld();
-	if (!World)
+	// 🛡️ 멀티플레이/클라이언트 환경에서 Host(0번 플레이어)의 캐릭터를 오참조하는 디싱크 방어
+	if (APlayerController* PC = GetOwningPlayer())
 	{
-		return nullptr;
+		return Cast<ACNF_CharacterBase>(PC->GetPawn());
 	}
 
-	APlayerController* PC = UGameplayStatics::GetPlayerController(World, 0);
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? UGameplayStatics::GetPlayerController(World, 0) : nullptr;
 	return PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;
 }

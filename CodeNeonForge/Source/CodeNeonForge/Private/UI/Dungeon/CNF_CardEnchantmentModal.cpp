@@ -232,7 +232,7 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 		ConfirmOverlay->SetVisibility(ESlateVisibility::Collapsed);
 	}
 
-	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
+	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
 	if (!GI) return;
 
 	if (!CardWidgetClass) return;
@@ -429,7 +429,7 @@ void UCNF_CardEnchantmentModal::ConfirmEnchantment()
 	SelectedCardID = NAME_None;
 	SelectedEnchantment = ECNF_CardEnchantment::None;
 
-	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetWorld()->GetGameInstance());
+	UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance());
 	if (GI)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EnchantmentModal] 카드 %s 에 마법 부여 %d 확정 적용 완료!"), *SavedCardID.ToString(), (int32)SavedEnchantment);

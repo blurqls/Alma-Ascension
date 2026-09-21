@@ -50,26 +50,34 @@ void ACNF_NPCBase::BeginPlay()
 void ACNF_NPCBase::OnOverlapBegin(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	if (OtherActor && OtherActor != this && OtherActor->IsA<APawn>())
+	if (OtherActor && OtherActor != this)
 	{
-		bPlayerInRange = true;
-		if (PromptWidgetComponent)
+		APawn* OverlapPawn = Cast<APawn>(OtherActor);
+		if (OverlapPawn && OverlapPawn->IsPlayerControlled())
 		{
-			PromptWidgetComponent->SetVisibility(true);
+			bPlayerInRange = true;
+			if (PromptWidgetComponent)
+			{
+				PromptWidgetComponent->SetVisibility(true);
+			}
+			UE_LOG(LogCNF, Log, TEXT("[NPC] 플레이어 접근 감지: %s (NPCID: %s)"), *GetName(), *NPCID.ToString());
 		}
-		UE_LOG(LogCNF, Log, TEXT("[NPC] 플레이어 접근 감지: %s (NPCID: %s)"), *GetName(), *NPCID.ToString());
 	}
 }
 
 void ACNF_NPCBase::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* OtherActor,
 	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
 {
-	if (OtherActor && OtherActor != this && OtherActor->IsA<APawn>())
+	if (OtherActor && OtherActor != this)
 	{
-		bPlayerInRange = false;
-		if (PromptWidgetComponent)
+		APawn* OverlapPawn = Cast<APawn>(OtherActor);
+		if (OverlapPawn && OverlapPawn->IsPlayerControlled())
 		{
-			PromptWidgetComponent->SetVisibility(false);
+			bPlayerInRange = false;
+			if (PromptWidgetComponent)
+			{
+				PromptWidgetComponent->SetVisibility(false);
+			}
 		}
 	}
 }
@@ -86,7 +94,7 @@ void ACNF_NPCBase::Interact(APlayerController* InteractingPC)
 		DialogueWidgetClass = UCNF_DialogueWidget::StaticClass();
 	}
 
-	if (!ActiveDialogueWidget || !ActiveDialogueWidget->IsInViewport())
+	if (!IsValid(ActiveDialogueWidget) || !ActiveDialogueWidget->IsInViewport())
 	{
 		ActiveDialogueWidget = CreateWidget<UCNF_DialogueWidget>(InteractingPC, DialogueWidgetClass);
 		if (ActiveDialogueWidget)

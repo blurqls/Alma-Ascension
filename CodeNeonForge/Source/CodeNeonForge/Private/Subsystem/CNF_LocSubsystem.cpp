@@ -343,6 +343,15 @@ void UCNF_LocSubsystem::LocalizeAllLiveWidgets()
 		return;
 	}
 
+	// 🛡️ 메모리 누수 방지: 파괴된 동적 위젯의 FObjectKey 스냅샷 정기 프루닝
+	for (auto It = WidgetSnaps.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().ResolveObjectPtr())
+		{
+			It.RemoveCurrent();
+		}
+	}
+
 	TArray<UUserWidget*> Widgets;
 	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UUserWidget::StaticClass(), false);
 	for (UUserWidget* UW : Widgets)

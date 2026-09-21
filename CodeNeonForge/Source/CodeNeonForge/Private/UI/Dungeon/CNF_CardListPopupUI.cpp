@@ -445,6 +445,14 @@ void UCNF_CardListPopupUI::OnCardWidgetClickedInGrid(UCNF_CardWidget* ClickedCar
 		return;
 	}
 
+	// ⭐️ 중복 카드가 여러 장 있을 때 항상 첫 번째 카드로 튀는 버그 방지:
+	// 위젯 생성 시 할당된 고유 그리드 인덱스(HandIndex)를 우선 직접 참조
+	if (CurrentlyDisplayedCardIDs.IsValidIndex(ClickedCard->HandIndex))
+	{
+		OpenDetailInspectView(ClickedCard->HandIndex);
+		return;
+	}
+
 	FName TargetBaseID;
 	bool bUpgraded = false;
 	int32 Level = 0;

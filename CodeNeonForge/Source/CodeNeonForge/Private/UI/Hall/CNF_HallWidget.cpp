@@ -62,8 +62,16 @@ void UCNF_HallWidget::OnDungeonStartClicked()
 	// 폴백: HallPlayerController를 찾지 못했으면 위젯 직접 로드 팝업
 	if (CharacterSelectUIClass)
 	{
+		static TWeakObjectPtr<UUserWidget> FallbackCharSelectWidget = nullptr;
+		if (FallbackCharSelectWidget.IsValid() && FallbackCharSelectWidget->IsInViewport())
+		{
+			FallbackCharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+			return;
+		}
+
 		if (UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(GetOwningPlayer(), CharacterSelectUIClass))
 		{
+			FallbackCharSelectWidget = CharSelectWidget;
 			CharSelectWidget->AddToViewport(100);
 			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
 			UE_LOG(LogCNF, Log, TEXT("[HallWidget] 던전 입장 버튼 클릭: 캐릭터 선택 UI(WBP_CharacterSelectUI) 폴백 팝업 완료"));

@@ -100,11 +100,19 @@ void ACNF_HallPlayerController::ToggleDebugMenu()
 
 void ACNF_HallPlayerController::OpenCharacterSelectUI()
 {
+	static TWeakObjectPtr<UUserWidget> ActiveCharSelectWidget = nullptr;
+	if (ActiveCharSelectWidget.IsValid() && ActiveCharSelectWidget->IsInViewport())
+	{
+		ActiveCharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+		return;
+	}
+
 	if (CharacterSelectUIClass)
 	{
 		UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(this, CharacterSelectUIClass);
 		if (CharSelectWidget)
 		{
+			ActiveCharSelectWidget = CharSelectWidget;
 			CharSelectWidget->AddToViewport(500);
 			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
 
