@@ -56,6 +56,10 @@ public:
 	/* 저장된(또는 시스템) 언어를 읽어 최초 적용. GameInstance::Init 후반부에서 1회 호출. */
 	void ApplyStartupLanguage();
 
+	/* 새로 뜨는 위젯의 WBP 텍스트를 첫 페인트 전에 즉시 현지화(한글이 잠깐 보이는 깜빡임 방지).
+	 * UCNF_PopupBaseUI::NativeConstruct 등 위젯 생성 시점에서 호출한다. */
+	void LocalizeWidgetNow(UUserWidget* UserWidget);
+
 	/* 모든 DataTable 의 FText 를 훑어 한글 원문이 채워진 번역 템플릿(Loc.template.json)을 생성.
 	 * ko 상태에서 실행 권장. 생성된 파일의 값만 번역해 Loc.en/ja.json 에 붙여넣으면 됨. */
 	void ExportTemplate();

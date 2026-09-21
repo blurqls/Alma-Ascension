@@ -113,6 +113,23 @@ void UCNF_CardRewardDraft::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UCNF_CardRewardDraft::OnLanguageRefreshed_Implementation()
+{
+	if (Text_Title)
+	{
+		Text_Title->SetText(CNFLOC("UI.CardReward.Title", "카드 보상을 선택하세요"));
+	}
+
+	// 스폰된 카드 위젯들의 이름/설명을 DataTable 에서 현재 언어로 다시 읽어 갱신
+	for (const TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->UpdateCardUI(CardDataTable);
+		}
+	}
+}
+
 void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 {
 	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)

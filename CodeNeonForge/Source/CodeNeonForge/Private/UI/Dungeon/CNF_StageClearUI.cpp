@@ -24,6 +24,20 @@ void UCNF_StageClearUI::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UCNF_StageClearUI::OnLanguageRefreshed_Implementation()
+{
+	// UI가 떠있지 않으면(전체 클리어 등) 갱신할 것이 없다.
+	if (GetVisibility() == ESlateVisibility::Collapsed)
+	{
+		return;
+	}
+
+	// 선택지 라벨을 현재 언어로 다시 평가한 뒤 버튼을 재구성한다(표시 중이면 항상 비-최종 상태).
+	NextStageLabel = CNFLOC("UI.StageClear.NextStage", "다음 스테이지로 진행");
+	ReturnToHallLabel = CNFLOC("UI.StageClear.ReturnHall", "진행 저장 후 Hall로 복귀");
+	HandleStageCleared(0, false);
+}
+
 void UCNF_StageClearUI::HandleStageCleared(int32 ClearedStageIndex, bool bIsFinalStage)
 {
 	// 전체 클리어(마지막 스테이지)는 선택지 없이 GameMode/NodeManager 가 자동으로 Hall 로 이동시키므로

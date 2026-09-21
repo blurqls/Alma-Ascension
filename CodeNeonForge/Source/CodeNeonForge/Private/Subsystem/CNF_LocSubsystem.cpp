@@ -353,6 +353,17 @@ void UCNF_LocSubsystem::ApplyToDataTables()
 	}
 }
 
+void UCNF_LocSubsystem::LocalizeWidgetNow(UUserWidget* UserWidget)
+{
+	// ko(원본)이면 되돌릴 것이 없고, 새로 뜬 위젯은 이미 한글이라 깜빡임도 없음
+	if (!UserWidget || CurrentCulture.Equals(TEXT("ko"), ESearchCase::IgnoreCase))
+	{
+		return;
+	}
+	// 첫 페인트 전에 이 위젯 트리의 TextBlock/RichTextBlock 을 현재 언어로 즉시 교체
+	LocalizeUserWidget(UserWidget);
+}
+
 void UCNF_LocSubsystem::LocalizeAllLiveWidgets()
 {
 	UGameInstance* GI = GetGameInstance();

@@ -123,6 +123,13 @@ void UCNF_RelicFusionModal::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UCNF_RelicFusionModal::OnLanguageRefreshed_Implementation()
+{
+	// 소지 성유물 목록(이름/설명)과 슬롯을 현재 언어로 다시 그린다.
+	RefreshOwnedRelics();
+	UpdateSlotVisuals();
+}
+
 void UCNF_RelicFusionModal::RefreshOwnedRelics()
 {
 	if (!ScrollBox_OwnedRelics)
