@@ -3,6 +3,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Subsystem/CNF_LocSubsystem.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
@@ -222,6 +223,50 @@ void UCNF_GameInstance::AddCardToDeck(FName CardID)
 		}
 
 		SaveSession();
+	}
+}
+
+bool UCNF_GameInstance::TrySpendGold(int32 Amount, bool bPlaySound)
+{
+	if (Amount <= 0)
+	{
+		return true;
+	}
+
+	if (PlayerGold < Amount)
+	{
+		return false;
+	}
+
+	PlayerGold = FMath::Max(0, PlayerGold - Amount);
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 골드 차감: -%dG (잔액: %dG)"), Amount, PlayerGold);
+
+	if (bPlaySound)
+	{
+		if (UCNF_UISFXSubsystem* SFXSubsystem = GetSubsystem<UCNF_UISFXSubsystem>())
+		{
+			SFXSubsystem->PlayUISFX(ECNF_UISFXType::GoldChanged);
+		}
+	}
+	return true;
+}
+
+void UCNF_GameInstance::AddGold(int32 Delta, bool bPlaySound)
+{
+	if (Delta == 0)
+	{
+		return;
+	}
+
+	PlayerGold = FMath::Max(0, PlayerGold + Delta);
+	UE_LOG(LogCNF, Log, TEXT("[GameInstance] 골드 %s: %+dG (잔액: %dG)"), Delta > 0 ? TEXT("증가") : TEXT("감소"), Delta, PlayerGold);
+
+	if (bPlaySound)
+	{
+		if (UCNF_UISFXSubsystem* SFXSubsystem = GetSubsystem<UCNF_UISFXSubsystem>())
+		{
+			SFXSubsystem->PlayUISFX(ECNF_UISFXType::GoldChanged);
+		}
 	}
 }
 

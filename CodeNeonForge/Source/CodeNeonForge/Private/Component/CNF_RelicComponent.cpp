@@ -36,7 +36,7 @@ void UCNF_RelicComponent::ProcessOnAcquireEffects(const FCNF_RelicItem& Item)
 	{
 		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(OwnerActor->GetGameInstance()))
 		{
-			GI->PlayerGold = FMath::Max(0, GI->PlayerGold + Row->AcquireGoldBonus);
+			GI->AddGold(Row->AcquireGoldBonus);
 			UE_LOG(LogCNF, Log, TEXT("[RelicComponent] 유물(%s) 획득 즉시 골드 연산: %+d (최종 골드: %d)"),
 				*Row->RelicName.ToString(), Row->AcquireGoldBonus, GI->PlayerGold);
 		}

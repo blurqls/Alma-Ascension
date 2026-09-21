@@ -260,7 +260,7 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
-		GI->PlayerGold += CachedReward.GoldReward;
+		GI->AddGold(CachedReward.GoldReward);
 		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 골드 수령: +%dG (현재 총 %dG)"), CachedReward.GoldReward, GI->PlayerGold);
 	}
 

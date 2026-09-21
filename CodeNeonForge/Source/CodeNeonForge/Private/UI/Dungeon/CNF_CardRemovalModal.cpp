@@ -381,7 +381,7 @@ void UCNF_CardRemovalModal::ConfirmCardRemoval()
 				}
 
 				const int32 RequiredCost = GI->GetCurrentCardRemovalCost();
-				if (GI->PlayerGold < RequiredCost)
+				if (!GI->CanAffordGold(RequiredCost))
 				{
 					UE_LOG(LogCNF, Warning, TEXT("[CardRemovalModal] 골드 부족으로 카드 제거 취소 (소지=%dG, 필요=%dG)"),
 						GI->PlayerGold, RequiredCost);

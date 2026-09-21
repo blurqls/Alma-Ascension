@@ -845,7 +845,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 		{
 			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
 			{
-				GI->PlayerGold += 10;
+				GI->AddGold(10);
 			}
 		}
 	}

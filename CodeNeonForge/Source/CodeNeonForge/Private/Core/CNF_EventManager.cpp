@@ -302,7 +302,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			{
 				if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 				{
-					GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + AppliedGoldDelta);
+					GameInstance->AddGold(AppliedGoldDelta);
 				}
 			}
 
@@ -376,14 +376,14 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		// 성공: 순이익 = 건 돈(WagerAmount)만큼, 즉 전재산이 2배가 된다
 		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 		{
-			GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + WagerAmount);
+			GameInstance->AddGold(WagerAmount);
 		}
 	}
 	else if (Choice.GoldDelta != 0)
 	{
 		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 		{
-			GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + Choice.GoldDelta);
+			GameInstance->AddGold(Choice.GoldDelta);
 		}
 	}
 
