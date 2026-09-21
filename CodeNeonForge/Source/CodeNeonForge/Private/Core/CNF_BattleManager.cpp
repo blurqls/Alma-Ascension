@@ -62,6 +62,11 @@ void ACNF_BattleManager::BeginPlay()
 
 void ACNF_BattleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+	GetWorldTimerManager().ClearTimer(EnemyTurnTimerHandle);
+	GetWorldTimerManager().ClearTimer(PendingDeathVisualTimeoutHandle);
+	GetWorldTimerManager().ClearTimer(ResultScreenMinDelayTimerHandle);
+
 	if (ActiveBattleManagerInstance.Get() == this)
 	{
 		ActiveBattleManagerInstance.Reset();
@@ -717,13 +722,8 @@ bool ACNF_BattleManager::CheckWinCondition()
 			continue;
 		}
 
-		float Health = 0.0f;
-		if (UAbilitySystemComponent* ASC = Combatant->GetAbilitySystemComponent())
-		{
-			Health = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-		}
-
-		if (Health <= 0.0f)
+		// 🛡️ bDeathHandled 상태 및 체력(Health > 0)을 모두 확인하는 IsAlive()를 사용하여 일관된 생존 판정 수행
+		if (!Combatant->IsAlive())
 		{
 			continue;
 		}

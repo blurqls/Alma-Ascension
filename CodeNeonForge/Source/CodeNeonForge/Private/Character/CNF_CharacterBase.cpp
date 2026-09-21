@@ -718,11 +718,14 @@ void ACNF_CharacterBase::FinishDeathVisual()
 	}
 	else
 	{
-		// 플레이어 사망 시 래그돌 피직스
+		// 플레이어 사망 시 래그돌 피직스 (피직스 에셋이 지정된 유효한 3D 메시인 경우에만 가동하여 2D 캐릭터 경고 및 틱 부하 방지)
 		if (USkeletalMeshComponent* MeshComp = GetMesh())
 		{
-			MeshComp->SetSimulatePhysics(true);
-			MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			if (MeshComp->IsVisible() && MeshComp->GetPhysicsAsset())
+			{
+				MeshComp->SetSimulatePhysics(true);
+				MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			}
 		}
 	}
 

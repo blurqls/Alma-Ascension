@@ -121,6 +121,9 @@ void UCNF_RelicBarWidget::RefreshRelics()
 {
 	EnsureComponentBound();
 
+	// 🛡️ 슬롯 위젯을 지우기 전에 활성화된 유물 설명 툴팁을 즉시 닫아 툴팁 박제(Ghost UI) 방지
+	HideRelicDescription();
+
 	if (!Box_Relics)
 	{
 		return;
