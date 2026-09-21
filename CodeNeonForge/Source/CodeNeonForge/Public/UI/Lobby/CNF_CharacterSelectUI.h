@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CharacterSelectUI.generated.h"
 
 class UTextBlock;
@@ -15,12 +16,15 @@ class UCNF_GameInstance;
  * [오르마 탑] 슬레이 더 스파이어 스타일 정통 캐릭터 선택 UI C++ 베이스 클래스 (WBP_CharacterSelectUI)
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CharacterSelectUI : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CharacterSelectUI : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_CharacterSelectUI(const FObjectInitializer& ObjectInitializer);
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

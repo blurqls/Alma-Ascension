@@ -36,6 +36,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Event")
 	void ShowResult(const FText& ResultText, bool bCanRetry);
 
+	/* 현재 결과(성공/실패) 화면을 표시 중인지. 언어 전환 시 EventManager 가 선택지 화면만
+	 * 재구성하고 결과 화면은 건드리지 않도록 판별하는 데 사용. */
+	bool IsShowingResult() const { return bShowingResult; }
+
 	UPROPERTY(BlueprintAssignable, Category = "Event")
 	FOnEventChoiceSelected OnEventChoiceSelected;
 
@@ -70,4 +74,7 @@ protected:
 private:
 	UFUNCTION()
 	void HandleChoiceButtonClicked(int32 ChoiceIndex);
+
+	/* InitializeEvent(선택지 화면) → false, ShowResult(결과 화면) → true */
+	bool bShowingResult = false;
 };

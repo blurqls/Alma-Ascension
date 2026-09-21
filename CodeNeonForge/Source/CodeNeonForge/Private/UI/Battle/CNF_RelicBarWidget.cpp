@@ -117,6 +117,12 @@ void UCNF_RelicBarWidget::EnsureComponentBound()
 	}
 }
 
+void UCNF_RelicBarWidget::OnLanguageRefreshed_Implementation()
+{
+	// 슬롯을 전부 다시 그려 유물 이름/설명(툴팁)을 새 언어로 갱신한다.
+	RefreshRelics();
+}
+
 void UCNF_RelicBarWidget::RefreshRelics()
 {
 	EnsureComponentBound();

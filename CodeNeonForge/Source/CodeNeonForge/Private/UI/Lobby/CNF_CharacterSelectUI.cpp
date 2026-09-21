@@ -449,6 +449,13 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 	}
 }
 
+void UCNF_CharacterSelectUI::OnLanguageRefreshed_Implementation()
+{
+	// 언어 전환 시 현재 선택된 캐릭터/승천 정보를 저장된 상태 그대로 다시 그린다.
+	UpdateSelectedCharacterUI(CurrentlySelectedCharID);
+	UpdateAscensionUI();
+}
+
 void UCNF_CharacterSelectUI::UpdateAscensionUI()
 {
 	int32 MaxUnlocked = 0;

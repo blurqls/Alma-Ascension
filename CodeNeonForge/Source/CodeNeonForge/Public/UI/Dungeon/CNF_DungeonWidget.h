@@ -6,6 +6,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Core/CNF_BattleManager.h"
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_DungeonWidget.generated.h"
 
 
@@ -50,12 +51,15 @@ struct FCNF_AutoPlayDecision
  *
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_DungeonWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_DungeonWidget : public UUserWidget, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_DungeonWidget(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 	// 카드들의 곡선 배치를 갱신하는 함수
 	UFUNCTION(BlueprintCallable, Category = "Card UI")

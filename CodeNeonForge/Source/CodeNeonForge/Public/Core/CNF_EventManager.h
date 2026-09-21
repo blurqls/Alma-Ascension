@@ -75,6 +75,10 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Event")
 	TObjectPtr<UCNF_EventRoomUI> ActiveEventWidget;
 
+	/* 현재 진행 중인 이벤트의 행 키. 언어 전환 시 DataTable 에서 번역된 행을 다시 조회해 재구성하는 데 사용. */
+	UPROPERTY()
+	FName CurrentEventID;
+
 	UPROPERTY()
 	TObjectPtr<class UCNF_CombatRewardScreen> ActiveRewardScreen;
 
@@ -146,6 +150,11 @@ private:
 	/* 골드 부족으로 선택 가능한 선택지가 없어 뜬 "떠나기" 버튼 클릭 시 - 보상/페널티 없이 이벤트 종료 */
 	UFUNCTION()
 	void HandleEventLeaveRequested();
+
+	/* 언어 전환 시: 선택지 화면이 떠있으면 번역된 이벤트 행을 다시 조회해 즉시 재구성한다.
+	 * (결과 화면 표시 중이면 확인 전까지 건드리지 않는다) */
+	UFUNCTION()
+	void HandleLanguageChanged(const FString& NewCulture);
 
 	/* 선택지 실행 실제 로직 (최초 클릭과 재도전 모두 이 함수를 호출) */
 	void ResolveChoice(int32 ChoiceIndex);

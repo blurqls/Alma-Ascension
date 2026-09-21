@@ -547,6 +547,14 @@ void UCNF_ShopUI::GenerateShopStock()
 	}
 }
 
+void UCNF_ShopUI::OnLanguageRefreshed_Implementation()
+{
+	// 재고는 GameInstance 에 캐시되어 있으므로, 캐시된 재고로 상품 목록을 다시 그려
+	// DataTable 기반 카드/성유물/물약 이름·설명과 CNFLOC/Format 텍스트를 현재 언어로 재렌더한다.
+	RefreshGoldUI();
+	GenerateShopStock();
+}
+
 void UCNF_ShopUI::OnShopCardButtonClicked()
 {
 	for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)

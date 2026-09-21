@@ -322,6 +322,20 @@ void UCNF_CardEnchantmentModal::RefreshDeckList()
 	}
 }
 
+void UCNF_CardEnchantmentModal::OnLanguageRefreshed_Implementation()
+{
+	// 2단계 오버레이가 열려 있고 선택된 카드가 있으면 프리뷰만 다시 그리고,
+	// 그렇지 않으면 1단계 덱 목록 전체를 다시 그린다.
+	if (ConfirmOverlay && ConfirmOverlay->GetVisibility() == ESlateVisibility::Visible && !SelectedCardID.IsNone())
+	{
+		UpdatePreviewCards();
+	}
+	else
+	{
+		RefreshDeckList();
+	}
+}
+
 void UCNF_CardEnchantmentModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCard)
 {
 	if (!ClickedCard) return;

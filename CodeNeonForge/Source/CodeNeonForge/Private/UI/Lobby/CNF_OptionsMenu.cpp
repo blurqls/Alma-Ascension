@@ -149,6 +149,12 @@ UCNF_SettingsSubsystem* UCNF_OptionsMenu::GetSettingsSubsystem() const
 	return GI ? GI->GetSubsystem<UCNF_SettingsSubsystem>() : nullptr;
 }
 
+void UCNF_OptionsMenu::OnLanguageRefreshed_Implementation()
+{
+	// 언어 전환 시 CNFLOC 번역된 콤보박스 라벨(창모드 등)을 현재 설정값 그대로 다시 채운다.
+	SetupComboBoxes();
+}
+
 void UCNF_OptionsMenu::SetupComboBoxes()
 {
 	// ─── 해상도 콤보박스 ───────────────────────────────────────────────────────

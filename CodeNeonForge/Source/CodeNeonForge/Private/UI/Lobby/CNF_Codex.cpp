@@ -315,6 +315,17 @@ void UCNF_Codex::OnUpgradeCheckStateChanged(bool bIsChecked)
 	RefreshCurrentView();
 }
 
+void UCNF_Codex::OnLanguageRefreshed_Implementation()
+{
+	// PopulateCards 등은 기존 자식 위젯이 있으면 가시성만 토글하는 인플레이스 경로를 타므로,
+	// 언어 전환 시에는 콘텐츠를 먼저 비운 뒤 현재 뷰 모드/필터 상태 그대로 완전히 다시 그린다.
+	if (ScrollBox_Content)
+	{
+		ScrollBox_Content->ClearChildren();
+	}
+	RefreshCurrentView();
+}
+
 void UCNF_Codex::RefreshCurrentView()
 {
 	switch (CurrentViewMode)
@@ -700,7 +711,8 @@ void UCNF_Codex::PopulateMonsters(const FString& FilterText)
 		}
 
 		UTextBlock* TypeText = NewObject<UTextBlock>(this);
-		TypeText->SetText(FText::FromString(TypeStr));
+		// 몬스터 타입 라벨은 한글 원문이 Text 섹션에 이미 번역돼 있으므로 원문키로 오버레이 조회
+		TypeText->SetText(UCNF_LocSubsystem::TranslateBySource(FText::FromString(TypeStr)));
 		FSlateFontInfo TypeFont = TypeText->GetFont();
 		TypeFont.Size = 13;
 		TypeText->SetFont(TypeFont);

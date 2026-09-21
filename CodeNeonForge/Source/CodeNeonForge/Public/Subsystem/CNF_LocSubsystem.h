@@ -106,6 +106,10 @@ private:
 
 	/* 현재 화면(뷰포트)의 모든 UserWidget 트리를 훑어 TextBlock/RichTextBlock 을 자동 현지화 */
 	void LocalizeAllLiveWidgets();
+
+	/* 언어 전환 시 1회: 살아있는 UserWidget 중 ICNF_LanguageRefreshable 구현체를 찾아 스스로 다시 그리게 함.
+	 * (파라미터 포함 동적 텍스트/DataTable 기반 텍스트처럼 문자열 매칭으로는 못 고치는 것들을 화면이 재populate) */
+	void RefreshLocalizableWidgets();
 	void LocalizeUserWidget(UUserWidget* UserWidget);
 	void ApplyToTextBlock(UTextBlock* TextBlock);
 	void ApplyToRichText(URichTextBlock* RichText);

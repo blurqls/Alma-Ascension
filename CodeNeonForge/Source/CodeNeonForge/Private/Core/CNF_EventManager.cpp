@@ -127,7 +127,14 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	}
 
 	CurrentEventRow = *Row;
+	CurrentEventID = EventID;
 	ChoiceRetryAttemptCounts.Init(0, CurrentEventRow.Choices.Num());
+
+	// 언어 전환 시 선택지 화면을 즉시 재번역하기 위해 구독한다 (EndEvent 에서 해제).
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->OnLanguageChanged.AddUniqueDynamic(this, &ACNF_EventManager::HandleLanguageChanged);
+	}
 
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
 	if (!OwningPlayer)
@@ -1206,6 +1213,12 @@ float ACNF_EventManager::ComputeFloorScaledHealthDelta(const FCNF_EventChoice& C
 
 void ACNF_EventManager::EndEvent()
 {
+	// 이벤트 종료 시 언어 전환 구독 해제 (열려있지 않은 이벤트를 갱신하려 시도하지 않도록)
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->OnLanguageChanged.RemoveDynamic(this, &ACNF_EventManager::HandleLanguageChanged);
+	}
+
 	if (ActiveEventWidget)
 	{
 		ActiveEventWidget->RemoveFromParent();

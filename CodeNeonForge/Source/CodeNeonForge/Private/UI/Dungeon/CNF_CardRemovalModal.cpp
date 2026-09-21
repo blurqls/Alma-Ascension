@@ -291,6 +291,20 @@ void UCNF_CardRemovalModal::RefreshDeckList()
 		MasterDeck.Num(), DisplayedChildCount, CardScaleInDeckView);
 }
 
+void UCNF_CardRemovalModal::OnLanguageRefreshed_Implementation()
+{
+	// 2단계 확인 오버레이가 열려 있고 선택된 카드가 있으면 프리뷰 카드만,
+	// 그렇지 않으면 1단계 덱 목록 전체를 다시 그린다.
+	if (ConfirmOverlay && ConfirmOverlay->IsVisible() && !SelectedCardID.IsNone())
+	{
+		UpdatePreviewCard();
+	}
+	else
+	{
+		RefreshDeckList();
+	}
+}
+
 void UCNF_CardRemovalModal::SelectCardForRemoval(int32 DeckIndex, FName InCardID)
 {
 	SelectedDeckIndex = DeckIndex;

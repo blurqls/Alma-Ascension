@@ -269,6 +269,20 @@ void UCNF_CardUpgradeModal::RefreshDeckList()
 		UpgradeableCardCount, MasterDeck.Num(), CardScaleInDeckView);
 }
 
+void UCNF_CardUpgradeModal::OnLanguageRefreshed_Implementation()
+{
+	// 2단계 비교 오버레이가 열려 있고 선택된 카드가 있으면 Before/After 프리뷰만,
+	// 그렇지 않으면 1단계 덱 목록 전체를 다시 그린다.
+	if (ConfirmOverlay && ConfirmOverlay->IsVisible() && !SelectedCardID.IsNone())
+	{
+		UpdatePreviewCards();
+	}
+	else
+	{
+		RefreshDeckList();
+	}
+}
+
 void UCNF_CardUpgradeModal::HandleCardWidgetClicked(UCNF_CardWidget* ClickedCardWidget)
 {
 	if (!ClickedCardWidget)

@@ -522,6 +522,16 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
     }
 }
 
+void UCNF_DungeonWidget::OnLanguageRefreshed_Implementation()
+{
+    // 손패 카드 이름/설명 다시 그림.
+    RefreshHandUI();
+
+    // 캐시된 호버 대상을 초기화해 적 의도 설명을 강제로 다시 렌더링한다.
+    CurrentHoveredEnemy = nullptr;
+    UpdateEnemyIntentDescription();
+}
+
 void UCNF_DungeonWidget::RefreshHandUI()
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] RefreshHandUI 시작"));

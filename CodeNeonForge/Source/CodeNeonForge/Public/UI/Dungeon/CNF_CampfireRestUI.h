@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CampfireRestUI.generated.h"
 
 class UTextBlock;
@@ -19,7 +20,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCampfireRestCompleted);
  * 1) 휴식 (체력 30% 회복), 2) 제련 (카드 1장 강화), 3) 성유물 연금술 선택지를 제공합니다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CampfireRestUI : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CampfireRestUI : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
@@ -28,6 +29,9 @@ public:
 
 	/* 뷰포트 Z-Order 명명 상수 */
 	static constexpr int32 ZOrder_CampfireSubModal  = 15;
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

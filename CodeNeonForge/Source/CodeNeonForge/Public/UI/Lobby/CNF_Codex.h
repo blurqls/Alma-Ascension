@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_Codex.generated.h"
 
 class UButton;
@@ -20,7 +21,7 @@ class UBackgroundBlur;
  * 슬레이 더 스파이어 Downfall 정통 스타일 4대 도감 (카드, 유물, 포션, 몬스터) 통합 UI C++ 베이스 클래스
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_Codex : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_Codex : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
@@ -29,6 +30,9 @@ public:
 
 public:
 	virtual void ClosePopup() override;
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

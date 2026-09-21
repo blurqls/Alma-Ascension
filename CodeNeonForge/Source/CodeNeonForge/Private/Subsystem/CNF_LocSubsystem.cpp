@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "Subsystem/CNF_LocSubsystem.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "Core/CNF_GameInstance.h"
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
@@ -200,7 +201,31 @@ void UCNF_LocSubsystem::ApplyLanguageInternal(const FString& Culture)
 			}), 0.5f);
 	}
 
+	// 파라미터 포함 동적 텍스트/DataTable 기반 텍스트는 문자열 스캔으로 못 고치므로,
+	// 인터페이스 구현 화면이 스스로 다시 그리도록 1회 통지 (DataTable 오버레이 적용 이후 시점).
+	RefreshLocalizableWidgets();
+
 	UE_LOG(LogCNF, Log, TEXT("[Loc] 언어 적용: %s (콘텐츠 %d / WBP텍스트 %d)"), *Culture, Overrides.Num(), ByText.Num());
+}
+
+void UCNF_LocSubsystem::RefreshLocalizableWidgets()
+{
+	UGameInstance* GI = GetGameInstance();
+	UWorld* World = GI ? GI->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+
+	TArray<UUserWidget*> Widgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(World, Widgets, UUserWidget::StaticClass(), false);
+	for (UUserWidget* UW : Widgets)
+	{
+		if (UW && UW->Implements<UCNF_LanguageRefreshable>())
+		{
+			ICNF_LanguageRefreshable::Execute_OnLanguageRefreshed(UW);
+		}
+	}
 }
 
 bool UCNF_LocSubsystem::LoadOverridesFromJson(const FString& Culture)

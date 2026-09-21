@@ -64,7 +64,55 @@
     "유물들을 살펴보세요.": "Browse the relics.",
     "다양한 포션들을 관찰해보세요.": "Observe various potions.",
     "오니 히메": "Oni Hime",
-    "일반 난이도: 바벨탑의 표준 시련이 진행됩니다.": "Normal Difficulty: The standard trial of the Babel Tower proceeds."
+    "일반 난이도: 바벨탑의 표준 시련이 진행됩니다.": "Normal Difficulty: The standard trial of the Babel Tower proceeds.",
+    "획득순 ≡↓": "By Acquired ≡↓",
+    "카드 유형 ≡↓": "By Card Type ≡↓",
+    "비용 ≡↓": "By Cost ≡↓",
+    "이름순 ≡↓": "By Name ≡↓",
+    "◀ 뒤로가기": "◀ Back",
+    "여기에 있는 모든 카드와 함께 전투를 시작합니다.": "You begin combat with all of these cards.",
+    "카드 보상을 선택하세요": "Choose a card reward",
+    "보상 건너뛰기 (SKIP)": "Skip Reward (SKIP)",
+    "전리품!": "Spoils!",
+    "넘기기": "Skip",
+    "이벤트 이름이 표시됩니다.": "The event name is displayed here.",
+    "이벤트에 대한 상세 설명입니다.": "A detailed description of the event.",
+    "미끄러운 다리": "Slippery Bridge",
+    "무너저 내릴 듯한 나무 다리를 건너던 도중, 갑작스럽게 폭우가 쏟아집니다. 거대한 돌풍이,  위협적으로 휘몰아칩니다.": "As you cross a rickety wooden bridge, a sudden downpour begins. A massive gust of wind howls menacingly around you.",
+    "제거할 카드를 선택하세요.": "Select a card to remove.",
+    "[독소] 마법을 부여할 카드를 선택하세요.": "[Poison] Select a card to enchant.",
+    "취소 / 뒤로가기": "Cancel / Back",
+    "마법 부여 확정": "Confirm Enchant",
+    "다시 고르기": "Reselect",
+    "카드 상품 (CARDS)": "Cards (CARDS)",
+    "성유물 및 유물 (RELICS)": "Relics (RELICS)",
+    "물약 (POTIONS": "Potions (POTIONS)",
+    "상점 서비스 (SERVICE)": "Shop Service (SERVICE)",
+    "덱 압축 (카드 1장 제거)": "Deck Compression (Remove 1 card)",
+    "강화할 카드를 선택하세요 (강화)": "Select a card to upgrade (Upgrade)",
+    "취소": "Cancel",
+    "카드 강화 확인": "Confirm Card Upgrade",
+    "강화 확정 (+)": "Confirm Upgrade (+)",
+    "다른 카드 고르기": "Choose Another Card",
+    "유물 합성 (3개 합성)": "Relic Fusion (Fuse 3)",
+    "소지 유물 목록 (클릭하여 슬롯에 등록)": "Owned Relics (Click to add to a slot)",
+    "유물 합성 실행": "Perform Relic Fusion",
+    "휴식터 화로 정비": "Tend the Campfire",
+    "휴식 (REST)": "Rest (REST)",
+    "+24 HP 즉시 회복": "Instantly restore 24 HP",
+    "강화 (Enhance)": "Enhance",
+    "카드 1장 영구 강화 (+)": "Permanently upgrade 1 card (+)",
+    "합성 (Combine)": "Combine",
+    "성유물 3개 합성 연성": "Fuse 3 relics",
+    "다음 층으로 진행 ➔": "Proceed to the next floor ➔",
+    " 유물들을 살펴보세요.": "Browse the relics.",
+    "카드": "Cards",
+    "유물": "Relics",
+    "포션": "Potions",
+    "몬스터": "Monsters",
+    "유물 이름": "Relic Name",
+    "유물 설명": "Relic Description",
+    "확인": "Confirm"
   },
   "Ench": {
     "Venom": "[Poison]",
@@ -124,7 +172,9 @@
         "Block": "Gain {0} Block",
         "Weak": "Apply Weak for {0} turns to all enemies",
         "Bomb": "Deal {0} bomb damage to all enemies"
-      }
+      },
+      "StatsComingSoon": "The character stats feature is coming soon.",
+      "HistoryComingSoon": "The run history feature is coming soon."
     },
     "Campfire": {
       "HealFormat": "+{0} HP restored"
@@ -154,7 +204,9 @@
     },
     "Event": {
       "FatalWound": "You have fallen from fatal wounds...\nYou cannot continue the expedition.",
-      "Leave": "Leave this place"
+      "Leave": "Leave this place",
+      "MaxHealthIncrease": "Max HP increased by {maxhp}",
+      "MaxHealthDecrease": "Max HP decreased by {maxhp}"
     },
     "EnchantModal": {
       "SelectCard": "Select a card to enchant.",
@@ -629,6 +681,22 @@
           "FailureOutcome": {
             "ResultText": "The clown grins and takes 100 gold."
           }
+        },
+        "1": {
+          "ChoiceName": "Choose cup #2.",
+          "ChoiceDescription": "Bet 100 gold.\\nSuccess chance {chance}%. Win to double it, lose to forfeit it.",
+          "SuccessResultText": "The clown snickers and hands you a hefty pouch of gold! (+{gold} gold)",
+          "FailureOutcome": {
+            "ResultText": "The clown grins and takes 100 gold."
+          }
+        },
+        "2": {
+          "ChoiceName": "Choose cup #3.",
+          "ChoiceDescription": "Bet 100 gold.\\nSuccess chance {chance}%. Win to double it, lose to forfeit it.",
+          "SuccessResultText": "The clown snickers and hands you a hefty pouch of gold! (+{gold} gold)",
+          "FailureOutcome": {
+            "ResultText": "The clown grins and takes 100 gold."
+          }
         }
       }
     },
@@ -672,7 +740,8 @@
           "SuccessResultText": "As you drink the green potion, vigor fills your body. Max HP increased to {maxhp}!"
         },
         "1": {
-          "ChoiceName": "Drink the red potion"
+          "ChoiceName": "Drink the red potion",
+          "SuccessResultText": "As you drink the red potion, a wave of nausea washes over you. Max HP decreased by {maxhp}!"
         }
       }
     },
@@ -681,7 +750,8 @@
       "DescriptionText": "A knife and a pentagram lie on the table. There are clear traces of someone who sacrificed themselves here to gain power.",
       "Choices": {
         "0": {
-          "ChoiceName": "Offer a sacrifice"
+          "ChoiceName": "Offer a sacrifice",
+          "ChoiceDescription": "Permanently sacrifice part of your Max HP. For the next 5 combats, you are afflicted with every status effect and gain 10 Strength at the start."
         }
       }
     },
