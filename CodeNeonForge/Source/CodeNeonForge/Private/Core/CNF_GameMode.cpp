@@ -553,6 +553,11 @@ void ACNF_GameMode::FadeToBattleCamera(TFunction<void()> OnComplete)
 			{
 				InnerPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
 			}
+			// 🛡️ 전투 개시 실패로 인한 영구 소프트락 방어: 노드 해결 상태를 통보하여 맵으로 정상 복구
+			if (NodeManagerInstance)
+			{
+				NodeManagerInstance->NotifyNodeResolved();
+			}
 			return;
 		}
 
@@ -568,8 +573,20 @@ void ACNF_GameMode::FadeToBattleCamera(TFunction<void()> OnComplete)
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 {
+	auto RestoreCameraFadeIfStuck = [this]()
+	{
+		if (APlayerController* FallbackPC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			if (FallbackPC->PlayerCameraManager)
+			{
+				FallbackPC->PlayerCameraManager->StartCameraFade(1.0f, 0.0f, BattleCameraFadeInTime, FLinearColor::Black, false, true);
+			}
+		}
+	};
+
 	if (!BattleManagerInstance || !BattleManagerInstance->PlayerCharacter)
 	{
+		RestoreCameraFadeIfStuck();
 		if (OnComplete)
 		{
 			OnComplete();
@@ -581,6 +598,7 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 		[](const TObjectPtr<ACNF_CharacterBase>& Monster) { return Monster != nullptr; });
 	if (!bHasValidMonster)
 	{
+		RestoreCameraFadeIfStuck();
 		if (OnComplete)
 		{
 			OnComplete();
@@ -591,6 +609,7 @@ void ACNF_GameMode::ActivateBattleCamera(TFunction<void()> OnComplete)
 	if (!BattleCameraActor)
 	{
 		UE_LOG(LogCNF, Error, TEXT("[GameMode] ActivateBattleCamera: BattleCameraActor가 없어 전투 카메라로 전환할 수 없음."));
+		RestoreCameraFadeIfStuck();
 		if (OnComplete)
 		{
 			OnComplete();

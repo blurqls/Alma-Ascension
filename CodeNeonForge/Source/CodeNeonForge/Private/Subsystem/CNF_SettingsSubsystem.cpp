@@ -80,10 +80,12 @@ void UCNF_SettingsSubsystem::SetAICorrectionModeEnabled(bool bEnabled)
 
 void UCNF_SettingsSubsystem::SetScreenResolution(int32 Width, int32 Height)
 {
+	const int32 ClampedWidth = FMath::Max(Width, 800);
+	const int32 ClampedHeight = FMath::Max(Height, 600);
 	if (GEngine && GEngine->GetGameUserSettings())
 	{
 		UGameUserSettings* UserSettings = GEngine->GetGameUserSettings();
-		UserSettings->SetScreenResolution(FIntPoint(Width, Height));
+		UserSettings->SetScreenResolution(FIntPoint(ClampedWidth, ClampedHeight));
 	}
 }
 
@@ -108,7 +110,7 @@ void UCNF_SettingsSubsystem::ApplyAndSaveSettings()
 
 void UCNF_SettingsSubsystem::ApplyAudioSettings()
 {
-	// 1. 🔊 GEngine 전역 오디오 디바이스 마스터 음량 (SetTransientMasterVolume) -> 100% 전역 음량 즉시 조절!
+	// 1. 🔊 GEngine 전역 오디오 디바이스 마스터 음량 (SetTransientPrimaryVolume) -> 100% 전역 음량 즉시 조절!
 	if (GEngine)
 	{
 		FAudioDeviceHandle AudioDevice = GEngine->GetMainAudioDevice();
@@ -126,26 +128,6 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 
 	const float NormalizedBGM = BGMVolume;
 	const float NormalizedSFX = SFXVolume;
-
-	// 2. 🎶 월드에 현재 재생 중인 오디오 컴포넌트 실시간 음량 멀티플라이어 조절
-	for (TObjectIterator<UAudioComponent> It; It; ++It)
-	{
-		if (UAudioComponent* AudioComp = *It)
-		{
-			if (AudioComp->GetWorld() == World && AudioComp->IsPlaying())
-			{
-				const FString SoundName = AudioComp->Sound ? AudioComp->Sound->GetName().ToLower() : TEXT("");
-				if (SoundName.Contains(TEXT("bgm")) || SoundName.Contains(TEXT("music")) || SoundName.Contains(TEXT("theme")))
-				{
-					AudioComp->SetVolumeMultiplier(NormalizedBGM);
-				}
-				else
-				{
-					AudioComp->SetVolumeMultiplier(NormalizedSFX);
-				}
-			}
-		}
-	}
 
 	// 3. SoundMix / SoundClass 에셋 로드 (최초 1회만 로드 후 멤버 캐싱하여 슬라이더 드래그 시 히치 방지)
 	if (!CachedSoundMix)

@@ -717,7 +717,8 @@ void ACNF_NodeManager::SyncToGameInstance() const
 						{
 							GI->PlayerCurrentHP = FMath::Clamp(CurHP, 0.0f, MaxHP);
 							GI->PlayerMaxHP = MaxHP;
-							UE_LOG(LogCNF, Log, TEXT("[NodeManager] SyncToGameInstance: HP 동기화 %.0f / %.0f"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
+							GI->SaveSession();
+							UE_LOG(LogCNF, Log, TEXT("[NodeManager] SyncToGameInstance: HP 동기화 및 세션 저장 완료 (%.0f / %.0f)"), GI->PlayerCurrentHP, GI->PlayerMaxHP);
 						}
 					}
 				}

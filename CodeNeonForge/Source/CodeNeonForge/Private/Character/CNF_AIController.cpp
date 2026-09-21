@@ -88,9 +88,8 @@ void ACNF_AIController::SelectNextIntent()
 	{
 		const FCNF_EnemyIntent& Candidate = MonsterData.IntentPattern[i];
 
-		// 연속 사용 제한 판정: HP/주기 조건부 스킬이 무한 반복 실행되는 현상 방지
-		const int32 EffectiveMaxConsecutive = Candidate.MaxConsecutiveUses > 0 ? Candidate.MaxConsecutiveUses : 1;
-		if (LastUsedIntentIndex == i && ConsecutiveUseCount >= EffectiveMaxConsecutive)
+		// 연속 사용 제한 판정 (MaxConsecutiveUses == 0 은 제한 없음 / 무제한 사용 허용)
+		if (Candidate.MaxConsecutiveUses > 0 && LastUsedIntentIndex == i && ConsecutiveUseCount >= Candidate.MaxConsecutiveUses)
 		{
 			continue;
 		}
@@ -496,6 +495,15 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	const ACNF_CharacterBase* PlayerTarget = BM ? BM->PlayerCharacter : nullptr;
 
 	const UAbilitySystemComponent* SelfASC = SelfChar->GetAbilitySystemComponent();
+	if (SelfASC)
+	{
+		const float StunVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
+		if (StunVal > 0.0f)
+		{
+			return 0.0f;
+		}
+	}
+
 	const UAbilitySystemComponent* TargetASC = PlayerTarget ? PlayerTarget->GetAbilitySystemComponent() : nullptr;
 
 	const float SelfWeak = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute()) : 0.0f;

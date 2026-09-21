@@ -41,6 +41,11 @@ void ACNF_BattleCamera::BeginPlay()
 void ACNF_BattleCamera::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	FViewport::ViewportResizedEvent.RemoveAll(this);
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ShakeTimerHandle);
+	}
+	SetActorRotation(ShakeBaseRotation);
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -103,13 +108,15 @@ void ACNF_BattleCamera::PlayShake(float IntensityScale)
 
 void ACNF_BattleCamera::TickShake()
 {
-	ShakeElapsed += 0.016f;
-
 	UWorld* World = GetWorld();
+	const float DeltaTime = World ? World->GetDeltaSeconds() : 0.016f;
+	ShakeElapsed += DeltaTime;
 
 	if (ShakeElapsed >= ShakeDuration)
 	{
 		SetActorRotation(ShakeBaseRotation);
+		ShakeElapsed = 0.0f;
+		ShakeIntensityScale = 1.0f;
 		if (World)
 		{
 			World->GetTimerManager().ClearTimer(ShakeTimerHandle);
