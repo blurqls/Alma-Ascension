@@ -96,6 +96,9 @@ public:
 	float EnemyNameScreenOffset = 15.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
+	FVector2D EnemyNameWidgetDrawSize = FVector2D(400.0f, 80.0f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_EnemyIntentWidget> IntentWidgetClass;
 
 	/* [폴백 전용] 의도 아이콘 월드 Z 오프셋. 아래 IntentScreenOffset(화면 픽셀) 방식이 기본. */
@@ -108,7 +111,7 @@ public:
 	float IntentScreenOffset = 30.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	FVector2D IntentWidgetDrawSize = FVector2D(80.0f, 80.0f);
+	FVector2D IntentWidgetDrawSize = FVector2D(256.0f, 256.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value);
