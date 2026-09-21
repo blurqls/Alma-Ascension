@@ -802,7 +802,7 @@ void ACNF_PlayerController::Server_ExecuteCampfireRest_Implementation()
 
 		const float CurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 		const float MaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-		const float HealRatio = (GI && GI->AscensionLevel >= 5) ? 0.25f : 0.30f;
+		const float HealRatio = (GI && GI->AscensionLevel >= 5) ? 0.20f : 0.30f;
 		const float HealAmount = FMath::RoundToFloat(MaxHP * HealRatio);
 		const float NewHP = FMath::Min(MaxHP, CurrentHP + HealAmount);
 

@@ -568,12 +568,15 @@ bool ACNF_CharacterBase::TryInterceptFatalDamage()
 		// 체력 회복 및 게임 인스턴스 세션 동기화
 		AbilitySystemComponent->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), ResurrectHeal);
 
-		if (UWorld* World = GetWorld())
+		if (GetTeamID() == 0)
 		{
-			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+			if (UWorld* World = GetWorld())
 			{
-				GI->PlayerCurrentHP = ResurrectHeal;
-				GI->PlayerMaxHP = MaxHP;
+				if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+				{
+					GI->PlayerCurrentHP = ResurrectHeal;
+					GI->PlayerMaxHP = MaxHP;
+				}
 			}
 		}
 
@@ -756,6 +759,32 @@ void ACNF_CharacterBase::HandleBlockAttributeChanged(const FOnAttributeChangeDat
 void ACNF_CharacterBase::HandleStatusEffectAttributeChanged(const FOnAttributeChangeData& Data)
 {
 	UpdateStatusEffectWidget();
+
+	// 몬스터 자신에게 상태이상이 걸렸을 때 실시간 의도(Intent) 수치 즉각 갱신
+	if (ACNF_AIController* AI = Cast<ACNF_AIController>(GetController()))
+	{
+		UpdateIntentWidget(AI->CurrentIntent.IntentType, AI->GetPreviewIntentDamage());
+	}
+	// 플레이어가 취약 등 상태이상 변동 시 필드의 모든 적 의도 수치 일괄 갱신
+	else if (GetTeamID() == 0)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(World))
+			{
+				for (const TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+				{
+					if (Combatant && Combatant->GetTeamID() != 0 && Combatant->IsAlive())
+					{
+						if (ACNF_AIController* EnemyAI = Cast<ACNF_AIController>(Combatant->GetController()))
+						{
+							Combatant->UpdateIntentWidget(EnemyAI->CurrentIntent.IntentType, EnemyAI->GetPreviewIntentDamage());
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 void ACNF_CharacterBase::HandleMarkTagChanged(const FGameplayTag Tag, int32 NewCount)

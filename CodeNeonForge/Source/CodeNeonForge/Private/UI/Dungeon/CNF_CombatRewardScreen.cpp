@@ -280,7 +280,8 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 	{
 		if (UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>())
 		{
-			const bool bEquipped = PotionComp->EquipPotion(CachedReward.PotionIDReward);
+			const FName ClaimedPotionID = CachedReward.PotionIDReward;
+			const bool bEquipped = PotionComp->EquipPotion(ClaimedPotionID);
 			if (bEquipped)
 			{
 				if (UWorld* World = GetWorld())
@@ -298,7 +299,7 @@ void UCNF_CombatRewardScreen::OnPotionClicked()
 					NM->PendingRoomReward.PotionIDReward = NAME_None;
 				}
 
-				UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 포션 장착 완료: %s"), *CachedReward.PotionIDReward.ToString());
+				UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 포션 장착 완료: %s"), *ClaimedPotionID.ToString());
 
 				if (PotionRewardRow)
 				{

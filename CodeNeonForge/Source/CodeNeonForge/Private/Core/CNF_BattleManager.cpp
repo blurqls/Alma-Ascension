@@ -198,13 +198,8 @@ void ACNF_BattleManager::StartBattle()
 
 		if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 		{
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
-			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
 			ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(), 0.0f);
-			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 힘/방어도/턴버프 0 초기화 완료"));
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] 새 전투 개시: 플레이어 마나 0 초기화 완료"));
 		}
 
 		// 3. 성유물 전투 개시 효과 발동
@@ -794,12 +789,6 @@ bool ACNF_BattleManager::CheckWinCondition()
 
 			if (UAbilitySystemComponent* ASC = PlayerCharacter->GetAbilitySystemComponent())
 			{
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), 0.0f);
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), 0.0f);
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), 0.0f);
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), 0.0f);
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetPoisonAttribute(), 0.0f);
-
 				// 전투 승리 후 최종 체력을 GameInstance에 동기화 (다음 노드/세이브로 영구 보존)
 				if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 				{
