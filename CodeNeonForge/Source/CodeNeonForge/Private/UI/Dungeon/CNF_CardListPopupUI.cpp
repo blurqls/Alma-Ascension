@@ -286,6 +286,16 @@ void UCNF_CardListPopupUI::SetupCardListView(ECNF_CardListViewMode InMode, const
 	SortAndRefreshGrid();
 }
 
+void UCNF_CardListPopupUI::OnLanguageRefreshed_Implementation()
+{
+	SetupCardListView(CachedMode, CachedCardIDs, CachedCardDataTable.Get());
+
+	if (Overlay_CardDetailInspect && Overlay_CardDetailInspect->IsVisible())
+	{
+		OpenDetailInspectView(FocusedCardIndex);
+	}
+}
+
 void UCNF_CardListPopupUI::OnSortAcquiredClicked()
 {
 	if (CurrentSortMode == ECNF_CardSortMode::AcquiredOrder)

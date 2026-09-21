@@ -120,6 +120,17 @@ void UCNF_CampfireRestUI::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UCNF_CampfireRestUI::OnLanguageRefreshed_Implementation()
+{
+	UpdateRestUI();
+
+	
+	if (bActionInProgress)
+	{
+		SetCampfireButtonsEnabled(false);
+	}
+}
+
 void UCNF_CampfireRestUI::UpdateRestUI()
 {
 	ACNF_CharacterBase* PlayerChar = GetPlayerCharacter();

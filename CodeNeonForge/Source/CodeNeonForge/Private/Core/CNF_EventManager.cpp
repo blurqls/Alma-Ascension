@@ -168,6 +168,25 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	OwningPlayer->SetInputMode(InputMode);
 }
 
+void ACNF_EventManager::HandleLanguageChanged(const FString& NewCulture)
+{
+	if (!ActiveEventWidget || !EventDataTable || CurrentEventID.IsNone())
+	{
+		return;
+	}
+
+	if (const FCNF_EventDataRow* Row = EventDataTable->FindRow<FCNF_EventDataRow>(CurrentEventID, TEXT("HandleLanguageChanged")))
+	{
+		CurrentEventRow = *Row;
+
+		
+		if (!bChoiceHandled && !ActiveEventWidget->IsShowingResult())
+		{
+			ActiveEventWidget->InitializeEvent(CurrentEventRow);
+		}
+	}
+}
+
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
 {
 	if (bChoiceHandled)
