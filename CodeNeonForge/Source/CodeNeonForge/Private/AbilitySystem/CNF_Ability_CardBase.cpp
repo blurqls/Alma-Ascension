@@ -170,22 +170,21 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// 🛡️ Always clean up dangling delegates and pending effects regardless of cancellation
-	if (AttackImpactDelegateHandle.IsValid())
-	{
-		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
-		{
-			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-		}
-		AttackImpactDelegateHandle.Reset();
-	}
-
-	PendingEffectLocations.Reset();
-	PendingHitTargets.Reset();
-	PendingCameraShakeIntensities.Reset();
-
 	if (bWasCancelled)
 	{
+		if (AttackImpactDelegateHandle.IsValid())
+		{
+			if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+			{
+				Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+			}
+			AttackImpactDelegateHandle.Reset();
+		}
+
+		PendingEffectLocations.Reset();
+		PendingHitTargets.Reset();
+		PendingCameraShakeIntensities.Reset();
+
 		if (!bAbilityCommitted && !bBypassHandRollback)
 		{
 			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
