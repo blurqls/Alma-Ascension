@@ -473,9 +473,9 @@ void UCNF_DebugCheatMenu::Cheat_ExhaustHand()
 	{
 		if (UCNF_DeckComponent* Deck = PC->FindComponentByClass<UCNF_DeckComponent>())
 		{
-			while (Deck->Hand.Num() > 0)
+			for (int32 i = Deck->Hand.Num() - 1; i >= 0; --i)
 			{
-				Deck->ExhaustCard(0);
+				Deck->ExhaustCard(i);
 			}
 			UE_LOG(LogCNF, Log, TEXT("[Debug] 손패 전체 소멸 완료"));
 		}
@@ -578,12 +578,12 @@ void UCNF_DebugCheatMenu::Cheat_FillPotions()
 	{
 		if (UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>())
 		{
-			PotionComp->PotionSlots[0].PotionID = FName(TEXT("Potion1"));
-			PotionComp->PotionSlots[1].PotionID = FName(TEXT("Potion2"));
-			PotionComp->PotionSlots[2].PotionID = FName(TEXT("Potion3"));
-			PotionComp->OnPotionEquipped.Broadcast(0, FName(TEXT("Potion1")));
-			PotionComp->OnPotionEquipped.Broadcast(1, FName(TEXT("Potion2")));
-			PotionComp->OnPotionEquipped.Broadcast(2, FName(TEXT("Potion3")));
+			const FName CheatedPotions[3] = { FName(TEXT("Potion1")), FName(TEXT("Potion2")), FName(TEXT("Potion3")) };
+			for (int32 i = 0; i < 3 && PotionComp->PotionSlots.IsValidIndex(i); ++i)
+			{
+				PotionComp->PotionSlots[i].PotionID = CheatedPotions[i];
+				PotionComp->OnPotionEquipped.Broadcast(i, CheatedPotions[i]);
+			}
 		}
 	}
 	UE_LOG(LogCNF, Log, TEXT("[Debug] 물약 3슬롯 완충 완료 (Health, Energy, Bomb)"));

@@ -63,6 +63,16 @@ void UCNF_DialogueWidget::NativeDestruct()
 		World->GetTimerManager().ClearTimer(TypewriterTimerHandle);
 	}
 
+	if (Btn_Next)
+	{
+		Btn_Next->OnClicked.RemoveDynamic(this, &UCNF_DialogueWidget::AdvanceDialogue);
+	}
+
+	if (Btn_Skip)
+	{
+		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_DialogueWidget::CloseDialogue);
+	}
+
 	Super::NativeDestruct();
 }
 

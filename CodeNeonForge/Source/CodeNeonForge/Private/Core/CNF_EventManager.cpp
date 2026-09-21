@@ -535,9 +535,12 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 					if (ExchangeDeckComp)
 					{
 						ExchangeDeckComp->MasterDeck.Add(GainedID);
+						ExchangeDeckComp->Deck.Add(GainedID);
 					}
 					ExchangeGainedCardIDs.Add(GainedID);
 				}
+
+				ExchangeGameInstance->SaveSession();
 			}
 
 			UE_LOG(LogCNF, Log, TEXT("[EventManager] 카드 교환: %d장 제거 ➔ %d장 지급"),
@@ -565,7 +568,44 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	const bool bHasRelicReward = (!RelicIDToGrant.IsNone());
 	const bool bHasAnyReward = (bHasPositiveGold || bHasCardReward || bHasRelicReward);
 
-	if (!bPendingModalUI && bHasAnyReward && !Choice.bSkipRewardScreen)
+	if (bPendingModalUI)
+	{
+		// 🛡️ 모달 UI(카드 제거/인챈트)가 먼저 팝업되는 경우, 보상 화면이 스킵되므로
+		// 선택지에 포함된 유물/고정 카드 보상이 누락되지 않도록 즉시 안전 지급
+		if (!RelicIDToGrant.IsNone())
+		{
+			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+			{
+				GI->AcquiredRelicIDs.Add(RelicIDToGrant);
+				GI->SaveSession();
+			}
+			if (UCNF_RelicComponent* RelicComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_RelicComponent>() : nullptr)
+			{
+				FCNF_RelicItem NewRelic;
+				NewRelic.RelicID = RelicIDToGrant;
+				RelicComp->Relics.Add(NewRelic);
+				RelicComp->ProcessOnAcquireEffects(NewRelic);
+				RelicComp->OnRelicObtained.Broadcast(NewRelic);
+				RelicComp->OnRelicsChanged.Broadcast();
+			}
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 모달 선행 이벤트 선택지에서 성유물 즉시 지급 완료: %s"), *RelicIDToGrant.ToString());
+		}
+
+		if (!Choice.RewardCardID.IsNone())
+		{
+			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+			{
+				GI->AddCardToDeck(Choice.RewardCardID);
+			}
+			if (UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr)
+			{
+				DeckComp->MasterDeck.Add(Choice.RewardCardID);
+				DeckComp->Deck.Add(Choice.RewardCardID);
+			}
+			UE_LOG(LogCNF, Log, TEXT("[EventManager] 모달 선행 이벤트 선택지에서 고정 보상 카드 즉시 지급 완료: %s"), *Choice.RewardCardID.ToString());
+		}
+	}
+	else if (bHasAnyReward && !Choice.bSkipRewardScreen)
 	{
 		FCNF_BattleReward EventReward;
 		EventReward.GoldReward = bHasPositiveGold ? Choice.GoldDelta : 0;

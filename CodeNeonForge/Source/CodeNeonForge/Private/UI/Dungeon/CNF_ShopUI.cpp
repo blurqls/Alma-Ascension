@@ -1055,6 +1055,17 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 	{
 		return;
 	}
+
+	if (ActiveRemovalModal)
+	{
+		if (ActiveRemovalModal->IsInViewport())
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 모달이 이미 열려 있습니다. 중복 호출 무시"));
+			return;
+		}
+		ActiveRemovalModal = nullptr;
+	}
+
 	TGuardValue<bool> PurchaseGuard(bIsProcessingPurchase, true);
 
 	UCNF_GameInstance* GI = GetCNFGameInstance();
