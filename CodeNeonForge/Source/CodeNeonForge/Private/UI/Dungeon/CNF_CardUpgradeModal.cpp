@@ -24,6 +24,7 @@ void UCNF_CardUpgradeModal::ClosePopup()
 {
 	if (!bUpgraded)
 	{
+		bUpgraded = true; // 🛡️ ESC + 취소 버튼 동시 입력 시 2중 취소 브로드캐스트 방어
 		OnUpgradeCancelled.Broadcast();
 	}
 	Super::ClosePopup();

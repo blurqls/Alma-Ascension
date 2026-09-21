@@ -170,23 +170,22 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// 🛡️ GAS 어빌리티 발동 취소 시 잔속 이펙트/델리게이트 정리 (커밋 여부와 무관하게 고스트 타격 방어)
-	// 손패 원자적 롤백은 CommitAbility 실패 등 커밋 전 취소된 경우에만 제한 수행
+	// 🛡️ Always clean up dangling delegates and pending effects regardless of cancellation
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+		{
+			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+		}
+		AttackImpactDelegateHandle.Reset();
+	}
+
+	PendingEffectLocations.Reset();
+	PendingHitTargets.Reset();
+	PendingCameraShakeIntensities.Reset();
+
 	if (bWasCancelled)
 	{
-		if (AttackImpactDelegateHandle.IsValid())
-		{
-			if (ACNF_CharacterBase* Caster = GetCasterCharacter())
-			{
-				Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-			}
-			AttackImpactDelegateHandle.Reset();
-		}
-
-		PendingEffectLocations.Reset();
-		PendingHitTargets.Reset();
-		PendingCameraShakeIntensities.Reset();
-
 		if (!bAbilityCommitted && !bBypassHandRollback)
 		{
 			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
@@ -209,10 +208,11 @@ void UCNF_Ability_CardBase::EndAbility(
 				}
 			}
 		}
-
-		// 플래그 리셋 (InstancedPerActor 인스턴스 재사용 대비)
-		bBypassHandRollback = false;
 	}
+
+	// 🛡️ 플래그 리셋 (InstancedPerActor 인스턴스 재사용 대비 - 정상 완료/취소 모두 항상 리셋)
+	bBypassHandRollback = false;
+	bAttackAnimationPlayedThisActivation = false;
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

@@ -249,13 +249,11 @@ void UCNF_GameInstance::ResetSession()
 	PlayerMaxHP = FMath::Max(1.0f, PlayerMaxHP);
 	PlayerCurrentHP = PlayerMaxHP;
 
-	// 사망은 진행 중이던 런 체크포인트를 무효화한다
+	// 사망은 진행 중이던 런 체크포인트를 무효화한다 (ClearRunProgress 내부에서 세이브 파일 플러시 완료)
 	if (UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>())
 	{
 		SaveSub->ClearRunProgress();
 	}
-
-	SaveSession();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

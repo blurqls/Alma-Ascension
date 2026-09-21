@@ -170,7 +170,7 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 				CardWidget->CardID = CardID;
 				CardWidget->HandIndex = i;
 				CardWidget->UpdateCardUI(CardDataTable);
-				CardWidget->OnCardWidgetClicked.AddDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
+				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
 				SpawnedCardWidgets.Add(CardWidget);
 
 				if (UPanelSlot* ChildSlot = CardDraftContainer->AddChild(CardWidget))
@@ -203,6 +203,10 @@ void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 		return;
 	}
 	bIsProcessingSelection = true;
+	if (Btn_Skip)
+	{
+		Btn_Skip->SetIsEnabled(false);
+	}
 	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::RewardCardSelect);
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 선택: %s (서버 확정 RPC로 전달 준비)"), *ChosenCardID.ToString());
@@ -226,6 +230,10 @@ void UCNF_CardRewardDraft::OnSkipButtonClicked()
 		return;
 	}
 	bIsProcessingSelection = true;
+	if (Btn_Skip)
+	{
+		Btn_Skip->SetIsEnabled(false);
+	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 카드 보상 건너뛰기(SKIP)"));
 	OnCardRewardSkipped.Broadcast();

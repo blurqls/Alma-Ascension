@@ -76,7 +76,10 @@ void UCNF_PotionComponent::ClearSlot(int32 SlotIndex)
 		return;
 	}
 	PotionSlots[SlotIndex].PotionID = NAME_None;
-	OnPotionUsed.Broadcast(SlotIndex);
+
+	// 🛡️ 버리기(Discard) 시 OnPotionUsed를 호출하면 물약 사용 트리거 유물이 오발동하므로
+	// UI 슬롯 비우기용 OnPotionEquipped만 브로드캐스트
+	OnPotionEquipped.Broadcast(SlotIndex, NAME_None);
 
 	if (const AActor* OwnerActor = GetOwner())
 	{
@@ -190,6 +193,12 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			{
 				AS->SetWeak(AS->GetWeak() + Row->Value);
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
+			}
+
+			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
+			{
+				TargetChar->UpdateStatusEffectWidget();
 			}
 			break;
 		}
@@ -220,6 +229,7 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 			{
 				AS->SetPoison(AS->GetPoison() + Row->Value);
 				bEffectApplied = true;
+				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
 			}
 
 			if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
@@ -289,7 +299,8 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 	if (bEffectApplied)
 	{
-		// 효과 적용 성공 시에만 슬롯 소모 및 UI 갱신
+		// 🛡️ 효과 적용 성공 시에만 물약 사용 델리게이트 통보 및 슬롯 소모
+		OnPotionUsed.Broadcast(SlotIndex);
 		ClearSlot(SlotIndex);
 		return true;
 	}
@@ -381,6 +392,8 @@ bool UCNF_PotionComponent::TryConsumeResurrectPotion(float MaxHealth, float& Out
 			UE_LOG(LogCNF, Warning, TEXT("[PotionComponent] 부활 물약(%s) 자동 발동! 슬롯=%d, 회복량=%.0f (최대 체력의 %.0f%%)"),
 				*SlotPotionID.ToString(), i, OutHealAmount, Ratio * 100.0f);
 
+			// 🛡️ 부활 물약 자동 소모 시 물약 사용 델리게이트 통보
+			OnPotionUsed.Broadcast(i);
 			ClearSlot(i);
 			return true;
 		}

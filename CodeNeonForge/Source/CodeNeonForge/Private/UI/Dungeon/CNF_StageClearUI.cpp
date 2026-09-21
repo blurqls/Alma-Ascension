@@ -82,6 +82,12 @@ void UCNF_StageClearUI::AddChoiceButton(int32 Index, const FText& Label)
 
 void UCNF_StageClearUI::HandleButtonPicked(int32 ChoiceIndex)
 {
+	// 🛡️ 더블클릭/연타로 인한 다중 Server RPC 전송 및 중복 스테이지 전환 방어
+	if (ButtonBox && !ButtonBox->GetIsEnabled())
+	{
+		return;
+	}
+
 	UE_LOG(LogCNF, Log, TEXT("[StageClearUI] 선택: Index=%d"), ChoiceIndex);
 
 	if (ButtonBox)
