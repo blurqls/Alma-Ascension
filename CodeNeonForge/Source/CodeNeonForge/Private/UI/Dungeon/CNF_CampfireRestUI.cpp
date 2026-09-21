@@ -11,13 +11,9 @@
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/OverlaySlot.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
-#include "UI/Dungeon/CNF_DungeonStatusBar.h"
-#include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
 #include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
@@ -38,12 +34,6 @@ UCNF_CampfireRestUI::UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitial
 	if (FusionFinder.Succeeded())
 	{
 		RelicFusionModalClass = FusionFinder.Class;
-	}
-
-	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
-	if (StatusBarFinder.Succeeded())
-	{
-		DungeonStatusBarClass = StatusBarFinder.Class;
 	}
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
@@ -67,32 +57,6 @@ void UCNF_CampfireRestUI::NativeConstruct()
 	if (!RelicFusionModalClass)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[CampfireRestUI] RelicFusionModalClass가 null입니다. WBP_CampfireRestUI에서 지정해주세요."));
-	}
-
-	if (!WBP_DungeonStatusBar && WidgetTree)
-	{
-		TArray<UWidget*> AllWidgets;
-		WidgetTree->GetAllWidgets(AllWidgets);
-		for (UWidget* W : AllWidgets)
-		{
-			if (UCNF_DungeonStatusBar* SB = Cast<UCNF_DungeonStatusBar>(W))
-			{
-				WBP_DungeonStatusBar = SB;
-				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] WBP_DungeonStatusBar 자동 탐색 매칭 성공: %s"), *SB->GetName());
-				break;
-			}
-		}
-
-		// UMG 에셋에 WBP_DungeonStatusBar 배치가 빠졌을 경우 C++이 동적으로 자동 생성하여 최상단 뷰포트 배치!
-		if (!WBP_DungeonStatusBar && DungeonStatusBarClass)
-		{
-			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicDungeonStatusBar"));
-			if (WBP_DungeonStatusBar)
-			{
-				WBP_DungeonStatusBar->AddToViewport(ZOrder_CampfireStatusBar); // 서브 모달(ZOrder 15)보다 높게 설정하여 상단 바 상시 유지
-				UE_LOG(LogCNF, Log, TEXT("[CampfireRestUI] 동적 WBP_DungeonStatusBar 생성 및 뷰포트(ZOrder %d) 추가 완료"), ZOrder_CampfireStatusBar);
-			}
-		}
 	}
 
 	if (Btn_Rest)
@@ -136,12 +100,6 @@ void UCNF_CampfireRestUI::NativeDestruct()
 		ActiveFusionModal = nullptr;
 	}
 
-	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicDungeonStatusBar")))
-	{
-		WBP_DungeonStatusBar->RemoveFromParent();
-		WBP_DungeonStatusBar = nullptr;
-	}
-
 	if (Btn_Rest)
 	{
 		Btn_Rest->OnClicked.RemoveDynamic(this, &UCNF_CampfireRestUI::OnRestButtonClicked);
@@ -176,25 +134,6 @@ void UCNF_CampfireRestUI::UpdateRestUI()
 		{
 			CurrentHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 			MaxHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-		}
-	}
-
-	// 0. 상단 던전 상태 바(골드, 층수, 마스터 덱 버튼 등) 실시간 갱신 및 화면 해상도 동적 가변 스트레치 강제 설정
-	if (WBP_DungeonStatusBar)
-	{
-		WBP_DungeonStatusBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		WBP_DungeonStatusBar->RefreshGoldAndFloorText();
-
-		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(WBP_DungeonStatusBar->Slot))
-		{
-			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f)); // Top-Stretch (가로 100% 자동 반응형)
-			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f)); // Left:0, Top:0, Right:0, Bottom/Height:80
-			CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-		}
-		else if (UOverlaySlot* OverlaySlot = Cast<UOverlaySlot>(WBP_DungeonStatusBar->Slot))
-		{
-			OverlaySlot->SetHorizontalAlignment(HAlign_Fill);
-			OverlaySlot->SetVerticalAlignment(VAlign_Top);
 		}
 	}
 
@@ -383,12 +322,6 @@ void UCNF_CampfireRestUI::HandleChildModalCancelled()
 void UCNF_CampfireRestUI::CompleteAndProceed()
 {
 	SetCampfireButtonsEnabled(false);
-
-	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicDungeonStatusBar")))
-	{
-		WBP_DungeonStatusBar->RemoveFromParent();
-		WBP_DungeonStatusBar = nullptr;
-	}
 
 	OnCampfireCompleted.Broadcast();
 

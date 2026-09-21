@@ -27,7 +27,6 @@ public:
 	UCNF_CampfireRestUI(const FObjectInitializer& ObjectInitializer);
 
 	/* 뷰포트 Z-Order 명명 상수 */
-	static constexpr int32 ZOrder_CampfireStatusBar = 100;
 	static constexpr int32 ZOrder_CampfireSubModal  = 15;
 
 protected:
@@ -40,14 +39,6 @@ protected:
 	/* 현재 플레이어 체력 표출 텍스트 (예: "HP 45 / 80") */
 	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
 	TObjectPtr<UTextBlock> Text_HealthStatus;
-
-	/* 상단 던전 상태 바 위젯 (WBP_DungeonStatusBar) 바인딩 */
-	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
-	TObjectPtr<class UCNF_DungeonStatusBar> WBP_DungeonStatusBar;
-
-	/* 던전 상태 바 클래스 (WBP_DungeonStatusBar) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Campfire|UI")
-	TSubclassOf<class UCNF_DungeonStatusBar> DungeonStatusBarClass;
 
 	/* 🛌 휴식 선택지 버튼 */
 	UPROPERTY(meta = (BindWidget))

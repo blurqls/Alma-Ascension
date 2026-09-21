@@ -31,6 +31,10 @@
 #include "Core/CNF_BattleCamera.h"
 #include "Subsystem/CNF_UISFXSubsystem.h"
 #include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/PanelWidget.h"
+#include "Components/PanelSlot.h"
+#include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
@@ -51,6 +55,72 @@ TWeakObjectPtr<UCNF_DungeonWidget> UCNF_DungeonWidget::ActiveDungeonWidgetInstan
 UCNF_DungeonWidget* UCNF_DungeonWidget::GetActiveInstance()
 {
     return ActiveDungeonWidgetInstance.Get();
+}
+
+void UCNF_DungeonWidget::BorrowStatusBar(UPanelWidget* NewParent)
+{
+    if (!StatusBar || !NewParent)
+    {
+        return;
+    }
+
+    // 처음 빌려주는 시점의 부모를 "원래 자리"로 기억해둔다. RemoveFromParent 이후엔 GetParent()가
+    // nullptr이 되어 더 이상 알아낼 수 없으므로 반드시 옮기기 전에 캐싱해야 한다.
+    if (!StatusBarHomeParent.IsValid())
+    {
+        StatusBarHomeParent = Cast<UPanelWidget>(StatusBar->GetParent());
+    }
+
+    if (StatusBar->GetParent() == NewParent)
+    {
+        return; // 이미 그 패널에 있음 - 중복으로 다시 옮길 필요 없음
+    }
+
+    StatusBar->RemoveFromParent();
+    if (UPanelSlot* NewSlot = NewParent->AddChild(StatusBar))
+    {
+        DockStatusBarToTop(NewSlot);
+    }
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] BorrowStatusBar: StatusBar를 %s로 옮김"), *NewParent->GetName());
+}
+
+void UCNF_DungeonWidget::ReclaimStatusBar()
+{
+    UPanelWidget* HomeParent = StatusBarHomeParent.Get();
+    if (!StatusBar || !HomeParent)
+    {
+        return;
+    }
+
+    if (StatusBar->GetParent() == HomeParent)
+    {
+        return; // 이미 제자리
+    }
+
+    StatusBar->RemoveFromParent();
+    if (UPanelSlot* NewSlot = HomeParent->AddChild(StatusBar))
+    {
+        DockStatusBarToTop(NewSlot);
+    }
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] ReclaimStatusBar: StatusBar를 원래 자리로 복귀"));
+}
+
+void UCNF_DungeonWidget::DockStatusBarToTop(UPanelSlot* TargetSlot) const
+{
+    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(TargetSlot))
+    {
+        CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f)); // Top-Stretch (가로 100%)
+        CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f)); // Left:0, Top:0, Right:0, Bottom/Height:80
+        CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
+        CanvasSlot->SetZOrder(100);
+    }
+    else if (UOverlaySlot* OverlaySlotPtr = Cast<UOverlaySlot>(TargetSlot))
+    {
+        OverlaySlotPtr->SetHorizontalAlignment(HAlign_Fill);
+        OverlaySlotPtr->SetVerticalAlignment(VAlign_Top);
+    }
 }
 
 void UCNF_DungeonWidget::SetCombatHUDVisibility(bool bVisible)

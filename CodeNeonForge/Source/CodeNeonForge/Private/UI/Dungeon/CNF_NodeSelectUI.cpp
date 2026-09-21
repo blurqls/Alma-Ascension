@@ -174,10 +174,12 @@ void UCNF_NodeSelectUI::ShowMapView()
 
 	// 반드시 다음 노드를 골라야 하는 상태(스테이지/층 클리어 직후 자동으로 뜬 경우)에서는
 	// 닫기 버튼을 비활성화해, 아무것도 못 고른 채 닫아버려서 진행이 막히는 일을 막는다.
-	// Btn_Map으로 연 "보기 전용" 지도에서는 정상적으로 활성화된다.
+	// Btn_Map으로 연 "보기 전용" 지도에서는 정상적으로 활성화된다. 비활성 상태를 눈으로도 바로
+	// 알 수 있도록 이때만 투명도를 50%로 낮추고, 보기 전용일 때는 그대로(100%) 둔다.
 	if (Btn_CloseMap)
 	{
 		Btn_CloseMap->SetIsEnabled(!bLocalAwaitingSelection);
+		Btn_CloseMap->SetRenderOpacity(bLocalAwaitingSelection ? 0.5f : 1.0f);
 	}
 
 	// ESC로 닫을 수 있으려면 키보드 포커스를 여기로 가져와야 한다.

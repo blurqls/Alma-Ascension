@@ -3,16 +3,11 @@
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_EventChoiceButton.h"
-#include "UI/Dungeon/CNF_DungeonStatusBar.h"
 #include "CodeNeonForge.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
-#include "Components/PanelWidget.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/OverlaySlot.h"
-#include "Blueprint/WidgetTree.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "AbilitySystemComponent.h"
@@ -29,11 +24,6 @@ UCNF_EventRoomUI::UCNF_EventRoomUI(const FObjectInitializer& ObjectInitializer)
 		ChoiceButtonClass = ChoiceBtnFinder.Class;
 	}
 
-	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
-	if (StatusBarFinder.Succeeded())
-	{
-		DungeonStatusBarClass = StatusBarFinder.Class;
-	}
 }
 
 namespace
@@ -120,60 +110,10 @@ namespace
 void UCNF_EventRoomUI::NativeConstruct()
 {
 	Super::NativeConstruct();
-
-	if (!WBP_DungeonStatusBar && WidgetTree)
-	{
-		TArray<UWidget*> AllWidgets;
-		WidgetTree->GetAllWidgets(AllWidgets);
-		for (UWidget* W : AllWidgets)
-		{
-			if (UCNF_DungeonStatusBar* SB = Cast<UCNF_DungeonStatusBar>(W))
-			{
-				WBP_DungeonStatusBar = SB;
-				break;
-			}
-		}
-
-		if (!WBP_DungeonStatusBar && DungeonStatusBarClass)
-		{
-			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicEventDungeonStatusBar"));
-			if (WBP_DungeonStatusBar)
-			{
-				if (UPanelWidget* RootPanel = Cast<UPanelWidget>(WidgetTree->RootWidget))
-				{
-					RootPanel->AddChild(WBP_DungeonStatusBar);
-				}
-			}
-		}
-	}
-
-	if (WBP_DungeonStatusBar)
-	{
-		WBP_DungeonStatusBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		WBP_DungeonStatusBar->RefreshGoldAndFloorText();
-
-		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(WBP_DungeonStatusBar->Slot))
-		{
-			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f)); // Top-Stretch (가로 100% 자동 반응형)
-			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f)); // Left:0, Top:0, Right:0, Bottom/Height:80
-			CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-		}
-		else if (UOverlaySlot* OverlaySlot = Cast<UOverlaySlot>(WBP_DungeonStatusBar->Slot))
-		{
-			OverlaySlot->SetHorizontalAlignment(HAlign_Fill);
-			OverlaySlot->SetVerticalAlignment(VAlign_Top);
-		}
-	}
 }
 
 void UCNF_EventRoomUI::NativeDestruct()
 {
-	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicEventDungeonStatusBar")))
-	{
-		WBP_DungeonStatusBar->RemoveFromParent();
-		WBP_DungeonStatusBar = nullptr;
-	}
-
 	if (ButtonBox)
 	{
 		for (UWidget* Child : ButtonBox->GetAllChildren())

@@ -22,6 +22,8 @@ class ACNF_CharacterBase;
 class ACNF_NodeManager;
 class UCNF_GameInstance;
 class UCNF_DungeonStatusBar;
+class UPanelWidget;
+class UPanelSlot;
 class FViewport;
 struct FOnAttributeChangeData;
 
@@ -103,6 +105,19 @@ public:
 	   직후 이 getter로 참조만 가져가 자신에게 필요한 델리게이트(OnMapButtonClicked)를 구독한다. */
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UCNF_DungeonStatusBar* GetStatusBar() const { return StatusBar; }
+
+	/* 상단 상태바를 이 던전 위젯에서 떼어내 NewParent(다른 화면의 패널)에 옮겨 붙인다. 상점 UI처럼
+	   이 던전 위젯보다 높은 ZOrder로 뷰포트에 뜨는 화면이 열려서 상태바가 그 화면에 가려질 때,
+	   그 화면 쪽으로 상태바를 잠깐 옮겨 붙여서 그 위에 그대로 보이게 하기 위함이다. 새 인스턴스를
+	   만드는 게 아니라 기존 인스턴스를 실제로 옮기는 것이라 골드/층수 등 표시 상태가 그대로
+	   유지된다. NewParent가 CanvasPanel/Overlay면 화면 상단에 가로로 꽉 채워 도킹한다. */
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void BorrowStatusBar(UPanelWidget* NewParent);
+
+	/* BorrowStatusBar로 옮겨졌던 상태바를 원래 있던 자리(이 던전 위젯 안)로 되돌린다. 이미
+	   제자리에 있으면 아무 일도 하지 않는다. */
+	UFUNCTION(BlueprintCallable, Category = "UI")
+	void ReclaimStatusBar();
 
 	// ─── 오토 전투 (Auto-Battle) ─────────────────────────────────────────────
 	// 카드를 알아서 골라 드롭존으로 날려 사용하고, 더 낼 카드가 없으면 자동으로 턴을 넘긴다.
@@ -356,6 +371,14 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UCNF_DungeonStatusBar> StatusBar;
 
+	// BorrowStatusBar가 처음 호출될 때 StatusBar의 그 당시 부모 패널을 기억해둔다 - ReclaimStatusBar가
+	// 되돌릴 "원래 자리". RemoveFromParent 이후엔 GetParent()로 다시 알아낼 수 없어서 미리 캐싱해야 한다.
+	UPROPERTY()
+	TWeakObjectPtr<UPanelWidget> StatusBarHomeParent;
+
+	// StatusBar를 화면 상단에 가로로 꽉 채워 붙이는 앵커/정렬을 슬롯 타입(CanvasPanelSlot/
+	// OverlaySlot)에 맞춰 적용한다. Borrow/Reclaim 둘 다 "화면 상단 도킹"이 목표라 동일 로직을 재사용.
+	void DockStatusBarToTop(UPanelSlot* TargetSlot) const;
 
 	// 덱에 남은 카드 숫자 텍스트
 	UPROPERTY(meta = (BindWidgetOptional))

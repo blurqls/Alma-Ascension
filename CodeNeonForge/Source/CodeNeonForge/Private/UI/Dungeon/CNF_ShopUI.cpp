@@ -2,6 +2,7 @@
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_ShopItemWidget.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
+#include "UI/Dungeon/CNF_DungeonWidget.h"
 #include "UI/CNF_CardWidget.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
@@ -25,10 +26,6 @@
 #include "Blueprint/WidgetTree.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
-#include "UI/Dungeon/CNF_DungeonStatusBar.h"
-#include "Components/CanvasPanelSlot.h"
-#include "Components/CanvasPanel.h"
-#include "Components/OverlaySlot.h"
 #include "CodeNeonForge.h"
 
 UCNF_ShopUI::UCNF_ShopUI(const FObjectInitializer& ObjectInitializer)
@@ -50,12 +47,6 @@ UCNF_ShopUI::UCNF_ShopUI(const FObjectInitializer& ObjectInitializer)
 	if (RemovalFinder.Succeeded())
 	{
 		CardRemovalModalClass = RemovalFinder.Class;
-	}
-
-	static ConstructorHelpers::FClassFinder<UCNF_DungeonStatusBar> StatusBarFinder(TEXT("/Game/UI/Dungeon/WBP_DungeonStatusBar"));
-	if (StatusBarFinder.Succeeded())
-	{
-		DungeonStatusBarClass = StatusBarFinder.Class;
 	}
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> CardDTFinder(TEXT("/Game/Data/DT_CardData"));
@@ -82,6 +73,17 @@ void UCNF_ShopUI::NativeConstruct()
 	Super::NativeConstruct();
 
 	SetVisibility(ESlateVisibility::Visible);
+
+	// 던전 UI(WBP_DungeonUI)에 내장된 상단 상태바를 이 상점 화면으로 잠깐 빌려온다 - 상점은
+	// 던전 위젯보다 높은 ZOrder(10)로 떠서 그 안의 상태바를 가려버리므로, 상태바를 실제로 이
+	// 화면 쪽으로 옮겨 붙여 위에 그대로 보이게 한다(새로 만드는 게 아니라 같은 인스턴스를 옮김).
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		if (UPanelWidget* RootPanel = Cast<UPanelWidget>(GetRootWidget()))
+		{
+			DungeonWidget->BorrowStatusBar(RootPanel);
+		}
+	}
 
 	if (!ShopItemWidgetClass)
 	{
@@ -140,90 +142,6 @@ void UCNF_ShopUI::RefreshGoldUI()
 		}
 	}
 
-	if (!WBP_DungeonStatusBar && WidgetTree)
-	{
-		TArray<UWidget*> AllWidgets;
-		WidgetTree->GetAllWidgets(AllWidgets);
-		for (UWidget* W : AllWidgets)
-		{
-			if (UCNF_DungeonStatusBar* SB = Cast<UCNF_DungeonStatusBar>(W))
-			{
-				WBP_DungeonStatusBar = SB;
-				break;
-			}
-		}
-
-		if (!WBP_DungeonStatusBar && DungeonStatusBarClass)
-		{
-			WBP_DungeonStatusBar = WidgetTree->ConstructWidget<UCNF_DungeonStatusBar>(DungeonStatusBarClass, FName("DynamicShopDungeonStatusBar"));
-			if (WBP_DungeonStatusBar)
-			{
-				UCanvasPanel* RootCanvas = Cast<UCanvasPanel>(GetRootWidget());
-				if (!RootCanvas && WidgetTree)
-				{
-					RootCanvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
-				}
-
-				if (RootCanvas)
-				{
-					RootCanvas->AddChild(WBP_DungeonStatusBar);
-				}
-				else
-				{
-					WBP_DungeonStatusBar->AddToViewport(ZOrder_ShopStatusBar);
-				}
-			}
-		}
-	}
-
-	if (WBP_DungeonStatusBar)
-	{
-		WBP_DungeonStatusBar->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		WBP_DungeonStatusBar->RefreshGoldAndFloorText();
-
-		if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(WBP_DungeonStatusBar->Slot))
-		{
-			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 0.0f));
-			CanvasSlot->SetOffsets(FMargin(0.0f, 0.0f, 0.0f, 80.0f));
-			CanvasSlot->SetAlignment(FVector2D(0.0f, 0.0f));
-			CanvasSlot->SetZOrder(ZOrder_ShopStatusBar);
-		}
-		else if (UOverlaySlot* OverlaySlot = Cast<UOverlaySlot>(WBP_DungeonStatusBar->Slot))
-		{
-			OverlaySlot->SetHorizontalAlignment(HAlign_Fill);
-			OverlaySlot->SetVerticalAlignment(VAlign_Top);
-		}
-	}
-
-	// ⭐️ 상단 바(Height 80px)와 상점 메인 레이아웃 겹침 방지 (구형 타이틀/골드 텍스트 정리 및 탑 여백 85px 강제 보정)
-	if (WidgetTree)
-	{
-		TArray<UWidget*> AllWidgets;
-		WidgetTree->GetAllWidgets(AllWidgets);
-		for (UWidget* W : AllWidgets)
-		{
-			if (W && W != WBP_DungeonStatusBar)
-			{
-				const FString NameLower = W->GetName().ToLower();
-				if (NameLower.Contains(TEXT("title")) || NameLower.Contains(TEXT("header")) || NameLower.Contains(TEXT("yellowline")))
-				{
-					W->SetVisibility(ESlateVisibility::Collapsed);
-				}
-				else if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(W->Slot))
-				{
-					if (NameLower.Contains(TEXT("main")) || NameLower.Contains(TEXT("content")) || NameLower.Contains(TEXT("panel")))
-					{
-						FMargin Offsets = CanvasSlot->GetOffsets();
-						if (Offsets.Top < 80.0f)
-						{
-							Offsets.Top = 85.0f;
-							CanvasSlot->SetOffsets(Offsets);
-						}
-					}
-				}
-			}
-		}
-	}
 }
 
 void UCNF_ShopUI::GenerateShopStock()
@@ -975,10 +893,9 @@ int32 UCNF_ShopUI::CalculateRelicPrice(bool bIsRare) const
 
 void UCNF_ShopUI::ClosePopup()
 {
-	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicShopDungeonStatusBar")))
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
 	{
-		WBP_DungeonStatusBar->RemoveFromParent();
-		WBP_DungeonStatusBar = nullptr;
+		DungeonWidget->ReclaimStatusBar();
 	}
 
 	if (ActiveRemovalModal)
@@ -994,17 +911,16 @@ void UCNF_ShopUI::ClosePopup()
 
 void UCNF_ShopUI::NativeDestruct()
 {
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DungeonWidget->ReclaimStatusBar();
+	}
+
 	if (ActiveRemovalModal)
 	{
 		ActiveRemovalModal->OnCardRemoved.RemoveDynamic(this, &UCNF_ShopUI::HandleCardRemovalCompleted);
 		ActiveRemovalModal->RemoveFromParent();
 		ActiveRemovalModal = nullptr;
-	}
-
-	if (WBP_DungeonStatusBar && WBP_DungeonStatusBar->GetName().Contains(TEXT("DynamicShopDungeonStatusBar")))
-	{
-		WBP_DungeonStatusBar->RemoveFromParent();
-		WBP_DungeonStatusBar = nullptr;
 	}
 
 	if (Btn_Close)
