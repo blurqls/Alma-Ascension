@@ -743,17 +743,26 @@ void ACNF_GameMode::ScheduleRefillFromQueue(FTransform SpawnTransform, float Del
 		return;
 	}
 
-	GetWorldTimerManager().ClearTimer(MonsterRefillTimerHandle);
+	PendingMonsterRefillTimerHandles.RemoveAll([this](const FTimerHandle& Handle)
+	{
+		return !GetWorldTimerManager().IsTimerActive(Handle);
+	});
+	FTimerHandle NewHandle;
 	GetWorldTimerManager().SetTimer(
-		MonsterRefillTimerHandle,
+		NewHandle,
 		FTimerDelegate::CreateUObject(this, &ACNF_GameMode::TryRefillFromQueue, SpawnTransform),
 		FMath::Max(0.05f, DelaySeconds),
 		false);
+	PendingMonsterRefillTimerHandles.Add(NewHandle);
 }
 
 void ACNF_GameMode::CancelPendingRefill()
 {
-	GetWorldTimerManager().ClearTimer(MonsterRefillTimerHandle);
+	for (FTimerHandle Handle : PendingMonsterRefillTimerHandles)
+	{
+		GetWorldTimerManager().ClearTimer(Handle);
+	}
+	PendingMonsterRefillTimerHandles.Empty();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -762,7 +771,10 @@ void ACNF_GameMode::CancelPendingRefill()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 {
-	CancelPendingRefill();
+	PendingMonsterRefillTimerHandles.RemoveAll([this](const FTimerHandle& Handle)
+	{
+		return !GetWorldTimerManager().IsTimerActive(Handle);
+	});
 
 	if (!HasAuthority() || PendingMonsterQueue.IsEmpty() || !BattleManagerInstance || BattleManagerInstance->IsBattleFinished())
 	{

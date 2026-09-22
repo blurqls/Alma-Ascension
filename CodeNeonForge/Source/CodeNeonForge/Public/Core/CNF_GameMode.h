@@ -138,8 +138,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
 	void TryRefillFromQueue(FTransform SpawnTransform);
 
-	/* 몹 증원 지연 타이머 핸들 */
-	FTimerHandle MonsterRefillTimerHandle;
+	TArray<FTimerHandle> PendingMonsterRefillTimerHandles;
 
 	/* 몹 사망 후 일정 시간 뒤 증원 대기열에서 스폰하도록 예약한다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
