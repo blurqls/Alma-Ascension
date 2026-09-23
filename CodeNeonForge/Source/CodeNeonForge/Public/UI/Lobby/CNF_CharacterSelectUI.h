@@ -34,6 +34,10 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
 	FName DungeonLevelName = FName("Dungeon");
 
+	/* 🗺️ 뒤로가기 클릭 시 전환할 로비 레벨 이름 (기본값: "Lobby") */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Level")
+	FName LobbyLevelName = FName("Lobby");
+
 	// ─── UI BindWidget 매핑 ───────────────────────────────────────────────────
 
 	/* 우측 메인 캐릭터 대형 일러스트 이미지 */
@@ -119,6 +123,10 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Embark;
 
+	// 세이브 데이터 전체 초기화 버튼 (테스트/디버그용, 없어도 무방하므로 Optional)
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_ResetSave;
+
 private:
 	/* 캐릭터 선택 콜백 */
 	UFUNCTION() void OnCharOAClicked();
@@ -132,6 +140,9 @@ private:
 	/* 탑 출전 & 뒤로가기 콜백 */
 	UFUNCTION() void OnEmbarkClicked();
 	UFUNCTION() void OnBackClicked();
+
+	/* 세이브 데이터 전체 초기화 콜백 */
+	UFUNCTION() void OnResetSaveClicked();
 
 	/* 선택된 캐릭터 UI 실시간 갱신 */
 	void UpdateSelectedCharacterUI(FName CharacterID);

@@ -36,11 +36,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Debug")
 	void ToggleDebugMenu();
 
-	/* 캐릭터 선택 위젯 블루프린트 클래스 (WBP_CharacterSelectUI) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Lobby|UI")
-	TSubclassOf<UUserWidget> CharacterSelectUIClass;
-
-	/* 던전 입장 / 모험 시작 클릭 시 캐릭터 선택 화면(WBP_CharacterSelectUI)을 띄우는 함수 */
+	/* 캐릭터 선택 화면(WBP_CharacterSelectUI)을 띄우는 함수.
+	 * 실제 인스턴스는 ACNF_HallHUD가 등록/보유하며, 이 함수는 그 인스턴스를 재사용해 표시한다. */
 	UFUNCTION(BlueprintCallable, Category = "Lobby|UI")
 	void OpenCharacterSelectUI();
 

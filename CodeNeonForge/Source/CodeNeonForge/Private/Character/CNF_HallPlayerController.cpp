@@ -2,18 +2,13 @@
 
 
 #include "Character/CNF_HallPlayerController.h"
+#include "UI/Hall/CNF_HallHUD.h"
 #include "Blueprint/UserWidget.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
 
 ACNF_HallPlayerController::ACNF_HallPlayerController()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> CharSelectFinder(TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI"));
-	if (CharSelectFinder.Succeeded())
-	{
-		CharacterSelectUIClass = CharSelectFinder.Class;
-	}
-
 #if !UE_BUILD_SHIPPING
 	static ConstructorHelpers::FClassFinder<UUserWidget> CheatMenuFinder(TEXT("/Game/UI/WBP_DebugCheatMenu"));
 	if (CheatMenuFinder.Succeeded())
@@ -27,13 +22,15 @@ void ACNF_HallPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// WASD/Space로 캐릭터를 조작하면서도, 마우스로 HUD(Btn_DungeonStart 등)를 클릭할 수 있어야 하므로
+	// WASD/Space로 캐릭터를 조작하면서도, 마우스로 HUD를 클릭할 수 있어야 하므로
 	// 게임+UI 동시 입력 모드로 설정
 	FInputModeGameAndUI InputMode;
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	InputMode.SetHideCursorDuringCapture(false);
 	SetInputMode(InputMode);
 	bShowMouseCursor = true;
+
+	// Hall 레벨 시작 시 캐릭터 선택 화면을 띄우는 것은 ACNF_HallHUD::BeginPlay가 담당한다.
 }
 
 void ACNF_HallPlayerController::SetupInputComponent()
@@ -100,33 +97,21 @@ void ACNF_HallPlayerController::ToggleDebugMenu()
 
 void ACNF_HallPlayerController::OpenCharacterSelectUI()
 {
-	static TWeakObjectPtr<UUserWidget> ActiveCharSelectWidget = nullptr;
-	if (ActiveCharSelectWidget.IsValid() && ActiveCharSelectWidget->IsInViewport())
+	ACNF_HallHUD* HallHUD = GetHUD<ACNF_HallHUD>();
+	if (!HallHUD)
 	{
-		ActiveCharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+		UE_LOG(LogCNF, Warning, TEXT("[HallPlayerController] ACNF_HallHUD를 찾지 못해 캐릭터 선택 화면을 표시하지 못했습니다."));
 		return;
 	}
 
-	if (CharacterSelectUIClass)
+	if (HallHUD->ShowCharacterSelectUI())
 	{
-		UUserWidget* CharSelectWidget = CreateWidget<UUserWidget>(this, CharacterSelectUIClass);
-		if (CharSelectWidget)
-		{
-			ActiveCharSelectWidget = CharSelectWidget;
-			CharSelectWidget->AddToViewport(500);
-			CharSelectWidget->SetVisibility(ESlateVisibility::Visible);
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		SetInputMode(InputMode);
+		bShowMouseCursor = true;
 
-			FInputModeGameAndUI InputMode;
-			InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			InputMode.SetHideCursorDuringCapture(false);
-			SetInputMode(InputMode);
-			bShowMouseCursor = true;
-
-			UE_LOG(LogCNF, Log, TEXT("[HallPlayerController] 캐릭터 선택 화면(WBP_CharacterSelectUI) 표시 완료 (Z-Order: 500)"));
-		}
-	}
-	else
-	{
-		UE_LOG(LogCNF, Warning, TEXT("[HallPlayerController] CharacterSelectUIClass 클래스를 로드하지 못했습니다."));
+		UE_LOG(LogCNF, Log, TEXT("[HallPlayerController] 캐릭터 선택 화면(WBP_CharacterSelectUI) 표시 완료 (HallHUD에 등록된 인스턴스 재사용)"));
 	}
 }

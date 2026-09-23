@@ -89,6 +89,11 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 		Btn_Embark->OnClicked.RemoveAll(this);
 		Btn_Embark->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnEmbarkClicked);
 	}
+	if (Btn_ResetSave)
+	{
+		Btn_ResetSave->OnClicked.RemoveAll(this);
+		Btn_ResetSave->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnResetSaveClicked);
+	}
 
 	// 하단 선택 썸네일 초상화 아이콘 동적 로드
 	LoadCharacterThumbnailIcons();
@@ -127,6 +132,10 @@ void UCNF_CharacterSelectUI::NativeDestruct()
 	if (Btn_Embark)
 	{
 		Btn_Embark->OnClicked.RemoveAll(this);
+	}
+	if (Btn_ResetSave)
+	{
+		Btn_ResetSave->OnClicked.RemoveAll(this);
 	}
 
 	Super::NativeDestruct();
@@ -243,8 +252,21 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 	{
 		return;
 	}
-	SetVisibility(ESlateVisibility::Collapsed);
-	RemoveFromParent();
+
+	if (UWorld* World = GetWorld())
+	{
+		const FName LevelToLoad = LobbyLevelName.IsNone() ? FName("Lobby") : LobbyLevelName;
+		UGameplayStatics::OpenLevel(World, LevelToLoad);
+	}
+}
+
+void UCNF_CharacterSelectUI::OnResetSaveClicked()
+{
+	if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+	{
+		GI->ResetAllProgress();
+		UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 세이브 데이터 초기화 버튼 클릭 - 전체 초기화 완료"));
+	}
 }
 
 void UCNF_CharacterSelectUI::OnEmbarkClicked()
