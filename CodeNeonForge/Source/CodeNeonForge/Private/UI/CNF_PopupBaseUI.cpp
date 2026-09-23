@@ -2,6 +2,7 @@
 
 
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/Reply.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -13,7 +14,13 @@ TArray<TWeakObjectPtr<UCNF_PopupBaseUI>> UCNF_PopupBaseUI::ActivePopupStack;
 void UCNF_PopupBaseUI::NativeConstruct()
 {
 	Super::NativeConstruct();
-	
+
+	// 새로 뜬 팝업의 WBP 텍스트를 첫 페인트 전에 즉시 현지화 → 한글이 잠깐 보였다 바뀌는 깜빡임 방지
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->LocalizeWidgetNow(this);
+	}
+
 	SetIsFocusable(true);
 
 	// 🛡️ 모달 팝업 오픈 시 Slate 드래그 즉시 강제 취소 (드롭존 고착 및 고스트 위젯 잔류 방어)

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardUpgradeModal.generated.h"
 
 class UTextBlock;
@@ -24,12 +25,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardUpgradeCancelled);
  * 2단계: 카드 클릭 시 [Before ➔ After] 비교 미리보기 및 제련 확정 창
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardUpgradeModal : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CardUpgradeModal : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	virtual void ClosePopup() override;
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

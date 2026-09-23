@@ -62,6 +62,11 @@ void ACNF_BattleManager::BeginPlay()
 
 void ACNF_BattleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	GetWorldTimerManager().ClearAllTimersForObject(this);
+	GetWorldTimerManager().ClearTimer(EnemyTurnTimerHandle);
+	GetWorldTimerManager().ClearTimer(PendingDeathVisualTimeoutHandle);
+	GetWorldTimerManager().ClearTimer(ResultScreenMinDelayTimerHandle);
+
 	if (ActiveBattleManagerInstance.Get() == this)
 	{
 		ActiveBattleManagerInstance.Reset();
@@ -665,33 +670,6 @@ void ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn()
 		return;
 	}
 
-	// ⭐️ 대기열 증원으로 새 몬스터가 스폰되었는지 확인하고, 만약 필드에 적이 0명인데 대기 몬스터가 있다면 즉시 강제 리필
-	int32 CurrentAliveEnemies = 0;
-	for (const TObjectPtr<ACNF_CharacterBase>& Combatant : Combatants)
-	{
-		if (Combatant && Combatant->GetTeamID() != 0 && Combatant->IsAlive())
-		{
-			++CurrentAliveEnemies;
-		}
-	}
-
-	if (CurrentAliveEnemies == 0)
-	{
-		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
-		{
-			if (GameMode->HasPendingMonsters())
-			{
-				UE_LOG(LogCNF, Warning, TEXT("[BattleManager] 필드 적 전멸 상태에서 플레이어 턴 진입 방지 ➔ 대기열 몬스터 즉시 강제 리필"));
-				GameMode->TryRefillFromQueue(FTransform());
-			}
-		}
-
-		if (CheckWinCondition())
-		{
-			return;
-		}
-	}
-
 	++CurrentRoundNumber;
 	UE_LOG(LogCNF, Log, TEXT("[BattleManager] 적 턴 종료 ➔ 다음 라운드 진입: %d (플레이어 턴 개시)"), CurrentRoundNumber);
 	StartPlayerTurn();
@@ -717,13 +695,8 @@ bool ACNF_BattleManager::CheckWinCondition()
 			continue;
 		}
 
-		float Health = 0.0f;
-		if (UAbilitySystemComponent* ASC = Combatant->GetAbilitySystemComponent())
-		{
-			Health = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-		}
-
-		if (Health <= 0.0f)
+		// 🛡️ bDeathHandled 상태 및 체력(Health > 0)을 모두 확인하는 IsAlive()를 사용하여 일관된 생존 판정 수행
+		if (!Combatant->IsAlive())
 		{
 			continue;
 		}
@@ -762,9 +735,8 @@ bool ACNF_BattleManager::CheckWinCondition()
 		{
 			if (GameMode->HasPendingMonsters())
 			{
-				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 필드 적 전멸했으나 대기열 증원 몬스터 잔여(%d마리) ➔ 즉시 증원 리필 및 승패 판정 보류"),
+				UE_LOG(LogCNF, Log, TEXT("[BattleManager] 필드 적 전멸했으나 대기열 증원 몬스터 잔여(%d마리) ➔ 예약된 리필 대기, 승패 판정 보류"),
 					GameMode->PendingMonsterQueue.Num());
-				GameMode->TryRefillFromQueue(FTransform());
 				return false;
 			}
 			else

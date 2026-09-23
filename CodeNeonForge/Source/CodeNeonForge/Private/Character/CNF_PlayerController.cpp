@@ -521,7 +521,7 @@ bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32
 	{
 		if (CachedCard.ItemID == CardID && !CachedCard.bSoldOut)
 		{
-			return (Price >= CachedCard.Price && GI->PlayerGold >= CachedCard.Price);
+			return (Price >= CachedCard.Price && GI->CanAffordGold(CachedCard.Price));
 		}
 	}
 	return false;
@@ -546,13 +546,17 @@ void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID,
 		}
 	}
 
-	if (!FoundCard || GI->PlayerGold < FoundCard->Price)
+	if (!FoundCard)
 	{
 		return;
 	}
 
 	const int32 ActualPrice = FoundCard->Price;
-	GI->PlayerGold -= ActualPrice;
+	if (!GI->TrySpendGold(ActualPrice, /*bPlaySound=*/ false))
+	{
+		return;
+	}
+
 	FoundCard->bSoldOut = true;
 	GI->AddCardToDeck(CardID);
 
@@ -588,7 +592,7 @@ bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int
 	{
 		if (CachedRelic.ItemID == RelicID && !CachedRelic.bSoldOut)
 		{
-			return (Price >= CachedRelic.Price && GI->PlayerGold >= CachedRelic.Price);
+			return (Price >= CachedRelic.Price && GI->CanAffordGold(CachedRelic.Price));
 		}
 	}
 	return false;
@@ -613,13 +617,17 @@ void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicI
 		}
 	}
 
-	if (!FoundRelic || GI->PlayerGold < FoundRelic->Price)
+	if (!FoundRelic)
 	{
 		return;
 	}
 
 	const int32 ActualPrice = FoundRelic->Price;
-	GI->PlayerGold -= ActualPrice;
+	if (!GI->TrySpendGold(ActualPrice, /*bPlaySound=*/ false))
+	{
+		return;
+	}
+
 	FoundRelic->bSoldOut = true;
 	GI->AcquiredRelicIDs.AddUnique(RelicID);
 
@@ -660,7 +668,7 @@ bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, i
 	{
 		if (CachedPotion.ItemID == PotionID && !CachedPotion.bSoldOut)
 		{
-			return (Price >= CachedPotion.Price && GI->PlayerGold >= CachedPotion.Price);
+			return (Price >= CachedPotion.Price && GI->CanAffordGold(CachedPotion.Price));
 		}
 	}
 	return false;
@@ -685,7 +693,7 @@ void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName Potio
 		}
 	}
 
-	if (!FoundPotion || GI->PlayerGold < FoundPotion->Price)
+	if (!FoundPotion || !GI->CanAffordGold(FoundPotion->Price))
 	{
 		return;
 	}
@@ -698,7 +706,7 @@ void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName Potio
 	}
 
 	const int32 ActualPrice = FoundPotion->Price;
-	GI->PlayerGold -= ActualPrice;
+	GI->TrySpendGold(ActualPrice, /*bPlaySound=*/ false);
 	FoundPotion->bSoldOut = true;
 
 	GI->SaveSession();
@@ -727,7 +735,7 @@ bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, in
 	}
 
 	const int32 ExpectedCost = GI->GetCurrentCardRemovalCost();
-	return (Price >= ExpectedCost && GI->PlayerGold >= ExpectedCost);
+	return (Price >= ExpectedCost && GI->CanAffordGold(ExpectedCost));
 }
 
 void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName CardID, int32 Price)
@@ -740,12 +748,11 @@ void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName Card
 	}
 
 	const int32 ActualCost = GI->GetCurrentCardRemovalCost();
-	if (GI->PlayerGold < ActualCost)
+	if (!GI->TrySpendGold(ActualCost, /*bPlaySound=*/ false))
 	{
 		return;
 	}
 
-	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - ActualCost);
 	GI->CardRemovalCount++;
 	GI->CachedShopStock.bCardRemovalPurchased = true;
 

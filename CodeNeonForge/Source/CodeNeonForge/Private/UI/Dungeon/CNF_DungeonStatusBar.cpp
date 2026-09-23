@@ -280,6 +280,15 @@ void UCNF_DungeonStatusBar::SetHealthText()
     }
 }
 
+void UCNF_DungeonStatusBar::OnLanguageRefreshed_Implementation()
+{
+    // FloorText는 번역되는 테마 이름을 포함한다. 값이 그대로면 RefreshGoldAndFloorText가
+    // SetText를 건너뛰므로, 표시값 캐시를 무효화(-1)해 강제로 다시 그리게 한다.
+    LastDisplayedStageIndex = -1;
+    LastDisplayedFloorInStage = -1;
+    RefreshGoldAndFloorText();
+}
+
 void UCNF_DungeonStatusBar::RefreshGoldAndFloorText()
 {
     if (GoldText)

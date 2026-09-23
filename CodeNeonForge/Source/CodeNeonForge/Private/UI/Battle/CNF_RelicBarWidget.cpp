@@ -117,9 +117,18 @@ void UCNF_RelicBarWidget::EnsureComponentBound()
 	}
 }
 
+void UCNF_RelicBarWidget::OnLanguageRefreshed_Implementation()
+{
+	// 슬롯을 전부 다시 그려 유물 이름/설명(툴팁)을 새 언어로 갱신한다.
+	RefreshRelics();
+}
+
 void UCNF_RelicBarWidget::RefreshRelics()
 {
 	EnsureComponentBound();
+
+	// 🛡️ 슬롯 위젯을 지우기 전에 활성화된 유물 설명 툴팁을 즉시 닫아 툴팁 박제(Ghost UI) 방지
+	HideRelicDescription();
 
 	if (!Box_Relics)
 	{

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardRemovalModal.generated.h"
 
 class UTextBlock;
@@ -23,12 +24,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardRemoved, FName, RemovedCardID
  * 2단계: 카드 클릭 시 선택 카드 미리보기 및 영구 제거 확정 창
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardRemovalModal : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CardRemovalModal : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_CardRemovalModal(const FObjectInitializer& ObjectInitializer);
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

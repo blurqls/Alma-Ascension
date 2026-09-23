@@ -688,12 +688,14 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 
 	// 🛡️ 현재 인게임 활성 더미(Hand/Deck/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 교체 (중복 카드 보유 시 다중 강화 방어)
 	bool bReplacedInCombat = false;
+	bool bReplacedInHand = false;
 	for (FName& CardID : Hand)
 	{
 		if (CardID == CurrentCardID)
 		{
 			CardID = UpgradedCardID;
 			bReplacedInCombat = true;
+			bReplacedInHand = true;
 			break;
 		}
 	}
@@ -732,6 +734,12 @@ bool UCNF_DeckComponent::UpgradeCardInDeck(int32 DeckIndex)
 				break;
 			}
 		}
+	}
+
+	// 🛡️ 전투 중 손패(Hand)의 카드가 교체된 경우 UI 손패 위젯을 즉시 리프레시하여 새 카드 비주얼 반영
+	if (bReplacedInHand)
+	{
+		OnCardDrawn.Broadcast(NAME_None);
 	}
 
 	// GameInstance 동기화
@@ -775,12 +783,14 @@ bool UCNF_DeckComponent::EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment
 
 	// 🛡️ 현재 인게임 활성 더미(Hand/Deck/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 교체 (중복 카드 보유 시 다중 인챈트 방어)
 	bool bEnchantedInCombat = false;
+	bool bEnchantedInHand = false;
 	for (FName& CardID : Hand)
 	{
 		if (CardID == CurrentCardID)
 		{
 			CardID = EnchantedCardID;
 			bEnchantedInCombat = true;
+			bEnchantedInHand = true;
 			break;
 		}
 	}
@@ -821,21 +831,34 @@ bool UCNF_DeckComponent::EnchantCardInDeck(int32 DeckIndex, ECNF_CardEnchantment
 		}
 	}
 
-	// GameInstance 동기화
+	// 🛡️ 전투 중 손패(Hand)의 카드가 교체된 경우 UI 손패 위젯을 즉시 리프레시하여 새 카드 비주얼 반영
+	if (bEnchantedInHand)
+	{
+		OnCardDrawn.Broadcast(NAME_None);
+	}
+
+	// GameInstance 동기화 (동일 카드 복제 보유 시 0번 인덱스 오염 방지를 위해 DeckIndex 우선 접근)
 	if (AActor* OwnerActor = GetOwner())
 	{
 		if (UGameInstance* GI = OwnerActor->GetGameInstance())
 		{
 			if (UCNF_GameInstance* CNFGI = Cast<UCNF_GameInstance>(GI))
 			{
-				const int32 GIIdx = CNFGI->MasterDeckCardIDs.IndexOfByKey(CurrentCardID);
-				if (GIIdx != INDEX_NONE)
+				if (CNFGI->MasterDeckCardIDs.IsValidIndex(DeckIndex))
 				{
-					CNFGI->MasterDeckCardIDs[GIIdx] = EnchantedCardID;
+					CNFGI->MasterDeckCardIDs[DeckIndex] = EnchantedCardID;
 				}
 				else
 				{
-					CNFGI->MasterDeckCardIDs.Add(EnchantedCardID);
+					const int32 GIIdx = CNFGI->MasterDeckCardIDs.IndexOfByKey(CurrentCardID);
+					if (GIIdx != INDEX_NONE)
+					{
+						CNFGI->MasterDeckCardIDs[GIIdx] = EnchantedCardID;
+					}
+					else
+					{
+						CNFGI->MasterDeckCardIDs.Add(EnchantedCardID);
+					}
 				}
 				CNFGI->SaveSession();
 			}

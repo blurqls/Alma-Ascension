@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardListPopupUI.generated.h"
 
 class UTextBlock;
@@ -38,12 +39,15 @@ enum class ECNF_CardSortMode : uint8
  * 슬레이 더 스파이어 정통 덱/버림더미/소멸 덱/마스터 덱 전체 조회 팝업 UI
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardListPopupUI : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CardListPopupUI : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_CardListPopupUI(const FObjectInitializer& ObjectInitializer);
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 	/* 특정 모드로 카드 목록 조회를 팝업에 주입 */
 	UFUNCTION(BlueprintCallable, Category = "CardList")

@@ -6,6 +6,7 @@
 #include "UI/CNF_PopupBaseUI.h"
 #include "Data/CNF_DialogueDataRow.h"
 #include "Components/Button.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_DialogueWidget.generated.h"
 
 class UImage;
@@ -48,7 +49,7 @@ public:
  * - 타자기 연출, 빨리감기([Ctrl]), 스킵([ESC]) 지원
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_DialogueWidget : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_DialogueWidget : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
@@ -70,6 +71,9 @@ public:
 	/* 대화창 강제 닫기 */
 	UFUNCTION(BlueprintCallable, Category = "Dialogue")
 	void CloseDialogue();
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 	// ─── 델리게이트 ─────────────────────────
 	UPROPERTY(BlueprintAssignable, Category = "Dialogue|Events")
@@ -155,6 +159,9 @@ public:
 	float FastForwardCharDelay = 0.005f;
 
 private:
+	/* 현재 진행 중인 대화의 행 키 (언어 전환 시 번역된 행을 다시 조회하는 데 사용) */
+	FName CurrentDialogueID;
+
 	/* 현재 진행 중인 대화 데이터 행 */
 	FCNF_DialogueDataRow CurrentDialogueRow;
 

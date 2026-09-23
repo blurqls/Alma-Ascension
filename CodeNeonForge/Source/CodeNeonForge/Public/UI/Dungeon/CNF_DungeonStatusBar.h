@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_DungeonStatusBar.generated.h"
 
 class UButton;
@@ -25,12 +26,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMapButtonClicked);
  *   델리게이트로 즉시 갱신된다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_DungeonStatusBar : public UUserWidget
+class CODENEONFORGE_API UCNF_DungeonStatusBar : public UUserWidget, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_DungeonStatusBar(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 	UPROPERTY(BlueprintAssignable, Category = "Dungeon|StatusBar")
 	FOnMapButtonClicked OnMapButtonClicked;

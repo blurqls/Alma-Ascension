@@ -67,7 +67,9 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	EnemyNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyNameWidgetComponent"));
 	EnemyNameWidgetComponent->SetupAttachment(RootComponent);
 	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	EnemyNameWidgetComponent->SetDrawSize(FVector2D(200.0f, 40.0f));
+	EnemyNameWidgetComponent->SetDrawSize(EnemyNameWidgetDrawSize);
+	// DrawSize(렌더 해상도)만 키우고 Scale로 줄여서 화면상 크기는 기존(200x40)과 동일하게 유지하면서
+	// 텍스트 선명도를 높인다(HP바와 동일한 슈퍼샘플링 방식). BP에서 필요시 재조정 가능.
 	EnemyNameWidgetComponent->SetVisibility(false);
 	EnemyNameWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	EnemyNameWidgetComponent->SetTranslucentSortPriority(10);
@@ -75,7 +77,9 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	IntentWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("IntentWidgetComponent"));
 	IntentWidgetComponent->SetupAttachment(RootComponent);
 	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	IntentWidgetComponent->SetDrawSize(FVector2D(80.0f, 80.0f));
+	IntentWidgetComponent->SetDrawSize(IntentWidgetDrawSize);
+	// DrawSize(렌더 해상도)만 키우고 Scale로 줄여서 화면상 크기는 기존(80x80)과 동일하게 유지하면서
+	// 아이콘 선명도를 높인다(HP바/이름과 동일한 슈퍼샘플링 방식). BP에서 필요시 재조정 가능.
 	IntentWidgetComponent->SetVisibility(false);
 	IntentWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	IntentWidgetComponent->SetTranslucentSortPriority(20);
@@ -213,6 +217,7 @@ void ACNF_CharacterBase::BeginPlay()
 	{
 		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + EnemyNameHeightOffset));
 		EnemyNameWidgetComponent->SetPivot(TopGroupPivot);
+		EnemyNameWidgetComponent->SetDrawSize(EnemyNameWidgetDrawSize);
 		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
 		EnemyNameWidgetComponent->SetVisibility(true);
 		EnemyNameWidgetComponent->InitWidget();
@@ -718,11 +723,14 @@ void ACNF_CharacterBase::FinishDeathVisual()
 	}
 	else
 	{
-		// 플레이어 사망 시 래그돌 피직스
+		// 플레이어 사망 시 래그돌 피직스 (피직스 에셋이 지정된 유효한 3D 메시인 경우에만 가동하여 2D 캐릭터 경고 및 틱 부하 방지)
 		if (USkeletalMeshComponent* MeshComp = GetMesh())
 		{
-			MeshComp->SetSimulatePhysics(true);
-			MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			if (MeshComp->IsVisible() && MeshComp->GetPhysicsAsset())
+			{
+				MeshComp->SetSimulatePhysics(true);
+				MeshComp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+			}
 		}
 	}
 

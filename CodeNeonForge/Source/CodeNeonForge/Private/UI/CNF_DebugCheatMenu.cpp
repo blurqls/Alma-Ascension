@@ -593,8 +593,8 @@ void UCNF_DebugCheatMenu::Cheat_AddGold(int32 Amount)
 {
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{
-		GI->PlayerGold = FMath::Max(0, GI->PlayerGold + Amount);
 		UE_LOG(LogCNF, Log, TEXT("[Debug] 소지 골드 변경: %d G"), GI->PlayerGold);
+		GI->AddGold(Amount);
 	}
 }
 

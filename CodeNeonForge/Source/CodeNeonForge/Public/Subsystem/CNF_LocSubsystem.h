@@ -56,6 +56,10 @@ public:
 	/* 저장된(또는 시스템) 언어를 읽어 최초 적용. GameInstance::Init 후반부에서 1회 호출. */
 	void ApplyStartupLanguage();
 
+	/* 새로 뜨는 위젯의 WBP 텍스트를 첫 페인트 전에 즉시 현지화(한글이 잠깐 보이는 깜빡임 방지).
+	 * UCNF_PopupBaseUI::NativeConstruct 등 위젯 생성 시점에서 호출한다. */
+	void LocalizeWidgetNow(UUserWidget* UserWidget);
+
 	/* 모든 DataTable 의 FText 를 훑어 한글 원문이 채워진 번역 템플릿(Loc.template.json)을 생성.
 	 * ko 상태에서 실행 권장. 생성된 파일의 값만 번역해 Loc.en/ja.json 에 붙여넣으면 됨. */
 	void ExportTemplate();
@@ -106,6 +110,10 @@ private:
 
 	/* 현재 화면(뷰포트)의 모든 UserWidget 트리를 훑어 TextBlock/RichTextBlock 을 자동 현지화 */
 	void LocalizeAllLiveWidgets();
+
+	/* 언어 전환 시 1회: 살아있는 UserWidget 중 ICNF_LanguageRefreshable 구현체를 찾아 스스로 다시 그리게 함.
+	 * (파라미터 포함 동적 텍스트/DataTable 기반 텍스트처럼 문자열 매칭으로는 못 고치는 것들을 화면이 재populate) */
+	void RefreshLocalizableWidgets();
 	void LocalizeUserWidget(UUserWidget* UserWidget);
 	void ApplyToTextBlock(UTextBlock* TextBlock);
 	void ApplyToRichText(URichTextBlock* RichText);

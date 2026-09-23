@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardRewardDraft.generated.h"
 
 class UTextBlock;
@@ -20,7 +21,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCardRewardSkipped);
  * 전투 승리 시 3장의 카드 중 1장을 선택해 덱에 추가하는 카드 보상 드래프트 UI 베이스 클래스
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardRewardDraft : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CardRewardDraft : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
@@ -70,6 +71,9 @@ public:
 
 	/* 보상 후보 카드 ID 3장을 화면에 표시 */
 	UFUNCTION(BlueprintCallable, Category = "Reward")
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
+
 	void SetupRewardCards(const TArray<FName>& InCardOptions);
 
 	/* 특정 카드를 선택했을 때 호출되는 함수 */

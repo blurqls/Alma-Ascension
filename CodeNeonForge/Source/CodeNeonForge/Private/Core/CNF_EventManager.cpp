@@ -127,7 +127,14 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	}
 
 	CurrentEventRow = *Row;
+	CurrentEventID = EventID;
 	ChoiceRetryAttemptCounts.Init(0, CurrentEventRow.Choices.Num());
+
+	// 언어 전환 시 선택지 화면을 즉시 재번역하기 위해 구독한다 (EndEvent 에서 해제).
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->OnLanguageChanged.AddUniqueDynamic(this, &ACNF_EventManager::HandleLanguageChanged);
+	}
 
 	APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
 	if (!OwningPlayer)
@@ -159,6 +166,25 @@ void ACNF_EventManager::StartEvent(FName EventID)
 	InputMode.SetWidgetToFocus(ActiveEventWidget->TakeWidget());
 	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
 	OwningPlayer->SetInputMode(InputMode);
+}
+
+void ACNF_EventManager::HandleLanguageChanged(const FString& NewCulture)
+{
+	if (!ActiveEventWidget || !EventDataTable || CurrentEventID.IsNone())
+	{
+		return;
+	}
+
+	if (const FCNF_EventDataRow* Row = EventDataTable->FindRow<FCNF_EventDataRow>(CurrentEventID, TEXT("HandleLanguageChanged")))
+	{
+		CurrentEventRow = *Row;
+
+		
+		if (!bChoiceHandled && !ActiveEventWidget->IsShowingResult())
+		{
+			ActiveEventWidget->InitializeEvent(CurrentEventRow);
+		}
+	}
 }
 
 void ACNF_EventManager::HandleChoiceSelected(int32 ChoiceIndex)
@@ -276,7 +302,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			{
 				if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 				{
-					GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + AppliedGoldDelta);
+					GameInstance->AddGold(AppliedGoldDelta);
 				}
 			}
 
@@ -350,14 +376,14 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 		// 성공: 순이익 = 건 돈(WagerAmount)만큼, 즉 전재산이 2배가 된다
 		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 		{
-			GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + WagerAmount);
+			GameInstance->AddGold(WagerAmount);
 		}
 	}
 	else if (Choice.GoldDelta != 0)
 	{
 		if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 		{
-			GameInstance->PlayerGold = FMath::Max(0, GameInstance->PlayerGold + Choice.GoldDelta);
+			GameInstance->AddGold(Choice.GoldDelta);
 		}
 	}
 
@@ -1206,6 +1232,12 @@ float ACNF_EventManager::ComputeFloorScaledHealthDelta(const FCNF_EventChoice& C
 
 void ACNF_EventManager::EndEvent()
 {
+	// 이벤트 종료 시 언어 전환 구독 해제 (열려있지 않은 이벤트를 갱신하려 시도하지 않도록)
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->OnLanguageChanged.RemoveDynamic(this, &ACNF_EventManager::HandleLanguageChanged);
+	}
+
 	if (ActiveEventWidget)
 	{
 		ActiveEventWidget->RemoveFromParent();

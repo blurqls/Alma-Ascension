@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_ShopUI.generated.h"
 
 class UTextBlock;
@@ -30,12 +31,15 @@ enum class ECNF_ShopPurchaseResult : uint8
  * 판매 카드, 성유물, 물약 목록 생성 및 골드 기반 구매, 카드 제거 서비스를 제공합니다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_ShopUI : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_ShopUI(const FObjectInitializer& ObjectInitializer);
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 	/* 뷰포트 Z-Order 명명 상수 */
 	static constexpr int32 ZOrder_ShopSubModal  = 15;

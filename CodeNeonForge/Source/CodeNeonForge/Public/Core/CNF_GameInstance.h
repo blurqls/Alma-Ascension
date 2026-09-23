@@ -91,6 +91,20 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	int32 PlayerGold = 100;
 
+	/* 소지 골드가 Amount 이상인지 확인 (구매 가능 여부 체크용) */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	bool CanAffordGold(int32 Amount) const { return PlayerGold >= Amount; }
+
+	/* 골드 차감 시도. 부족하면 아무것도 바꾸지 않고 false 반환, 성공 시 차감 후 true 반환.
+	   bPlaySound=false는 서버 RPC처럼 "당사자가 아닌 쪽(호스트)"에서 대신 실행될 때 중복 재생을 막기 위함 */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	bool TrySpendGold(int32 Amount, bool bPlaySound = true);
+
+	/* 골드 증감(델타 적용). 결과가 0 미만으로 내려가지 않도록 클램프.
+	   bPlaySound=false는 서버 RPC처럼 "당사자가 아닌 쪽(호스트)"에서 대신 실행될 때 중복 재생을 막기 위함 */
+	UFUNCTION(BlueprintCallable, Category = "Session")
+	void AddGold(int32 Delta, bool bPlaySound = true);
+
 	/* 회차 중 카드 제거 서비스 이용 횟수 (기본 75G에서 카드 제거할 때마다 +25G 누적 인상) */
 	UPROPERTY(BlueprintReadWrite, Category = "Session")
 	int32 CardRemovalCount = 0;

@@ -478,6 +478,23 @@ void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)
     }
 }
 
+void UCNF_CardWidget::OnLanguageRefreshed_Implementation()
+{
+    // 캐시된 DataTable + 현재 CardID로 이름/설명/코스트를 다시 그린다.
+    if (!CachedCardDataTable)
+    {
+        if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+        {
+            CachedCardDataTable = GI->GetCardDataTable();
+        }
+    }
+
+    if (CachedCardDataTable && !CardID.IsNone())
+    {
+        UpdateCardUI(CachedCardDataTable);
+    }
+}
+
 void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 {
     if (!CardDataTable || CardID.IsNone())

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_RelicFusionModal.generated.h"
 
 class UTextBlock;
@@ -32,7 +33,7 @@ struct FCNF_RelicFusionEntry
  * 휴식터에서 소지한 성유물 3개를 바쳐 상위 등급 성유물 1개로 합성 연성하는 성유물 연금술 모달 UI
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_RelicFusionModal : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_RelicFusionModal : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
@@ -110,6 +111,9 @@ public:
 
 	/* 소지 성유물 목록을 로딩하여 스크롤 박스에 전시 */
 	UFUNCTION(BlueprintCallable, Category = "Fusion")
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
+
 	void RefreshOwnedRelics();
 
 	/* 특정 성유물을 재료 슬롯에 등록 */

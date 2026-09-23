@@ -131,6 +131,8 @@ void UCNF_EventRoomUI::NativeDestruct()
 
 void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 {
+	bShowingResult = false;
+
 	if (EventNameTextBlock)
 	{
 		EventNameTextBlock->SetText(EventRow.EventTitle);
@@ -292,6 +294,8 @@ void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 
 void UCNF_EventRoomUI::ShowResult(const FText& ResultText, bool bCanRetry)
 {
+	bShowingResult = true;
+
 	// 새 위젯 없이 기존 EventDescriptionTextBlock에 결과 텍스트를 띄우고,
 	// ButtonBox를 "확인"(+ 재도전 가능하면 "재도전") 선택지 버튼으로 재구성한다.
 	if (EventDescriptionTextBlock)

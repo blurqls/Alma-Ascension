@@ -20,7 +20,7 @@ enum class ECNF_UISFXType : uint8
 	ModalClose,
 	RewardCardSelect,
 	MapNodeSelect,
-	ShopBuy,
+	GoldChanged,
 	CampfireRest,
 	RelicAcquire,
 	PotionUse,

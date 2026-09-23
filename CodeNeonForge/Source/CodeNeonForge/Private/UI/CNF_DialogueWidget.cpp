@@ -119,6 +119,20 @@ FReply UCNF_DialogueWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 
+void UCNF_DialogueWidget::OnLanguageRefreshed_Implementation()
+{
+	// 캐시된 행은 전환 전 언어의 FText 복사본이므로, 저장된 ID로 DataTable에서 다시 조회해 번역문을 가져온다.
+	if (!CurrentDialogueID.IsNone() && DialogueDataTable)
+	{
+		if (const FCNF_DialogueDataRow* Row = DialogueDataTable->FindRow<FCNF_DialogueDataRow>(CurrentDialogueID, TEXT("OnLanguageRefreshed")))
+		{
+			CurrentDialogueRow = *Row;
+		}
+	}
+	UpdateAffinityUI();
+	DisplayLine(CurrentLineIndex); // 현재 줄(또는 끝이면 선택지) 재표시
+}
+
 void UCNF_DialogueWidget::StartDialogue(FName InDialogueID)
 {
 	if (!DialogueDataTable)
@@ -145,6 +159,7 @@ void UCNF_DialogueWidget::StartDialogue(FName InDialogueID)
 	}
 
 	CurrentDialogueRow = *FoundRow;
+	CurrentDialogueID = InDialogueID;
 	CurrentLineIndex = 0;
 
 	// 호감도 UI 업데이트

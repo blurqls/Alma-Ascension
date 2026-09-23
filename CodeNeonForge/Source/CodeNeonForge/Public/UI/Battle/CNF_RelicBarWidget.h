@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Data/CNF_RelicDataRow.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_RelicBarWidget.generated.h"
 
 class UWrapBox;
@@ -19,11 +20,14 @@ class UTexture2D;
  * 성유물 획득 델리게이트(OnRelicObtained)에 바인딩해 자동 갱신한다. (개수 고정 없음)
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_RelicBarWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_RelicBarWidget : public UUserWidget, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
+
 	/* RelicComponent의 현재 보유 목록으로 슬롯을 전부 다시 그린다. */
 	UFUNCTION(BlueprintCallable, Category = "Relic")
 	void RefreshRelics();

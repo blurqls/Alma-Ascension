@@ -547,6 +547,14 @@ void UCNF_ShopUI::GenerateShopStock()
 	}
 }
 
+void UCNF_ShopUI::OnLanguageRefreshed_Implementation()
+{
+	// 재고는 GameInstance 에 캐시되어 있으므로, 캐시된 재고로 상품 목록을 다시 그려
+	// DataTable 기반 카드/성유물/물약 이름·설명과 CNFLOC/Format 텍스트를 현재 언어로 재렌더한다.
+	RefreshGoldUI();
+	GenerateShopStock();
+}
+
 void UCNF_ShopUI::OnShopCardButtonClicked()
 {
 	for (FCNF_ShopCardEntry& Entry : ActiveCardEntries)
@@ -676,13 +684,12 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseCard(FName CardID, int32 Price)
 		}
 	}
 
-	if (GI->PlayerGold < Price)
+	if (!GI->TrySpendGold(Price))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
 		return ECNF_ShopPurchaseResult::NotEnoughGold;
 	}
 
-	GI->PlayerGold -= Price;
 	GI->AddCardToDeck(CardID);
 
 	for (FCNF_CachedShopItem& CachedCard : GI->CachedShopStock.Cards)
@@ -744,13 +751,12 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 		}
 	}
 
-	if (GI->PlayerGold < Price)
+	if (!GI->TrySpendGold(Price))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
 		return ECNF_ShopPurchaseResult::NotEnoughGold;
 	}
 
-	GI->PlayerGold -= Price;
 	GI->AcquiredRelicIDs.AddUnique(RelicID);
 
 	for (FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
@@ -817,7 +823,7 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Pri
 		}
 	}
 
-	if (GI->PlayerGold < Price)
+	if (!GI->CanAffordGold(Price))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 물약 구매 실패: 골드 부족 (소지=%dG, 가격=%dG)"), GI->PlayerGold, Price);
 		return ECNF_ShopPurchaseResult::NotEnoughGold;
@@ -843,7 +849,7 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchasePotion(FName PotionID, int32 Pri
 		return ECNF_ShopPurchaseResult::PotionSlotsFull;
 	}
 
-	GI->PlayerGold -= Price;
+	GI->TrySpendGold(Price);
 
 	for (FCNF_CachedShopItem& CachedPotion : GI->CachedShopStock.Potions)
 	{
@@ -998,7 +1004,7 @@ void UCNF_ShopUI::OnCardRemovalClicked()
 
 	const int32 CurrentCost = GI->GetCurrentCardRemovalCost();
 
-	if (GI->PlayerGold < CurrentCost)
+	if (!GI->CanAffordGold(CurrentCost))
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 골드 부족 (소지=%dG, 비용=%dG)"), GI->PlayerGold, CurrentCost);
 		return;
@@ -1042,7 +1048,7 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 	const int32 CostPaid = GI->GetCurrentCardRemovalCost();
 
 	// 1. 소지 골드 차감
-	GI->PlayerGold = FMath::Max(0, GI->PlayerGold - CostPaid);
+	GI->TrySpendGold(CostPaid);
 
 	// 2. 회차 카드 제거 이용 횟수 +1 (다음 제거 시 +25G 누적 인상 적용!)
 	GI->CardRemovalCount++;

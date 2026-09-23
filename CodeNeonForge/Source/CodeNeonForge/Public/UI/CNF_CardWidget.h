@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardWidget.generated.h"
 
 /**
@@ -29,11 +30,14 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardHoverStarted, UCNF_CardWidget
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardHoverEnded, UCNF_CardWidget*, HoveredCard);
 
 UCLASS()
-class CODENEONFORGE_API UCNF_CardWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_CardWidget : public UUserWidget, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
+
 	UPROPERTY(BlueprintAssignable, Category = "Card")
 	FOnCardWidgetClicked OnCardWidgetClicked;
 

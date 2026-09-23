@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_OptionsMenu.generated.h"
 
 class USlider;
@@ -19,9 +20,13 @@ class UCNF_SettingsSubsystem;
  * CNF_PopupBaseUI를 상속받아 ESC 닫기 및 포커스 처리가 통합 지원됩니다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_OptionsMenu : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_OptionsMenu : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
+
+public:
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;

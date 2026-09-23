@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "UI/CNF_PopupBaseUI.h"
 #include "Data/CNF_CardDataRow.h"
+#include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_CardEnchantmentModal.generated.h"
 
 class UTextBlock;
@@ -26,12 +27,15 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCardEnchanted, int32, DeckInde
  * 2단계: 지정된 마법 부여 속성 적용 프리뷰 및 확정 오버레이
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardEnchantmentModal : public UCNF_PopupBaseUI
+class CODENEONFORGE_API UCNF_CardEnchantmentModal : public UCNF_PopupBaseUI, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 
 public:
 	UCNF_CardEnchantmentModal(const FObjectInitializer& ObjectInitializer);
+
+	//~ 언어 즉시 갱신
+	virtual void OnLanguageRefreshed_Implementation() override;
 
 protected:
 	virtual void NativeConstruct() override;
