@@ -1012,6 +1012,27 @@ void ACNF_EventManager::HandleEventCardRewardSelected(FName ChosenCardID)
 	{
 		ActiveRewardScreen->MarkCardRewardClaimed(ChosenCardID);
 	}
+
+	// 🛡️ 이벤트방은 일반 보상/전투방이 아니므로 Server_ConfirmRoomReward가 스킵됨.
+	// 따라서 여기서 플레이어의 GameInstance 마스터 덱 및 DeckComponent에 직접 카드를 지급하여 보상 증발 방지
+	if (!ChosenCardID.IsNone())
+	{
+		if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+		{
+			GI->AddCardToDeck(ChosenCardID);
+			GI->SaveSession();
+		}
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			if (ACNF_CharacterBase* PlayerChar = PC->GetPawn<ACNF_CharacterBase>())
+			{
+				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+				{
+					DeckComp->AddCardToDeck(ChosenCardID);
+				}
+			}
+		}
+	}
 }
 
 void ACNF_EventManager::HandleEventCardRewardSkipped()
@@ -1062,6 +1083,7 @@ void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 			if (UCNF_CardRemovalModal* Modal = CreateWidget<UCNF_CardRemovalModal>(OwningPlayer, ModalClassToSpawn))
 			{
 				Modal->bAllowCancel = false; // 이벤트방 강제 카드 제거/희생: 취소 불가
+				Modal->OnCardRemoved.AddUniqueDynamic(const_cast<ACNF_EventManager*>(this), &ACNF_EventManager::HandleEventCardRemovalCompleted);
 				Modal->AddToViewport(ZOrder_EventModal);
 				Modal->SetVisibility(ESlateVisibility::Visible);
 

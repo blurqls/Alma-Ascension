@@ -36,7 +36,8 @@ void ACNF_AIController::OnPossess(APawn* InPawn)
 	CurrentIntentIndex = 0;
 	LastUsedIntentIndex = INDEX_NONE;
 	ConsecutiveUseCount = 0;
-	TurnCount = 1;
+	// 🛡️ 첫 번째 SelectNextIntent() 호출 시 ++TurnCount가 수행되므로 0으로 초기화해야 첫 턴에 정확히 1턴이 됨 (2턴 주기 패턴 첫 턴 오발동 방지)
+	TurnCount = 0;
 	SelectNextIntent();
 }
 

@@ -69,6 +69,9 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 				DeckComp->HandleCardExhaustedEffects(CardToExhaust);
 			}
 
+			// 🛡️ 손패가 모두 소멸되었으므로 UI 손패 위젯을 즉시 리프레시하여 유령 카드 잔류 방지
+			DeckComp->OnCardDrawn.Broadcast(NAME_None);
+
 			// 소멸시킨 카드 개수만큼 타겟 연타 공격
 			for (int32 HitIdx = 0; HitIdx < HandCountToExhaust; ++HitIdx)
 			{
