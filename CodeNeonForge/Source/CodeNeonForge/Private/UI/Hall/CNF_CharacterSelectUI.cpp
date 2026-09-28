@@ -1,4 +1,5 @@
-#include "UI/Lobby/CNF_CharacterSelectUI.h"
+#include "UI/Hall/CNF_CharacterSelectUI.h"
+#include "UI/Hall/CNF_CharacterSelectButton.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
@@ -7,6 +8,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
+#include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
@@ -19,6 +21,12 @@ UCNF_CharacterSelectUI::UCNF_CharacterSelectUI(const FObjectInitializer& ObjectI
 	if (CharDTFinder.Succeeded())
 	{
 		CharacterDataTable = CharDTFinder.Object;
+	}
+
+	static ConstructorHelpers::FClassFinder<UCNF_CharacterSelectButton> CharButtonFinder(TEXT("/Game/UI/Hall/WBP_CharacterSelectButton"));
+	if (CharButtonFinder.Succeeded())
+	{
+		CharacterSelectButtonClass = CharButtonFinder.Class;
 	}
 }
 
@@ -47,23 +55,6 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 			CurrentlySelectedCharID = GI->SelectedCharacterID;
 			CurrentAscensionLevel = GI->AscensionLevel;
 		}
-	}
-
-	// ─── 1. 캐릭터 선택 썸네일 버튼 이벤트 바인딩 ──────────────────────────────────
-	if (Btn_Char_OA)
-	{
-		Btn_Char_OA->OnClicked.RemoveAll(this);
-		Btn_Char_OA->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnCharOAClicked);
-	}
-	if (Btn_Char_OB)
-	{
-		Btn_Char_OB->OnClicked.RemoveAll(this);
-		Btn_Char_OB->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnCharOBClicked);
-	}
-	if (Btn_Char_OC)
-	{
-		Btn_Char_OC->OnClicked.RemoveAll(this);
-		Btn_Char_OC->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnCharOCClicked);
 	}
 
 	// ─── 2. 승천 난이도 버튼 바인딩 ───────────────────────────────────────────
@@ -95,8 +86,8 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 		Btn_ResetSave->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnResetSaveClicked);
 	}
 
-	// 하단 선택 썸네일 초상화 아이콘 동적 로드
-	LoadCharacterThumbnailIcons();
+	// 하단 선택 썸네일 버튼 동적 생성 (DT_CharacterData 행마다 하나씩)
+	PopulateCharacterButtons();
 
 	// 초기 UI 갱신
 	UpdateSelectedCharacterUI(CurrentlySelectedCharID);
@@ -105,18 +96,15 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 
 void UCNF_CharacterSelectUI::NativeDestruct()
 {
-	if (Btn_Char_OA)
+	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
 	{
-		Btn_Char_OA->OnClicked.RemoveAll(this);
+		if (Button)
+		{
+			Button->OnCharacterSelectButtonClicked.RemoveAll(this);
+		}
 	}
-	if (Btn_Char_OB)
-	{
-		Btn_Char_OB->OnClicked.RemoveAll(this);
-	}
-	if (Btn_Char_OC)
-	{
-		Btn_Char_OC->OnClicked.RemoveAll(this);
-	}
+	SpawnedCharacterButtons.Empty();
+
 	if (Btn_AscensionPrev)
 	{
 		Btn_AscensionPrev->OnClicked.RemoveAll(this);
@@ -141,8 +129,23 @@ void UCNF_CharacterSelectUI::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
+void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 {
+	if (!CharacterButtonContainer)
+	{
+		return;
+	}
+
+	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
+	{
+		if (Button)
+		{
+			Button->OnCharacterSelectButtonClicked.RemoveAll(this);
+		}
+	}
+	CharacterButtonContainer->ClearChildren();
+	SpawnedCharacterButtons.Empty();
+
 	if (!CharacterDataTable)
 	{
 		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
@@ -151,67 +154,38 @@ void UCNF_CharacterSelectUI::LoadCharacterThumbnailIcons()
 		}
 	}
 
-	if (!CharacterDataTable)
+	if (!CharacterDataTable || !CharacterSelectButtonClass)
 	{
 		return;
 	}
 
-	auto ApplyPortrait = [this](FName CharID, UButton* Btn, UImage* Img)
+	static const FString ContextString(TEXT("CharacterSelectUI_PopulateButtons"));
+	for (const FName& RowName : CharacterDataTable->GetRowNames())
 	{
-		if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(CharID, TEXT("LoadPortrait")))
+		const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(RowName, ContextString);
+		if (!Row)
 		{
-			if (!Row->PortraitTexture.IsNull())
-			{
-				if (UTexture2D* Tex = Row->PortraitTexture.LoadSynchronous())
-				{
-					const FVector2D FixedSize(80.0f, 80.0f);
-
-					// 🖼️ 1. 이미지 위젯(Image_Char_OA~OC)이 있는 경우:
-					// 버튼 고유의 프레임/배경과 클릭 효과는 그대로 두고, 초상화 텍스처는 이미지 위젯에만 깔끔하게 얹습니다!
-					if (Img)
-					{
-						Img->SetBrushFromTexture(Tex, false);
-						Img->SetDesiredSizeOverride(FixedSize);
-						Img->SetVisibility(ESlateVisibility::HitTestInvisible);
-					}
-					// 🖼️ 2. 이미지 위젯이 따로 없는 단독 버튼인 경우에만 버튼 이미지 교체
-					else if (Btn)
-					{
-						FButtonStyle Style = Btn->GetStyle();
-						Style.Normal.SetResourceObject(Tex);
-						Style.Normal.ImageSize = FixedSize;
-
-						Style.Hovered.SetResourceObject(Tex);
-						Style.Hovered.ImageSize = FixedSize * 1.05f;
-
-						Style.Pressed.SetResourceObject(Tex);
-						Style.Pressed.ImageSize = FixedSize * 0.94f;
-
-						Btn->SetStyle(Style);
-					}
-				}
-			}
+			continue;
 		}
-	};
 
-	ApplyPortrait(FName("OA"), Btn_Char_OA, Image_Char_OA);
-	ApplyPortrait(FName("OB"), Btn_Char_OB, Image_Char_OB);
-	ApplyPortrait(FName("OC"), Btn_Char_OC, Image_Char_OC);
+		UCNF_CharacterSelectButton* Button = CreateWidget<UCNF_CharacterSelectButton>(this, CharacterSelectButtonClass);
+		if (!Button)
+		{
+			continue;
+		}
+
+		Button->InitializeButton(RowName, *Row);
+		Button->OnCharacterSelectButtonClicked.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonClicked);
+		Button->SetSelected(RowName == CurrentlySelectedCharID);
+
+		CharacterButtonContainer->AddChild(Button);
+		SpawnedCharacterButtons.Add(Button);
+	}
 }
 
-void UCNF_CharacterSelectUI::OnCharOAClicked()
+void UCNF_CharacterSelectUI::OnCharacterButtonClicked(FName CharacterID)
 {
-	UpdateSelectedCharacterUI(FName("OA"));
-}
-
-void UCNF_CharacterSelectUI::OnCharOBClicked()
-{
-	UpdateSelectedCharacterUI(FName("OB"));
-}
-
-void UCNF_CharacterSelectUI::OnCharOCClicked()
-{
-	UpdateSelectedCharacterUI(FName("OC"));
+	UpdateSelectedCharacterUI(CharacterID);
 }
 
 void UCNF_CharacterSelectUI::OnAscensionPrevClicked()
@@ -357,6 +331,14 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 {
 	CurrentlySelectedCharID = CharacterID;
+
+	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
+	{
+		if (Button)
+		{
+			Button->SetSelected(Button->GetCharacterID() == CurrentlySelectedCharID);
+		}
+	}
 
 	if (UWorld* World = GetWorld())
 	{

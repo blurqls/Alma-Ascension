@@ -7,7 +7,7 @@
 
 ACNF_HallHUD::ACNF_HallHUD()
 {
-	static ConstructorHelpers::FClassFinder<UUserWidget> CharSelectFinder(TEXT("/Game/UI/Lobby/WBP_CharacterSelectUI"));
+	static ConstructorHelpers::FClassFinder<UUserWidget> CharSelectFinder(TEXT("/Game/UI/Hall/WBP_CharacterSelectUI"));
 	if (CharSelectFinder.Succeeded())
 	{
 		CharacterSelectUIClass = CharSelectFinder.Class;

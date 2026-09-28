@@ -10,7 +10,9 @@
 class UTextBlock;
 class UButton;
 class UImage;
+class UPanelWidget;
 class UCNF_GameInstance;
+class UCNF_CharacterSelectButton;
 
 /**
  * [오르마 탑] 슬레이 더 스파이어 스타일 정통 캐릭터 선택 UI C++ 베이스 클래스 (WBP_CharacterSelectUI)
@@ -76,31 +78,18 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> Image_StartingRelicIcon;
 
-	// ─── 하단 캐릭터 썸네일 초상화 버튼들 ──────────────────────────────────────────
+	// ─── 하단 캐릭터 썸네일 초상화 버튼들 (DT_CharacterData 행마다 동적 생성) ──────────────
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_Char_OA;
+	/* 캐릭터 선택 썸네일 버튼(WBP_CharacterSelectButton) 위젯 클래스 */
+	UPROPERTY(EditDefaultsOnly, Category = "CharacterSelect")
+	TSubclassOf<UCNF_CharacterSelectButton> CharacterSelectButtonClass;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_Char_OB;
+	/* 캐릭터 선택 썸네일 버튼들이 동적으로 추가될 컨테이너 (Horizontal Box 또는 Wrap Box 자유롭게 사용 가능) */
+	UPROPERTY(meta = (BindWidget, OptionalWidget = true))
+	TObjectPtr<UPanelWidget> CharacterButtonContainer;
 
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_Char_OC;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Image_Char_OA;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Image_Char_OB;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UImage> Image_Char_OC;
-
-	/* 🖼️ 데이터테이블(DT_CharacterData)의 PortraitTexture를 하단 썸네일 버튼/이미지에 동적 로드 */
-	void LoadCharacterThumbnailIcons();
-
-	/* 이미 로드되어 있으면 즉시, 아니면 비동기 스트리밍 로딩 후 OnLoaded 콜백 실행 (히치/프레임드랍 방지) */
-	void RequestTextureAsync(const TSoftObjectPtr<UTexture2D>& SoftTexture, TFunction<void(UTexture2D*)> OnLoaded);
+	/* DT_CharacterData의 모든 행을 순회하며 캐릭터 선택 버튼을 동적으로 생성한다. */
+	void PopulateCharacterButtons();
 
 	// ─── 하단 승천 난이도 조절 ─────────────────────────────────────────────────
 
@@ -132,10 +121,8 @@ protected:
 	TObjectPtr<UButton> Btn_ResetSave;
 
 private:
-	/* 캐릭터 선택 콜백 */
-	UFUNCTION() void OnCharOAClicked();
-	UFUNCTION() void OnCharOBClicked();
-	UFUNCTION() void OnCharOCClicked();
+	/* 동적 생성된 캐릭터 선택 버튼 클릭 콜백 (버튼이 자신의 CharacterID를 실어 브로드캐스트) */
+	UFUNCTION() void OnCharacterButtonClicked(FName CharacterID);
 
 	/* 승천 레벨 조절 콜백 */
 	UFUNCTION() void OnAscensionPrevClicked();
@@ -159,4 +146,8 @@ private:
 
 	/* 중복 출전 클릭(OpenLevel 중복 호출) 방어 플래그 */
 	bool bIsEmbarking = false;
+
+	/* PopulateCharacterButtons가 동적으로 생성한 버튼들 - 선택 상태(테두리) 갱신에 사용 */
+	UPROPERTY()
+	TArray<TObjectPtr<UCNF_CharacterSelectButton>> SpawnedCharacterButtons;
 };
