@@ -30,6 +30,9 @@ void ACNF_BattleCamera::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// 🛡️ 기본 기준 회전값을 안전하게 캐싱하여 흔들림 미발생 후 EndPlay 시 회전 초기화(0,0,0) 방지
+	ShakeBaseRotation = GetActorRotation();
+
 	// 실제 화면 크기에 맞춰(생성자가 잡아둔 "가장 넓은 경우" 기본값에서 시작해) 21:9 캡을
 	// 유지할지 풀지만 여기서 결정한다. 세로 FOV 축 고정은 이미 생성자에서 끝났으므로 반복하지 않음.
 	UpdateAspectRatioConstraint();

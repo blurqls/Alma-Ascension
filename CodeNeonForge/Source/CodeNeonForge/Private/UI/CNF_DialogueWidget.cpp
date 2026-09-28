@@ -323,6 +323,7 @@ void UCNF_DialogueWidget::PresentChoices()
 	}
 
 	Panel_ChoiceContainer->SetVisibility(ESlateVisibility::Visible);
+	Panel_ChoiceContainer->SetIsEnabled(true);
 
 	UCNF_SaveGameSubsystem* SaveSub = nullptr;
 	if (UGameInstance* GI = GetGameInstance())
@@ -366,6 +367,16 @@ void UCNF_DialogueWidget::SelectChoice(int32 ChoiceIndex)
 	if (!CurrentDialogueRow.Choices.IsValidIndex(ChoiceIndex))
 	{
 		return;
+	}
+
+	// 🛡️ 선택지 중복 클릭/연타로 인한 호감도 무한 증식 및 다중 콜백 원천 차단
+	if (Panel_ChoiceContainer)
+	{
+		if (!Panel_ChoiceContainer->GetIsEnabled())
+		{
+			return;
+		}
+		Panel_ChoiceContainer->SetIsEnabled(false);
 	}
 
 	const FCNF_DialogueChoice& SelectedChoice = CurrentDialogueRow.Choices[ChoiceIndex];

@@ -65,6 +65,12 @@ void UCNF_PotionSlotWidget::OnSlotClicked()
 		return;
 	}
 
+	// 🛡️ 물약 사용 클릭 즉시 버튼을 잠가 네트워크 레이턴시 중 연타로 인한 중복 RPC 전송 방어
+	if (Btn_Potion)
+	{
+		Btn_Potion->SetIsEnabled(false);
+	}
+
 	// 1. 플레이어 컨트롤러를 통한 Server RPC 라우팅 (서버 턴 검증, 생존 검증 및 네트워크 동기화)
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
