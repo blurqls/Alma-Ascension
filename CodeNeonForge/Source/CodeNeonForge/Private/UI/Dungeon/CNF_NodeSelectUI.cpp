@@ -550,6 +550,15 @@ void UCNF_NodeSelectUI::HandleMapNodeClicked(UCNF_MapNodeButton* ClickedNode)
 
 	bLocalAwaitingSelection = false;
 
+	// 🛡️ 선택 직후 모든 노드 버튼 비활성화 (페이드아웃 도중 연타 및 호버 반응 방지)
+	for (UCNF_MapNodeButton* NodeBtn : AllNodeButtons)
+	{
+		if (NodeBtn)
+		{
+			NodeBtn->SetIsEnabled(false);
+		}
+	}
+
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
 		PC->Server_SelectDungeonNode(ClickedNode->ColumnIndex);

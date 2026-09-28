@@ -446,6 +446,13 @@ void UCNF_CardRemovalModal::OnBackToGridButtonClicked()
 
 void UCNF_CardRemovalModal::OnCancelButtonClicked()
 {
+	// 🛡️ 2단계 확인 오버레이가 열려 있는 상태라면 전체 닫기가 아닌 1단계 덱 목록으로 복귀
+	if (ConfirmOverlay && ConfirmOverlay->IsVisible())
+	{
+		CancelCardSelection();
+		return;
+	}
+
 	if (!bAllowCancel)
 	{
 		return;

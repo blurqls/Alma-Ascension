@@ -838,7 +838,29 @@ bool ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Validate(int32 DeckInd
 
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
-	return GI && GI->MasterDeckCardIDs.IsValidIndex(DeckIndex);
+	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(DeckIndex))
+	{
+		return false;
+	}
+
+	// 🛡️ 이미 강화된 카드의 무한 제련 방어 검증 (bAllowInfiniteUpgrade 허용 카드가 아니면 중복 강화 차단)
+	const FName CardID = GI->MasterDeckCardIDs[DeckIndex];
+	FName BaseCardID;
+	bool bIsUpgraded = false;
+	int32 UpgradeLevel = 0;
+	FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded, UpgradeLevel);
+
+	if (bIsUpgraded)
+	{
+		UDataTable* CardTable = GI->GetCardDataTable();
+		const FCNF_CardDataRow* Row = CardTable ? CardTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("ServerUpgradeValidate")) : nullptr;
+		if (!Row || !Row->bAllowInfiniteUpgrade)
+		{
+			return false;
+		}
+	}
+
+	return true;
 }
 
 void ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Implementation(int32 DeckIndex)

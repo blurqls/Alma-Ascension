@@ -581,6 +581,7 @@ bool ACNF_CharacterBase::TryInterceptFatalDamage()
 				{
 					GI->PlayerCurrentHP = ResurrectHeal;
 					GI->PlayerMaxHP = MaxHP;
+					GI->SaveSession();
 				}
 			}
 		}

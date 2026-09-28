@@ -224,6 +224,13 @@ void UCNF_CardRewardDraft::SelectCard(FName ChosenCardID)
 	{
 		Btn_Skip->SetIsEnabled(false);
 	}
+	for (const TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->SetIsEnabled(false);
+		}
+	}
 	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::RewardCardSelect);
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 보상 카드 선택: %s (서버 확정 RPC로 전달 준비)"), *ChosenCardID.ToString());
@@ -250,6 +257,13 @@ void UCNF_CardRewardDraft::OnSkipButtonClicked()
 	if (Btn_Skip)
 	{
 		Btn_Skip->SetIsEnabled(false);
+	}
+	for (const TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
+	{
+		if (CardWidget)
+		{
+			CardWidget->SetIsEnabled(false);
+		}
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 카드 보상 건너뛰기(SKIP)"));

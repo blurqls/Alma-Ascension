@@ -54,6 +54,13 @@ UCNF_Codex::UCNF_Codex(const FObjectInitializer& ObjectInitializer)
 
 void UCNF_Codex::ClosePopup()
 {
+	// 📖 서브 도감 뷰(카드/성유물/포션/몬스터)에서 ESC 입력 시 도감 전체를 닫지 않고 메인 허브로 먼저 복귀
+	if (CurrentViewMode != ECodexViewMode::Hub)
+	{
+		SwitchViewMode(ECodexViewMode::Hub);
+		return;
+	}
+
 	Super::ClosePopup();
 }
 
@@ -213,7 +220,7 @@ void UCNF_Codex::OnBackToHubClicked()
 	if (CurrentViewMode == ECodexViewMode::Hub)
 	{
 		// 🏠 도감 메인 허브 뷰에서 뒤로가기 클릭 시 도감 팝업 전체를 닫고 메인 로비로 복귀!
-		ClosePopup();
+		Super::ClosePopup();
 	}
 	else
 	{
@@ -227,7 +234,7 @@ void UCNF_Codex::OnTabRelicsClicked()        { SwitchViewMode(ECodexViewMode::Re
 void UCNF_Codex::OnTabPotionsClicked()       { SwitchViewMode(ECodexViewMode::Potions); }
 void UCNF_Codex::OnTabMonstersClicked()      { SwitchViewMode(ECodexViewMode::Monsters); }
 
-void UCNF_Codex::OnCloseClicked()             { ClosePopup(); }
+void UCNF_Codex::OnCloseClicked()             { Super::ClosePopup(); }
 
 void UCNF_Codex::OnSearchTextChanged(const FText& Text)
 {
