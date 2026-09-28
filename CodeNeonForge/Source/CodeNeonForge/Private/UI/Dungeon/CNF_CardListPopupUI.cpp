@@ -226,6 +226,14 @@ void UCNF_CardListPopupUI::NativeDestruct()
 
 void UCNF_CardListPopupUI::ClosePopup()
 {
+	// ⭐️ 상세 카드 확대 검사(Detail Inspect) 오버레이가 열려있을 때 ESC나 닫기를 누르면
+	// 팝업 전체를 닫지 않고 상세 검사창만 닫아 덱 리스트 화면을 유지 (슬더스 표준 UX)
+	if (Overlay_CardDetailInspect && Overlay_CardDetailInspect->GetVisibility() == ESlateVisibility::Visible)
+	{
+		OnCloseDetailInspectClicked();
+		return;
+	}
+
 	// 팝업 닫힘 시 전투 손패 및 전투 HUD 가시성 복원
 	if (UCNF_DungeonWidget* DW = UCNF_DungeonWidget::GetActiveInstance())
 	{

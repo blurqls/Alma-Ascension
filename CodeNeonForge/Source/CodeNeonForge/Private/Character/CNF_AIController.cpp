@@ -249,6 +249,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 		if (StunVal > 0.0f)
 		{
 			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, StunVal - 1.0f));
+			SelfChar->UpdateStatusEffectWidget();
 			UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 감전 행동불가(Stun) 상태로 인해 이번 턴 공격/행동 스킵! (남은 스턴 턴: %.0f)"),
 				*SelfChar->GetName(), FMath::Max(0.0f, StunVal - 1.0f));
 			return;

@@ -177,9 +177,9 @@ void UCNF_AttributeSet::OnRep_Poison(const FGameplayAttributeData& OldPoison)
 
 float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbilitySystemComponent* ASC)
 {
-	if (!ASC)
+	if (BaseDamage <= 0.f || !ASC)
 	{
-		return BaseDamage;
+		return FMath::Max(0.f, BaseDamage);
 	}
 	const float Strength = ASC->GetNumericAttribute(GetStrengthAttribute());
 	const float Weak = ASC->GetNumericAttribute(GetWeakAttribute());
@@ -189,9 +189,9 @@ float UCNF_AttributeSet::CalculatePreviewDamage(float BaseDamage, const UAbility
 
 float UCNF_AttributeSet::CalculatePreviewBlock(float BaseBlock, const UAbilitySystemComponent* ASC)
 {
-	if (!ASC)
+	if (BaseBlock <= 0.f || !ASC)
 	{
-		return BaseBlock;
+		return FMath::Max(0.f, BaseBlock);
 	}
 	const float Dexterity = ASC->GetNumericAttribute(GetDexterityAttribute());
 	return FMath::Max(0.f, BaseBlock + Dexterity);

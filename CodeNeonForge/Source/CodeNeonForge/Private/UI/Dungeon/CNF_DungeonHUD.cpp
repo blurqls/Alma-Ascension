@@ -220,13 +220,24 @@ void ACNF_DungeonHUD::HandleMapButtonClicked()
 
 void ACNF_DungeonHUD::BindToNodeManager()
 {
+	static int32 BindRetryCount = 0;
 	ACNF_NodeManager* NodeManager = ACNF_NodeManager::Get(this);
 
 	if (!NodeManager)
 	{
-		GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, NodeManagerBindRetryInterval, false);
+		++BindRetryCount;
+		if (BindRetryCount <= 20)
+		{
+			GetWorldTimerManager().SetTimer(BindNodeManagerTimerHandle, this, &ACNF_DungeonHUD::BindToNodeManager, NodeManagerBindRetryInterval, false);
+		}
+		else
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[DungeonHUD] BindToNodeManager: 20회 재시도(6초) 초과 - NodeManager 탐색 타이머 안전 중단"));
+			BindRetryCount = 0;
+		}
 		return;
 	}
+	BindRetryCount = 0;
 
 	GetOrCreateNodeSelectWidget();
 

@@ -170,21 +170,23 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
+	// 🛡️ 직전 시전의 지연 이펙트/델리게이트 정리:
+	// 취소 시뿐만 아니라 정상 완료 시에도 혹시 남아있을 수 있는 델리게이트와 대기 목록을 항상 안전하게 정리
+	if (AttackImpactDelegateHandle.IsValid())
+	{
+		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+		{
+			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+		}
+		AttackImpactDelegateHandle.Reset();
+	}
+
+	PendingEffectLocations.Reset();
+	PendingHitTargets.Reset();
+	PendingCameraShakeIntensities.Reset();
+
 	if (bWasCancelled)
 	{
-		if (AttackImpactDelegateHandle.IsValid())
-		{
-			if (ACNF_CharacterBase* Caster = GetCasterCharacter())
-			{
-				Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-			}
-			AttackImpactDelegateHandle.Reset();
-		}
-
-		PendingEffectLocations.Reset();
-		PendingHitTargets.Reset();
-		PendingCameraShakeIntensities.Reset();
-
 		if (!bAbilityCommitted && !bBypassHandRollback)
 		{
 			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
@@ -448,7 +450,7 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	float InDamage,
 	TSubclassOf<UGameplayEffect> DamageEffectClass)
 {
-	if (!TargetChar || !TargetChar->IsAlive()) return 0.0f;
+	if (InDamage <= 0.0f || !TargetChar || !TargetChar->IsAlive()) return 0.0f;
 
 	UAbilitySystemComponent* SourceASC = GetCasterASC();
 	UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent();
