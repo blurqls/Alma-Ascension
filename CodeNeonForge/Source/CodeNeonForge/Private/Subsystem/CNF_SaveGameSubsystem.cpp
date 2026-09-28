@@ -25,8 +25,18 @@ void UCNF_SaveGameSubsystem::SaveGameToSlot()
 	{
 		// 🛡️ 디스크 저장 직전 최신 체크섬 해시 계산 및 갱신
 		CurrentSaveData->ChecksumHash = CurrentSaveData->GenerateChecksum();
-		UGameplayStatics::SaveGameToSlot(CurrentSaveData, SaveSlotName, UserIndex);
-		UE_LOG(LogCNF, Verbose, TEXT("[SaveGameSubsystem] 세이브 데이터 저장 완료 (체크섬: %s)"), *CurrentSaveData->ChecksumHash);
+		if (UGameplayStatics::SaveGameToSlot(CurrentSaveData, SaveSlotName, UserIndex))
+		{
+			UE_LOG(LogCNF, Verbose, TEXT("[SaveGameSubsystem] 세이브 데이터 저장 완료 (체크섬: %s)"), *CurrentSaveData->ChecksumHash);
+		}
+		else
+		{
+			UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Failed to save slot '%s' (UserIndex=%d)."), *SaveSlotName, UserIndex);
+		}
+	}
+	else
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Failed to create save data."));
 	}
 }
 
@@ -141,11 +151,10 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 			}
 		}
 
-		// 무결성 검증 실패(변조/손상 복구) 또는 레거시 마이그레이션인 경우, 정돈된 데이터로 새 체크섬 발급 및 즉시 디스크 재저장
-		if (!bIsValid)
+		
+		if (!bIsValid || !CurrentSaveData->ChecksumHash.Equals(CurrentSaveData->GenerateChecksum(), ESearchCase::IgnoreCase))
 		{
 			SaveGameToSlot();
-			UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] 🛡️ 안전 검증 완료: 정상화된 데이터로 신규 체크섬을 갱신하고 재저장했습니다."));
 		}
 	}
 }
@@ -208,6 +217,12 @@ void UCNF_SaveGameSubsystem::SaveRunProgress(int32 BabelFloor, int32 Ascension, 
 	FName SelectedCharacterID,
 	const TArray<FCNF_TimedRelicState>& ActiveTimedRelics)
 {
+	if (!FMath::IsFinite(PlayerHealth) || !FMath::IsFinite(PlayerMaxHealth) || PlayerMaxHealth <= 0.0f)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] SaveRunProgress rejected invalid health: HP=%f, MaxHP=%f."), PlayerHealth, PlayerMaxHealth);
+		return;
+	}
+
 	if (PlayerHealth <= 0.0f)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] PlayerHealth <= 0 감지: 런 종료 상태이므로 진행도를 저장하지 않고 소거합니다."));
@@ -341,7 +356,8 @@ void UCNF_SaveGameSubsystem::AddNPCAffinity(FName NPCID, int32 Amount)
 	if (CurrentSaveData)
 	{
 		int32& Points = CurrentSaveData->NPCAffinityMap.FindOrAdd(NPCID);
-		Points += Amount;
+		// 오버플로우 방지
+		Points = static_cast<int32>(FMath::Clamp<int64>(static_cast<int64>(Points) + Amount, 0, MAX_int32));
 		SaveGameToSlot();
 		UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] NPC '%s' 호감도 +%d (총 %d pt, Lv.%d)"),
 			*NPCID.ToString(), Amount, Points, GetNPCAffinityLevel(NPCID));

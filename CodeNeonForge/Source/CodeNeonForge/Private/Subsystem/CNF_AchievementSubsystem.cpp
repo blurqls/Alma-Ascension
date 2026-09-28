@@ -142,7 +142,8 @@ void UCNF_AchievementSubsystem::AddStat(FName StatId, int32 Delta)
 		return;
 	}
 
-	const int32 NewValue = SaveSub->CurrentSaveData->AchievementStats.FindRef(StatId) + Delta;
+	const int64 UpdatedValue = static_cast<int64>(SaveSub->CurrentSaveData->AchievementStats.FindRef(StatId)) + Delta;
+	const int32 NewValue = static_cast<int32>(FMath::Clamp<int64>(UpdatedValue, MIN_int32, MAX_int32));
 	SaveSub->CurrentSaveData->AchievementStats.Add(StatId, NewValue);
 	SaveSub->SaveGameToSlot();
 	EvaluateStatAchievements(StatId);
