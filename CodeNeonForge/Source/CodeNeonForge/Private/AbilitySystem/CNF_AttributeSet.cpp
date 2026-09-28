@@ -113,6 +113,11 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 		// ⭐️ 방어도 음수 언더플로우 방지 불변식 보장
 		SetBlock(FMath::Max(0.0f, GetBlock()));
 	}
+	else if (Data.EvaluatedData.Attribute == GetManaAttribute())
+	{
+		// ⚡️ 마나 음수 언더플로우 방지 불변식 보장
+		SetMana(FMath::Max(0.0f, GetMana()));
+	}
 }
 
 void UCNF_AttributeSet::OnRep_Health(const FGameplayAttributeData& OldHealth)

@@ -148,6 +148,11 @@ void UCNF_LobbyWidget::OnSettingClicked()
 
 void UCNF_LobbyWidget::OnExitClicked()
 {
+	if (Btn_Exit)
+	{
+		Btn_Exit->SetIsEnabled(false);
+	}
+
 	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
 	{
 		PlayerController->ConsoleCommand(TEXT("quit"));

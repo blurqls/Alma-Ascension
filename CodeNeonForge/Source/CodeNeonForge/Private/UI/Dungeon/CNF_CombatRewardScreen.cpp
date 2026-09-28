@@ -357,6 +357,7 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 		{
 			SaveSub->UnlockCodexItem(RelicID, FName(TEXT("Relic")));
 		}
+		GI->SaveSession();
 	}
 
 	APlayerController* PC = GetOwningPlayer();

@@ -455,6 +455,13 @@ void UCNF_CardEnchantmentModal::ConfirmEnchantment()
 
 void UCNF_CardEnchantmentModal::HandleCancelButtonClicked()
 {
+	// 🛡️ 2단계 확인 오버레이가 열려 있는 상태라면 전체 취소가 아닌 1단계 덱 목록으로 복귀
+	if (ConfirmOverlay && (ConfirmOverlay->GetVisibility() == ESlateVisibility::Visible || ConfirmOverlay->IsVisible()))
+	{
+		CancelCardSelection();
+		return;
+	}
+
 	if (bIsProcessing)
 	{
 		return;

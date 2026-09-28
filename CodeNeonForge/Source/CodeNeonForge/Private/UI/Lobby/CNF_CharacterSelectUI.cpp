@@ -289,6 +289,8 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			GI->SelectCharacterID(CurrentlySelectedCharID);
 			GI->AscensionLevel = CurrentAscensionLevel;
 			GI->CurrentBabelFloor = 1;
+			GI->CardRemovalCount = 0;
+			GI->CachedShopStock = FCNF_CachedShopStock();
 			GI->AcquiredRelicIDs.Empty();
 			GI->AcquiredPotionIDs.Empty();
 			GI->ActiveTimedRelics.Empty();
