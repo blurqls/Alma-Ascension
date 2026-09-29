@@ -56,7 +56,7 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	HealthBarWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidgetComponent"));
 	HealthBarWidgetComponent->SetupAttachment(RootComponent);
 	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 16.0f));
+	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 34.0f));
 	HealthBarWidgetComponent->SetVisibility(false);
 	HealthBarWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	// 위젯끼리의 그리기 순서(가장 낮음=맨 뒤). 이름/의도가 체력바에 가려지지 않도록
@@ -67,9 +67,7 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	EnemyNameWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("EnemyNameWidgetComponent"));
 	EnemyNameWidgetComponent->SetupAttachment(RootComponent);
 	EnemyNameWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	EnemyNameWidgetComponent->SetDrawSize(EnemyNameWidgetDrawSize);
-	// DrawSize(렌더 해상도)만 키우고 Scale로 줄여서 화면상 크기는 기존(200x40)과 동일하게 유지하면서
-	// 텍스트 선명도를 높인다(HP바와 동일한 슈퍼샘플링 방식). BP에서 필요시 재조정 가능.
+	EnemyNameWidgetComponent->SetDrawSize(FVector2D(400.0f, 80.0f));
 	EnemyNameWidgetComponent->SetVisibility(false);
 	EnemyNameWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	EnemyNameWidgetComponent->SetTranslucentSortPriority(10);
@@ -77,9 +75,7 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	IntentWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("IntentWidgetComponent"));
 	IntentWidgetComponent->SetupAttachment(RootComponent);
 	IntentWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	IntentWidgetComponent->SetDrawSize(IntentWidgetDrawSize);
-	// DrawSize(렌더 해상도)만 키우고 Scale로 줄여서 화면상 크기는 기존(80x80)과 동일하게 유지하면서
-	// 아이콘 선명도를 높인다(HP바/이름과 동일한 슈퍼샘플링 방식). BP에서 필요시 재조정 가능.
+	IntentWidgetComponent->SetDrawSize(FVector2D(256.0f, 256.0f));
 	IntentWidgetComponent->SetVisibility(false);
 	IntentWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	IntentWidgetComponent->SetTranslucentSortPriority(20);
@@ -206,7 +202,6 @@ void ACNF_CharacterBase::BeginPlay()
 	{
 		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor));
 		HealthBarWidgetComponent->SetPivot(TopGroupPivot);
-		HealthBarWidgetComponent->SetDrawSize(HealthBarDrawSize);
 		HealthBarWidgetComponent->SetWidgetClass(HealthBarWidgetClass);
 		HealthBarWidgetComponent->SetVisibility(true);
 		HealthBarWidgetComponent->InitWidget();
@@ -217,7 +212,6 @@ void ACNF_CharacterBase::BeginPlay()
 	{
 		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + EnemyNameHeightOffset));
 		EnemyNameWidgetComponent->SetPivot(TopGroupPivot);
-		EnemyNameWidgetComponent->SetDrawSize(EnemyNameWidgetDrawSize);
 		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
 		EnemyNameWidgetComponent->SetVisibility(true);
 		EnemyNameWidgetComponent->InitWidget();
@@ -227,7 +221,6 @@ void ACNF_CharacterBase::BeginPlay()
 	{
 		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + IntentWidgetHeightOffset));
 		IntentWidgetComponent->SetPivot(TopGroupPivot);
-		IntentWidgetComponent->SetDrawSize(IntentWidgetDrawSize);
 		IntentWidgetComponent->SetWidgetClass(IntentWidgetClass);
 		IntentWidgetComponent->SetVisibility(true);
 		IntentWidgetComponent->InitWidget();
@@ -238,7 +231,6 @@ void ACNF_CharacterBase::BeginPlay()
 	{
 		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, BottomAnchor));
 		StatusEffectWidgetComponent->SetPivot(BottomGroupPivot);
-		StatusEffectWidgetComponent->SetDrawSize(StatusEffectWidgetDrawSize);
 		StatusEffectWidgetComponent->SetWidgetClass(StatusEffectWidgetClass);
 		StatusEffectWidgetComponent->SetVisibility(true);
 		StatusEffectWidgetComponent->InitWidget();
@@ -301,11 +293,6 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 		StatusEffectWidgetComponent->SetWorldRotation((CameraLocation - StatusEffectLocation).Rotation());
 	}
 
-	if (!bWantName && !bWantIntent)
-	{
-		return; // 이름/의도 위젯이 없으면 아래 화면 픽셀 오프셋 계산은 불필요
-	}
-
 	// 체력바 위젯 컴포넌트의 실제 월드 위치를 기준점으로 삼는다(이름/의도를 이 위로 N픽셀 올린다).
 	const FVector BaseWorld = HealthBarWidgetComponent->GetComponentLocation();
 
@@ -327,6 +314,8 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 	}
 	const float WorldPerPixel = ProbeWorld / PixelsPerProbe;
 
+	ApplyPixelPerfectWidgetScale(WorldPerPixel);
+
 	// X/Y는 체력바와 동일하게 맞춰 수평 정렬까지 일치시키고, Z만 원하는 픽셀만큼 위로 올린다.
 	if (bWantName)
 	{
@@ -339,6 +328,21 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 		const FVector IntentLocation = BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel);
 		IntentWidgetComponent->SetWorldLocation(IntentLocation);
 		IntentWidgetComponent->SetWorldRotation((CameraLocation - IntentLocation).Rotation());
+	}
+}
+
+void ACNF_CharacterBase::ApplyPixelPerfectWidgetScale(float WorldPerPixel)
+{
+	const FVector PixelScale(WorldPerPixel);
+	UWidgetComponent* const WorldWidgets[] = {
+		HealthBarWidgetComponent, EnemyNameWidgetComponent, IntentWidgetComponent, StatusEffectWidgetComponent };
+
+	for (UWidgetComponent* Widget : WorldWidgets)
+	{
+		if (Widget && Widget->IsVisible())
+		{
+			Widget->SetWorldScale3D(PixelScale);
+		}
 	}
 }
 

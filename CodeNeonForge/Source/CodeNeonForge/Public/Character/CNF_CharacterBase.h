@@ -76,9 +76,8 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
 	float HealthBarHeightOffset = 100.0f;
 
-	/* 체력바 위젯의 화면 픽셀 크기. 수치 텍스트가 바 밖으로 튀어나오면 Y(높이)를 늘린다. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	FVector2D HealthBarDrawSize = FVector2D(120.0f, 34.0f);
+	/* 헤드/발밑 위젯의 화면 픽셀 크기는 각 WidgetComponent의 Draw Size를 그대로 쓴다
+	   (ApplyPixelPerfectWidgetScale로 Draw Size 1px = 화면 1px). */
 
 	/* 머리 위에 항상 표시할 이름 레이블 위젯 클래스 (EnemyTooltipWidget 사용). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
@@ -96,9 +95,6 @@ public:
 	float EnemyNameScreenOffset = 15.0f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	FVector2D EnemyNameWidgetDrawSize = FVector2D(400.0f, 80.0f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_EnemyIntentWidget> IntentWidgetClass;
 
 	/* [폴백 전용] 의도 아이콘 월드 Z 오프셋. 아래 IntentScreenOffset(화면 픽셀) 방식이 기본. */
@@ -110,9 +106,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (ClampMin = "0.0", ClampMax = "400.0"))
 	float IntentScreenOffset = 30.0f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	FVector2D IntentWidgetDrawSize = FVector2D(256.0f, 256.0f);
-
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateIntentWidget(ECNF_EnemyIntentType IntentType, float Value);
 
@@ -123,9 +116,6 @@ public:
 	/* [수동 모드 전용] 상태이상바를 캐릭터 루트 기준 위로 띄울 높이(발밑 배치이므로 보통 음수). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
 	float StatusEffectWidgetHeightOffset = -20.0f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	FVector2D StatusEffectWidgetDrawSize = FVector2D(140.0f, 32.0f);
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateStatusEffectWidget();
@@ -211,6 +201,9 @@ protected:
 	/* 체력바의 실제 화면 좌표를 투영해, 이름/의도 위젯을 체력바보다 EnemyNameScreenOffset/
 	   IntentScreenOffset 픽셀만큼 위에 정확히 고정한다. 카메라 거리와 무관하게 매 프레임 재계산. */
 	void UpdateHeadWidgetScreenOffsets();
+
+	/* 헤드/발밑 World space 위젯들의 월드 스케일을 WorldPerPixel로 맞춰 DrawSize가 화면 픽셀과 1:1이 되게 한다. */
+	void ApplyPixelPerfectWidgetScale(float WorldPerPixel);
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void UnPossessed() override;
 	virtual void OnRep_PlayerState() override;
