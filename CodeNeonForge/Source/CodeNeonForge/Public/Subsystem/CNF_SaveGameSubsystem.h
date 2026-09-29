@@ -84,7 +84,29 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "SaveGame")
 	TObjectPtr<UCNF_SaveGame> CurrentSaveData;
 
+	/* 현재 실행의 로컬 슬롯. 클라우드 업로드 성공 여부를 의미하지 않는다. */
+	UFUNCTION(BlueprintPure, Category = "SaveGame")
+	FString GetSaveSlotName() const { return SaveSlotName; }
+
+	/* 실제 로컬 경로: 패키징 빌드의 Auto-Cloud 설정 확인용. */
+	UFUNCTION(BlueprintPure, Category = "SaveGame")
+	FString GetSaveFilePath() const;
+
+	UFUNCTION(BlueprintPure, Category = "SaveGame")
+	bool IsSteamAccountSave() const { return !SteamAccountId.IsEmpty(); }
+
 private:
-	static const FString SaveSlotName;
+	static const FString LegacySaveSlotName;
 	static const int32 UserIndex;
+
+	FString SaveSlotName;
+	FString SteamAccountId;
+	bool bSaveSlotResolved = false;
+	bool bWriteBlocked = false;
+	bool bIgnoreSteamIdentity = false;
+
+	FString GetCurrentSteamAccountId() const;
+	void ResolveSaveSlot();
+	bool CanAccessSaveSlot();
+	bool TryMigrateLegacySave();
 };
