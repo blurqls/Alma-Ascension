@@ -160,8 +160,7 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 		SpawnLocation.Z = MonsterSpawnHeight;
 	}
 
-	// 몹이 기준점을 향하도록, 기준 축 정면의 반대 방향을 바라보게 회전.
-	const FRotator SpawnRotation = (-ForwardVector).Rotation();
+	const FRotator SpawnRotation = ForwardVector.Rotation();
 
 	return FTransform(SpawnRotation, SpawnLocation);
 }
