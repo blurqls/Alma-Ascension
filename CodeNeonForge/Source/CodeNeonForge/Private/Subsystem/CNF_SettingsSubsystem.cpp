@@ -14,6 +14,9 @@
 #include "Sound/SoundClass.h"
 #include "CodeNeonForge.h"
 
+static const TCHAR* GCNF_AudioSection = TEXT("AudioSettings");
+static const TCHAR* GCNF_GameplaySection = TEXT("GameplaySettings");
+
 void UCNF_SettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
@@ -23,6 +26,16 @@ void UCNF_SettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		UGameUserSettings* UserSettings = GEngine->GetGameUserSettings();
 		UserSettings->LoadSettings();
+	}
+
+	// 🛡️ GameUserSettings.ini 에서 오디오 및 게임플레이 설정 복원
+	if (GConfig)
+	{
+		GConfig->GetFloat(GCNF_AudioSection, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
+		GConfig->GetFloat(GCNF_AudioSection, TEXT("BGMVolume"), BGMVolume, GGameUserSettingsIni);
+		GConfig->GetFloat(GCNF_AudioSection, TEXT("SFXVolume"), SFXVolume, GGameUserSettingsIni);
+		GConfig->GetBool(GCNF_GameplaySection, TEXT("FastMode"), bFastModeEnabled, GGameUserSettingsIni);
+		GConfig->GetBool(GCNF_GameplaySection, TEXT("AICorrectionMode"), bAICorrectionModeEnabled, GGameUserSettingsIni);
 	}
 
 	ApplyAudioSettings();
@@ -106,6 +119,19 @@ void UCNF_SettingsSubsystem::ApplyAndSaveSettings()
 		UserSettings->ApplySettings(false);
 		UserSettings->SaveSettings();
 	}
+
+	// 🛡️ GameUserSettings.ini 파일에 영구 기록 및 플러시
+	if (GConfig)
+	{
+		GConfig->SetFloat(GCNF_AudioSection, TEXT("MasterVolume"), MasterVolume, GGameUserSettingsIni);
+		GConfig->SetFloat(GCNF_AudioSection, TEXT("BGMVolume"), BGMVolume, GGameUserSettingsIni);
+		GConfig->SetFloat(GCNF_AudioSection, TEXT("SFXVolume"), SFXVolume, GGameUserSettingsIni);
+		GConfig->SetBool(GCNF_GameplaySection, TEXT("FastMode"), bFastModeEnabled, GGameUserSettingsIni);
+		GConfig->SetBool(GCNF_GameplaySection, TEXT("AICorrectionMode"), bAICorrectionModeEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+
+	UE_LOG(LogCNF, Log, TEXT("[SettingsSubsystem] 모든 환경설정(오디오, 그래픽, 게임플레이) ini 파일 저장 완료"));
 }
 
 void UCNF_SettingsSubsystem::ApplyAudioSettings()

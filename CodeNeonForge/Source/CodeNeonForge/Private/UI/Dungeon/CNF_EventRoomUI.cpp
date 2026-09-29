@@ -251,6 +251,12 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 void UCNF_EventRoomUI::HandleChoiceButtonClicked(int32 ChoiceIndex)
 {
+	// 🛡️ 광클/연타로 인한 이벤트 선택지/결과 확인 중복 처리 방어
+	if (ButtonBox && !ButtonBox->GetIsEnabled())
+	{
+		return;
+	}
+
 	if (ChoiceIndex == ResultConfirmChoiceIndex)
 	{
 		UE_LOG(LogCNF, Log, TEXT("[EventRoomUI] 결과 화면 확인 버튼 클릭"));

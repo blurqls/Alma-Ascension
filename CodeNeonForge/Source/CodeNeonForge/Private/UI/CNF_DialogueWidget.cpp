@@ -14,6 +14,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "Framework/Application/SlateApplication.h"
 #include "CodeNeonForge.h"
 
 UCNF_DialogueChoiceButton::UCNF_DialogueChoiceButton()
@@ -215,6 +216,7 @@ void UCNF_DialogueWidget::DisplayLine(int32 LineIndex)
 	FullCurrentLineString = Line.DialogueText.ToString();
 	CurrentCharCount = 0;
 	bIsTyping = true;
+	bIsFastForwarding = FSlateApplication::IsInitialized() && FSlateApplication::Get().GetModifierKeys().IsControlDown();
 
 	if (Text_DialogueContent)
 	{
@@ -234,6 +236,18 @@ void UCNF_DialogueWidget::OnTypewriterTick()
 	if (!bIsTyping)
 	{
 		return;
+	}
+
+	const bool bCtrlDown = FSlateApplication::IsInitialized() && FSlateApplication::Get().GetModifierKeys().IsControlDown();
+	if (bIsFastForwarding != bCtrlDown)
+	{
+		bIsFastForwarding = bCtrlDown;
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(TypewriterTimerHandle);
+			const float Delay = bIsFastForwarding ? FastForwardCharDelay : TypewriterCharDelay;
+			World->GetTimerManager().SetTimer(TypewriterTimerHandle, this, &UCNF_DialogueWidget::OnTypewriterTick, Delay, true);
+		}
 	}
 
 	++CurrentCharCount;

@@ -47,7 +47,9 @@ void UCNF_CardRewardDraft::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	SetIsEnabled(true);
 	SetVisibility(ESlateVisibility::Visible);
+	bIsProcessingSelection = false;
 
 	if (!CardDraftContainer && WidgetTree)
 	{
@@ -84,6 +86,7 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 	if (Btn_Skip)
 	{
+		Btn_Skip->SetIsEnabled(true);
 		Btn_Skip->OnClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
 		Btn_Skip->OnClicked.AddUniqueDynamic(this, &UCNF_CardRewardDraft::OnSkipButtonClicked);
 	}
@@ -96,6 +99,8 @@ void UCNF_CardRewardDraft::NativeConstruct()
 
 void UCNF_CardRewardDraft::NativeDestruct()
 {
+	bIsProcessingSelection = false;
+
 	for (TObjectPtr<UCNF_CardWidget>& CardWidget : SpawnedCardWidgets)
 	{
 		if (CardWidget)
@@ -162,7 +167,12 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 		return;
 	}
 
+	SetIsEnabled(true);
 	bIsProcessingSelection = false;
+	if (Btn_Skip)
+	{
+		Btn_Skip->SetIsEnabled(true);
+	}
 	CardDraftContainer->ClearChildren();
 
 	if (!CardWidgetClass)
@@ -184,9 +194,12 @@ void UCNF_CardRewardDraft::SetupRewardCards(const TArray<FName>& InCardOptions)
 			UUserWidget* CreatedWidget = CreateWidget<UUserWidget>(this, CardWidgetClass);
 			if (UCNF_CardWidget* CardWidget = Cast<UCNF_CardWidget>(CreatedWidget))
 			{
+				CardWidget->SetIsEnabled(true);
+				CardWidget->SetVisibility(ESlateVisibility::Visible);
 				CardWidget->CardID = CardID;
 				CardWidget->HandIndex = i;
 				CardWidget->UpdateCardUI(CardDataTable);
+				CardWidget->OnCardWidgetClicked.RemoveDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
 				CardWidget->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_CardRewardDraft::HandleCardWidgetClicked);
 				SpawnedCardWidgets.Add(CardWidget);
 

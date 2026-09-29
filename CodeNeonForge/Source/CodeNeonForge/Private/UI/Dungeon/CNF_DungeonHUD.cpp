@@ -57,7 +57,7 @@ void ACNF_DungeonHUD::BeginPlay()
 	Super::BeginPlay();
 
 	// 1. 던전 메인 전투/손패 UI (WBP_DungeonUI)
-	if (DungeonWidgetClass)
+	if (!DungeonWidgetClass)
 	{
 		DungeonWidgetClass = StaticLoadClass(UCNF_DungeonWidget::StaticClass(), nullptr, TEXT("/Game/UI/Dungeon/WBP_DungeonUI.WBP_DungeonUI_C"));
 	}

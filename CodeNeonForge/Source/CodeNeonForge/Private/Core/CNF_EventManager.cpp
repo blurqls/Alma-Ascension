@@ -1315,6 +1315,7 @@ void ACNF_EventManager::StartChoiceBattle(FName BattleID)
 	}
 	else
 	{
-		UE_LOG(LogCNF, Error, TEXT("[EventManager] StartChoiceBattle: GameMode 캐스트 실패 (BattleID=%s)"), *BattleID.ToString());
+		UE_LOG(LogCNF, Error, TEXT("[EventManager] StartChoiceBattle: GameMode 캐스트 실패 (BattleID=%s) - 이벤트 정상 종료 폴백 수행"), *BattleID.ToString());
+		EndEvent();
 	}
 }

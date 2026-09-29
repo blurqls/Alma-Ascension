@@ -169,6 +169,15 @@ void UCNF_NodeSelectUI::ShowMapView()
 	bIsFadingOutOnSelect = false;
 	SetRenderOpacity(1.f);
 
+	// 🛡️ 지도가 다시 표시될 때 이전 선택 시 비활성화되었던 노드 버튼 위젯 자체의 활성 상태를 복원
+	for (const TObjectPtr<UCNF_MapNodeButton>& NodeBtn : AllNodeButtons)
+	{
+		if (NodeBtn)
+		{
+			NodeBtn->SetIsEnabled(true);
+		}
+	}
+
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshSelectableState();
 
@@ -184,6 +193,16 @@ void UCNF_NodeSelectUI::ShowMapView()
 
 	// ESC로 닫을 수 있으려면 키보드 포커스를 여기로 가져와야 한다.
 	SetKeyboardFocus();
+
+	// 🛡️ 모달/보상창 종료 후 지도 화면에서 마우스 커서와 입력 모드가 정상 작동하도록 GameAndUI 모드 보장
+	if (APlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
+	{
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		InputMode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+	}
 
 	// 지도가 화면보다 길어서 스크롤박스로 감싸져 있다면, 매번 맨 위(마지막 층)부터 보이는 대신
 	// 플레이어가 지금 있는 위치가 바로 보이도록 스크롤을 옮겨준다.
@@ -481,6 +500,8 @@ void UCNF_NodeSelectUI::RefreshSelectableState()
 		{
 			continue;
 		}
+
+		Button->SetIsEnabled(true);
 
 		const bool bIsCurrent = (Button->RowIndex == CurrentRow && Button->ColumnIndex == CurrentColumn);
 		const bool bIsSelectable = bCanSelectNow && !bIsCurrent && bHasCurrentNode

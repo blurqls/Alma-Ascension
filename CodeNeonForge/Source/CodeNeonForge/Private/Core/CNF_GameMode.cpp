@@ -388,6 +388,11 @@ void ACNF_GameMode::ClearPreviousEncounter()
 	{
 		if (OldMonster)
 		{
+			// 🛡️ 컨트롤러 액터 메모리 누수 방지: 폰과 함께 컨트롤러도 안전하게 소멸
+			if (AController* Ctrl = OldMonster->GetController())
+			{
+				Ctrl->SetLifeSpan(0.01f);
+			}
 			OldMonster->SetLifeSpan(0.01f);
 		}
 	}

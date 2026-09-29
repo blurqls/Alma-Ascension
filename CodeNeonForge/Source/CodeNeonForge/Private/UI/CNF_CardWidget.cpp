@@ -121,8 +121,8 @@ FReply UCNF_CardWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
         UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnMouseButtonDown: 좌클릭 감지 → 드래그 시작 (CardID=%s, HandIndex=%d)"),
             *CardID.ToString(), HandIndex);
 
-        // 드래그와 별개로 "클릭"했다는 사실 자체도 브로드캐스트. 전투 손패에서는 구독자가 없어
-        // 기존 드래그-시전 동작에 영향 없고, 보상 드래프트처럼 클릭=선택인 화면에서 사용한다.
+        // 드래그와 별개로 "클릭"했다는 사실 자체도 브로드캐스트. 전투 손패에서는 구독자가 있어
+        // 기존 드래그-시전 동작에 영향 없고, 보상 드래프트/상점/강화/인챈트 모달처럼 클릭=선택인 화면에서 사용한다.
         OnCardWidgetClicked.Broadcast(this);
 
         return UWidgetBlueprintLibrary::DetectDragIfPressed(InMouseEvent, this, EKeys::LeftMouseButton).NativeReply;

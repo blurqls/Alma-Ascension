@@ -334,7 +334,7 @@ void UCNF_DeckComponent::OnCardPlayed(int32 HandIndex)
 		if (const FCNF_CardDataRow* Row = CardDataTable->FindRow<FCNF_CardDataRow>(
 			BasePlayedID, TEXT("CNF_DeckComponent::OnCardPlayed")))
 		{
-			bShouldExhaust = Row->bExhaust;
+			bShouldExhaust = Row->bExhaust || (Row->CardType == ECNF_CardType::Power);
 			if (!bShouldExhaust && Row->AbilityClass)
 			{
 				if (const UCNF_Ability_CardBase* CDO = Row->AbilityClass->GetDefaultObject<UCNF_Ability_CardBase>())

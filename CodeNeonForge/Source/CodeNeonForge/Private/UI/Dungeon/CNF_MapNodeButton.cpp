@@ -56,6 +56,9 @@ void UCNF_MapNodeButton::NativeDestruct()
 
 void UCNF_MapNodeButton::SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType InType, UTexture2D* IconTexture, bool bSelectable, bool bIsCurrent)
 {
+	// 🛡️ 이전 노드 선택 시 연타 방지로 비활성화되었던 위젯 자체(UserWidget)의 활성 상태 복구
+	SetIsEnabled(true);
+
 	RowIndex = InRow;
 	ColumnIndex = InColumn;
 	NodeType = InType;

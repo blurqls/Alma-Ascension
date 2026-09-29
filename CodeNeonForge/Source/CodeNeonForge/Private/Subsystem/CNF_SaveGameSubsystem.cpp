@@ -82,6 +82,7 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 				CurrentSaveData->HighestBabelFloor     = 1;
 				CurrentSaveData->HighestScore          = 0;
 				CurrentSaveData->HighestAscensionLevel = 0;
+				CurrentSaveData->HighestAscensionByCharacter.Empty();
 			}
 		}
 
@@ -89,6 +90,15 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 		CurrentSaveData->HighestBabelFloor     = FMath::Clamp(CurrentSaveData->HighestBabelFloor, 1, 101);
 		CurrentSaveData->HighestScore          = FMath::Clamp(CurrentSaveData->HighestScore, 0, 10000000);
 		CurrentSaveData->HighestAscensionLevel = FMath::Clamp(CurrentSaveData->HighestAscensionLevel, 0, 20);
+
+		for (auto& Pair : CurrentSaveData->HighestAscensionByCharacter)
+		{
+			Pair.Value = FMath::Clamp(Pair.Value, 0, 20);
+		}
+		for (auto& Pair : CurrentSaveData->NPCAffinityMap)
+		{
+			Pair.Value = FMath::Clamp(Pair.Value, 0, 10000);
+		}
 
 		if (CurrentSaveData->bHasSavedRun)
 		{

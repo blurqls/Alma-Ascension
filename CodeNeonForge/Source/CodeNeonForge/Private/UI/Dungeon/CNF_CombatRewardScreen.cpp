@@ -105,6 +105,7 @@ void UCNF_CombatRewardScreen::NativeDestruct()
 void UCNF_CombatRewardScreen::SetupRewards(const FCNF_BattleReward& InReward)
 {
 	CachedReward = InReward;
+	ClaimedCardID   = NAME_None;
 	bGoldClaimed    = false;
 	bPotionClaimed  = false;
 	bRelicClaimed   = false;
@@ -459,17 +460,10 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 		GI->SaveSession();
 	}
 
-	const ACNF_NodeManager* NM = ACNF_NodeManager::Get(this);
-	if (NM && NM->IsAwaitingRewardChoice())
+	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
-		if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
-		{
-			PC->Server_ConfirmRoomReward(ClaimedCardID);
-		}
-	}
-	else
-	{
-		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 이벤트방 또는 비보상 노드: Server_ConfirmRoomReward 호출 생략"));
+		const FName CardToConfirm = bCardClaimed ? ClaimedCardID : NAME_None;
+		PC->Server_ConfirmRoomReward(CardToConfirm);
 	}
 
 	ClosePopup();

@@ -100,6 +100,8 @@ void ACNF_NodeManager::Multicast_OnStageCleared_Implementation(int32 InClearedSt
 
 void ACNF_NodeManager::Multicast_OnRewardReady_Implementation(const FCNF_BattleReward& InReward)
 {
+	PendingRoomReward = InReward;
+	bAwaitingRewardChoice = !InReward.CardDraftOptions.IsEmpty() || InReward.GoldReward > 0 || InReward.bHasPotionReward || InReward.bHasRelicReward;
 	OnRewardReady.Broadcast(InReward);
 }
 
@@ -157,13 +159,15 @@ void ACNF_NodeManager::EnterFloor(int32 InFloorInStage)
 	}
 	else
 	{
-		if (!StageMap.IsValidIndex(FloorInStage - 1) || !StageMap[FloorInStage - 1].Nodes.IsValidIndex(CurrentMapColumn))
+		FCNF_MapNode TargetNode;
+		if (!FindMapNode(FloorInStage - 1, CurrentMapColumn, TargetNode))
 		{
-			UE_LOG(LogCNF, Error, TEXT("[NodeManager] EnterFloor(%d) 실패: StageMap에 열=%d 위치가 없음"), FloorInStage, CurrentMapColumn);
+			UE_LOG(LogCNF, Error, TEXT("[NodeManager] EnterFloor(%d) 실패: StageMap Row=%d에 열=%d 위치가 없음"),
+				FloorInStage, FloorInStage - 1, CurrentMapColumn);
 			return;
 		}
 
-		const ECNF_NodeType NodeType = StageMap[FloorInStage - 1].Nodes[CurrentMapColumn].NodeType;
+		const ECNF_NodeType NodeType = TargetNode.NodeType;
 		UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 지도 노드 확정 (열=%d, Type=%d)"),
 			StageIndex, FloorInStage, CurrentMapColumn, (int32)NodeType);
 		ResolveNode(NodeType);

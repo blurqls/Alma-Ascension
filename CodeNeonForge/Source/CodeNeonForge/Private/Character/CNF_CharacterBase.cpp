@@ -701,10 +701,11 @@ void ACNF_CharacterBase::FinishDeathVisual()
 		// 소멸 즉시 리필 할 때, 같은 몬스터인 경우 구분이 안갈 때가 있어서 Delay 부여
 		const float MonsterRefillDelay = MonsterDeathCleanupDelay * 2.0f;
 
-		// AI 컨트롤러 정지 및 디태치
+		// AI 컨트롤러 정지 및 디태치, 그리고 몬스터 시체 소멸 시점에 맞춰 컨트롤러 액터 소멸 (월드 누수 차단)
 		if (AController* Ctrl = GetController())
 		{
 			Ctrl->UnPossess();
+			Ctrl->SetLifeSpan(MonsterDeathCleanupDelay);
 		}
 
 		if (USkeletalMeshComponent* MeshComp = GetMesh())
