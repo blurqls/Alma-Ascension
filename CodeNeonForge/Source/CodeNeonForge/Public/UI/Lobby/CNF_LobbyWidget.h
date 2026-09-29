@@ -3,17 +3,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_LobbyWidget.generated.h"
 
 class UButton;
 class UImage;
 
 /**
- * 
+ *
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_LobbyWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_LobbyWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 	

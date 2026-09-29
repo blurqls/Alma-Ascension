@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Data/CNF_MonsterDataRow.h"
 #include "CNF_EnemyIntentWidget.generated.h"
 
@@ -12,7 +12,7 @@ class UTextBlock;
 class UTexture2D;
 
 UCLASS()
-class CODENEONFORGE_API UCNF_EnemyIntentWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_EnemyIntentWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

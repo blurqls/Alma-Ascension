@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
 #include "Engine/GameInstance.h"
+#include "Fonts/SlateFontInfo.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "CNF_GameInstance.generated.h"
 
@@ -233,6 +234,12 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Data|Cached")
 	TObjectPtr<UDataTable> CharacterDataTable;
+
+	/* 프로젝트 전체 UI에서 공통으로 사용할 기본 폰트. 여기서 한 번만 지정하면
+	 * UCNF_WidgetBase를 상속하는 모든 위젯이 생성 시 자동으로 이 폰트를 적용받는다.
+	 * (FontObject가 비어있으면 아무 위젯도 건드리지 않고 기존 폰트를 그대로 둔다.) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "UI")
+	FSlateFontInfo DefaultUIFont;
 
 	/* 월드 컨텍스트로부터 UCNF_GameInstance 인스턴스를 손쉽게 획득하는 정적 헬퍼 */
 	static UCNF_GameInstance* Get(const UObject* WorldContextObject);

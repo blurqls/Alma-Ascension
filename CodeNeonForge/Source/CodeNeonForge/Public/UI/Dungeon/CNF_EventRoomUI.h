@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Data/CNF_EventDataRow.h"
 #include "CNF_EventRoomUI.generated.h"
 
@@ -18,7 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventResultRetryRequested);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnEventLeaveRequested);
 
 UCLASS()
-class CODENEONFORGE_API UCNF_EventRoomUI : public UUserWidget
+class CODENEONFORGE_API UCNF_EventRoomUI : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

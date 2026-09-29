@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Core/CNF_NodeTypes.h"
 #include "CNF_MapNodeButton.generated.h"
 
@@ -24,7 +24,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMapNodeClicked, UCNF_MapNodeButto
  * 이미지(CurrentNodeEffectImage)를 켜서 강조한다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_MapNodeButton : public UUserWidget
+class CODENEONFORGE_API UCNF_MapNodeButton : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

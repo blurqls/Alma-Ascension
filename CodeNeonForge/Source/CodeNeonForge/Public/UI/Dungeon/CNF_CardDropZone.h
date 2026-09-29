@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_CardDropZone.generated.h"
 
 class UCNF_CardWidget;
@@ -23,7 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCardDragHoverChanged, bool, bIsH
  * WBP_DungeonUI 안에 이 위젯을 원하는 위치/크기로 배치해서 사용한다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CardDropZone : public UUserWidget
+class CODENEONFORGE_API UCNF_CardDropZone : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

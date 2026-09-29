@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_EnemyTooltipWidget.generated.h"
 
 class UTextBlock;
@@ -15,7 +15,7 @@ class ACNF_CharacterBase;
  * 아래 이름과 동일한 TextBlock들을 배치해야 BindWidget이 연결된다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_EnemyTooltipWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_EnemyTooltipWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

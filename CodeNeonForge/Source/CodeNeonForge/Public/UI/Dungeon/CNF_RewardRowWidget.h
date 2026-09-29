@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_RewardRowWidget.generated.h"
 
 class UButton;
@@ -23,7 +23,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnRewardRowClicked);
  * 이미지(RewardBackgroundImage)를 붙이는 방식이다 - 실제 이미지는 SetupRow가 넘겨준다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_RewardRowWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_RewardRowWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

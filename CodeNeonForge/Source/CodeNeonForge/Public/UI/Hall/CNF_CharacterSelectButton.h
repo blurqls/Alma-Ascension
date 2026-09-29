@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_CharacterSelectButton.generated.h"
 
 class UButton;
@@ -19,7 +19,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCharacterSelectButtonClicked, FNa
  * (WBP_CharacterSelectButton). 초상화(PortraitTexture) 이미지와 선택 전/후 테두리 이미지를 표시한다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_CharacterSelectButton : public UUserWidget
+class CODENEONFORGE_API UCNF_CharacterSelectButton : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

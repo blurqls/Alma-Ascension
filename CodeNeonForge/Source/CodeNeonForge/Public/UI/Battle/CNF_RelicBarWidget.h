@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_RelicBarWidget.generated.h"
@@ -20,7 +20,7 @@ class UTexture2D;
  * 성유물 획득 델리게이트(OnRelicObtained)에 바인딩해 자동 갱신한다. (개수 고정 없음)
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_RelicBarWidget : public UUserWidget, public ICNF_LanguageRefreshable
+class CODENEONFORGE_API UCNF_RelicBarWidget : public UCNF_WidgetBase, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 

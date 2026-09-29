@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_ShopItemWidget.generated.h"
 
 class UButton;
@@ -23,7 +23,7 @@ enum class ECNF_ShopItemType : uint8
  * 상점 개별 상품(카드, 성유물, 물약) 및 가격표 UI C++ 베이스 클래스
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_ShopItemWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_ShopItemWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

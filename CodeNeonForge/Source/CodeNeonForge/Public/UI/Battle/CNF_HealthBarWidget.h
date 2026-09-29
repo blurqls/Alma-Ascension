@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "TimerManager.h"
 #include "CNF_HealthBarWidget.generated.h"
 
@@ -21,7 +21,7 @@ class UTextBlock;
  * 방어도(Shield)를 표시하려면 ProgressBar를 "ShieldBar" 이름으로 HealthBar/DamageBar보다
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_HealthBarWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_HealthBarWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

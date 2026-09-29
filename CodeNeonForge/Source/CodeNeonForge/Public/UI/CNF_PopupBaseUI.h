@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_PopupBaseUI.generated.h"
 
 /**
@@ -12,7 +12,7 @@
  */
 
 UCLASS()
-class CODENEONFORGE_API UCNF_PopupBaseUI : public UUserWidget
+class CODENEONFORGE_API UCNF_PopupBaseUI : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 protected:

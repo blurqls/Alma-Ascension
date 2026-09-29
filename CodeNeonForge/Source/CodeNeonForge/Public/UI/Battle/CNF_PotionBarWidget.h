@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_PotionBarWidget.generated.h"
 
 class UCNF_PotionSlotWidget;
@@ -14,7 +14,7 @@ class UCNF_PotionComponent;
  * 포션 사용/획득 델리게이트에 바인딩해 자동 갱신한다. (고정 3칸 방식)
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_PotionBarWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_PotionBarWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

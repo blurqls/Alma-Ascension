@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Core/CNF_BattleManager.h"
 #include "UI/Dungeon/CNF_CardListPopupUI.h"
 #include "Subsystem/CNF_LanguageRefreshable.h"
@@ -51,7 +51,7 @@ struct FCNF_AutoPlayDecision
  *
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_DungeonWidget : public UUserWidget, public ICNF_LanguageRefreshable
+class CODENEONFORGE_API UCNF_DungeonWidget : public UCNF_WidgetBase, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 

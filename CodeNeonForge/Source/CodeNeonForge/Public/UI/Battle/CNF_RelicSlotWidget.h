@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_RelicSlotWidget.generated.h"
 
 class UImage;
@@ -16,7 +16,7 @@ class UCNF_RelicBarWidget;
  * (개수 고정 없이 RelicBar가 동적으로 생성)
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_RelicSlotWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_RelicSlotWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

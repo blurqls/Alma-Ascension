@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_PotionSlotWidget.generated.h"
 
 class UButton;
@@ -15,7 +15,7 @@ class UTexture2D;
  * 빈 슬롯이면 아이콘을 숨기고 버튼을 비활성화한다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_PotionSlotWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_PotionSlotWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

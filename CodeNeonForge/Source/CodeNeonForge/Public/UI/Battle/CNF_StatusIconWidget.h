@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_StatusIconWidget.generated.h"
 
 class UImage;
@@ -11,7 +11,7 @@ class UTextBlock;
 class UTexture2D;
 
 UCLASS()
-class CODENEONFORGE_API UCNF_StatusIconWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_StatusIconWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

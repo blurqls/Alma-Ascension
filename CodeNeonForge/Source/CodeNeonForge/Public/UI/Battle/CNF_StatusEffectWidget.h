@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "UI/Battle/CNF_StatusIconWidget.h"
 #include "CNF_StatusEffectWidget.generated.h"
 
@@ -40,7 +40,7 @@ struct FCNF_StatusIconEntry
 
 
 UCLASS()
-class CODENEONFORGE_API UCNF_StatusEffectWidget : public UUserWidget
+class CODENEONFORGE_API UCNF_StatusEffectWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

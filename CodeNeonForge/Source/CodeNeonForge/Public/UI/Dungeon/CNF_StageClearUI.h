@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_StageClearUI.generated.h"
@@ -17,7 +17,7 @@ class UCNF_EventChoiceButton;
  * 전체 던전 클리어(bIsFinalStage=true)는 선택지 없이 자동으로 Hall 로 이동하므로 UI를 띄우지 않는다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_StageClearUI : public UUserWidget, public ICNF_LanguageRefreshable
+class CODENEONFORGE_API UCNF_StageClearUI : public UCNF_WidgetBase, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 

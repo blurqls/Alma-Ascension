@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Subsystem/CNF_LanguageRefreshable.h"
 #include "CNF_DungeonStatusBar.generated.h"
 
@@ -26,7 +26,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMapButtonClicked);
  *   델리게이트로 즉시 갱신된다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_DungeonStatusBar : public UUserWidget, public ICNF_LanguageRefreshable
+class CODENEONFORGE_API UCNF_DungeonStatusBar : public UCNF_WidgetBase, public ICNF_LanguageRefreshable
 {
 	GENERATED_BODY()
 

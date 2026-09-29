@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "CNF_EventChoiceButton.generated.h"
 
 class UButton;
@@ -12,7 +12,7 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnEventChoicePicked, int32, ChoiceIndex);
 
 UCLASS()
-class CODENEONFORGE_API UCNF_EventChoiceButton : public UUserWidget
+class CODENEONFORGE_API UCNF_EventChoiceButton : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 

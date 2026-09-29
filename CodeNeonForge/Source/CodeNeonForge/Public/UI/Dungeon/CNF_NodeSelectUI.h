@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Blueprint/UserWidget.h"
+#include "UI/CNF_WidgetBase.h"
 #include "Core/CNF_NodeTypes.h"
 #include "CNF_NodeSelectUI.generated.h"
 
@@ -25,7 +25,7 @@ struct FSlateBrush;
  * - 노드를 클릭하면 PlayerController::Server_SelectDungeonNode 로 서버에 알리고 화면을 숨긴다.
  */
 UCLASS()
-class CODENEONFORGE_API UCNF_NodeSelectUI : public UUserWidget
+class CODENEONFORGE_API UCNF_NodeSelectUI : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
 
