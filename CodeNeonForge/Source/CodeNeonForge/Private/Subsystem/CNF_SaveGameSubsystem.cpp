@@ -3,19 +3,183 @@
 #include "Data/CNF_CardDataRow.h"
 #include "Engine/DataTable.h"
 #include "Kismet/GameplayStatics.h"
+#include "OnlineSubsystem.h"
+#include "OnlineSubsystemNames.h"
+#include "Interfaces/OnlineIdentityInterface.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "CodeNeonForge.h"
 
-const FString UCNF_SaveGameSubsystem::SaveSlotName = TEXT("CodeNeonForgeSaveSlot");
+const FString UCNF_SaveGameSubsystem::LegacySaveSlotName = TEXT("CodeNeonForgeSaveSlot");
 const int32 UCNF_SaveGameSubsystem::UserIndex = 0;
+
+FString UCNF_SaveGameSubsystem::GetCurrentSteamAccountId() const
+{
+	// PIE와 전용 서버는 실제 Steam 계정 저장을 사용하지 않는다.
+	if (bIgnoreSteamIdentity)
+	{
+		return FString();
+	}
+	if (const UWorld* World = GetWorld())
+	{
+		if (World->WorldType == EWorldType::PIE || World->GetNetMode() == NM_DedicatedServer)
+		{
+			return FString();
+		}
+	}
+
+	IOnlineSubsystem* OnlineSub = IOnlineSubsystem::Get();
+	if (!OnlineSub || OnlineSub->GetSubsystemName() != STEAM_SUBSYSTEM)
+	{
+		return FString();
+	}
+	const IOnlineIdentityPtr Identity = OnlineSub->GetIdentityInterface();
+	const FUniqueNetIdPtr UserId = Identity.IsValid() ? Identity->GetUniquePlayerId(0) : FUniqueNetIdPtr();
+	if (!UserId.IsValid() || !UserId->IsValid())
+	{
+		return FString();
+	}
+
+	// 오프라인 모드도 ID를 제공할 수 있으므로 LoggedIn 여부는 요구하지 않는다.
+	const FString Id = UserId->ToString();
+	if (Id.IsEmpty() || Id == TEXT("0"))
+	{
+		return FString();
+	}
+	for (const TCHAR Character : Id)
+	{
+		if (Character < TEXT('0') || Character > TEXT('9'))
+		{
+			return FString(); // 경로에는 숫자로 된 SteamID만 허용한다.
+		}
+	}
+	return Id;
+}
+
+FString UCNF_SaveGameSubsystem::GetSaveFilePath() const
+{
+	return FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("SaveGames") / (SaveSlotName + TEXT(".sav")));
+}
+
+void UCNF_SaveGameSubsystem::ResolveSaveSlot()
+{
+	if (bSaveSlotResolved)
+	{
+		return;
+	}
+	SteamAccountId = GetCurrentSteamAccountId();
+	SaveSlotName = SteamAccountId.IsEmpty()
+		? LegacySaveSlotName
+		: FString::Printf(TEXT("Steam/%s/%s"), *SteamAccountId, *LegacySaveSlotName);
+	bSaveSlotResolved = true;
+	UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] Local save path: %s (SteamAccount=%s). Auto-Cloud requires Steamworks configuration."),
+		*GetSaveFilePath(), SteamAccountId.IsEmpty() ? TEXT("None") : *SteamAccountId);
+}
+
+bool UCNF_SaveGameSubsystem::CanAccessSaveSlot()
+{
+	ResolveSaveSlot();
+	// 슬롯을 실행 중 변경하면 이전 계정의 메모리 데이터가 새 계정에 저장될 수 있다.
+	if (GetCurrentSteamAccountId() != SteamAccountId)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Steam identity changed or became unavailable. Restart the game before accessing saves."));
+		return false;
+	}
+	return true;
+}
+
+bool UCNF_SaveGameSubsystem::TryMigrateLegacySave()
+{
+	if (SteamAccountId.IsEmpty() || !UGameplayStatics::DoesSaveGameExist(LegacySaveSlotName, UserIndex))
+	{
+		return true;
+	}
+	const bool bAccountSaveExists = UGameplayStatics::DoesSaveGameExist(SaveSlotName, UserIndex);
+	const FString SaveDirectory = FPaths::ProjectSavedDir() / TEXT("SaveGames");
+	// 로컬 전용 기록: 같은 무기명 세이브가 여러 계정에 복사되는 것을 막는다.
+	const FString OwnerPath = SaveDirectory / TEXT("LegacySaveOwner.txt");
+	const FString CompletedOwner = SteamAccountId + TEXT(":Complete");
+	FString OwnerId;
+	if (IFileManager::Get().FileExists(*OwnerPath))
+	{
+		if (!FFileHelper::LoadFileToString(OwnerId, *OwnerPath))
+		{
+			UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot read legacy save ownership. Migration and writes blocked."));
+			return false;
+		}
+		OwnerId.TrimStartAndEndInline();
+		if (OwnerId == CompletedOwner)
+		{
+			return true; // 완료 후 파일이 사라져도 이전 진행도를 다시 가져오지 않는다.
+		}
+		if (OwnerId.IsEmpty())
+		{
+			UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Empty legacy save ownership. Migration and writes blocked."));
+			return false;
+		}
+		if (OwnerId != SteamAccountId)
+		{
+			return true; // 다른 계정에 귀속된 원본은 현재 계정에 복사하지 않는다.
+		}
+	}
+	else
+	{
+		if (bAccountSaveExists)
+		{
+			return true; // 이미 있는 계정/클라우드 세이브를 우선한다.
+		}
+		// 복사 실패 후에도 원본 소유자가 다른 계정으로 바뀌지 않도록 먼저 기록한다.
+		if (!FFileHelper::SaveStringToFile(SteamAccountId, *OwnerPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+		{
+			UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot claim legacy save ownership. Migration and writes blocked."));
+			return false;
+		}
+	}
+
+	const FString SourcePath = SaveDirectory / (LegacySaveSlotName + TEXT(".sav"));
+	const FString DestinationPath = GetSaveFilePath();
+	const FString TemporaryPath = DestinationPath + TEXT(".migration.tmp");
+	// 완전히 복사된 파일만 최종 이름으로 이동한다. 복사 중단 시 재시도 가능하다.
+	if (!bAccountSaveExists && (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(DestinationPath), true)
+		|| IFileManager::Get().Copy(*TemporaryPath, *SourcePath, true) != COPY_OK
+		|| !IFileManager::Get().Move(*DestinationPath, *TemporaryPath, false)))
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Legacy save copy failed. Original retained; writes blocked."));
+		return false;
+	}
+	if (!FFileHelper::SaveStringToFile(CompletedOwner, *OwnerPath, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot finish legacy migration ownership. Retry loading after fixing file access."));
+		return false;
+	}
+	UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] Legacy save copied to %s. Original retained."), *DestinationPath);
+	return true;
+}
 
 void UCNF_SaveGameSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	const FWorldContext* WorldContext = GetGameInstance() ? GetGameInstance()->GetWorldContext() : nullptr;
+	bIgnoreSteamIdentity = IsRunningDedicatedServer() || (WorldContext && WorldContext->WorldType == EWorldType::PIE);
 	LoadGameFromSlot();
 }
 
 void UCNF_SaveGameSubsystem::SaveGameToSlot()
 {
+	if (!CanAccessSaveSlot() || bWriteBlocked)
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Save blocked to protect existing progress."));
+		return;
+	}
+	if (!IFileManager::Get().MakeDirectory(*FPaths::GetPath(GetSaveFilePath()), true))
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot create save directory: %s"), *GetSaveFilePath());
+		return;
+	}
 	if (!CurrentSaveData)
 	{
 		CurrentSaveData = Cast<UCNF_SaveGame>(UGameplayStatics::CreateSaveGameObject(UCNF_SaveGame::StaticClass()));
@@ -42,10 +206,29 @@ void UCNF_SaveGameSubsystem::SaveGameToSlot()
 
 void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 {
+	if (!CanAccessSaveSlot())
+	{
+		return;
+	}
+	if (!TryMigrateLegacySave())
+	{
+		bWriteBlocked = true;
+		return;
+	}
+
+	CurrentSaveData = nullptr;
 	if (UGameplayStatics::DoesSaveGameExist(SaveSlotName, UserIndex))
 	{
 		CurrentSaveData = Cast<UCNF_SaveGame>(UGameplayStatics::LoadGameFromSlot(SaveSlotName, UserIndex));
+		if (!CurrentSaveData)
+		{
+			// 다운로드된 파일을 읽지 못했을 때 빈 세이브로 덮어쓰지 않는다.
+			bWriteBlocked = true;
+			UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot load %s. Original retained; writes blocked until explicit reset or recovery."), *GetSaveFilePath());
+			return;
+		}
 	}
+	bWriteBlocked = false;
 
 	if (!CurrentSaveData)
 	{
@@ -68,21 +251,11 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 				UE_LOG(LogCNF, Warning, TEXT("[SaveGameSubsystem] ⚠️ 세이브 파일 무결성 검증 실패 (외부 변조 또는 파일 손상 감지)! 데이터 보호 및 안전 복구 모드를 가동합니다. (저장된 해시: %s vs 계산된 해시: %s)"),
 					*CurrentSaveData->ChecksumHash, *CurrentSaveData->GenerateChecksum());
 
-				// 변조 가능성이 높은 진행 중 런 체크포인트 즉각 격리/초기화
-				if (CurrentSaveData->bHasSavedRun)
-				{
-					CurrentSaveData->bHasSavedRun = false;
-					CurrentSaveData->SavedMasterDeckCardIDs.Empty();
-					CurrentSaveData->SavedAcquiredRelicIDs.Empty();
-					CurrentSaveData->SavedAcquiredPotionIDs.Empty();
-					CurrentSaveData->SavedActiveTimedRelics.Empty();
-				}
-
-				// 🛡️ 외부 변조 감지 시 메타 기록(최고 층/점수/승천)도 기본 안전값으로 초기화 (치트 데이터의 합법적 서명 공인 방어)
-				CurrentSaveData->HighestBabelFloor     = 1;
-				CurrentSaveData->HighestScore          = 0;
-				CurrentSaveData->HighestAscensionLevel = 0;
-				CurrentSaveData->HighestAscensionByCharacter.Empty();
+				// 손상/비호환 세이브를 초기화해서 클라우드에 다시 업로드하지 않는다.
+				CurrentSaveData = nullptr;
+				bWriteBlocked = true;
+				UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Checksum mismatch. Original retained; writes blocked until explicit reset or recovery."));
+				return;
 			}
 		}
 
@@ -296,8 +469,18 @@ bool UCNF_SaveGameSubsystem::IsSaveDataValid() const
 
 void UCNF_SaveGameSubsystem::ResetSaveData()
 {
-	UGameplayStatics::DeleteGameInSlot(SaveSlotName, UserIndex);
+	if (!CanAccessSaveSlot())
+	{
+		return;
+	}
+	if (UGameplayStatics::DoesSaveGameExist(SaveSlotName, UserIndex)
+		&& !UGameplayStatics::DeleteGameInSlot(SaveSlotName, UserIndex))
+	{
+		UE_LOG(LogCNF, Error, TEXT("[SaveGameSubsystem] Cannot delete save for reset: %s"), *GetSaveFilePath());
+		return;
+	}
 
+	bWriteBlocked = false;
 	CurrentSaveData = Cast<UCNF_SaveGame>(UGameplayStatics::CreateSaveGameObject(UCNF_SaveGame::StaticClass()));
 	SaveGameToSlot();
 }
