@@ -97,7 +97,8 @@ void UCNF_PotionBarWidget::RefreshSlots()
 
 void UCNF_PotionBarWidget::HandlePotionUsed(int32 /*SlotIndex*/)
 {
-	RefreshSlots();
+	// 🛡️ UsePotion 시 ClearSlot이 즉시 뒤따라 호출되며 OnPotionEquipped(SlotIndex, NAME_None)가 브로드캐스트되므로,
+	// 여기서 중복으로 RefreshSlots() 및 텍스처 동기 로딩(LoadSynchronous)을 2회 연속 실행하지 않도록 스킵
 }
 
 void UCNF_PotionBarWidget::HandlePotionEquipped(int32 /*SlotIndex*/, FName /*PotionID*/)

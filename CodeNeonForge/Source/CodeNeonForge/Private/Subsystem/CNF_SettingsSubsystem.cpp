@@ -155,27 +155,33 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 	const float NormalizedBGM = BGMVolume;
 	const float NormalizedSFX = SFXVolume;
 
-	// 3. SoundMix / SoundClass 에셋 로드 (최초 1회만 로드 후 멤버 캐싱하여 슬라이더 드래그 시 히치 방지)
-	if (!CachedSoundMix)
+	// 3. SoundMix / SoundClass 에셋 로드 (최초 1회만 로드 시도 후 멤버 캐싱하여 슬라이더 드래그 시 히치/프리징 방지)
+	static bool bAudioAssetsLookupAttempted = false;
+	if (!bAudioAssetsLookupAttempted)
 	{
-		CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
+		bAudioAssetsLookupAttempted = true;
+
 		if (!CachedSoundMix)
 		{
-			CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
+			CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
+			if (!CachedSoundMix)
+			{
+				CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
+			}
 		}
-	}
 
-	if (!CachedSC_Master)
-	{
-		CachedSC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
-	}
-	if (!CachedSC_BGM)
-	{
-		CachedSC_BGM = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
-	}
-	if (!CachedSC_SFX)
-	{
-		CachedSC_SFX = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
+		if (!CachedSC_Master)
+		{
+			CachedSC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
+		}
+		if (!CachedSC_BGM)
+		{
+			CachedSC_BGM = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
+		}
+		if (!CachedSC_SFX)
+		{
+			CachedSC_SFX = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
+		}
 	}
 
 	if (CachedSoundMix)

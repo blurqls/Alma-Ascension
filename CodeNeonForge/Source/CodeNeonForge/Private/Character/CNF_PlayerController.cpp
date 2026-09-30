@@ -222,12 +222,19 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	const ECNF_CardEnchantment EffectiveEnc = (ParsedEnc != ECNF_CardEnchantment::None) ? ParsedEnc : Row->Enchantment;
 
-	// TargetChar 가 지정된 경우 생존 여부 및 적 팀 여부 검증
+	// TargetChar 가 지정된 경우 생존 여부, 적 팀 여부, 정식 등록 전투원 여부 검증
 	if (TargetChar)
 	{
 		if (TargetChar->GetTeamID() == PlayerChar->GetTeamID() || !TargetChar->IsAlive())
 		{
 			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 유효하지 않은 타겟 (아군이거나 이미 사망함)"));
+			return;
+		}
+
+		// 🛡️ 보안 검증: 타깃이 현재 배틀매니저에 정식 등록된 전투원인지 검증 (미배치/원거리 액터 조기 처치 방어)
+		if (BM && !BM->Combatants.Contains(TargetChar))
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 미등록 전투원 대상 카드 시전 차단 (%s)"), *TargetChar->GetName());
 			return;
 		}
 	}
@@ -365,9 +372,19 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 		return;
 	}
 
-	if (TargetChar && !TargetChar->IsAlive())
+	// 🛡️ 기절(Stun) 상태에서 포션 사용 규칙 우회 원천 차단
+	if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion: 대상이 이미 사망함"));
+		if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion 거부: 플레이어 기절(Stun) 상태"));
+			return;
+		}
+	}
+
+	if (TargetChar && (!TargetChar->IsAlive() || (BM && !BM->Combatants.Contains(TargetChar))))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion: 대상이 이미 사망했거나 전투 참가자가 아님"));
 		return;
 	}
 
@@ -382,7 +399,9 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 
 bool ACNF_PlayerController::Server_EndPlayerTurn_Validate()
 {
-	return true;
+	// 🛡️ 전투 중이 아니거나 플레이어 턴이 아닐 때의 무단 턴 종료 RPC 패킷 스팸 방어
+	ACNF_BattleManager* BM = GetBattleManager();
+	return BM && BM->bIsPlayerTurn && !BM->bBattleFinished && BM->CurrentBattleState == ECNF_BattleState::PlayerTurn;
 }
 
 void ACNF_PlayerController::Server_EndPlayerTurn_Implementation()

@@ -43,19 +43,27 @@ void ACNF_AIController::OnPossess(APawn* InPawn)
 
 void ACNF_AIController::OnUnPossess()
 {
-	if (AttackImpactDelegateHandle.IsValid())
+	// 🛡️ 몬스터가 피격 노티파이 전에 사망/빙의 해제될 때 플레이어에게 유령 피격 이펙트/사운드/카메라 셰이크를 발동시키지 않고 델리게이트만 안전 해제
+	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(GetPawn()))
 	{
-		HandleAttackImpact();
+		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
 	}
+	AttackImpactDelegateHandle.Reset();
+	PendingHitTarget.Reset();
+
 	Super::OnUnPossess();
 }
 
 void ACNF_AIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (AttackImpactDelegateHandle.IsValid())
+	// 🛡️ 컨트롤러 소멸 시 잔류 델리게이트 및 타겟 포인터 안전 정리
+	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(GetPawn()))
 	{
-		HandleAttackImpact();
+		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
 	}
+	AttackImpactDelegateHandle.Reset();
+	PendingHitTarget.Reset();
+
 	Super::EndPlay(EndPlayReason);
 }
 

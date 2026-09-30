@@ -39,6 +39,8 @@
 #include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
 #include "CodeNeonForge.h"
+#include "Data/CNF_CardDataRow.h"
+#include "Styling/SlateBrush.h"
 
 UCNF_DungeonWidget::UCNF_DungeonWidget(const FObjectInitializer& ObjectInitializer)
     : Super(ObjectInitializer)
@@ -55,6 +57,190 @@ TWeakObjectPtr<UCNF_DungeonWidget> UCNF_DungeonWidget::ActiveDungeonWidgetInstan
 UCNF_DungeonWidget* UCNF_DungeonWidget::GetActiveInstance()
 {
     return ActiveDungeonWidgetInstance.Get();
+}
+
+namespace
+{
+    // 🎯 슬더스 스타일 타겟팅 화살표 시스템 내부 상태
+    TWeakObjectPtr<UCNF_CardWidget> ActiveTargetingCard = nullptr;
+    TArray<TWeakObjectPtr<UImage>> ArrowSegmentPool;
+    TWeakObjectPtr<UImage> ArrowHeadImage = nullptr;
+    bool bTargetingArrowVisible = false;
+
+    // 타겟팅 화살표 텍스처 에셋 캐시
+    TWeakObjectPtr<UTexture2D> CachedArrowHeadTexture = nullptr;
+    TWeakObjectPtr<UTexture2D> CachedArrowDotTexture = nullptr;
+    bool bArrowTexturesLoaded = false;
+
+    constexpr int32 NUM_ARROW_SEGMENTS = 14;
+
+    void EnsureArrowTextures()
+    {
+        if (!bArrowTexturesLoaded)
+        {
+            bArrowTexturesLoaded = true;
+            CachedArrowHeadTexture = Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/Arrow.Arrow")));
+            CachedArrowDotTexture = Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/Widget/AutoBattle_Ring.AutoBattle_Ring")));
+        }
+    }
+
+    void EnsureArrowWidgets(UCanvasPanel* Canvas)
+    {
+        if (!Canvas) return;
+
+        EnsureArrowTextures();
+
+        FSlateBrush DotBrush;
+        if (CachedArrowDotTexture.IsValid())
+        {
+            DotBrush.SetResourceObject(CachedArrowDotTexture.Get());
+            DotBrush.DrawAs = ESlateBrushDrawType::Image;
+        }
+        else
+        {
+            DotBrush.DrawAs = ESlateBrushDrawType::RoundedBox;
+            DotBrush.OutlineSettings.CornerRadii = FVector4(16.f, 16.f, 16.f, 16.f);
+            DotBrush.OutlineSettings.RoundingType = ESlateBrushRoundingType::HalfHeightRadius;
+            DotBrush.TintColor = FSlateColor(FLinearColor::White);
+        }
+
+        while (ArrowSegmentPool.Num() < NUM_ARROW_SEGMENTS)
+        {
+            UImage* Seg = NewObject<UImage>(Canvas);
+            Seg->SetBrush(DotBrush);
+            Seg->SetVisibility(ESlateVisibility::Collapsed);
+            Canvas->AddChild(Seg);
+            ArrowSegmentPool.Add(Seg);
+        }
+
+        if (!ArrowHeadImage.IsValid())
+        {
+            UImage* Head = NewObject<UImage>(Canvas);
+            if (CachedArrowHeadTexture.IsValid())
+            {
+                Head->SetBrushFromTexture(CachedArrowHeadTexture.Get(), false);
+            }
+            else
+            {
+                FSlateBrush HeadBrush;
+                HeadBrush.DrawAs = ESlateBrushDrawType::Box;
+                HeadBrush.TintColor = FSlateColor(FLinearColor::White);
+                Head->SetBrush(HeadBrush);
+            }
+            Head->SetVisibility(ESlateVisibility::Collapsed);
+            Canvas->AddChild(Head);
+            ArrowHeadImage = Head;
+        }
+    }
+
+    void HideTargetingArrow()
+    {
+        bTargetingArrowVisible = false;
+        for (auto& Seg : ArrowSegmentPool)
+        {
+            if (UImage* Img = Seg.Get())
+            {
+                Img->SetVisibility(ESlateVisibility::Collapsed);
+            }
+        }
+        if (UImage* Head = ArrowHeadImage.Get())
+        {
+            Head->SetVisibility(ESlateVisibility::Collapsed);
+        }
+    }
+
+    void UpdateTargetingArrow(ACNF_PlayerController* PC, const FVector2D& AbsCursorPos, UCanvasPanel* Canvas, ACNF_CharacterBase* TargetEnemy)
+    {
+        if (!Canvas || !ActiveTargetingCard.IsValid())
+        {
+            HideTargetingArrow();
+            return;
+        }
+
+        EnsureArrowWidgets(Canvas);
+
+        // 1. 시작점: 카드 상단 중앙 좌표
+        const FGeometry& CardGeo = ActiveTargetingCard->GetCachedGeometry();
+        const FVector2D CardTopAbs = CardGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 0.05f));
+
+        // 2. Canvas Local 좌표계로 변환 (DPI 및 해상도 보정 완벽 일치)
+        const FGeometry& CanvasGeo = Canvas->GetCachedGeometry();
+        const FVector2D P0 = CanvasGeo.AbsoluteToLocal(CardTopAbs);
+        FVector2D P3 = CanvasGeo.AbsoluteToLocal(AbsCursorPos);
+
+        // 끝점: 적 몬스터 조준 시 몬스터 중심(자석 스냅)
+        if (TargetEnemy && PC)
+        {
+            FVector2D EnemyScreenPos;
+            if (PC->ProjectWorldLocationToScreen(TargetEnemy->GetActorLocation(), EnemyScreenPos, true))
+            {
+                USlateBlueprintLibrary::ScreenToWidgetLocal(PC->GetWorld(), CanvasGeo, EnemyScreenPos, P3, false);
+            }
+        }
+
+        const FVector2D Delta = P3 - P0;
+        const float Dist = Delta.Size();
+
+        // 4. 3차 베지어 제어점 (자연스럽게 위로 솟아오르는 곡선 아치)
+        const float ArcHeight = FMath::Clamp(FMath::Abs(Delta.Y) * 0.45f + 120.f, 150.f, 420.f);
+        const FVector2D P1 = P0 + FVector2D(Delta.X * 0.15f, -ArcHeight * 0.85f);
+        const FVector2D P2 = P3 + FVector2D(-Delta.X * 0.15f, -ArcHeight * 0.35f);
+
+        const bool bLockedOn = (TargetEnemy != nullptr);
+        // 적 타겟 조준 시: 네온 레드/오렌지(공격 락온), 일반 조준 시: 사이버 네온 시안
+        const FLinearColor BaseColor = bLockedOn ? FLinearColor(1.0f, 0.22f, 0.08f, 1.0f) : FLinearColor(0.0f, 0.85f, 1.0f, 1.0f);
+
+        // 5. 점선 세그먼트 (카드에서 마우스로 갈수록 점진적 확대)
+        for (int32 i = 0; i < NUM_ARROW_SEGMENTS; ++i)
+        {
+            if (i >= ArrowSegmentPool.Num()) break;
+            UImage* Seg = ArrowSegmentPool[i].Get();
+            if (!Seg) continue;
+
+            const float T = (float)(i + 1) / (float)(NUM_ARROW_SEGMENTS + 1);
+            const float U = 1.0f - T;
+
+            const FVector2D Pt = (U * U * U) * P0 + (3.f * U * U * T) * P1 + (3.f * U * T * T) * P2 + (T * T * T) * P3;
+            const float DotSize = FMath::Lerp(8.0f, 24.0f, T);
+            const float Alpha = FMath::Lerp(0.35f, 0.95f, T);
+
+            if (UCanvasPanelSlot* SegSlot = Cast<UCanvasPanelSlot>(Seg->Slot))
+            {
+                SegSlot->SetAnchors(FAnchors(0.f, 0.f));
+                SegSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+                SegSlot->SetPosition(Pt);
+                SegSlot->SetSize(FVector2D(DotSize, DotSize));
+                SegSlot->SetZOrder(200 + i);
+            }
+
+            FLinearColor SegColor = BaseColor;
+            SegColor.A = Alpha;
+            Seg->SetColorAndOpacity(SegColor);
+            Seg->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+
+        // 6. 화살촉 머리 (Arrow Head)
+        if (UImage* Head = ArrowHeadImage.Get())
+        {
+            const FVector2D Tangent = (Dist > 10.f) ? (P3 - P2) : FVector2D(0.f, -1.f);
+            const float AngleRad = FMath::Atan2(Tangent.Y, Tangent.X);
+            const float AngleDeg = FMath::RadiansToDegrees(AngleRad);
+
+            const float HeadSize = bLockedOn ? 46.0f : 38.0f;
+            if (UCanvasPanelSlot* HeadSlot = Cast<UCanvasPanelSlot>(Head->Slot))
+            {
+                HeadSlot->SetAnchors(FAnchors(0.f, 0.f));
+                HeadSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+                HeadSlot->SetPosition(P3);
+                HeadSlot->SetSize(FVector2D(HeadSize, HeadSize));
+                HeadSlot->SetZOrder(300);
+            }
+
+            Head->SetRenderTransformAngle(AngleDeg);
+            Head->SetColorAndOpacity(BaseColor);
+            Head->SetVisibility(ESlateVisibility::HitTestInvisible);
+        }
+    }
 }
 
 void UCNF_DungeonWidget::BorrowStatusBar(UPanelWidget* NewParent)
@@ -271,6 +457,23 @@ void UCNF_DungeonWidget::NativeConstruct()
 void UCNF_DungeonWidget::NativeDestruct()
 {
     StopAutoPlayTimers();
+
+    // 🎯 슬더스 스타일 타겟팅 화살표 위젯 풀 안전 정리
+    for (auto& Seg : ArrowSegmentPool)
+    {
+        if (UImage* Img = Seg.Get())
+        {
+            Img->RemoveFromParent();
+        }
+    }
+    ArrowSegmentPool.Empty();
+    if (UImage* Head = ArrowHeadImage.Get())
+    {
+        Head->RemoveFromParent();
+    }
+    ArrowHeadImage = nullptr;
+    ActiveTargetingCard = nullptr;
+
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(PendingPlayedEffectTimerHandle);
@@ -655,7 +858,8 @@ void UCNF_DungeonWidget::UpdateCardLayout()
     VisibleCards.Reserve(ActiveCardWidgets.Num());
     for (const TObjectPtr<UCNF_CardWidget>& CardWidget : ActiveCardWidgets)
     {
-        if (CardWidget && CardWidget->GetVisibility() != ESlateVisibility::Collapsed)
+        // 🎯 슬더스 스타일 타겟팅 카드는 중앙 상단에 고정되므로 부채꼴 계산에서 제외하여 나머지 카드가 자연스럽게 모이도록 함
+        if (CardWidget && CardWidget->GetVisibility() != ESlateVisibility::Collapsed && CardWidget != ActiveTargetingCard.Get())
         {
             VisibleCards.Add(CardWidget);
         }
@@ -711,6 +915,17 @@ void UCNF_DungeonWidget::UpdateCardLayout()
 void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard, FVector2D DropScreenPosition)
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 시작"));
+
+    // 🎯 슬더스 스타일 타겟팅 화살표 및 카드 상태 정리
+    HideTargetingArrow();
+    if (ActiveTargetingCard.IsValid())
+    {
+        if (UCanvasPanelSlot* TargetCardSlot = Cast<UCanvasPanelSlot>(ActiveTargetingCard->Slot))
+        {
+            TargetCardSlot->SetZOrder(0);
+        }
+        ActiveTargetingCard = nullptr;
+    }
 
     // CardDropZone 이 카드 위젯이라는 것까진 확인해서 넘겨주지만, 우리 손패(CardHandCanvas)에서
     // 나온 카드가 맞는지는 여기서 한 번 더 검증한다.
@@ -812,6 +1027,13 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
             // 그것만 드롭존 중앙으로 날아가며 사라지게 한다 - 실제 손패 부채꼴 배치와 완전히 무관.
             if (CardHandCanvas)
             {
+                // 🛡️ 빠른 연속 카드 시전(오토 배틀 또는 연타) 시 이전 고스트가 캔버스에 영구 잔류/누수되는 결함 원천 차단
+                if (UCNF_CardWidget* OldGhost = PendingPlayedEffectGhost.Get())
+                {
+                    OldGhost->RemoveFromParent();
+                    PendingPlayedEffectGhost.Reset();
+                }
+
                 if (UCNF_CardWidget* Ghost = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), PendingCard->GetClass()))
                 {
                     Ghost->CardID = CardID;
@@ -854,6 +1076,9 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
 
 void UCNF_DungeonWidget::CommitDeferredHandRefresh()
 {
+    HideTargetingArrow();
+    ActiveTargetingCard = nullptr;
+
     if (UCNF_CardWidget* Ghost = PendingPlayedEffectGhost.Get())
     {
         Ghost->RemoveFromParent();
@@ -1357,20 +1582,96 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
     // 드래그 중에는 의도 설명 위젯을 숨긴다.
     HideEnemyIntentDescription();
 
+    // 🎯 슬더스 스타일 타겟팅: 단일 대상 공격/디버프 카드인지 판별
+    bool bNeedsEnemyTarget = false;
+    if (DraggedCard && !DraggedCard->CardID.IsNone())
+    {
+        if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+        {
+            if (UDataTable* DT = GI->GetCardDataTable())
+            {
+                FName BaseCardID;
+                bool bIsUpgraded = false;
+                FCNF_CardDataRow::ParseCardID(DraggedCard->CardID, BaseCardID, bIsUpgraded);
+                if (const FCNF_CardDataRow* Row = DT->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("TargetCheck")))
+                {
+                    if (!Row->bTargetAllEnemies && !Row->bRandomEnemyTarget)
+                    {
+                        if (Row->CardType == ECNF_CardType::Attack || Row->ApplyWeak > 0.f || Row->ApplyVulnerable > 0.f || Row->ReduceTargetStrength > 0.f)
+                        {
+                            bNeedsEnemyTarget = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (bNeedsEnemyTarget)
+    {
+        ActiveTargetingCard = DraggedCard;
+        bTargetingArrowVisible = true;
+        if (CardHandCanvas)
+        {
+            EnsureArrowWidgets(CardHandCanvas);
+        }
+
+        if (DraggedCard)
+        {
+            DraggedCard->SetVisibility(ESlateVisibility::HitTestInvisible);
+            DraggedCard->SetLayoutTarget(FVector2D(0.f, -190.f), 0.f);
+            if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(DraggedCard->Slot))
+            {
+                CanvasSlot->SetZOrder(100);
+            }
+        }
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 슬더스 스타일 타겟팅 시작 (CardID=%s)"),
+            *DraggedCard->CardID.ToString());
+    }
+    else
+    {
+        ActiveTargetingCard = nullptr;
+        bTargetingArrowVisible = false;
+        HideTargetingArrow();
+    }
+
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragStarted: 거리 기반 타겟팅 시작"));
 
-    // 드래그로 카드 한 장이 숨겨졌으므로, 남은 카드들이 빈자리를 메우며 모이도록 부채꼴을 재계산한다.
+    // 드래그로 카드 한 장이 중앙으로 빠졌거나 숨겨졌으므로, 남은 카드들이 빈자리를 메우며 모이도록 부채꼴을 재계산한다.
     UpdateCardLayout();
 }
 
 void UCNF_DungeonWidget::HandleCardDragEnded()
 {
     bIsCardDragging = false;
+    HideTargetingArrow();
+
+    // 🎯 적을 조준한 채 마우스 릴리즈했으나 CardDropZone 경계 밖인 경우에도 안전하게 타겟 시전 보장!
+    if (ActiveTargetingCard.IsValid() && CurrentDragTarget != nullptr)
+    {
+        UCNF_CardWidget* DroppedCard = ActiveTargetingCard.Get();
+        ActiveTargetingCard = nullptr;
+        UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 타겟 락온 상태 드롭 감지 ➔ 시전 연계 (Target=%s)"),
+            *CurrentDragTarget->GetName());
+        HandleCardDroppedInZone(DroppedCard, FVector2D::ZeroVector);
+        return;
+    }
 
     if (CurrentDragTarget)
     {
         CurrentDragTarget->SetEnemyHighlight(false);
         CurrentDragTarget = nullptr;
+    }
+
+    if (ActiveTargetingCard.IsValid())
+    {
+        ActiveTargetingCard->SetVisibility(ESlateVisibility::Visible);
+        if (UCanvasPanelSlot* TargetCardSlot = Cast<UCanvasPanelSlot>(ActiveTargetingCard->Slot))
+        {
+            TargetCardSlot->SetZOrder(0);
+        }
+        ActiveTargetingCard->PlayReturnToHandAnimation();
+        ActiveTargetingCard = nullptr;
     }
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDragEnded: 하이라이트 해제"));
@@ -1532,6 +1833,7 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
     // 카드를 드래그하지 않을 때는 커서 아래 적의 의도 설명 위젯을 갱신
     if (!bIsCardDragging)
     {
+        HideTargetingArrow();
         UpdateEnemyIntentDescription();
         return;
     }
@@ -1585,10 +1887,35 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] 드래그 타겟 변경: %s"),
             CurrentDragTarget ? *CurrentDragTarget->GetName() : TEXT("없음"));
     }
+
+    // 🎯 슬더스 스타일 3차 베지어 타겟팅 화살표 갱신
+    if (bTargetingArrowVisible && ActiveTargetingCard.IsValid() && CardHandCanvas)
+    {
+        UpdateTargetingArrow(PC, AbsCursorPos, CardHandCanvas, CurrentDragTarget);
+    }
+    else
+    {
+        HideTargetingArrow();
+    }
 }
 
 FReply UCNF_DungeonWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
 {
+    // 🎯 슬더스 스타일 마우스 우클릭 시전 취소
+    if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+    {
+        if (bIsCardDragging)
+        {
+            if (CurrentDragTarget)
+            {
+                CurrentDragTarget->SetEnemyHighlight(false);
+                CurrentDragTarget = nullptr;
+            }
+            FSlateApplication::Get().CancelDragDrop();
+            HandleCardDragEnded();
+            return FReply::Handled();
+        }
+    }
     return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }
 

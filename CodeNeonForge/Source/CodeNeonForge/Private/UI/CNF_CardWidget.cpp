@@ -162,6 +162,25 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
     UE_LOG(LogCNF, Log, TEXT("[CardWidget] NativeOnDragDetected: 드래그 감지 (CardID=%s, HandIndex=%d)"),
         *CardID.ToString(), HandIndex);
 
+    // 🎯 슬더스 스타일 타겟팅 확인: 단일 대상 공격/디버프 카드인지 판별
+    bool bNeedsEnemyTarget = false;
+    if (CachedCardDataTable && !CardID.IsNone())
+    {
+        FName BaseCardID;
+        bool bIsUpgraded = false;
+        FCNF_CardDataRow::ParseCardID(CardID, BaseCardID, bIsUpgraded);
+        if (const FCNF_CardDataRow* Row = CachedCardDataTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("TargetCheck")))
+        {
+            if (!Row->bTargetAllEnemies && !Row->bRandomEnemyTarget)
+            {
+                if (Row->CardType == ECNF_CardType::Attack || Row->ApplyWeak > 0.f || Row->ApplyVulnerable > 0.f || Row->ReduceTargetStrength > 0.f)
+                {
+                    bNeedsEnemyTarget = true;
+                }
+            }
+        }
+    }
+
     // 드래그 앤 드롭 오퍼레이션 생성
     UDragDropOperation* DragOperation = NewObject<UDragDropOperation>(this);
     if (DragOperation)
@@ -169,40 +188,30 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
         // 1. 드롭할 때 던전 위젯이 이 카드의 정보를 읽을 수 있도록 Payload에 Self를 담아줍니다.
         DragOperation->Payload = this;
 
-        // 2. 드래그 중 마우스 커서를 따라다닐 시각적 위젯(Drag Visual) 설정
-        // 동일한 WBP_Card 클래스를 하나 더 생성하여 반투명하게 만들거나 그대로 사용합니다.
-        // GetWorld()가 아니라 GetOwningPlayer()로 생성해야 UpdateCardUI 내부에서 쓰는
-        // GetOwningPlayerPawn() 등이 정상적으로 현재 플레이어를 찾아 설명 텍스트(피해량/방어도
-        // 미리보기 수치 등)가 빈 값 없이 제대로 채워진다.
-        UCNF_CardWidget* DragVisualWidget = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), GetClass());
-        if (DragVisualWidget)
+        // 2. 🎯 슬더스 스타일 타겟팅: 타겟 지정 카드는 마우스 커서에 카드를 매달지 않고, 마우스 포인터만 자유롭게 조준선으로 사용!
+        if (bNeedsEnemyTarget)
         {
-            DragVisualWidget->SetRenderOpacity(0.8f); // 약간 투명하게 설정
-            DragVisualWidget->SetRenderScale(FVector2D(1.05f, 1.05f)); // 손에서 살짝 들어올려진 느낌
-
-            // 원본 카드의 정보를 복제해서 새로 생성된 위젯이 기본값이 아닌 실제 카드 내용을 보여주도록 함
-            DragVisualWidget->CardID = CardID;
-            DragVisualWidget->HandIndex = HandIndex;
-            if (CachedCardDataTable)
-            {
-                DragVisualWidget->UpdateCardUI(CachedCardDataTable);
-            }
-            else
-            {
-                UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnDragDetected: CachedCardDataTable이 null이라 드래그 비주얼에 카드 정보를 채우지 못함 (CardID=%s)"),
-                    *CardID.ToString());
-            }
-
-            DragOperation->DefaultDragVisual = DragVisualWidget;
-            DragOperation->Pivot = EDragPivot::MouseDown; // 마우스 클릭 위치 기준 정렬
-
-            // 안전장치 타이머가 발동했을 때 이 고스트를 강제로 숨길 수 있도록 참조를 보관.
-            ActiveDragVisualWidget = DragVisualWidget;
+            DragOperation->DefaultDragVisual = nullptr;
+            ActiveDragVisualWidget.Reset();
         }
         else
         {
-            UE_LOG(LogCNF, Warning, TEXT("[CardWidget] NativeOnDragDetected: DragVisualWidget 생성 실패 (CardID=%s)"),
-                *CardID.ToString());
+            // 비타겟 카드(방어도, 파워 등)는 기존처럼 드래그 고스트가 마우스를 따라다님
+            UCNF_CardWidget* DragVisualWidget = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), GetClass());
+            if (DragVisualWidget)
+            {
+                DragVisualWidget->SetRenderOpacity(0.8f);
+                DragVisualWidget->SetRenderScale(FVector2D(1.05f, 1.05f));
+                DragVisualWidget->CardID = CardID;
+                DragVisualWidget->HandIndex = HandIndex;
+                if (CachedCardDataTable)
+                {
+                    DragVisualWidget->UpdateCardUI(CachedCardDataTable);
+                }
+                DragOperation->DefaultDragVisual = DragVisualWidget;
+                DragOperation->Pivot = EDragPivot::MouseDown;
+                ActiveDragVisualWidget = DragVisualWidget;
+            }
         }
 
         OutOperation = DragOperation;
@@ -213,19 +222,31 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
             *CardID.ToString());
     }
 
-    // 실제 카드게임처럼 드래그 중엔 손패의 원본 카드 자리가 비어 보이도록 숨긴다.
-    // - 드롭존 밖에 놓아 취소되면 NativeOnDragCancelled 에서 다시 보이게 함.
-    // - 드롭존에 정상적으로 드롭되면 서버 응답 후 카드가 실제로 소모/유지 처리되며
-    //   DeckComponent 이벤트 → RefreshHandUI 흐름으로 이 위젯 자체가 새로 갱신/제거되므로 별도 처리 불필요.
-    // - 다만 서버가 사용을 거절해 아무 델리게이트도 발생하지 않는 경우를 대비해, 일정 시간 후
-    //   자동으로 다시 표시되는 안전장치 타이머를 걸어둔다.
-    SetVisibility(ESlateVisibility::Collapsed);
+    if (bNeedsEnemyTarget)
+    {
+        // 🎯 슬더스 스타일 타겟팅: 카드는 화면 중앙 하단으로 붕 떠올라 고정되고, 손패 부채꼴 위로 확대 표시
+        SetVisibility(ESlateVisibility::HitTestInvisible);
+        SetLayoutTarget(FVector2D(0.f, -190.f), 0.f);
+        if (CardVisualRoot)
+        {
+            CardVisualRoot->SetRenderScale(FVector2D(1.15f, 1.15f));
+        }
+        if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+        {
+            CanvasSlot->SetZOrder(100);
+        }
+    }
+    else
+    {
+        SetVisibility(ESlateVisibility::Collapsed);
+    }
+
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().SetTimer(DragVisibilityFailsafeHandle, this, &UCNF_CardWidget::RestoreVisibilityFailsafe, 2.0f, false);
     }
 
-    // 드래그 시작을 알려 DungeonWidget의 거리 기반 타겟팅을 활성화
+    // 드래그 시작을 알려 DungeonWidget의 거리 기반 타겟팅 및 베지어 화살표 활성화
     OnCardDragStarted.Broadcast(this);
     UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::CardDragStart);
 }
@@ -241,9 +262,19 @@ void UCNF_CardWidget::NativeOnDragCancelled(const FDragDropEvent& InDragDropEven
     {
         World->GetTimerManager().ClearTimer(DragVisibilityFailsafeHandle);
     }
+
+    SetVisibility(ESlateVisibility::Visible);
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetRenderScale(FVector2D(1.f, 1.f));
+    }
+    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+    {
+        CanvasSlot->SetZOrder(0);
+    }
     PlayReturnToHandAnimation();
 
-    // 드래그가 정상적으로 끝났으므로(Slate가 고스트를 알아서 정리함) 참조를 비운다.
+    // 드래그가 정상적으로 끝났으므로 참조를 비운다.
     ActiveDragVisualWidget.Reset();
 
     // 드래그 종료를 알려 하이라이트 해제 및 (DungeonWidget 쪽) 부채꼴 재배치 트리거
@@ -254,7 +285,7 @@ void UCNF_CardWidget::RestoreVisibilityFailsafe()
 {
     // 사용자가 아직 마우스를 쥐고 드래그/조준 중인 경우, 의도적으로 카드를 타겟에 조준하는 중이므로
     // 드래그를 강제로 취소하지 않고 타이머를 연장해 계속 조준할 수 있도록 둡니다.
-    if (FSlateApplication::Get().IsDragDropping())
+    if (FSlateApplication::IsInitialized() && FSlateApplication::Get().IsDragDropping())
     {
         if (UWorld* World = GetWorld())
         {
@@ -276,6 +307,15 @@ void UCNF_CardWidget::RestoreVisibilityFailsafe()
     ActiveDragVisualWidget.Reset();
 
     // 서버가 카드 사용을 거절한 경우이므로, 취소 때와 동일하게 손패로 되돌아가는 애니메이션을 재생한다.
+    SetVisibility(ESlateVisibility::Visible);
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetRenderScale(FVector2D(1.f, 1.f));
+    }
+    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+    {
+        CanvasSlot->SetZOrder(0);
+    }
     PlayReturnToHandAnimation();
 
     // 드래그가 완전히 끝났음을 알려 DungeonWidget이 부채꼴을 다시 갱신(이 카드를 포함해 재배치)하도록 한다.
@@ -457,6 +497,14 @@ void UCNF_CardWidget::ResetDragVisualState()
 
     SetVisibility(ESlateVisibility::Visible);
     SetRenderOpacity(1.f);
+    if (CardVisualRoot)
+    {
+        CardVisualRoot->SetRenderScale(FVector2D(1.f, 1.f));
+    }
+    if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))
+    {
+        CanvasSlot->SetZOrder(0);
+    }
 
     // 다른 카드 내용으로 재사용되는 슬롯이므로 호버 확대/들어올림 상태도 평상시로 되돌린다.
     ResetHoverVisualState();
@@ -816,16 +864,24 @@ void UCNF_CardWidget::UpdateCardUI(UDataTable* CardDataTable)
 
             UTexture2D* TargetIconTex = nullptr;
 
-            // 🤖 AI 보정모드 활성화 시 AI 보정 이미지 우선 로드
+            // 🤖 AI 보정모드 활성화 시 AI 보정 이미지 우선 참조 (메모리에 있으면 .Get()으로 즉시 획득)
             if (bUseAICorrection && !Row->AICorrectionCardImage.IsNull())
             {
-                TargetIconTex = Row->AICorrectionCardImage.LoadSynchronous();
+                TargetIconTex = Row->AICorrectionCardImage.Get();
+                if (!TargetIconTex)
+                {
+                    TargetIconTex = Row->AICorrectionCardImage.LoadSynchronous();
+                }
             }
 
-            // AI 보정 이미지가 없거나 옵션 비활성화 시 일반 카드 일러스트 로드
+            // AI 보정 이미지가 없거나 옵션 비활성화 시 일반 카드 일러스트 참조
             if (!TargetIconTex && !Row->CardIcon.IsNull())
             {
-                TargetIconTex = Row->CardIcon.LoadSynchronous();
+                TargetIconTex = Row->CardIcon.Get();
+                if (!TargetIconTex)
+                {
+                    TargetIconTex = Row->CardIcon.LoadSynchronous();
+                }
             }
 
             if (TargetIconTex)

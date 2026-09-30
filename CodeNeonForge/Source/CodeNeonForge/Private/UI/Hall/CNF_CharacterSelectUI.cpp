@@ -185,17 +185,30 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 
 void UCNF_CharacterSelectUI::OnCharacterButtonClicked(FName CharacterID)
 {
+	// 🛡️ 출전 또는 로비 이동 중 캐릭터 재선택 방지 (하이브리드 덱/유물 오염 원천 차단)
+	if (bIsEmbarking)
+	{
+		return;
+	}
 	UpdateSelectedCharacterUI(CharacterID);
 }
 
 void UCNF_CharacterSelectUI::OnAscensionPrevClicked()
 {
+	if (bIsEmbarking)
+	{
+		return;
+	}
 	CurrentAscensionLevel = FMath::Max(0, CurrentAscensionLevel - 1);
 	UpdateAscensionUI();
 }
 
 void UCNF_CharacterSelectUI::OnAscensionNextClicked()
 {
+	if (bIsEmbarking)
+	{
+		return;
+	}
 	int32 MaxUnlocked = 0;
 	if (UWorld* World = GetWorld())
 	{
@@ -226,6 +239,10 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 	{
 		return;
 	}
+	// 🛡️ 로비 레벨 전환 시작 즉시 플래그 잠금 및 조작 차단 (레벨 전환 경합 방지)
+	bIsEmbarking = true;
+	if (Btn_Back) Btn_Back->SetIsEnabled(false);
+	if (Btn_Embark) Btn_Embark->SetIsEnabled(false);
 
 	if (UWorld* World = GetWorld())
 	{
@@ -236,10 +253,22 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 
 void UCNF_CharacterSelectUI::OnResetSaveClicked()
 {
+	if (bIsEmbarking)
+	{
+		return;
+	}
+
 	if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 	{
 		GI->ResetAllProgress();
 		UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 세이브 데이터 초기화 버튼 클릭 - 전체 초기화 완료"));
+
+		// 🛡️ UI 내부 캐시 및 렌더링 상태도 즉시 기본값(OA, 승천 0)으로 강제 동기화하여 고승천 덮어쓰기 방어
+		CurrentlySelectedCharID = FName("OA");
+		CurrentAscensionLevel = 0;
+		PopulateCharacterButtons();
+		UpdateSelectedCharacterUI(CurrentlySelectedCharID);
+		UpdateAscensionUI();
 	}
 }
 

@@ -82,6 +82,16 @@ void UCNF_SaveGameSubsystem::ResolveSaveSlot()
 
 bool UCNF_SaveGameSubsystem::CanAccessSaveSlot()
 {
+	// 🛡️ 엔진 초기화 시점에 Steam 미연결 상태였다가 뒤늦게 Steam 로그인이 완료된 경우 Steam 전용 슬롯으로 재해석 허용
+	if (bSaveSlotResolved && SteamAccountId.IsEmpty())
+	{
+		const FString CurrentId = GetCurrentSteamAccountId();
+		if (!CurrentId.IsEmpty())
+		{
+			bSaveSlotResolved = false; // Steam 계정 슬롯으로 재바인딩 허용
+		}
+	}
+
 	ResolveSaveSlot();
 	// 슬롯을 실행 중 변경하면 이전 계정의 메모리 데이터가 새 계정에 저장될 수 있다.
 	if (GetCurrentSteamAccountId() != SteamAccountId)

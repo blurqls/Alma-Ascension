@@ -236,6 +236,16 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 		}
 	}
 
+	// ─── 4. 표식 피니셔 (MarkFinisher) 시전 완료 후 표식 소모 ─────────────────
+	if (CurrentCardData.ComboRole == ECNF_ComboRole::MarkFinisher && PrimaryTarget)
+	{
+		if (UAbilitySystemComponent* TargetASC = PrimaryTarget->GetAbilitySystemComponent())
+		{
+			TargetASC->RemoveLooseGameplayTag(CNFTags::CNFStates::Status::Status_Mark);
+			PrimaryTarget->UpdateStatusEffectWidget();
+		}
+	}
+
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
@@ -252,14 +262,13 @@ float UCNF_Ability_GenericAttack::CalculateDamage(
 
 	float BaseDmg = CurrentCardData.GetEffectiveDamage(UpgradeLevel);
 
-	// 1. 표식 소비 피니셔 (MarkFinisher): 표식 소지 시 2배 대미지 및 표식 소모
+	// 1. 표식 소비 피니셔 (MarkFinisher): 표식 소지 시 2배 대미지 (순수 계산 함수이므로 태그 소모는 ActivateAbility에서 실행)
 	if (CurrentCardData.ComboRole == ECNF_ComboRole::MarkFinisher)
 	{
 		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
 		UAbilitySystemComponent* TargetASC = TargetChar ? TargetChar->GetAbilitySystemComponent() : nullptr;
 		if (TargetASC && TargetASC->HasMatchingGameplayTag(MarkTag))
 		{
-			TargetASC->RemoveLooseGameplayTag(MarkTag);
 			BaseDmg *= 2.0f;
 		}
 	}

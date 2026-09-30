@@ -67,6 +67,16 @@ void ACNF_BattleManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	GetWorldTimerManager().ClearTimer(PendingDeathVisualTimeoutHandle);
 	GetWorldTimerManager().ClearTimer(ResultScreenMinDelayTimerHandle);
 
+	// 🛡️ 레벨 전환 또는 액터 파괴 시 사망 비주얼 대기 중이던 캐릭터의 델리게이트 안전 해제 (댕글링 크래시 방어)
+	for (TWeakObjectPtr<ACNF_CharacterBase> PendingChar : PendingDeathVisualCharacters)
+	{
+		if (PendingChar.IsValid())
+		{
+			PendingChar->OnDeathVisualFinished.RemoveAll(this);
+		}
+	}
+	PendingDeathVisualCharacters.Empty();
+
 	if (ActiveBattleManagerInstance.Get() == this)
 	{
 		ActiveBattleManagerInstance.Reset();
@@ -649,11 +659,13 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 	}
 
 	// 이번 몬스터의 모션/딜레이(기본 0.6초)가 끝난 후 다음 몬스터 행동 실행
+	// 🛡️ 몽타주 누락 또는 0초 반환으로 인한 타이머 클리어 및 적 턴 영구 멈춤(소프트락) 방지 불변식 보장
+	const float SafeActionDuration = FMath::Max(0.25f, ActionDuration);
 	GetWorldTimerManager().SetTimer(
 		EnemyTurnTimerHandle,
 		this,
 		&ACNF_BattleManager::ProcessNextEnemyAction,
-		ActionDuration,
+		SafeActionDuration,
 		false);
 }
 
@@ -721,6 +733,16 @@ bool ACNF_BattleManager::CheckWinCondition()
 		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 		{
 			GameMode->CancelPendingRefill();
+		}
+
+		// 🛡️ 전투 패배 시에도 잔여 턴 버프 및 손패 안전 정리
+		if (PlayerCharacter)
+		{
+			PlayerCharacter->ClearTurnBuffs();
+			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
+			{
+				DeckComp->DiscardHand();
+			}
 		}
 
 		bPendingIsVictory = false;

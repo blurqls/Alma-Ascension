@@ -52,6 +52,15 @@ void UCNF_StageClearUI::HandleStageCleared(int32 ClearedStageIndex, bool bIsFina
 	UE_LOG(LogCNF, Log, TEXT("[StageClearUI] Stage=%d 클리어 - 선택 UI 표시"), ClearedStageIndex);
 	SetVisibility(ESlateVisibility::Visible);
 
+	// 🛡️ 보상 화면 활성화 시 마우스 커서 강제 노출 및 GameAndUI 입력 모드 설정 (커서 상실 소프트락 방어)
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(InputMode);
+		PC->bShowMouseCursor = true;
+	}
+
 	if (!ButtonBox || !ChoiceButtonClass)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[StageClearUI] ButtonBox 또는 ChoiceButtonClass 미설정"));
