@@ -99,6 +99,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
 	void PlayAutoPlayFlyTo(FVector2D InLocalDelta);
 
+	// 카드 사용 확정 시 DungeonWidget이 "놓은 자리"에 만드는 임시 복제본(고스트) 전용 연출:
+	// InLocalDelta(드롭존 방향) 쪽으로 빨려들어가듯 이동하며 작아지고 페이드아웃되어 사라진다.
+	// 실제 이동/축소/페이드는 기존 NativeTick 보간이 처리한다.
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void PlayUsedEffect(FVector2D InLocalDelta);
+
 	// RefreshHandUI가 위젯을 재사용(다른 카드 내용으로 교체)할 때, 이전에 드래그로 숨겨져 있었을
 	// 수도 있는 상태(숨김/타이머/불투명도)를 안전하게 초기화한다.
 	UFUNCTION(BlueprintCallable, Category = "Card|Layout")

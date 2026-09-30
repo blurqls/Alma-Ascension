@@ -427,6 +427,21 @@ void UCNF_CardWidget::PlayAutoPlayFlyTo(FVector2D InLocalDelta)
     TargetOpacity = 1.f;
 }
 
+void UCNF_CardWidget::PlayUsedEffect(FVector2D InLocalDelta)
+{
+    // 이 함수는 DungeonWidget이 "놓은 자리"에 새로 만든 고스트 복제본 위에서만 호출된다(실제 손패
+    // 위젯은 건드리지 않음). 갓 생성된 위젯이라 Visible/불투명 상태이므로 명시적으로 한 번 더
+    // 맞춰준 뒤, 드롭존(InLocalDelta 방향) 쪽으로 빨려들어가듯 이동하면서 작아지고 투명해지도록
+    // 목표만 설정한다 - 실제 이동/축소/페이드는 기존 NativeTick 보간이 그대로 처리한다.
+    SetVisibility(ESlateVisibility::Visible);
+    CurrentOpacity = 1.f;
+    SetRenderOpacity(CurrentOpacity);
+
+    TargetTranslation = CurrentTranslation + InLocalDelta;
+    VisualRootTargetScale = FVector2D(0.3f, 0.3f);
+    TargetOpacity = 0.f;
+}
+
 void UCNF_CardWidget::ResetDragVisualState()
 {
     // RefreshHandUI가 이 위젯을 다른 카드 내용으로 재사용할 때, 혹시 드래그로 숨겨진/투명한

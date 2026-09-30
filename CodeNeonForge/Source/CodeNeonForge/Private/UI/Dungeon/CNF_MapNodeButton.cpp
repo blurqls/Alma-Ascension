@@ -42,6 +42,25 @@ void UCNF_MapNodeButton::NativeConstruct()
 		// 시작은 항상 꺼진 상태. 실제 표시 여부는 SetupNode(bIsCurrent)에서 결정한다.
 		CurrentNodeEffectImage->SetVisibility(ESlateVisibility::Collapsed);
 	}
+
+	if (SelectableNodeEffectImage)
+	{
+		if (SelectableNodeEffectMaterial)
+		{
+			SelectableNodeEffectMID = UMaterialInstanceDynamic::Create(SelectableNodeEffectMaterial, this);
+			if (SelectableNodeEffectMID)
+			{
+				SelectableNodeEffectImage->SetBrushFromMaterial(SelectableNodeEffectMID);
+			}
+		}
+		else
+		{
+			UE_LOG(LogCNF, Verbose, TEXT("[MapNodeButton] NativeConstruct: SelectableNodeEffectMaterial 미설정 - 선택 가능 이펙트 표시 안 됨"));
+		}
+
+		// 시작은 항상 꺼진 상태. 실제 표시 여부는 SetupNode(bSelectable)에서 결정한다.
+		SelectableNodeEffectImage->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void UCNF_MapNodeButton::NativeDestruct()
@@ -87,6 +106,14 @@ void UCNF_MapNodeButton::SetupNode(int32 InRow, int32 InColumn, ECNF_NodeType In
 	if (CurrentNodeEffectImage)
 	{
 		CurrentNodeEffectImage->SetVisibility(bIsCurrent ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	// 지금 선택 가능한 노드(다음 행의 연결된 노드)만 이펙트로 강조. 스테이지 클리어 직후
+	// 노드 선택을 기다리는 상황(bLocalAwaitingSelection)에서 bSelectable이 true가 되므로,
+	// 별도 분기 없이 이 하나의 플래그로 자연스럽게 처리된다.
+	if (SelectableNodeEffectImage)
+	{
+		SelectableNodeEffectImage->SetVisibility(bSelectable ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 }
 

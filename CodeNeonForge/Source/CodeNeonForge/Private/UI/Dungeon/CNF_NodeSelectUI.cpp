@@ -503,13 +503,18 @@ void UCNF_NodeSelectUI::RefreshSelectableState()
 
 		Button->SetIsEnabled(true);
 
-		const bool bIsCurrent = (Button->RowIndex == CurrentRow && Button->ColumnIndex == CurrentColumn);
-		const bool bIsSelectable = bCanSelectNow && !bIsCurrent && bHasCurrentNode
+		const bool bIsCurrentPosition = (Button->RowIndex == CurrentRow && Button->ColumnIndex == CurrentColumn);
+		const bool bIsSelectable = bCanSelectNow && !bIsCurrentPosition && bHasCurrentNode
 			&& Button->RowIndex == CurrentRow + 1
 			&& CurrentNode.NextColumnIndices.Contains(Button->ColumnIndex);
 
+		// CurrentNodeEffectImage(현재 위치 강조)는 던전 위젯에서 "지도 보기"로 열람만 하는
+		// 상태(bLocalAwaitingSelection == false)에서만 켠다. 스테이지 클리어 직후처럼 다음 노드를
+		// 골라야 하는 상황에서는 이 강조를 끄고 SelectableNodeEffectImage(선택 가능 노드 강조)만 보여준다.
+		const bool bShowCurrentEffect = bIsCurrentPosition && !bLocalAwaitingSelection;
+
 		const TObjectPtr<UTexture2D>* IconPtr = NodeTypeIcons.Find(Button->NodeType);
-		Button->SetupNode(Button->RowIndex, Button->ColumnIndex, Button->NodeType, IconPtr ? IconPtr->Get() : nullptr, bIsSelectable, bIsCurrent);
+		Button->SetupNode(Button->RowIndex, Button->ColumnIndex, Button->NodeType, IconPtr ? IconPtr->Get() : nullptr, bIsSelectable, bShowCurrentEffect);
 	}
 }
 

@@ -271,6 +271,16 @@ void UCNF_DungeonWidget::NativeConstruct()
 void UCNF_DungeonWidget::NativeDestruct()
 {
     StopAutoPlayTimers();
+    if (UWorld* World = GetWorld())
+    {
+        World->GetTimerManager().ClearTimer(PendingPlayedEffectTimerHandle);
+        World->GetTimerManager().ClearTimer(PendingPlayConfirmTimeoutHandle);
+    }
+    if (UCNF_CardWidget* Ghost = PendingPlayedEffectGhost.Get())
+    {
+        Ghost->RemoveFromParent();
+    }
+    PendingPlayedEffectGhost = nullptr;
     if (AutoBattleButton) AutoBattleButton->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OnAutoBattleButtonClicked);
 
     if (EndTurnButton) EndTurnButton->OnClicked.RemoveDynamic(this, &UCNF_DungeonWidget::OnEndTurnButtonClicked);
@@ -698,7 +708,7 @@ void UCNF_DungeonWidget::UpdateCardLayout()
     }
 }
 
-void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
+void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard, FVector2D DropScreenPosition)
 {
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone 시작"));
 
@@ -741,6 +751,20 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
             }
         }
 
+        // 서버 확인(OnCardStateChanged)이 오면 PlayUsedEffect를 재생할 수 있도록 "RPC를 보내기 전에"
+        // 미리 추적해둔다. 리슨 서버 호스트/스탠드얼론처럼 이 클라이언트가 이미 서버 권한을 갖고 있는
+        // 경우 Server RPC가 네트워크를 타지 않고 즉시 동기 실행되므로, RPC 호출 이후에 세팅하면
+        // 그 사이에 확인이 먼저 도착해버려 항상 놓치게 된다. 확인이 끝내 안 오면(거절)
+        // PendingPlayConfirmTimeout 후 스스로 정리된다.
+        PendingPlayedCardWidget = DroppedCard;
+        PendingPlayedCardID = DroppedCard->CardID;
+        PendingPlayedDropPosition = DropScreenPosition;
+        if (UWorld* World = GetWorld())
+        {
+            World->GetTimerManager().SetTimer(PendingPlayConfirmTimeoutHandle, this,
+                &UCNF_DungeonWidget::ClearPendingPlayedCard, PendingPlayConfirmTimeout, false);
+        }
+
         // 손패 인덱스와 ExpectedCardID를 함께 넘겨 실제 Ability 실행 요청 (네트워크 인덱스 꼬임 완전 차단)
         PC->Server_PlayCardAbility(DroppedCard->HandIndex, TargetChar, DroppedCard->CardID);
         UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleCardDroppedInZone: Server_PlayCardAbility 요청 전송 (HandIndex=%d, CardID=%s, Target=%s)"),
@@ -763,8 +787,102 @@ void UCNF_DungeonWidget::HandleCardDroppedInZone(UCNF_CardWidget* DroppedCard)
 
 void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
 {
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: CardID=%s → RefreshHandUI 호출"), *CardID.ToString());
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: CardID=%s"), *CardID.ToString());
+
+    // 방금 드롭존에 드롭해 확인을 기다리던 그 카드가 맞는지 확인한다. 맞으면 RefreshHandUI로
+    // 위젯이 relabel/제거되기 전에 먼저 사용 이펙트를 재생하고, 그 이펙트가 끝난 뒤에야
+    // 실제 손패 갱신을 진행한다(그래야 이펙트가 엉뚱한 카드 위에서 재생되지 않는다).
+    if (UCNF_CardWidget* PendingCard = PendingPlayedCardWidget.Get())
+    {
+        if (CardID == PendingPlayedCardID && CardHandCanvas && CardHandCanvas->HasChild(PendingCard))
+        {
+            PendingPlayedCardWidget = nullptr;
+            PendingPlayedCardID = NAME_None;
+
+            if (UWorld* World = GetWorld())
+            {
+                World->GetTimerManager().ClearTimer(PendingPlayConfirmTimeoutHandle);
+            }
+
+            UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] OnCardStateChanged: 사용 확정 카드(%s) 확인 - 이펙트 재생 후 %.2f초 뒤 RefreshHandUI"),
+                *CardID.ToString(), CardUsedEffectDuration);
+
+            // 실제 손패 위젯(PendingCard)은 건드리지 않는다(계속 Collapsed로 두고 RefreshHandUI가
+            // 평소대로 relabel/제거하게 둔다). 대신 "놓은 자리"에 별도의 카드 복제본(고스트)을 만들어
+            // 그것만 드롭존 중앙으로 날아가며 사라지게 한다 - 실제 손패 부채꼴 배치와 완전히 무관.
+            if (CardHandCanvas)
+            {
+                if (UCNF_CardWidget* Ghost = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), PendingCard->GetClass()))
+                {
+                    Ghost->CardID = CardID;
+                    if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+                    {
+                        Ghost->UpdateCardUI(GI->GetCardDataTable());
+                    }
+                    Ghost->TakeWidget();
+
+                    if (UCanvasPanelSlot* GhostSlot = CardHandCanvas->AddChildToCanvas(Ghost))
+                    {
+                        const FVector2D LocalDropPos = CardHandCanvas->GetCachedGeometry().AbsoluteToLocal(PendingPlayedDropPosition);
+                        GhostSlot->SetAnchors(FAnchors(0.f, 0.f));
+                        GhostSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+                        GhostSlot->SetAutoSize(true);
+                        GhostSlot->SetPosition(LocalDropPos);
+                        GhostSlot->SetZOrder(1000);
+                    }
+
+                    Ghost->PlayUsedEffect(ComputeDropToZoneCenterLocalDelta(PendingPlayedDropPosition));
+                    PendingPlayedEffectGhost = Ghost;
+                }
+            }
+
+            if (UWorld* World = GetWorld())
+            {
+                World->GetTimerManager().SetTimer(PendingPlayedEffectTimerHandle, this,
+                    &UCNF_DungeonWidget::CommitDeferredHandRefresh, FMath::Max(0.05f, CardUsedEffectDuration), false);
+            }
+            return;
+        }
+
+        // 다른 카드의 상태 변화(예: 관련 없는 버림/소멸)가 먼저 도착한 경우 - pending 추적을 정리하고 평소대로 진행.
+        PendingPlayedCardWidget = nullptr;
+        PendingPlayedCardID = NAME_None;
+    }
+
     RefreshHandUI();
+}
+
+void UCNF_DungeonWidget::CommitDeferredHandRefresh()
+{
+    if (UCNF_CardWidget* Ghost = PendingPlayedEffectGhost.Get())
+    {
+        Ghost->RemoveFromParent();
+    }
+    PendingPlayedEffectGhost = nullptr;
+
+    RefreshHandUI();
+}
+
+void UCNF_DungeonWidget::ClearPendingPlayedCard()
+{
+    PendingPlayedCardWidget = nullptr;
+    PendingPlayedCardID = NAME_None;
+}
+
+FVector2D UCNF_DungeonWidget::ComputeDropToZoneCenterLocalDelta(const FVector2D& DropAbsolutePosition) const
+{
+    if (!CardDropZone || !CardHandCanvas)
+    {
+        return FVector2D::ZeroVector;
+    }
+
+    const FGeometry& CanvasGeo = CardHandCanvas->GetCachedGeometry();
+    const FGeometry& ZoneGeo = CardDropZone->GetCachedGeometry();
+    const FVector2D ZoneAbsCenter = ZoneGeo.GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 0.5f));
+
+    // 고스트는 이번 프레임에 막 생성되어 자체 지오메트리가 아직 없을 수 있으므로, 대신 이미
+    // 유효한 CardHandCanvas 기준으로 델타를 구한다. 고스트가 그 캔버스의 직계 자식이라 좌표계가 같다.
+    return CanvasGeo.AbsoluteToLocal(ZoneAbsCenter) - CanvasGeo.AbsoluteToLocal(DropAbsolutePosition);
 }
 
 // ─── 오토 전투 (Auto-Battle) ─────────────────────────────────────────────────
@@ -946,10 +1064,13 @@ void UCNF_DungeonWidget::AutoPlayCommitPendingCard()
     }
 
     // 실제 드롭과 100% 동일한 경로로 카드 사용 (서버 RPC → 코스트/타겟/애니메이션 처리).
+    // 오토 전투는 실제 마우스 드롭이 없으므로, 이미 PlayAutoPlayFlyTo로 날려보낸 드롭존 중앙을
+    // "놓은 자리"로 대신 사용한다(사용 확정 이펙트가 그 자리에서 제자리 축소/페이드로 재생됨).
     if (Card && CardHandCanvas && CardHandCanvas->HasChild(Card))
     {
         ++AutoPlayCardsThisTurn;
-        HandleCardDroppedInZone(Card);
+        const FVector2D ZoneScreenPos = CardDropZone ? CardDropZone->GetCachedGeometry().GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 0.5f)) : FVector2D::ZeroVector;
+        HandleCardDroppedInZone(Card, ZoneScreenPos);
     }
 
     // 서버에서 카드 사용/거절이 처리되고 손패·마나가 갱신될 시간을 준 뒤 다음 카드를 판단.

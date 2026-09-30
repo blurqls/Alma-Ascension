@@ -21,7 +21,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMapNodeClicked, UCNF_MapNodeButto
  * 던전 노드맵(WBP_NodeSelectUI)에 표시되는 노드 하나(칸)의 버튼.
  * 노드 타입에 맞는 아이콘을 보여주고, 지금 선택 가능한(현재 위치와 연결된) 노드인지에 따라
  * 활성 상태가 갱신된다. 플레이어가 현재 머무르는 노드는 색조 대신 별도의 이펙트 머티리얼
- * 이미지(CurrentNodeEffectImage)를 켜서 강조한다.
+ * 이미지(CurrentNodeEffectImage)를 켜서 강조하고, 지금 선택 가능한 노드들(스테이지 클리어
+ * 직후 등 노드 선택을 기다리는 상황)은 별도의 이펙트 머티리얼 이미지(SelectableNodeEffectImage)
+ * 로 강조한다.
  */
 UCLASS()
 class CODENEONFORGE_API UCNF_MapNodeButton : public UCNF_WidgetBase
@@ -70,11 +72,27 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Map")
 	TObjectPtr<UMaterialInterface> CurrentNodeEffectMaterial;
 
+	// 지금 선택 가능한(현재 위치와 연결된) 노드일 때만 보여줄 이펙트 이미지. 스테이지 클리어
+	// 직후처럼 노드 선택을 기다리는 상황에서, 실제로 고를 수 있는 노드가 어디인지 강조한다.
+	// SelectableNodeEffectMaterial로 만든 동적 머티리얼 인스턴스를 입혀서 사용하고, 선택 불가능한
+	// 노드에서는 Collapsed로 숨긴다. HitTestInvisible로 켜지므로 NodeButton 클릭에 영향 없다.
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> SelectableNodeEffectImage;
+
+	// SelectableNodeEffectImage에 입힐 이펙트 머티리얼. NativeConstruct에서 동적 인스턴스로 만들어
+	// 한 번만 입혀두고, 이후에는 SetupNode에서 Visibility만 토글한다.
+	UPROPERTY(EditDefaultsOnly, Category = "Map")
+	TObjectPtr<UMaterialInterface> SelectableNodeEffectMaterial;
+
 private:
 	// CurrentNodeEffectMaterial로부터 만든 동적 인스턴스. 머티리얼 파라미터를 런타임에 바꿀 일이
 	// 생기면 이걸 통해 접근.
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> CurrentNodeEffectMID;
+
+	// SelectableNodeEffectMaterial로부터 만든 동적 인스턴스.
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> SelectableNodeEffectMID;
 
 	UFUNCTION()
 	void HandleClicked();

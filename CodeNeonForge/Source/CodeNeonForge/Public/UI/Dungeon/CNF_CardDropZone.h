@@ -11,8 +11,10 @@ class UDragDropOperation;
 class UBorder;
 
 /* 이 구역에 카드가 드롭됐을 때 브로드캐스트. 실제 카드 사용 처리(서버 RPC, 손패 갱신 등)는
-   이 델리게이트를 구독하는 쪽(주로 UCNF_DungeonWidget)에서 담당한다. */
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCardDroppedInZone, UCNF_CardWidget*, DroppedCard);
+   이 델리게이트를 구독하는 쪽(주로 UCNF_DungeonWidget)에서 담당한다.
+   DropScreenPosition은 실제로 마우스를 놓은 화면(절대) 좌표 - 카드 사용 확정 시 "놓은 자리에서부터
+   드롭존 중앙으로 날아가는" 이펙트의 시작점 계산에 쓰인다. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCardDroppedInZone, UCNF_CardWidget*, DroppedCard, FVector2D, DropScreenPosition);
 
 /* 드롭존 위로 카드가 드래그 진입하거나 이탈했을 때 브로드캐스트 */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCardDragHoverChanged, bool, bIsHovered, UCNF_CardWidget*, DraggedCard);

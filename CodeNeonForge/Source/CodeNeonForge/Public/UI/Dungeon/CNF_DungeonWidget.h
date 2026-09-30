@@ -190,8 +190,19 @@ protected:
 	void HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber);
 
 	// CardDropZone::OnCardDroppedInZone 구독 콜백. 실제 카드 사용(서버 RPC, 손패 갱신) 처리.
+	// DropScreenPosition은 실제로 마우스를 놓은 화면 좌표(오토플레이처럼 실제 드롭이 없었던 경우엔
+	// 드롭존 중앙으로 대체) - 사용 확정 이펙트가 "놓은 자리에서부터" 날아가도록 하는 데 쓰인다.
 	UFUNCTION()
-	void HandleCardDroppedInZone(class UCNF_CardWidget* DroppedCard);
+	void HandleCardDroppedInZone(class UCNF_CardWidget* DroppedCard, FVector2D DropScreenPosition);
+
+	/* PendingPlayedEffectTimerHandle 만료 시 호출 - 미뤄뒀던 실제 손패 갱신(RefreshHandUI)을 실행한다. */
+	UFUNCTION()
+	void CommitDeferredHandRefresh();
+
+	/* PendingPlayConfirmTimeoutHandle 만료 시 호출 - 서버 확인이 끝내 오지 않은(예: 카드 사용 거절)
+	   pending 추적을 스스로 정리한다. */
+	UFUNCTION()
+	void ClearPendingPlayedCard();
 
 	// 카드 드래그 시작 시 호출 → 거리 기반 타겟팅 활성화
 	UFUNCTION()
@@ -266,6 +277,47 @@ protected:
 
 	FTimerHandle AutoPlayStepTimerHandle;
 	FTimerHandle AutoPlayCommitTimerHandle;
+
+	// ─── 카드 사용 확정 이펙트 ───────────────────────────────────────────────
+	// RefreshHandUI는 손패 슬롯을 인덱스 기준으로 재사용(다른 카드 내용으로 relabel)하기 때문에,
+	// 서버 확인 직후 곧바로 RefreshHandUI를 부르면 "방금 사용한 카드"의 위젯이 다른 카드로
+	// 바뀌어버린 채로 이펙트가 재생될 수 있다. 그래서 확인된 순간 이펙트만 먼저 재생하고,
+	// 그 이펙트가 끝난 뒤에야 실제 RefreshHandUI(relabel/제거)를 실행한다.
+
+	/* 카드 사용 확정 이펙트(PlayUsedEffect) 재생 시간(초). 이 시간만큼 RefreshHandUI를 미룬다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Play")
+	float CardUsedEffectDuration = 0.35f;
+
+	/* HandleCardDroppedInZone에서 서버 확인을 기다리기 시작한 뒤 이 시간(초)이 지나도 확인이 없으면
+	   (서버가 카드 사용을 거절한 경우) pending 추적을 스스로 정리한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card|Play")
+	float PendingPlayConfirmTimeout = 2.0f;
+
+	/* 방금 드롭존에 드롭해 서버 확인을 기다리는 중인 카드. */
+	UPROPERTY()
+	TWeakObjectPtr<UCNF_CardWidget> PendingPlayedCardWidget;
+
+	/* 위 카드의 CardID. OnCardStateChanged가 알려주는 CardID와 비교해 "내가 방금 드롭한 그 카드"의
+	   확인이 맞는지 판별하는 용도. */
+	FName PendingPlayedCardID = NAME_None;
+
+	/* 실제로 마우스를 놓은 화면(절대) 좌표. 사용 확정 시 생성하는 이펙트 고스트가 이 위치에서부터
+	   드롭존 중앙으로 날아가게 하는 데 쓰인다. */
+	FVector2D PendingPlayedDropPosition = FVector2D::ZeroVector;
+
+	FTimerHandle PendingPlayedEffectTimerHandle;
+	FTimerHandle PendingPlayConfirmTimeoutHandle;
+
+	/* 사용 확정 이펙트 전용으로 임시 생성되는 카드 복제본("고스트"). 실제 손패 위젯(RefreshHandUI가
+	   관리)과는 완전히 분리된 별도 위젯이라, 부채꼴 재배치 등 손패 로직에 전혀 영향을 주지 않는다.
+	   이펙트가 끝나면(CommitDeferredHandRefresh) 제거된다. */
+	UPROPERTY()
+	TWeakObjectPtr<UCNF_CardWidget> PendingPlayedEffectGhost;
+
+	/* PendingPlayedDropPosition(놓은 자리)에서 CardDropZone 중앙까지의 로컬 렌더 좌표 델타.
+	   고스트 위젯은 갓 생성되어 자체 지오메트리가 아직 없을 수 있으므로, 대신 이미 유효한
+	   CardHandCanvas/CardDropZone의 지오메트리로 계산한다(같은 캔버스 자식이라 좌표계가 동일). */
+	FVector2D ComputeDropToZoneCenterLocalDelta(const FVector2D& DropAbsolutePosition) const;
 
 	/* 오토 전투 토글 버튼 (WBP에 "AutoBattleButton" 이름으로 배치하면 자동 바인딩). */
 	UPROPERTY(meta = (BindWidgetOptional))
