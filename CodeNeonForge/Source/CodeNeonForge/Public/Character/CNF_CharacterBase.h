@@ -241,20 +241,10 @@ protected:
 	/* 사망 시 스프라이트 전환 훅. 실제로 재생한 길이(초)를 반환해 사망 처리 지연 시간에 반영한다. */
 	virtual float ApplyDeathVisual();
 
-	/* 위젯 숨김 + ApplyDeathVisual() + 몬스터 소멸/플레이어 래그돌 처리. HandleDeath()가 즉시 또는 NotifyHitReceived() 시점에 호출한다. */
+	/* 위젯 숨김 + ApplyDeathVisual() + 몬스터 소멸/플레이어 래그돌 처리. HandleDeath()가 즉시 호출한다. */
 	void FinishDeathVisual();
 
 private:
-	/* 아직 타격 Notify를 못 받은 피격이 있어서 사망 비주얼을 미뤘을 때, 그 Notify가 끝내 안 올 경우의
-	   안전장치 대기시간(초). 이 시간이 지나면 강제로 FinishDeathVisual()을 실행한다. */
-	static constexpr float DeathVisualNotifyTimeout = 3.0f;
-
-	/* 사망 판정은 났지만 진행 중인 피격 Notify를 기다리느라 FinishDeathVisual()을 아직 안 부른 상태. */
-	bool bWaitingToFinishDeathVisual = false;
-
-	/* bWaitingToFinishDeathVisual 대기/타임아웃용 타이머. */
-	FTimerHandle DeathVisualTimerHandle;
-
 	/* ReserveDeferredHitVisual()로 예약된, 아직 소비되지 않은 지연 피격 모션 개수 */
 	int32 PendingDeferredHitVisualCount = 0;
 

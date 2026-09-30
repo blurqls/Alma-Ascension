@@ -639,18 +639,8 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 		BM->RegisterPendingDeathVisual(this);
 	}
 
-	// 아직 타격 Notify를 못 받은 피격이 있으면(체력바/피격 모션이 곧 재생될 예정), 그 Notify가 실제로
-	// 타격을 처리하는 시점(NotifyHitReceived())에 맞춰 사망 비주얼을 처리한다. 고정 지연 값은 쓰지 않는다.
-	// 타임아웃은 Notify가 끝내 안 올 경우의 안전장치.
-	if (PendingDeferredHitVisualCount > 0)
-	{
-		bWaitingToFinishDeathVisual = true;
-		GetWorldTimerManager().SetTimer(DeathVisualTimerHandle, this, &ACNF_CharacterBase::FinishDeathVisual, DeathVisualNotifyTimeout, false);
-	}
-	else
-	{
-		FinishDeathVisual();
-	}
+	// 타격 Notify를 기다리지 않고 사망 비주얼을 즉시 처리한다.
+	FinishDeathVisual();
 
 	// 승패 판정 트리거.
 	// 주의: 여기서 BM->Combatants 배열을 직접 건드리면 안 된다. 이 사망 처리는
@@ -668,9 +658,6 @@ void ACNF_CharacterBase::HandleDeath(AActor* DeadActor)
 
 void ACNF_CharacterBase::FinishDeathVisual()
 {
-	bWaitingToFinishDeathVisual = false;
-	GetWorldTimerManager().ClearTimer(DeathVisualTimerHandle);
-
 	// ⭐️ 사망 시 실행 중이거나 예약된 모든 어빌리티 즉각 취소 (댕글링 태스크 및 크래시 방어)
 	if (AbilitySystemComponent)
 	{
@@ -1009,12 +996,6 @@ void ACNF_CharacterBase::NotifyHitReceived()
 		--PendingDeferredHitVisualCount;
 	}
 	PlayHitVisual();
-
-	if (bWaitingToFinishDeathVisual)
-	{
-		// 고정 지연 없이, 실제 타격이 처리되는 이 시점에 바로 사망 비주얼을 마무리한다
-		FinishDeathVisual();
-	}
 }
 
 void ACNF_CharacterBase::ReserveDeferredHitVisual()
