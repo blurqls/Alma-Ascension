@@ -79,10 +79,7 @@ void UCNF_ShopUI::NativeConstruct()
 	// 화면 쪽으로 옮겨 붙여 위에 그대로 보이게 한다(새로 만드는 게 아니라 같은 인스턴스를 옮김).
 	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
 	{
-		if (UPanelWidget* RootPanel = Cast<UPanelWidget>(GetRootWidget()))
-		{
-			DungeonWidget->BorrowStatusBar(RootPanel);
-		}
+		DungeonWidget->BorrowStatusBar(this);
 	}
 
 	if (!ShopItemWidgetClass)
@@ -922,7 +919,7 @@ void UCNF_ShopUI::ClosePopup()
 {
 	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
 	{
-		DungeonWidget->ReclaimStatusBar();
+		DungeonWidget->ReclaimStatusBar(this);
 	}
 
 	if (ActiveRemovalModal)
@@ -940,7 +937,7 @@ void UCNF_ShopUI::NativeDestruct()
 {
 	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
 	{
-		DungeonWidget->ReclaimStatusBar();
+		DungeonWidget->ReclaimStatusBar(this);
 	}
 
 	if (ActiveRemovalModal)

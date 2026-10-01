@@ -72,6 +72,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node")
 	int32 MaxNodesPerMiddleRow = 4;
 
+	/* 분기 구간(2~8층) 노드 수를 MinNodesPerMiddleRow~MaxNodesPerMiddleRow 사이에서 그냥 균등
+	   랜덤으로 뽑는 대신, 시작 지점(2층)에 가까우면 Min에, 보스 직전(8층)에 가까우면 Max에
+	   가까워지도록 진행도에 따라 보간한 값 주변에서 뽑는다. 이 값은 그 보간값 주변에 줄 무작위
+	   변동폭(±N개)이다 - 0이면 매 스테이지 층별 노드 수가 완전히 고정된다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Node", meta = (ClampMin = "0"))
+	int32 NodeCountRandomJitter = 1;
+
 	/* 현재 스테이지 (1~StageCount). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "Node")
 	int32 StageIndex = 1;

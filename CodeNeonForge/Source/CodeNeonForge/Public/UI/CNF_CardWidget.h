@@ -187,9 +187,32 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	USizeBox* CardVisualRoot;
 
+	// CardVisualRoot는 내부적으로 Scale Box + 고정 크기 Size Box + Retainer Box 구조로 되어 있어
+	// (WBP_CardWidget 계층 참고), CardVisualRoot 자체의 Width/Height Override는 실제 렌더 크기에
+	// 전혀 영향을 주지 않는다. 그래서 크기 조절은 이 "기준(디자인) 크기" 대비 비율을 계산해 카드
+	// 위젯 전체(this)를 RenderScale로 확대/축소하는 방식으로 처리한다 - CardVisualRoot 자신의
+	// RenderScale은 호버 확대 효과 전용이라 건드리지 않고, this의 스케일이 그 위에 곱해진다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card|Layout")
+	FVector2D BaseCardVisualSize = FVector2D(150.f, 300.f);
+
+	// 실제로 적용하고 싶은 카드 크기. SetCardVisualSize()가 BaseCardVisualSize 대비 비율을
+	// 계산해 RenderScale로 적용한다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Card|Layout")
+	FVector2D CardVisualSize = FVector2D(150.f, 300.f);
+
 public:
 	UPROPERTY(BlueprintReadWrite, Category = "Card")
 	FName CardID;
+
+	// CardVisualSize / BaseCardVisualSize 비율(RenderScale로 적용될 값). 드래그 고스트처럼
+	// 이 배율 위에 추가 연출(들어올림 등)을 곱해서 합성해야 하는 곳에서 사용한다.
+	UFUNCTION(BlueprintPure, Category = "Card|Layout")
+	FVector2D GetBaseScaleFactor() const;
+
+	// CardVisualSize를 바꾸고 즉시 RenderScale에 반영한다(카드 생성 직후 외부에서 호출해
+	// 크기를 조절할 때 사용. WBP_Card 내부를 직접 고칠 필요가 없다).
+	UFUNCTION(BlueprintCallable, Category = "Card|Layout")
+	void SetCardVisualSize(FVector2D InSize);
 
 	UPROPERTY(BlueprintReadWrite, Category = "Card")
 	int32 HandIndex;

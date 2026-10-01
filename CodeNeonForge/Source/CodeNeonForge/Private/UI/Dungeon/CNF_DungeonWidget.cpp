@@ -299,9 +299,9 @@ namespace
     }
 }
 
-void UCNF_DungeonWidget::BorrowStatusBar(UPanelWidget* NewParent)
+void UCNF_DungeonWidget::BorrowStatusBar(UUserWidget* HostWidget)
 {
-    if (!StatusBar || !NewParent)
+    if (!StatusBar)
     {
         return;
     }
@@ -313,21 +313,36 @@ void UCNF_DungeonWidget::BorrowStatusBar(UPanelWidget* NewParent)
         StatusBarHomeParent = Cast<UPanelWidget>(StatusBar->GetParent());
     }
 
-    if (StatusBar->GetParent() == NewParent)
+    // "지금 빌려간 주체"는 뷰포트에 이미 떠 있는지와 무관하게 항상 최신으로 갱신한다. 그래야
+    // 이전 화면(A)이 페이드아웃 등으로 반납을 미루는 사이 다음 화면(B)이 먼저 빌려갔을 때, A의
+    // 뒤늦은 반납 호출이 "지금 주인은 B"라는 걸 알고 무시할 수 있다.
+    StatusBarCurrentBorrower = HostWidget;
+
+    if (StatusBar->IsInViewport())
     {
-        return; // 이미 그 패널에 있음 - 중복으로 다시 옮길 필요 없음
+        return; // 이미 떠 있음 - 주인만 갱신하고 중복으로 다시 띄울 필요는 없음
     }
 
+    // HostWidget(상점/휴식터/이벤트/지도 선택 등)의 위젯 트리 안에 자식으로 끼워 넣지 않고,
+    // 화면 최상단에 완전히 독립적인 뷰포트 오버레이로 띄운다. 트리 안에 넣으면 그 화면이 자기
+    // 콘텐츠를 다시 그리며 패널을 ClearChildren() 할 때 상태바까지 같이 지워져버리는 문제가 있었다.
     StatusBar->RemoveFromParent();
-    if (UPanelSlot* NewSlot = NewParent->AddChild(StatusBar))
-    {
-        DockStatusBarToTop(NewSlot);
-    }
+    StatusBar->AddToViewport(ZOrder_BorrowedStatusBar);
 
-    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] BorrowStatusBar: StatusBar를 %s로 옮김"), *NewParent->GetName());
+    // 주의: SetPositionInViewport/SetDesiredSizeInViewport는 내부적으로 Anchors를 (0,0)(단일
+    // 지점, Stretch 아님)으로 리셋해버린다(UGameViewportSubsystem::SetWidgetSlotPosition/
+    // SetWidgetSlotDesiredSize). 그래서 Stretch 앵커를 적용하는 SetAnchorsInViewport는 반드시
+    // 이 둘보다 "나중에" 호출해야 한다 - 먼저 호출하면 바로 덮어써져 사라진다.
+    StatusBar->SetPositionInViewport(FVector2D(0.f, 0.f), false);
+    StatusBar->SetDesiredSizeInViewport(FVector2D(0.f, 80.f)); // Stretch 상태에서는 Right/Bottom 여백으로 쓰임
+    StatusBar->SetAnchorsInViewport(FAnchors(0.f, 0.f, 1.f, 0.f)); // Top-Stretch (가로 100%)
+    StatusBar->SetAlignmentInViewport(FVector2D(0.f, 0.f));
+
+    UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] BorrowStatusBar: StatusBar를 뷰포트 오버레이로 띄움 (요청: %s)"),
+        HostWidget ? *HostWidget->GetName() : TEXT("Unknown"));
 }
 
-void UCNF_DungeonWidget::ReclaimStatusBar()
+void UCNF_DungeonWidget::ReclaimStatusBar(UUserWidget* HostWidget)
 {
     UPanelWidget* HomeParent = StatusBarHomeParent.Get();
     if (!StatusBar || !HomeParent)
@@ -335,9 +350,20 @@ void UCNF_DungeonWidget::ReclaimStatusBar()
         return;
     }
 
-    if (StatusBar->GetParent() == HomeParent)
+    // 지금 실제로 빌려간 주체가 호출자와 다르면(그 사이 다른 화면이 먼저 다시 빌려갔으면) 이
+    // 반납 호출은 무시한다 - 안 그러면 늦게 들어온 반납이 새 주인의 상태바를 가로채가버린다.
+    if (StatusBarCurrentBorrower.IsValid() && StatusBarCurrentBorrower.Get() != HostWidget)
     {
-        return; // 이미 제자리
+        UE_LOG(LogCNF, Verbose, TEXT("[DungeonWidget] ReclaimStatusBar: %s의 반납 요청 무시 (현재 주인: %s)"),
+            HostWidget ? *HostWidget->GetName() : TEXT("Unknown"), *StatusBarCurrentBorrower.Get()->GetName());
+        return;
+    }
+
+    StatusBarCurrentBorrower = nullptr;
+
+    if (!StatusBar->IsInViewport())
+    {
+        return; // 뷰포트에 떠 있지 않다면 이미 제자리(또는 애초에 빌려간 적 없음)
     }
 
     StatusBar->RemoveFromParent();
@@ -746,6 +772,9 @@ void UCNF_DungeonWidget::DrawCardFromDeck(FName InCardID, int32 InHandIndex, UDa
         NewCard->CardID = InCardID;
         NewCard->HandIndex = InHandIndex;
 
+        // WBP_Card를 직접 고치지 않고 여기서 손패 카드 크기를 일괄 조절할 수 있게 한다.
+        NewCard->SetCardVisualSize(HandCardSize);
+
         // 카드 클릭 시 적 툴팁 닫기
         NewCard->OnCardWidgetClicked.AddUniqueDynamic(this, &UCNF_DungeonWidget::HandleCardClicked);
 
@@ -1093,6 +1122,7 @@ void UCNF_DungeonWidget::OnCardStateChanged(FName CardID)
                 if (UCNF_CardWidget* Ghost = CreateWidget<UCNF_CardWidget>(GetOwningPlayer(), PendingCard->GetClass()))
                 {
                     Ghost->CardID = CardID;
+                    Ghost->SetCardVisualSize(HandCardSize);
                     if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
                     {
                         Ghost->UpdateCardUI(GI->GetCardDataTable());

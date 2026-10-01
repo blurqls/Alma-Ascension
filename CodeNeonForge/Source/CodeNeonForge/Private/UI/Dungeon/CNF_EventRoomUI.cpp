@@ -3,11 +3,13 @@
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "UI/Dungeon/CNF_EventChoiceButton.h"
+#include "UI/Dungeon/CNF_DungeonWidget.h"
 #include "CodeNeonForge.h"
 #include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Components/PanelWidget.h"
 #include "Core/CNF_GameInstance.h"
 #include "Character/CNF_CharacterBase.h"
 #include "AbilitySystemComponent.h"
@@ -110,10 +112,22 @@ namespace
 void UCNF_EventRoomUI::NativeConstruct()
 {
 	Super::NativeConstruct();
+
+	// 던전 UI(WBP_DungeonUI)에 내장된 상단 상태바를 이 이벤트 화면으로 잠깐 빌려온다 - ShopUI와
+	// 동일한 패턴(Borrow/Reclaim)으로, 상태바를 실제로 이 화면 쪽에 옮겨 붙여 위에 그대로 보이게 한다.
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DungeonWidget->BorrowStatusBar(this);
+	}
 }
 
 void UCNF_EventRoomUI::NativeDestruct()
 {
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DungeonWidget->ReclaimStatusBar(this);
+	}
+
 	if (ButtonBox)
 	{
 		for (UWidget* Child : ButtonBox->GetAllChildren())

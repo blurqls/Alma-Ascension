@@ -2,12 +2,14 @@
 
 #include "UI/Dungeon/CNF_NodeSelectUI.h"
 #include "UI/Dungeon/CNF_MapNodeButton.h"
+#include "UI/Dungeon/CNF_DungeonWidget.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/Button.h"
+#include "Components/PanelWidget.h"
 #include "Character/CNF_PlayerController.h"
 #include "Core/CNF_NodeManager.h"
 #include "Core/CNF_GameMode.h"
@@ -42,6 +44,11 @@ void UCNF_NodeSelectUI::NativeConstruct()
 		BoxStyle.LeftShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
 		BoxStyle.RightShadowBrush.DrawAs = ESlateBrushDrawType::NoDrawType;
 		MapScrollBox->SetWidgetStyle(BoxStyle);
+
+		// 좌클릭 드래그로도 스크롤 가능하게 한다(일정 거리 이상 움직여야 드래그로 인식되므로,
+		// 제자리 클릭은 그대로 노드 버튼 클릭으로 통과된다). 우클릭 드래그도 함께 지원.
+		MapScrollBox->SetIsTouchScrollingEnabled(true);
+		MapScrollBox->SetAllowRightClickDragScrolling(true);
 	}
 
 	// 스테이지 시작 직후(1층 전투 중) 등 아직 선택할 게 없을 때는 숨겨져 있다가,
@@ -71,6 +78,38 @@ void UCNF_NodeSelectUI::NativeDestruct()
 void UCNF_NodeSelectUI::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (MapScrollBox)
+	{
+		if (bIsDragScrollingMap)
+		{
+			// 드래그 중엔 오프셋이 마우스를 1:1로 그대로 따라가므로, 그 변화율을 매 틱 속도로
+			// 샘플링해둔다 - 마우스를 놓는 순간 이 값이 관성의 초기 속도가 된다.
+			if (InDeltaTime > KINDA_SMALL_NUMBER)
+			{
+				const float CurrentOffset = MapScrollBox->GetScrollOffset();
+				MapScrollVelocity = (CurrentOffset - MapScrollVelocitySampleOffset) / InDeltaTime;
+				MapScrollVelocitySampleOffset = CurrentOffset;
+			}
+		}
+		else if (bIsMapInertiaScrolling)
+		{
+			const float NewOffset = FMath::Clamp(
+				MapScrollBox->GetScrollOffset() + MapScrollVelocity * InDeltaTime,
+				0.f, MapScrollBox->GetScrollOffsetOfEnd());
+			MapScrollBox->SetScrollOffset(NewOffset);
+
+			// 마찰로 속도를 지수적으로 감쇠시키다가, 충분히 느려지거나 스크롤 끝(위/아래)에
+			// 닿으면 관성을 멈춘다.
+			MapScrollVelocity *= FMath::Exp(-MapScrollInertiaFriction * InDeltaTime);
+			const bool bHitBoundary = FMath::IsNearlyEqual(NewOffset, 0.f) || FMath::IsNearlyEqual(NewOffset, MapScrollBox->GetScrollOffsetOfEnd());
+			if (FMath::Abs(MapScrollVelocity) <= MapScrollInertiaStopThreshold || bHitBoundary)
+			{
+				bIsMapInertiaScrolling = false;
+				MapScrollVelocity = 0.f;
+			}
+		}
+	}
 
 	if (!bIsFadingOutOnSelect)
 	{
@@ -124,6 +163,58 @@ FReply UCNF_NodeSelectUI::NativeOnKeyDown(const FGeometry& InGeometry, const FKe
 	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UCNF_NodeSelectUI::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	// 노드 버튼 위에서 누르면 버튼이 먼저 마우스다운을 가로채 캡처하므로 여기까지 버블링되지
+	// 않는다 - 즉 이 핸들러는 버튼이 없는 빈 지도 영역(배경)을 눌렀을 때만 호출된다.
+	if (MapScrollBox && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		bIsDragScrollingMap = true;
+		DragScrollStartScreenPos = InMouseEvent.GetScreenSpacePosition();
+		DragScrollStartOffset = MapScrollBox->GetScrollOffset();
+
+		// 새로 드래그를 시작하면 이전 관성은 즉시 멈추고 속도 측정을 다시 시작한다.
+		bIsMapInertiaScrolling = false;
+		MapScrollVelocity = 0.f;
+		MapScrollVelocitySampleOffset = DragScrollStartOffset;
+
+		return FReply::Handled().CaptureMouse(TakeWidget());
+	}
+
+	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UCNF_NodeSelectUI::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bIsDragScrollingMap && MapScrollBox)
+	{
+		const FVector2D Delta = InMouseEvent.GetScreenSpacePosition() - DragScrollStartScreenPos;
+		const float AxisDelta = (MapScrollBox->GetOrientation() == Orient_Horizontal) ? Delta.X : Delta.Y;
+
+		// 마우스를 아래로 내리면(Delta 양수) 지도는 위로 밀려 올라가야(스크롤 오프셋 감소) 손으로
+		// 미는 느낌이 나므로 부호를 반대로 뺀다.
+		MapScrollBox->SetScrollOffset(DragScrollStartOffset - AxisDelta);
+		return FReply::Handled();
+	}
+
+	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+}
+
+FReply UCNF_NodeSelectUI::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bIsDragScrollingMap && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		bIsDragScrollingMap = false;
+
+		// 놓는 순간 남아있던 속도가 충분하면 그대로 미끄러지는 관성 스크롤을 시작한다.
+		bIsMapInertiaScrolling = FMath::Abs(MapScrollVelocity) > MapScrollInertiaStopThreshold;
+
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+
+	return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
 }
 
 void UCNF_NodeSelectUI::HandleStageMapReady(TArray<FCNF_MapRow> Map)
@@ -181,6 +272,14 @@ void UCNF_NodeSelectUI::ShowMapView()
 	SetVisibility(ESlateVisibility::Visible);
 	RefreshSelectableState();
 
+	// 던전 UI(WBP_DungeonUI)에 내장된 상단 상태바를 이 지도 화면으로 잠깐 빌려온다 - ShopUI 등과
+	// 동일한 패턴(Borrow/Reclaim)으로, 이 위젯은 던전 위젯보다 높은 ZOrder(50)로 떠서 그 안의
+	// 상태바를 가려버리므로 상태바를 실제로 이 화면 쪽에 옮겨 붙여 위에 그대로 보이게 한다.
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DungeonWidget->BorrowStatusBar(this);
+	}
+
 	// 반드시 다음 노드를 골라야 하는 상태(스테이지/층 클리어 직후 자동으로 뜬 경우)에서는
 	// 닫기 버튼을 비활성화해, 아무것도 못 고른 채 닫아버려서 진행이 막히는 일을 막는다.
 	// Btn_Map으로 연 "보기 전용" 지도에서는 정상적으로 활성화된다. 비활성 상태를 눈으로도 바로
@@ -230,6 +329,11 @@ void UCNF_NodeSelectUI::HideMapView()
 	{
 		UE_LOG(LogCNF, Verbose, TEXT("[NodeSelectUI] HideMapView: 선택 대기 중이라 닫기 무시"));
 		return;
+	}
+
+	if (UCNF_DungeonWidget* DungeonWidget = UCNF_DungeonWidget::GetActiveInstance())
+	{
+		DungeonWidget->ReclaimStatusBar(this);
 	}
 
 	SetVisibility(ESlateVisibility::Collapsed);

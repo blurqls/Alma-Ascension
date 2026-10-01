@@ -201,13 +201,26 @@ TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 	const int32 PrepRowIndex = SafeFloors - 2; // 9층 (보스 직전 정비 갈림길)
 	const int32 BossRowIndex = SafeFloors - 1; // 마지막 층 (보스)
 
+	// 상점/모닥불이 바로 이전 행에도 있었는지 추적 - 연속 등장을 막는 데 쓰인다. 1층(Combat 고정)
+	// 직후부터 시작하므로 둘 다 false로 시작.
+	bool bPrevRowHadShop = false;
+	bool bPrevRowHadCampfire = false;
+
 	// 행 1 ~ PrepRowIndex-1 (2~8층): 분기 노드
 	for (int32 Row = 1; Row < PrepRowIndex; ++Row)
 	{
 		const int32 FloorNumber = Row + 1;
 
-		// 행마다 선택지 개수를 Min~MaxNodesPerMiddleRow 사이에서 랜덤으로 정한다(고정 3개가 아님).
-		const int32 NodeCountThisRow = FMath::RandRange(FMath::Min(MinNodesPerMiddleRow, MaxNodesPerMiddleRow), FMath::Max(MinNodesPerMiddleRow, MaxNodesPerMiddleRow));
+		// 행마다 선택지 개수를 Min~MaxNodesPerMiddleRow 사이에서 정하되, 균등 랜덤이 아니라
+		// 시작 지점(2층)에 가까우면 Min에, 보스 직전(8층)에 가까우면 Max에 가까워지도록
+		// 진행도(Progress)에 따라 보간한 값 주변(±NodeCountRandomJitter)에서 뽑는다.
+		const int32 LastMiddleRow = PrepRowIndex - 1;
+		const float Progress = (LastMiddleRow > 1) ? FMath::Clamp((float)(Row - 1) / (float)(LastMiddleRow - 1), 0.f, 1.f) : 0.5f;
+		const int32 SafeMin = FMath::Min(MinNodesPerMiddleRow, MaxNodesPerMiddleRow);
+		const int32 SafeMax = FMath::Max(MinNodesPerMiddleRow, MaxNodesPerMiddleRow);
+		const int32 ExpectedCount = FMath::RoundToInt(FMath::Lerp((float)SafeMin, (float)SafeMax, Progress));
+		const int32 Jitter = (NodeCountRandomJitter > 0) ? FMath::RandRange(-NodeCountRandomJitter, NodeCountRandomJitter) : 0;
+		const int32 NodeCountThisRow = FMath::Clamp(ExpectedCount + Jitter, SafeMin, SafeMax);
 
 		TArray<ECNF_NodeType> RowTypes;
 		RowTypes.Reserve(NodeCountThisRow);
@@ -242,6 +255,28 @@ TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 			RowTypes[FlipIdx] = NewType;
 		}
 
+		// 상점/모닥불은 바로 이전 행에 이미 나왔다면 이번 행에서는 제외한다(연속 등장 방지).
+		// 피티/allSame 보정까지 끝난 뒤 마지막에 한 번 더 걸러낸다.
+		if (bPrevRowHadShop || bPrevRowHadCampfire)
+		{
+			for (ECNF_NodeType& Type : RowTypes)
+			{
+				const bool bBlockedShop = (Type == ECNF_NodeType::Shop && bPrevRowHadShop);
+				const bool bBlockedCampfire = (Type == ECNF_NodeType::Campfire && bPrevRowHadCampfire);
+				if (!bBlockedShop && !bBlockedCampfire)
+				{
+					continue;
+				}
+
+				ECNF_NodeType NewType;
+				do
+				{
+					NewType = PickWeightedMiddleNodeType();
+				} while ((NewType == ECNF_NodeType::Shop && bPrevRowHadShop) || (NewType == ECNF_NodeType::Campfire && bPrevRowHadCampfire));
+				Type = NewType;
+			}
+		}
+
 		for (int32 Col = 0; Col < RowTypes.Num(); ++Col)
 		{
 			if (RowTypes[Col] == ECNF_NodeType::Shop)
@@ -255,6 +290,10 @@ TArray<FCNF_MapRow> ACNF_NodeManager::GenerateStageMap()
 			Node.NodeType = RowTypes[Col];
 			Map[Row].Nodes.Add(Node);
 		}
+
+		// 다음 행의 연속 등장 판정을 위해 이번 행의 최종 구성을 기억해둔다.
+		bPrevRowHadShop = RowTypes.ContainsByPredicate([](ECNF_NodeType T) { return T == ECNF_NodeType::Shop; });
+		bPrevRowHadCampfire = RowTypes.ContainsByPredicate([](ECNF_NodeType T) { return T == ECNF_NodeType::Campfire; });
 	}
 
 	// 9층: 모닥불 / 상점 / 전투 3개 고정 (보스 직전 정비 갈림길)

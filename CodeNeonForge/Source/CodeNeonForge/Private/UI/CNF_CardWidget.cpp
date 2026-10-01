@@ -29,18 +29,25 @@ void UCNF_CardWidget::NativeConstruct()
 
     SetVisibility(ESlateVisibility::Visible);
     SetRenderOpacity(1.0f);
-    SetRenderScale(FVector2D(1.0f, 1.0f));
+    SetRenderScale(GetBaseScaleFactor());
     SetRenderTranslation(FVector2D::ZeroVector);
     SetRenderTransformAngle(0.0f);
 
-    if (CardVisualRoot)
-    {
-        CardVisualRoot->SetWidthOverride(210.0f);
-        CardVisualRoot->SetHeightOverride(300.0f);
-    }
-
     ResetHoverVisualState();
     BindOwnerAttributes();
+}
+
+FVector2D UCNF_CardWidget::GetBaseScaleFactor() const
+{
+    return FVector2D(
+        (BaseCardVisualSize.X > KINDA_SMALL_NUMBER) ? (CardVisualSize.X / BaseCardVisualSize.X) : 1.f,
+        (BaseCardVisualSize.Y > KINDA_SMALL_NUMBER) ? (CardVisualSize.Y / BaseCardVisualSize.Y) : 1.f);
+}
+
+void UCNF_CardWidget::SetCardVisualSize(FVector2D InSize)
+{
+    CardVisualSize = InSize;
+    SetRenderScale(GetBaseScaleFactor());
 }
 
 void UCNF_CardWidget::NativeDestruct()
@@ -201,9 +208,13 @@ void UCNF_CardWidget::NativeOnDragDetected(const FGeometry& InGeometry, const FP
             if (DragVisualWidget)
             {
                 DragVisualWidget->SetRenderOpacity(0.8f);
-                DragVisualWidget->SetRenderScale(FVector2D(1.05f, 1.05f));
                 DragVisualWidget->CardID = CardID;
                 DragVisualWidget->HandIndex = HandIndex;
+                // 이 카드가 DungeonWidget 등 외부에서 크기를 덮어쓴 상태일 수 있으므로, 드래그
+                // 고스트도 같은 크기로 맞춰야 드래그 중 갑자기 커지거나 작아져 보이지 않는다.
+                // 거기에 "살짝 들어올려진" 느낌의 1.05배를 추가로 곱해 합성한다.
+                DragVisualWidget->SetCardVisualSize(CardVisualSize);
+                DragVisualWidget->SetRenderScale(DragVisualWidget->GetBaseScaleFactor() * 1.05f);
                 if (CachedCardDataTable)
                 {
                     DragVisualWidget->UpdateCardUI(CachedCardDataTable);
@@ -532,7 +543,7 @@ void UCNF_CardWidget::SetUpgradePreviewMode(bool bInPreview)
 
     SetRenderTranslation(FVector2D::ZeroVector);
     SetRenderTransformAngle(0.0f);
-    SetRenderScale(FVector2D(1.0f, 1.0f));
+    SetRenderScale(GetBaseScaleFactor());
     SetRenderOpacity(1.0f);
 
     if (CachedCardDataTable)

@@ -111,18 +111,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "UI")
 	UCNF_DungeonStatusBar* GetStatusBar() const { return StatusBar; }
 
-	/* 상단 상태바를 이 던전 위젯에서 떼어내 NewParent(다른 화면의 패널)에 옮겨 붙인다. 상점 UI처럼
-	   이 던전 위젯보다 높은 ZOrder로 뷰포트에 뜨는 화면이 열려서 상태바가 그 화면에 가려질 때,
-	   그 화면 쪽으로 상태바를 잠깐 옮겨 붙여서 그 위에 그대로 보이게 하기 위함이다. 새 인스턴스를
-	   만드는 게 아니라 기존 인스턴스를 실제로 옮기는 것이라 골드/층수 등 표시 상태가 그대로
-	   유지된다. NewParent가 CanvasPanel/Overlay면 화면 상단에 가로로 꽉 채워 도킹한다. */
+	/* 상단 상태바를 이 던전 위젯에서 떼어내 화면 최상단에 독립적인 뷰포트 오버레이로 띄운다
+	   (StatusBar->AddToViewport). 상점/휴식터/이벤트/지도 선택 화면처럼 이 던전 위젯보다 높은
+	   ZOrder로 뜨는 다른 화면이 열려서 상태바가 가려질 때 사용한다. 새 인스턴스를 만드는 게 아니라
+	   기존 인스턴스를 실제로 옮기는 것이라 골드/층수 등 표시 상태가 그대로 유지된다.
+	   HostWidget 쪽 위젯 트리 안에 자식으로 끼워 넣지 않는 이유: 그렇게 하면 그 화면이 자기
+	   콘텐츠를 다시 그리며 패널을 ClearChildren() 할 때 상태바까지 같이 지워져 "잠깐 보였다 바로
+	   사라지는" 문제가 있었다(실제로 발생). HostWidget은 "지금 빌려간 주체"로 기억해두는 데도
+	   쓰인다 - ReclaimStatusBar(HostWidget)가 호출될 때 그 시점의 실제 주체와 다르면(예: A가
+	   빌리고 미처 반납하기 전에 B가 가져갔는데 A의 늦은 반납 호출이 뒤따라오는 경우) 무시해서,
+	   늦게 들어온 반납이 다른 화면이 쓰고 있는 상태바를 가로채가지 않게 한다. */
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void BorrowStatusBar(UPanelWidget* NewParent);
+	void BorrowStatusBar(UUserWidget* HostWidget);
 
-	/* BorrowStatusBar로 옮겨졌던 상태바를 원래 있던 자리(이 던전 위젯 안)로 되돌린다. 이미
-	   제자리에 있으면 아무 일도 하지 않는다. */
+	/* BorrowStatusBar로 옮겨졌던 상태바를 원래 있던 자리(이 던전 위젯 안)로 되돌린다. HostWidget이
+	   현재 실제로 빌려간 주체와 다르면(다른 화면이 그 사이 다시 빌려갔으면) 아무 일도 하지 않는다 -
+	   BorrowStatusBar 주석 참고. */
 	UFUNCTION(BlueprintCallable, Category = "UI")
-	void ReclaimStatusBar();
+	void ReclaimStatusBar(UUserWidget* HostWidget);
 
 	// ─── 오토 전투 (Auto-Battle) ─────────────────────────────────────────────
 	// 카드를 알아서 골라 드롭존으로 날려 사용하고, 더 낼 카드가 없으면 자동으로 턴을 넘긴다.
@@ -433,9 +439,20 @@ protected:
 	UPROPERTY()
 	TWeakObjectPtr<UPanelWidget> StatusBarHomeParent;
 
-	// StatusBar를 화면 상단에 가로로 꽉 채워 붙이는 앵커/정렬을 슬롯 타입(CanvasPanelSlot/
-	// OverlaySlot)에 맞춰 적용한다. Borrow/Reclaim 둘 다 "화면 상단 도킹"이 목표라 동일 로직을 재사용.
+	// 지금 상태바를 빌려간 화면(가장 최근에 BorrowStatusBar를 호출한 쪽). ReclaimStatusBar가 이
+	// 값과 호출자가 다르면 무시한다 - 늦게 들어온 반납 호출이 그 사이 새로 빌려간 다른 화면에서
+	// 상태바를 가로채가는 것을 막기 위함(예: 페이드아웃 애니메이션 때문에 반납이 지연되는 동안
+	// 다음 화면이 먼저 열리는 경우).
+	UPROPERTY()
+	TWeakObjectPtr<UUserWidget> StatusBarCurrentBorrower;
+
+	// StatusBar를 화면 상단에 가로로 꽉 채워 붙이는 앵커/정렬을 적용한다. ReclaimStatusBar로
+	// WBP_DungeonUI 안의 원래 슬롯(CanvasPanelSlot/OverlaySlot)에 되돌릴 때 재사용.
 	void DockStatusBarToTop(UPanelSlot* TargetSlot) const;
+
+	// BorrowStatusBar가 StatusBar를 뷰포트에 띄울 때 쓰는 ZOrder. 상점(10)/휴식터(10)/이벤트(10)/
+	// 지도 선택(50)보다 높아야 그 위에 보인다.
+	static constexpr int32 ZOrder_BorrowedStatusBar = 200;
 
 	// 덱에 남은 카드 숫자 텍스트
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -490,6 +507,13 @@ protected:
 	// 느낌이 뚜렷해진다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	float CardDrawStaggerDelay = 0.12f;
+
+	// 손패에 보이는 카드 한 장의 크기(가로, 세로 픽셀). WBP_Card 내부를 직접 열어 고치지 않아도
+	// 여기서 한 번에 조절할 수 있다 - 새로 뽑히는 카드와 사용 확정 이펙트 고스트 모두 이 크기로
+	// 생성된다(UCNF_CardWidget::SetCardVisualSize가 BaseCardVisualSize 대비 비율만큼 카드
+	// 전체를 RenderScale로 확대/축소). 기본값은 UCNF_CardWidget 자체의 기본 크기와 동일.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
+	FVector2D HandCardSize = FVector2D(150.f, 300.f);
 
 	// 현재 손패 순서(DeckComponent::Hand)에 대응하는 카드 위젯들. RefreshHandUI가 매번 전부
 	// 파괴/재생성하지 않고 이 배열을 기준으로 재사용/추가/제거를 판단해, 카드 한 장을 사용해도

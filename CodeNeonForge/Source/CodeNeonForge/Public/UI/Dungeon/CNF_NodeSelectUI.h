@@ -52,6 +52,12 @@ protected:
 	// ESC로 지도를 닫기 위해 키 입력을 감지한다 (지도가 표시 중일 때만 SetKeyboardFocus로 포커스를 받음).
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
+	// 좌클릭 드래그로 MapScrollBox를 스크롤한다. 노드 버튼은 자신의 마우스다운을 먼저 가로채
+	// 캡처하므로, 버튼이 없는 빈 지도 영역(배경)에서 드래그를 시작할 때만 동작한다.
+	virtual FReply NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+
 	// 노드 버튼/연결선을 배치할 캔버스. 없으면 지도를 그릴 방법이 없어 필수 바인딩으로 지정.
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UCanvasPanel> MapCanvas;
@@ -175,6 +181,17 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Node|Layout")
 	float MapFadeOutDuration = 0.3f;
 
+	// 좌클릭 드래그를 놓은 직후, 드래그 중 속도가 남아있으면 그 방향으로 계속 미끄러지다가
+	// 서서히 멈추는 "관성 스크롤" 연출에 쓰이는 값들.
+
+	// 관성 감속 계수(초당 비율). 클수록 더 빨리 멈춘다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Scroll", meta = (ClampMin = "0.0"))
+	float MapScrollInertiaFriction = 3.0f;
+
+	// 관성 속도가 이 값(초당 픽셀) 밑으로 떨어지면 완전히 멈춘 것으로 간주한다.
+	UPROPERTY(EditDefaultsOnly, Category = "Node|Scroll", meta = (ClampMin = "0.0"))
+	float MapScrollInertiaStopThreshold = 10.0f;
+
 private:
 	// true인 동안 NativeTick이 매 프레임 RenderOpacity를 서서히 낮추다가, MapFadeOutDuration이
 	// 다 지나면 실제로 지도를 숨긴다(HideMapView). 노드 선택으로 다음 스테이지에 진입할 때만
@@ -197,6 +214,25 @@ private:
 	// RebuildMapVisual로 생성한 모든 노드 버튼. RefreshSelectableState에서 순회하며 상태만 갱신.
 	UPROPERTY()
 	TArray<TObjectPtr<UCNF_MapNodeButton>> AllNodeButtons;
+
+	// 좌클릭 드래그로 MapScrollBox를 스크롤하는 중인지 여부 (NativeOnMouseButtonDown/Move/Up 참고).
+	bool bIsDragScrollingMap = false;
+
+	// 드래그 시작 시점의 마우스 화면 좌표와 MapScrollBox의 스크롤 오프셋 - 드래그 중 이동량만큼
+	// 그대로 오프셋에 반영해 "맵을 손으로 미는" 느낌을 준다.
+	FVector2D DragScrollStartScreenPos = FVector2D::ZeroVector;
+	float DragScrollStartOffset = 0.f;
+
+	// 드래그 중 매 틱(NativeTick)마다 스크롤 오프셋 변화량으로부터 계산되는 순간 속도(초당 픽셀).
+	// 드래그를 놓는 순간 이 값을 관성 속도의 초깃값으로 사용한다.
+	float MapScrollVelocity = 0.f;
+
+	// 위 속도 계산을 위해 직전 틱의 스크롤 오프셋을 기억해둔다(드래그 중에만 갱신).
+	float MapScrollVelocitySampleOffset = 0.f;
+
+	// 드래그를 놓은 뒤, 남은 속도로 계속 미끄러지며 감속 중인지 여부. true인 동안 NativeTick이
+	// 매 프레임 MapScrollVelocity만큼 오프셋을 이동시키고 마찰로 속도를 줄여나간다.
+	bool bIsMapInertiaScrolling = false;
 
 	// 지도를 화면에 표시하고 키보드 포커스를 줘서 ESC 입력을 받을 수 있게 한다. Btn_CloseMap의
 	// 활성/비활성도 여기서 bLocalAwaitingSelection에 맞춰 함께 갱신한다.
