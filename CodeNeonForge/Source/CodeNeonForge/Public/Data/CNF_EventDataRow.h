@@ -21,6 +21,9 @@ struct FCNF_EventFailureOutcome
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
 	float HealthDelta = 0.f;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
+	float MaxHealthDelta = 0.f;
+
 	/* 실패 시 골드 변동 수치 (보통 음수) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event|Failure")
 	int32 GoldDelta = 0;
@@ -78,11 +81,24 @@ struct FCNF_EventChoice
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	float HealthDelta = 0.f;
 
-	/* 바벨탑 층수(GameInstance::CurrentBabelFloor)가 오를수록 HealthDelta에 고정 가산되는 값.
-	 * 실제 적용값 = HealthDelta + PerFloorHealthDeltaIncrease * (CurrentBabelFloor - 1).
+	/* 0이 아니면 HealthDelta 대신 적용. 실제 적용값 = PerFloorHealthDeltaIncrease * (CurrentBabelFloor / 10 + 1).
 	 * 예: "거대한 쥐덫"처럼 층마다 피해가 커지는 이벤트에서 음수로 설정 (0이면 층수와 무관하게 HealthDelta 고정). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")
 	float PerFloorHealthDeltaIncrease = 0.f;
+
+	float GetFloorScaledHealthDelta(int32 CurrentBabelFloor) const
+	{
+		if (PerFloorHealthDeltaIncrease == 0.f)
+		{
+			return HealthDelta;
+		}
+		return PerFloorHealthDeltaIncrease * (CurrentBabelFloor / 10 + 1);
+	}
+
+	bool HasRandomMaxHealthOutcome() const
+	{
+		return SuccessChance < 1.f && FailureOutcome.MaxHealthDelta != 0.f;
+	}
 
 	/* 획득하는 카드 ID (없으면 None, bPlayerChoosesCardReward=true면 무작위 3장 중 선택) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Event")

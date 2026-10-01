@@ -594,7 +594,7 @@
       "MonsterName": "歩くインク壺"
     },
     "TMonster_003": {
-      "MonsterName": "飛ぶ黄金の本"
+      "MonsterName": "翼の生えたカード"
     },
     "TMonster_004": {
       "MonsterName": "ワタリガニ"
@@ -619,6 +619,9 @@
     },
     "TMonster_011": {
       "MonsterName": "盗賊団の女頭領"
+    },
+    "TMonster_012": {
+      "MonsterName": "飛ぶ黄金の本"
     },
     "TBoss_001": {
       "MonsterName": "書物ゴーレム"
@@ -737,11 +740,17 @@
       "Choices": {
         "0": {
           "ChoiceName": "緑の薬を飲む",
-          "SuccessResultText": "緑の薬を飲むと、体が活力で満ちた。最大体力が{maxhp}に増加した！"
+          "SuccessResultText": "緑の薬を飲むと、体が活力で満ちた。最大体力が{newmaxhp}に増加した！",
+          "FailureOutcome": {
+            "ResultText": "緑の薬を飲むと、体が重くなった。最大体力が{newmaxhp}に減少した。"
+          }
         },
         "1": {
           "ChoiceName": "赤い薬を飲む",
-          "SuccessResultText": "赤い薬を飲むと、胸がむかむかとしてきた。最大HPが{maxhp}減少した！"
+          "SuccessResultText": "赤い薬を飲むと、体に温かさが広がった。最大体力が{newmaxhp}に増加した！",
+          "FailureOutcome": {
+            "ResultText": "赤い薬を飲むと、胸がむかむかとしてきた。最大体力が{newmaxhp}に減少した。"
+          }
         }
       }
     },

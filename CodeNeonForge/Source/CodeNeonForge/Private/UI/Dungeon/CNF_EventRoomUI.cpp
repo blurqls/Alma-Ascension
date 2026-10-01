@@ -62,7 +62,7 @@ namespace
 			}
 		}
 
-		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentFloor - 1);
+		const float FloorScaledHealthDelta = Choice.GetFloorScaledHealthDelta(CurrentFloor);
 		if (FloorScaledHealthDelta < 0.f && CurrentHealth <= -FloorScaledHealthDelta)
 		{
 			return false;
@@ -218,7 +218,7 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 		FFormatNamedArguments DescArgs;
 		DescArgs.Add(TEXT("chance"), FText::AsNumber(FMath::RoundToInt(Choice.SuccessChance * 100.f)));
 		DescArgs.Add(TEXT("gold"), FText::AsNumber(FMath::Abs(Choice.GoldDelta)));
-		const float FloorScaledHealthDelta = Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentBabelFloor - 1);
+		const float FloorScaledHealthDelta = Choice.GetFloorScaledHealthDelta(CurrentBabelFloor);
 		DescArgs.Add(TEXT("hp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(FloorScaledHealthDelta))));
 		DescArgs.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(Choice.MaxHealthDelta))));
 		DescArgs.Add(TEXT("cards"), FText::AsNumber(Choice.CardRemoveCount));
@@ -229,7 +229,8 @@ void UCNF_EventRoomUI::InitializeEvent(const FCNF_EventDataRow& EventRow)
 
 		NewChoiceButton->ChoiceIndex = i;
 		NewChoiceButton->SetChoiceText(Choice.ChoiceName);
-		const FText FormattedDescription = AppendMaxHealthDeltaLine(FText::Format(Choice.ChoiceDescription, DescArgs), Choice.MaxHealthDelta);
+		const FText FormattedDescription = AppendMaxHealthDeltaLine(FText::Format(Choice.ChoiceDescription, DescArgs),
+			Choice.HasRandomMaxHealthOutcome() ? 0.f : Choice.MaxHealthDelta);
 		NewChoiceButton->SetChoiceDescription(ConvertLiteralNewlines(FormattedDescription));
 		NewChoiceButton->OnEventChoicePicked.AddUniqueDynamic(this, &UCNF_EventRoomUI::HandleChoiceButtonClicked);
 		NewChoiceButton->SetIsEnabled(bAffordable);

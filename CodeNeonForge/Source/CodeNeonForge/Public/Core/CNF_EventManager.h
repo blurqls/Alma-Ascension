@@ -187,6 +187,6 @@ private:
 	 * 후보가 없으면 NAME_None 반환. */
 	FName PickRandomUnownedRelic();
 
-	/* HealthDelta + PerFloorHealthDeltaIncrease * (CurrentBabelFloor - 1) 계산 */
+	/* 현재 층 기준 FCNF_EventChoice::GetFloorScaledHealthDelta 계산 */
 	float ComputeFloorScaledHealthDelta(const FCNF_EventChoice& Choice) const;
 };

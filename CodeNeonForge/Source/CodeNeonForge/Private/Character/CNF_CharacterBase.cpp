@@ -56,7 +56,7 @@ ACNF_CharacterBase::ACNF_CharacterBase()
 	HealthBarWidgetComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarWidgetComponent"));
 	HealthBarWidgetComponent->SetupAttachment(RootComponent);
 	HealthBarWidgetComponent->SetWidgetSpace(EWidgetSpace::World);
-	HealthBarWidgetComponent->SetDrawSize(FVector2D(120.0f, 34.0f));
+	HealthBarWidgetComponent->SetDrawSize(FVector2D(210.0f, 50.0f));
 	HealthBarWidgetComponent->SetVisibility(false);
 	HealthBarWidgetComponent->SetTintColorAndOpacity(WorldWidgetBloomSafeTint);
 	// 위젯끼리의 그리기 순서(가장 낮음=맨 뒤). 이름/의도가 체력바에 가려지지 않도록
@@ -280,17 +280,17 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 
 	// World space 위젯 평면은 액터 회전을 그대로 따라가므로, 캐릭터가 카메라를 정면으로 보지
 	// 않는 배틀 구도(옆에서 보는 배틀 카메라 등)에서는 위젯이 옆면(얇은 선)으로 보인다.
-	// 매 프레임 위젯 → 카메라 방향으로 다시 회전시켜 항상 카메라를 향하게 한다.
-	const FVector CameraLocation = PC->PlayerCameraManager->GetCameraLocation();
+	// 매 프레임 위젯을 카메라 화면(이미지 평면)과 평행하게 회전시켜 항상 카메라를 향하게 한다.
+	// 카메라 "위치"를 바라보게 하면 원근 카메라에서 화면 가장자리 위젯이 사다리꼴로 비스듬히 보이므로,
+	// 모든 위젯에 카메라 forward의 반대 방향을 동일하게 적용한다.
+	const FRotator FacingCameraPlane = (-PC->PlayerCameraManager->GetCameraRotation().Vector()).Rotation();
 	if (bWantHealthBar)
 	{
-		const FVector HealthBarLocation = HealthBarWidgetComponent->GetComponentLocation();
-		HealthBarWidgetComponent->SetWorldRotation((CameraLocation - HealthBarLocation).Rotation());
+		HealthBarWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
 	if (bWantStatusEffect)
 	{
-		const FVector StatusEffectLocation = StatusEffectWidgetComponent->GetComponentLocation();
-		StatusEffectWidgetComponent->SetWorldRotation((CameraLocation - StatusEffectLocation).Rotation());
+		StatusEffectWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
 
 	// 체력바 위젯 컴포넌트의 실제 월드 위치를 기준점으로 삼는다(이름/의도를 이 위로 N픽셀 올린다).
@@ -321,13 +321,13 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 	{
 		const FVector NameLocation = BaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel);
 		EnemyNameWidgetComponent->SetWorldLocation(NameLocation);
-		EnemyNameWidgetComponent->SetWorldRotation((CameraLocation - NameLocation).Rotation());
+		EnemyNameWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
 	if (bWantIntent)
 	{
 		const FVector IntentLocation = BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel);
 		IntentWidgetComponent->SetWorldLocation(IntentLocation);
-		IntentWidgetComponent->SetWorldRotation((CameraLocation - IntentLocation).Rotation());
+		IntentWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
 }
 

@@ -40,6 +40,17 @@ namespace
 
 		return FText::FromString(BaseText.ToString() + TEXT("\n") + FText::Format(LineFormat, Args).ToString());
 	}
+
+	float ApplyMaxHealthDelta(UAbilitySystemComponent* ASC, float MaxHealthDelta)
+	{
+		const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
+		const float NewMaxHP = FMath::Max(CurMaxHP + MaxHealthDelta, 1.f);
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMaxHP);
+
+		const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP, 0.f, NewMaxHP));
+		return NewMaxHP;
+	}
 }
 
 ACNF_EventManager::ACNF_EventManager()
@@ -296,6 +307,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			const float PenaltyMultiplier = FMath::Pow(FMath::Max(Failure.RetryPenaltyMultiplier, 0.01f), (float)AttemptCount);
 			const int32 AppliedGoldDelta = Choice.bWagerAllGold ? -WagerAmount : FMath::RoundToInt(Failure.GoldDelta * PenaltyMultiplier);
 			const float AppliedHealthDelta = Failure.HealthDelta * PenaltyMultiplier;
+			const float AppliedMaxHealthDelta = Failure.MaxHealthDelta * PenaltyMultiplier;
 			ChoiceRetryAttemptCounts[ChoiceIndex] = AttemptCount + 1;
 
 			if (AppliedGoldDelta != 0)
@@ -303,6 +315,23 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 				{
 					GameInstance->AddGold(AppliedGoldDelta);
+				}
+			}
+
+			float FailureNewMaxHealth = 0.f;
+			if (AppliedMaxHealthDelta != 0.f)
+			{
+				APlayerController* OwningPlayer = UGameplayStatics::GetPlayerController(this, 0);
+				ACNF_CharacterBase* PlayerChar = OwningPlayer ? OwningPlayer->GetPawn<ACNF_CharacterBase>() : nullptr;
+				if (UAbilitySystemComponent* ASC = PlayerChar ? PlayerChar->GetAbilitySystemComponent() : nullptr)
+				{
+					FailureNewMaxHealth = ApplyMaxHealthDelta(ASC, AppliedMaxHealthDelta);
+
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+					{
+						GI->PlayerCurrentHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+						GI->PlayerMaxHP = FailureNewMaxHealth;
+					}
 				}
 			}
 
@@ -360,6 +389,8 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 				ResultArgs.Add(TEXT("chance"), FText::AsNumber(FMath::RoundToInt(EffectiveChance * 100.f)));
 				ResultArgs.Add(TEXT("nextchance"), FText::AsNumber(FMath::RoundToInt(NextEffectiveChance * 100.f)));
 				ResultArgs.Add(TEXT("wager"), FText::AsNumber(WagerAmount));
+				ResultArgs.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(AppliedMaxHealthDelta))));
+				ResultArgs.Add(TEXT("newmaxhp"), FText::AsNumber(FMath::RoundToInt(FailureNewMaxHealth)));
 
 				ActiveEventWidget->ShowResult(FText::Format(Failure.ResultText, ResultArgs), Failure.bAllowRetry);
 			}
@@ -394,12 +425,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 	// MaxHealth를 먼저 적용
 	if (ASC && Choice.MaxHealthDelta != 0.f)
 	{
-		const float CurMaxHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute());
-		const float NewMaxHP = FMath::Max(CurMaxHP + Choice.MaxHealthDelta, 1.f);
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMaxHP);
-
-		const float CurHP = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHP, 0.f, NewMaxHP));
+		ApplyMaxHealthDelta(ASC, Choice.MaxHealthDelta);
 	}
 
 	const float EffectiveHealthDelta = ComputeFloorScaledHealthDelta(Choice);
@@ -735,6 +761,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			ResultArgs.Add(TEXT("wager"), FText::AsNumber(WagerAmount));
 			ResultArgs.Add(TEXT("hp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(EffectiveHealthDelta))));
 			ResultArgs.Add(TEXT("maxhp"), FText::AsNumber(FMath::Abs(FMath::RoundToInt(Choice.MaxHealthDelta))));
+			ResultArgs.Add(TEXT("newmaxhp"), FText::AsNumber(FMath::RoundToInt(ASC ? ASC->GetNumericAttribute(UCNF_AttributeSet::GetMaxHealthAttribute()) : 0.f)));
 			ResultArgs.Add(TEXT("cards"), FText::AsNumber(Choice.CardRemoveCount));
 			ResultArgs.Add(TEXT("relics"), FText::AsNumber(Choice.RelicRemoveCount));
 			ResultArgs.Add(TEXT("exchanged"), FText::AsNumber(ExchangeGainedCardIDs.Num()));
@@ -754,7 +781,8 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			}
 			ResultArgs.Add(TEXT("gainedcards"), FText::FromString(GainedCardsString));
 
-			const FText FormattedResultText = AppendMaxHealthDeltaLine(FText::Format(Choice.SuccessResultText, ResultArgs), Choice.MaxHealthDelta);
+			const FText FormattedResultText = AppendMaxHealthDeltaLine(FText::Format(Choice.SuccessResultText, ResultArgs),
+				Choice.HasRandomMaxHealthOutcome() ? 0.f : Choice.MaxHealthDelta);
 			ActiveEventWidget->ShowResult(FormattedResultText, false);
 		}
 		else
@@ -1238,18 +1266,13 @@ FName ACNF_EventManager::PickRandomUnownedRelic()
 
 float ACNF_EventManager::ComputeFloorScaledHealthDelta(const FCNF_EventChoice& Choice) const
 {
-	if (Choice.PerFloorHealthDeltaIncrease == 0.f)
-	{
-		return Choice.HealthDelta;
-	}
-
 	int32 CurrentFloor = 1;
 	if (UCNF_GameInstance* GameInstance = GetGameInstance<UCNF_GameInstance>())
 	{
 		CurrentFloor = GameInstance->CurrentBabelFloor;
 	}
 
-	return Choice.HealthDelta + Choice.PerFloorHealthDeltaIncrease * FMath::Max(0, CurrentFloor - 1);
+	return Choice.GetFloorScaledHealthDelta(CurrentFloor);
 }
 
 void ACNF_EventManager::EndEvent()

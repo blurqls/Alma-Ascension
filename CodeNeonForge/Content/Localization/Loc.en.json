@@ -594,7 +594,7 @@
       "MonsterName": "Walking Inkpot"
     },
     "TMonster_003": {
-      "MonsterName": "Flying Golden Book"
+      "MonsterName": "Winged Card"
     },
     "TMonster_004": {
       "MonsterName": "Crab"
@@ -619,6 +619,9 @@
     },
     "TMonster_011": {
       "MonsterName": "Bandit Matron"
+    },
+    "TMonster_012": {
+      "MonsterName": "Flying Golden Book"
     },
     "TBoss_001": {
       "MonsterName": "Tome Golem"
@@ -737,11 +740,17 @@
       "Choices": {
         "0": {
           "ChoiceName": "Drink the green potion",
-          "SuccessResultText": "As you drink the green potion, vigor fills your body. Max HP increased to {maxhp}!"
+          "SuccessResultText": "As you drink the green potion, vigor fills your body. Max HP increased to {newmaxhp}!",
+          "FailureOutcome": {
+            "ResultText": "As you drink the green potion, your body grows heavy. Max HP decreased to {newmaxhp}."
+          }
         },
         "1": {
           "ChoiceName": "Drink the red potion",
-          "SuccessResultText": "As you drink the red potion, a wave of nausea washes over you. Max HP decreased by {maxhp}!"
+          "SuccessResultText": "As you drink the red potion, warmth spreads through your body. Max HP increased to {newmaxhp}!",
+          "FailureOutcome": {
+            "ResultText": "As you drink the red potion, a wave of nausea washes over you. Max HP decreased to {newmaxhp}."
+          }
         }
       }
     },
