@@ -204,13 +204,29 @@ namespace
         const FVector2D P0 = CanvasGeo.AbsoluteToLocal(CardTopAbs);
         FVector2D P3 = CanvasGeo.AbsoluteToLocal(AbsCursorPos);
 
-        // 끝점: 적 몬스터 조준 시 몬스터 중심(자석 스냅)
+        // 끝점: 기본적으로 마우스 커서를 부드럽게 계속 추적하여 멈추는 이질감을 없앰 (슬더스 원작 방식)
+        // bSnapArrowToTarget이 true이거나 ArrowMagnetStrength > 0일 때만 적 중심 쪽으로 스냅/유도
         if (TargetEnemy && PC)
         {
-            FVector2D EnemyScreenPos;
-            if (PC->ProjectWorldLocationToScreen(TargetEnemy->GetActorLocation(), EnemyScreenPos, true))
+            const bool bSnap = Widget ? Widget->bSnapArrowToTarget : false;
+            const float MagnetStrength = Widget ? FMath::Clamp(Widget->ArrowMagnetStrength, 0.0f, 1.0f) : 0.0f;
+
+            if (bSnap || MagnetStrength > 0.0f)
             {
-                USlateBlueprintLibrary::ScreenToWidgetLocal(PC->GetWorld(), CanvasGeo, EnemyScreenPos, P3, false);
+                FVector2D EnemyScreenPos;
+                if (PC->ProjectWorldLocationToScreen(TargetEnemy->GetActorLocation(), EnemyScreenPos, true))
+                {
+                    FVector2D EnemyLocalPos;
+                    USlateBlueprintLibrary::ScreenToWidgetLocal(PC->GetWorld(), CanvasGeo, EnemyScreenPos, EnemyLocalPos, false);
+                    if (bSnap)
+                    {
+                        P3 = EnemyLocalPos;
+                    }
+                    else
+                    {
+                        P3 = FMath::Lerp(P3, EnemyLocalPos, MagnetStrength);
+                    }
+                }
             }
         }
 

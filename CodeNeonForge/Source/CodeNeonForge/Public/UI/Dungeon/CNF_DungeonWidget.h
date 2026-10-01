@@ -572,6 +572,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "100.0", ClampMax = "1200.0"))
 	float ArrowArcHeightMax = 420.0f;
 
+	/* 타겟 조준 시 화살표 끝을 적 중심에 강제로 고정(스냅)할지 여부. false(기본값)면 마우스 커서를 부드럽게 계속 추적하여 멈추는 이질감을 제거합니다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow")
+	bool bSnapArrowToTarget = false;
+
+	/* 타겟 조준 시 적 중심으로 부드럽게 끌어당기는 자석 강도 (0.0 = 마우스 커서 100% 추적, 1.0 = 적 중심 완전 고정) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ArrowMagnetStrength = 0.0f;
+
 private:
 	/* ⭐️ 마나 어트리뷰트 변동 델리게이트 바인딩 핸들 (NativeDestruct 수명 주기 안전 언바인딩용) */
 	FDelegateHandle ManaAttributeDelegateHandle;
