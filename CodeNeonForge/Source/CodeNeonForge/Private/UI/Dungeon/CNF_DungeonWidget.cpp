@@ -38,6 +38,7 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UnrealClient.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/Texture2D.h"
 #include "CodeNeonForge.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Styling/SlateBrush.h"
@@ -49,6 +50,18 @@ UCNF_DungeonWidget::UCNF_DungeonWidget(const FObjectInitializer& ObjectInitializ
     if (CardListPopupFinder.Succeeded())
     {
         CardListPopupClass = CardListPopupFinder.Class;
+    }
+
+    static ConstructorHelpers::FObjectFinder<UTexture2D> DefaultArrowHead(TEXT("/Game/Art/Icons/Arrow.Arrow"));
+    if (DefaultArrowHead.Succeeded())
+    {
+        ArrowHeadTexture = DefaultArrowHead.Object;
+    }
+
+    static ConstructorHelpers::FObjectFinder<UTexture2D> DefaultArrowDot(TEXT("/Game/Art/Icons/Widget/AutoBattle_Ring.AutoBattle_Ring"));
+    if (DefaultArrowDot.Succeeded())
+    {
+        ArrowDotTexture = DefaultArrowDot.Object;
     }
 }
 
@@ -84,16 +97,20 @@ namespace
         }
     }
 
-    void EnsureArrowWidgets(UCanvasPanel* Canvas)
+    void EnsureArrowWidgets(UCNF_DungeonWidget* Widget, UCanvasPanel* Canvas)
     {
         if (!Canvas) return;
 
         EnsureArrowTextures();
 
+        UTexture2D* DotTex = (Widget && Widget->ArrowDotTexture) ? Widget->ArrowDotTexture.Get() : CachedArrowDotTexture.Get();
+        UTexture2D* HeadTex = (Widget && Widget->ArrowHeadTexture) ? Widget->ArrowHeadTexture.Get() : CachedArrowHeadTexture.Get();
+        const int32 DesiredSegments = Widget ? FMath::Clamp(Widget->NumArrowSegments, 4, 32) : NUM_ARROW_SEGMENTS;
+
         FSlateBrush DotBrush;
-        if (CachedArrowDotTexture.IsValid())
+        if (DotTex)
         {
-            DotBrush.SetResourceObject(CachedArrowDotTexture.Get());
+            DotBrush.SetResourceObject(DotTex);
             DotBrush.DrawAs = ESlateBrushDrawType::Image;
         }
         else
@@ -104,7 +121,7 @@ namespace
             DotBrush.TintColor = FSlateColor(FLinearColor::White);
         }
 
-        while (ArrowSegmentPool.Num() < NUM_ARROW_SEGMENTS)
+        while (ArrowSegmentPool.Num() < DesiredSegments)
         {
             UImage* Seg = NewObject<UImage>(Canvas);
             Seg->SetBrush(DotBrush);
@@ -113,12 +130,24 @@ namespace
             ArrowSegmentPool.Add(Seg);
         }
 
+        // 동적으로 텍스처가 변경되었을 경우 브러시 갱신
+        for (int32 i = 0; i < ArrowSegmentPool.Num(); ++i)
+        {
+            if (UImage* Seg = ArrowSegmentPool[i].Get())
+            {
+                if (Seg->GetBrush().GetResourceObject() != DotTex)
+                {
+                    Seg->SetBrush(DotBrush);
+                }
+            }
+        }
+
         if (!ArrowHeadImage.IsValid())
         {
             UImage* Head = NewObject<UImage>(Canvas);
-            if (CachedArrowHeadTexture.IsValid())
+            if (HeadTex)
             {
-                Head->SetBrushFromTexture(CachedArrowHeadTexture.Get(), false);
+                Head->SetBrushFromTexture(HeadTex, false);
             }
             else
             {
@@ -130,6 +159,13 @@ namespace
             Head->SetVisibility(ESlateVisibility::Collapsed);
             Canvas->AddChild(Head);
             ArrowHeadImage = Head;
+        }
+        else if (UImage* Head = ArrowHeadImage.Get())
+        {
+            if (HeadTex && Head->GetBrush().GetResourceObject() != HeadTex)
+            {
+                Head->SetBrushFromTexture(HeadTex, false);
+            }
         }
     }
 
@@ -149,7 +185,7 @@ namespace
         }
     }
 
-    void UpdateTargetingArrow(ACNF_PlayerController* PC, const FVector2D& AbsCursorPos, UCanvasPanel* Canvas, ACNF_CharacterBase* TargetEnemy)
+    void UpdateTargetingArrow(UCNF_DungeonWidget* Widget, ACNF_PlayerController* PC, const FVector2D& AbsCursorPos, UCanvasPanel* Canvas, ACNF_CharacterBase* TargetEnemy)
     {
         if (!Canvas || !ActiveTargetingCard.IsValid())
         {
@@ -157,7 +193,7 @@ namespace
             return;
         }
 
-        EnsureArrowWidgets(Canvas);
+        EnsureArrowWidgets(Widget, Canvas);
 
         // 1. 시작점: 카드 상단 중앙 좌표
         const FGeometry& CardGeo = ActiveTargetingCard->GetCachedGeometry();
@@ -182,26 +218,34 @@ namespace
         const float Dist = Delta.Size();
 
         // 4. 3차 베지어 제어점 (자연스럽게 위로 솟아오르는 곡선 아치)
-        const float ArcHeight = FMath::Clamp(FMath::Abs(Delta.Y) * 0.45f + 120.f, 150.f, 420.f);
+        const float ArcMin = Widget ? Widget->ArrowArcHeightMin : 150.0f;
+        const float ArcMax = Widget ? Widget->ArrowArcHeightMax : 420.0f;
+        const float ArcHeight = FMath::Clamp(FMath::Abs(Delta.Y) * 0.45f + 120.f, ArcMin, ArcMax);
         const FVector2D P1 = P0 + FVector2D(Delta.X * 0.15f, -ArcHeight * 0.85f);
         const FVector2D P2 = P3 + FVector2D(-Delta.X * 0.15f, -ArcHeight * 0.35f);
 
         const bool bLockedOn = (TargetEnemy != nullptr);
         // 적 타겟 조준 시: 네온 레드/오렌지(공격 락온), 일반 조준 시: 사이버 네온 시안
-        const FLinearColor BaseColor = bLockedOn ? FLinearColor(1.0f, 0.22f, 0.08f, 1.0f) : FLinearColor(0.0f, 0.85f, 1.0f, 1.0f);
+        const FLinearColor DefaultCol = Widget ? Widget->ArrowDefaultColor : FLinearColor(0.0f, 0.85f, 1.0f, 1.0f);
+        const FLinearColor LockedOnCol = Widget ? Widget->ArrowLockedOnColor : FLinearColor(1.0f, 0.22f, 0.08f, 1.0f);
+        const FLinearColor BaseColor = bLockedOn ? LockedOnCol : DefaultCol;
+
+        const int32 SegmentsCount = Widget ? FMath::Clamp(Widget->NumArrowSegments, 4, 32) : NUM_ARROW_SEGMENTS;
+        const float MinDot = Widget ? Widget->ArrowMinDotSize : 8.0f;
+        const float MaxDot = Widget ? Widget->ArrowMaxDotSize : 24.0f;
 
         // 5. 점선 세그먼트 (카드에서 마우스로 갈수록 점진적 확대)
-        for (int32 i = 0; i < NUM_ARROW_SEGMENTS; ++i)
+        for (int32 i = 0; i < SegmentsCount; ++i)
         {
             if (i >= ArrowSegmentPool.Num()) break;
             UImage* Seg = ArrowSegmentPool[i].Get();
             if (!Seg) continue;
 
-            const float T = (float)(i + 1) / (float)(NUM_ARROW_SEGMENTS + 1);
+            const float T = (float)(i + 1) / (float)(SegmentsCount + 1);
             const float U = 1.0f - T;
 
             const FVector2D Pt = (U * U * U) * P0 + (3.f * U * U * T) * P1 + (3.f * U * T * T) * P2 + (T * T * T) * P3;
-            const float DotSize = FMath::Lerp(8.0f, 24.0f, T);
+            const float DotSize = FMath::Lerp(MinDot, MaxDot, T);
             const float Alpha = FMath::Lerp(0.35f, 0.95f, T);
 
             if (UCanvasPanelSlot* SegSlot = Cast<UCanvasPanelSlot>(Seg->Slot))
@@ -219,6 +263,15 @@ namespace
             Seg->SetVisibility(ESlateVisibility::HitTestInvisible);
         }
 
+        // 혹시 풀에 더 많은 세그먼트가 남아있다면 숨김 처리
+        for (int32 i = SegmentsCount; i < ArrowSegmentPool.Num(); ++i)
+        {
+            if (UImage* ExtraSeg = ArrowSegmentPool[i].Get())
+            {
+                ExtraSeg->SetVisibility(ESlateVisibility::Collapsed);
+            }
+        }
+
         // 6. 화살촉 머리 (Arrow Head)
         if (UImage* Head = ArrowHeadImage.Get())
         {
@@ -226,7 +279,10 @@ namespace
             const float AngleRad = FMath::Atan2(Tangent.Y, Tangent.X);
             const float AngleDeg = FMath::RadiansToDegrees(AngleRad);
 
-            const float HeadSize = bLockedOn ? 46.0f : 38.0f;
+            const float HeadDefaultSize = Widget ? Widget->ArrowHeadSize : 38.0f;
+            const float HeadLockedSize = Widget ? Widget->ArrowHeadLockedOnSize : 46.0f;
+            const float HeadSize = bLockedOn ? HeadLockedSize : HeadDefaultSize;
+
             if (UCanvasPanelSlot* HeadSlot = Cast<UCanvasPanelSlot>(Head->Slot))
             {
                 HeadSlot->SetAnchors(FAnchors(0.f, 0.f));
@@ -1538,6 +1594,16 @@ void UCNF_DungeonWidget::HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber
     {
         // 내 턴이 아니면 진행 중이던 오토 타이머를 정리 (적 턴 중 오작동 방지).
         StopAutoPlayTimers();
+
+        // 🛡️ [BUG-02] 적 턴 전환 시 조준 중이던 슬더스 화살표 및 드래그 잔류 완전 정리
+        if (FSlateApplication::IsInitialized())
+        {
+            FSlateApplication::Get().CancelDragDrop();
+        }
+        bIsCardDragging = false;
+        CurrentDragTarget = nullptr;
+        ActiveTargetingCard = nullptr;
+        HideTargetingArrow();
     }
 
     UE_LOG(LogCNF, Log, TEXT("[DungeonWidget] HandleTurnChanged: PlayerTurn=%s, Round=%d ➔ EndTurnButton 활성화=%s"),
@@ -1547,6 +1613,16 @@ void UCNF_DungeonWidget::HandleTurnChanged(bool bIsPlayerTurn, int32 RoundNumber
 void UCNF_DungeonWidget::HandleBattleFinished(bool bIsPlayerVictory, FCNF_BattleReward RewardData)
 {
     StopAutoPlayTimers();
+
+    // 🛡️ [BUG-02] 전투 종료 시 (승리/패배) 조준 중이던 슬더스 화살표 및 드래그 잔류 완전 정리
+    if (FSlateApplication::IsInitialized())
+    {
+        FSlateApplication::Get().CancelDragDrop();
+    }
+    bIsCardDragging = false;
+    CurrentDragTarget = nullptr;
+    ActiveTargetingCard = nullptr;
+    HideTargetingArrow();
 
     if (CachedBattleManager.IsValid())
     {
@@ -1613,7 +1689,7 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
         bTargetingArrowVisible = true;
         if (CardHandCanvas)
         {
-            EnsureArrowWidgets(CardHandCanvas);
+            EnsureArrowWidgets(this, CardHandCanvas);
         }
 
         if (DraggedCard)
@@ -1891,7 +1967,7 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
     // 🎯 슬더스 스타일 3차 베지어 타겟팅 화살표 갱신
     if (bTargetingArrowVisible && ActiveTargetingCard.IsValid() && CardHandCanvas)
     {
-        UpdateTargetingArrow(PC, AbsCursorPos, CardHandCanvas, CurrentDragTarget);
+        UpdateTargetingArrow(this, PC, AbsCursorPos, CardHandCanvas, CurrentDragTarget);
     }
     else
     {

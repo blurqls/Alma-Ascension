@@ -38,6 +38,25 @@ void UCNF_SettingsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		GConfig->GetBool(GCNF_GameplaySection, TEXT("AICorrectionMode"), bAICorrectionModeEnabled, GGameUserSettingsIni);
 	}
 
+	// 🛡️ [BUG-09] 월드 전이(새 층/새 레벨 로드) 시 FastMode 2배속 및 오디오 세팅 자동 재적용
+	FWorldDelegates::OnPostWorldInitialization.AddWeakLambda(this, [this](UWorld* World, const UWorld::InitializationValues)
+	{
+		if (World && (World->WorldType == EWorldType::Game || World->WorldType == EWorldType::PIE))
+		{
+			ApplyFastModeSettings();
+			ApplyAudioSettings();
+		}
+	});
+
+	// 🛡️ 게임인스턴스 AI 보정 모드 동기화
+	if (UWorld* World = GetWorld())
+	{
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+		{
+			GI->bEnableAICorrectionMode = bAICorrectionModeEnabled;
+		}
+	}
+
 	ApplyAudioSettings();
 	ApplyFastModeSettings();
 }
@@ -155,33 +174,27 @@ void UCNF_SettingsSubsystem::ApplyAudioSettings()
 	const float NormalizedBGM = BGMVolume;
 	const float NormalizedSFX = SFXVolume;
 
-	// 3. SoundMix / SoundClass 에셋 로드 (최초 1회만 로드 시도 후 멤버 캐싱하여 슬라이더 드래그 시 히치/프리징 방지)
-	static bool bAudioAssetsLookupAttempted = false;
-	if (!bAudioAssetsLookupAttempted)
+	// 3. SoundMix / SoundClass 에셋 로드 (멤버 캐싱하여 슬라이더 드래그 시 히치 방지)
+	if (!CachedSoundMix)
 	{
-		bAudioAssetsLookupAttempted = true;
-
+		CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
 		if (!CachedSoundMix)
 		{
-			CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Audio/SM_Master.SM_Master")));
-			if (!CachedSoundMix)
-			{
-				CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
-			}
+			CachedSoundMix = Cast<USoundMix>(StaticLoadObject(USoundMix::StaticClass(), nullptr, TEXT("/Game/Sound/SM_Master.SM_Master")));
 		}
+	}
 
-		if (!CachedSC_Master)
-		{
-			CachedSC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
-		}
-		if (!CachedSC_BGM)
-		{
-			CachedSC_BGM = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
-		}
-		if (!CachedSC_SFX)
-		{
-			CachedSC_SFX = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
-		}
+	if (!CachedSC_Master)
+	{
+		CachedSC_Master = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_Master.SC_Master")));
+	}
+	if (!CachedSC_BGM)
+	{
+		CachedSC_BGM = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_BGM.SC_BGM")));
+	}
+	if (!CachedSC_SFX)
+	{
+		CachedSC_SFX = Cast<USoundClass>(StaticLoadObject(USoundClass::StaticClass(), nullptr, TEXT("/Game/Audio/SC_SFX.SC_SFX")));
 	}
 
 	if (CachedSoundMix)

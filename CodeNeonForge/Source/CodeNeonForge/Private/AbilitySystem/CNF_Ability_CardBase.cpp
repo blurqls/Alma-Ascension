@@ -83,7 +83,7 @@ bool UCNF_Ability_CardBase::CanActivateAbility(
 	const ACNF_CharacterBase* Caster = Cast<ACNF_CharacterBase>(ActorInfo->AvatarActor.Get());
 	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
 	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
-	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+	const int32 EffectiveCost = bBypassHandRollback ? 0 : CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
 
 	const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 	return CurrentMana >= static_cast<float>(EffectiveCost);
@@ -112,7 +112,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 	const ACNF_CharacterBase* Caster = GetCasterCharacter();
 	const int32 TimesDamaged = Caster ? Caster->GetTimesDamagedThisCombat() : 0;
 	const int32 TurnCardsPlayed = BM ? BM->TurnCardsPlayedCount : 0;
-	const int32 EffectiveCost = CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
+	const int32 EffectiveCost = bBypassHandRollback ? 0 : CurrentCardData.GetEffectiveEnergyCost(bIsUpgraded, TimesDamaged, TurnCardsPlayed, EffectiveEnc);
 
 	// 이번 턴 카드 사용 횟수 가산 (코스트 계산 후 가산하여 CheckCost와의 일관성 보장)
 	if (BM)
@@ -170,23 +170,29 @@ void UCNF_Ability_CardBase::EndAbility(
 	bool bReplicateEndAbility,
 	bool bWasCancelled)
 {
-	// 🛡️ 직전 시전의 지연 이펙트/델리게이트 정리:
-	// 취소 시뿐만 아니라 정상 완료 시에도 혹시 남아있을 수 있는 델리게이트와 대기 목록을 항상 안전하게 정리
-	if (AttackImpactDelegateHandle.IsValid())
-	{
-		if (ACNF_CharacterBase* Caster = GetCasterCharacter())
-		{
-			Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
-		}
-		AttackImpactDelegateHandle.Reset();
-	}
-
-	PendingEffectLocations.Reset();
-	PendingHitTargets.Reset();
-	PendingCameraShakeIntensities.Reset();
-
 	if (bWasCancelled)
 	{
+		// 🛡️ 취소된 경우에만 대기열 등록 타깃들의 피격 카운터를 해소하고 즉시 정리
+		if (AttackImpactDelegateHandle.IsValid())
+		{
+			if (ACNF_CharacterBase* Caster = GetCasterCharacter())
+			{
+				Caster->OnAttackImpact.Remove(AttackImpactDelegateHandle);
+			}
+			AttackImpactDelegateHandle.Reset();
+		}
+
+		for (const TWeakObjectPtr<ACNF_CharacterBase>& WeakTarget : PendingHitTargets)
+		{
+			if (ACNF_CharacterBase* Target = WeakTarget.Get())
+			{
+				Target->NotifyHitReceived();
+			}
+		}
+		PendingHitTargets.Reset();
+		PendingEffectLocations.Reset();
+		PendingCameraShakeIntensities.Reset();
+
 		if (!bAbilityCommitted && !bBypassHandRollback)
 		{
 			if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
@@ -483,6 +489,8 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	const float TargetBlock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 
 	const float FinalDamage = FMath::Max(0.0f, TotalDamage - TargetBlock);
+	const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
+	const float ActualHealthDamage = FMath::Min(CurrentHealth, FinalDamage);
 
 	if (DamageEffectClass)
 	{
@@ -498,7 +506,6 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	{
 		const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
-		const float CurrentHealth = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
 	}
 
@@ -510,7 +517,7 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 		QueueCameraShake(ShakeIntensity);
 	}
 
-	return FinalDamage;
+	return ActualHealthDamage;
 }
 
 void UCNF_Ability_CardBase::ApplyBlockToSelf(

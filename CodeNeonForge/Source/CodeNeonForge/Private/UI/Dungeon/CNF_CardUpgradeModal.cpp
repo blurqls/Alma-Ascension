@@ -390,11 +390,14 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	const int32 TargetIndex = SelectedDeckIndex;
 	SelectedDeckIndex = INDEX_NONE;
 
-	// 🛡️ 서버 RPC를 통해 서버 권한으로 마스터 덱/세이브 동기화 수행
+	// 🛡️ 캠프파이어 노드일 때만 서버 RPC 호출, 이벤트/기타 모달에서는 로컬 덱 컴포넌트 및 GI 직접 갱신
 	APlayerController* OwningPC = GetOwningPlayer();
-	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(OwningPC))
+	ACNF_PlayerController* CNFPC = Cast<ACNF_PlayerController>(OwningPC);
+	const bool bIsCampfire = CNFPC && CNFPC->IsPlayerInActiveCampfireNode();
+
+	if (bIsCampfire)
 	{
-		PC->Server_ExecuteCampfireUpgrade(TargetIndex);
+		CNFPC->Server_ExecuteCampfireUpgrade(TargetIndex);
 	}
 	else
 	{

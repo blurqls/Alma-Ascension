@@ -43,12 +43,17 @@ void ACNF_AIController::OnPossess(APawn* InPawn)
 
 void ACNF_AIController::OnUnPossess()
 {
-	// 🛡️ 몬스터가 피격 노티파이 전에 사망/빙의 해제될 때 플레이어에게 유령 피격 이펙트/사운드/카메라 셰이크를 발동시키지 않고 델리게이트만 안전 해제
+	// 🛡️ 몬스터가 피격 노티파이 전에 사망/빙의 해제될 때 플레이어의 대기 중인 지연 피격 예약 카운터를 안전하게 해소
 	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(GetPawn()))
 	{
 		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
 	}
 	AttackImpactDelegateHandle.Reset();
+
+	if (ACNF_CharacterBase* Target = PendingHitTarget.Get())
+	{
+		Target->NotifyHitReceived();
+	}
 	PendingHitTarget.Reset();
 
 	Super::OnUnPossess();
@@ -56,12 +61,17 @@ void ACNF_AIController::OnUnPossess()
 
 void ACNF_AIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// 🛡️ 컨트롤러 소멸 시 잔류 델리게이트 및 타겟 포인터 안전 정리
+	// 🛡️ 컨트롤러 소멸 시 잔류 델리게이트 및 타겟 포인터 피격 카운터 안전 정리
 	if (ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(GetPawn()))
 	{
 		SelfChar->OnAttackImpact.Remove(AttackImpactDelegateHandle);
 	}
 	AttackImpactDelegateHandle.Reset();
+
+	if (ACNF_CharacterBase* Target = PendingHitTarget.Get())
+	{
+		Target->NotifyHitReceived();
+	}
 	PendingHitTarget.Reset();
 
 	Super::EndPlay(EndPlayReason);
@@ -224,7 +234,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 {
 	APawn* ControlledPawn = GetPawn();
 	ACNF_CharacterBase* SelfChar = Cast<ACNF_CharacterBase>(ControlledPawn);
-	if (!SelfChar)
+	if (!SelfChar || !SelfChar->IsAlive())
 	{
 		return;
 	}

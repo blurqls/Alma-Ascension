@@ -178,7 +178,7 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 
 	// 🛡️ 턴 및 전투 진행 상태 검증
 	ACNF_BattleManager* BM = GetBattleManager();
-	if (!BM || BM->bBattleFinished || !BM->bIsPlayerTurn)
+	if (!BM || BM->bBattleFinished || !BM->bIsPlayerTurn || BM->CurrentBattleState != ECNF_BattleState::PlayerTurn)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility: 플레이어 턴이 아니거나 전투가 종료되어 카드 시전 거부"));
 		return;
@@ -360,7 +360,7 @@ bool ACNF_PlayerController::Server_UsePotion_Validate(int32 SlotIndex, ACNF_Char
 void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACNF_CharacterBase* TargetChar)
 {
 	ACNF_BattleManager* BM = GetBattleManager();
-	if (!BM || !BM->bIsPlayerTurn || BM->bBattleFinished)
+	if (!BM || !BM->bIsPlayerTurn || BM->bBattleFinished || BM->CurrentBattleState != ECNF_BattleState::PlayerTurn)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion: 플레이어 턴이 아니거나 전투가 종료됨"));
 		return;
@@ -548,6 +548,13 @@ bool ACNF_PlayerController::Server_PurchaseShopCard_Validate(FName CardID, int32
 
 void ACNF_PlayerController::Server_PurchaseShopCard_Implementation(FName CardID, int32 Price)
 {
+	// 🛡️ [SEC-03] 전투 중 원격 상점 구매 방어: 활성 상점 노드 상태 검증
+	if (!IsPlayerInActiveShopNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 상점 카드 구매 거부: 활성 상점 노드가 아님"));
+		return;
+	}
+
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
 	if (!GI)
@@ -619,10 +626,24 @@ bool ACNF_PlayerController::Server_PurchaseShopRelic_Validate(FName RelicID, int
 
 void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicID, int32 Price)
 {
+	// 🛡️ [SEC-03] 전투 중 원격 상점 구매 방어: 활성 상점 노드 상태 검증
+	if (!IsPlayerInActiveShopNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 상점 성유물 구매 거부: 활성 상점 노드가 아님"));
+		return;
+	}
+
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
 	if (!GI)
 	{
+		return;
+	}
+
+	// 🛡️ [SEC-04] 이미 소지한 성유물 중복 구매 원천 방어
+	if (GI->AcquiredRelicIDs.Contains(RelicID))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 성유물 구매 거부: 이미 보유 중인 성유물 (%s)"), *RelicID.ToString());
 		return;
 	}
 
@@ -695,6 +716,13 @@ bool ACNF_PlayerController::Server_PurchaseShopPotion_Validate(FName PotionID, i
 
 void ACNF_PlayerController::Server_PurchaseShopPotion_Implementation(FName PotionID, int32 Price)
 {
+	// 🛡️ [SEC-03] 전투 중 원격 상점 구매 방어: 활성 상점 노드 상태 검증
+	if (!IsPlayerInActiveShopNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 상점 물약 구매 거부: 활성 상점 노드가 아님"));
+		return;
+	}
+
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
 	if (!GI)
@@ -759,6 +787,13 @@ bool ACNF_PlayerController::Server_PurchaseCardRemoval_Validate(FName CardID, in
 
 void ACNF_PlayerController::Server_PurchaseCardRemoval_Implementation(FName CardID, int32 Price)
 {
+	// 🛡️ [SEC-03] 전투 중 원격 상점 구매 방어: 활성 상점 노드 상태 검증
+	if (!IsPlayerInActiveShopNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 상점 카드 제거 거부: 활성 상점 노드가 아님"));
+		return;
+	}
+
 	UWorld* World = GetWorld();
 	UCNF_GameInstance* GI = World ? Cast<UCNF_GameInstance>(World->GetGameInstance()) : nullptr;
 	if (!GI || GI->CachedShopStock.bCardRemovalPurchased)
@@ -806,6 +841,13 @@ bool ACNF_PlayerController::Server_ExecuteCampfireRest_Validate()
 
 void ACNF_PlayerController::Server_ExecuteCampfireRest_Implementation()
 {
+	// 🛡️ [SEC-01] 활성 휴식터 노드 검증
+	if (!IsPlayerInActiveCampfireNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ExecuteCampfireRest 거부: 활성 휴식터 노드가 아님"));
+		return;
+	}
+
 	ACNF_NodeManager* NM = GetNodeManager();
 	if (!NM || !NM->IsAwaitingCampfireAction())
 	{
@@ -884,6 +926,13 @@ bool ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Validate(int32 DeckInd
 
 void ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Implementation(int32 DeckIndex)
 {
+	// 🛡️ [SEC-01] 활성 휴식터 노드 검증
+	if (!IsPlayerInActiveCampfireNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ExecuteCampfireUpgrade 거부: 활성 휴식터 노드가 아님"));
+		return;
+	}
+
 	ACNF_NodeManager* NM = GetNodeManager();
 	if (!NM || !NM->IsAwaitingCampfireAction())
 	{
@@ -896,6 +945,24 @@ void ACNF_PlayerController::Server_ExecuteCampfireUpgrade_Implementation(int32 D
 	if (!GI || !GI->MasterDeckCardIDs.IsValidIndex(DeckIndex))
 	{
 		return;
+	}
+
+	// 🛡️ [SEC-05] 이미 강화된 카드의 무한 제련 방어 안전 검증
+	const FName TargetCardID = GI->MasterDeckCardIDs[DeckIndex];
+	FName BaseCardID;
+	bool bIsAlreadyUpgraded = false;
+	int32 CurrentUpgradeLevel = 0;
+	FCNF_CardDataRow::ParseCardID(TargetCardID, BaseCardID, bIsAlreadyUpgraded, CurrentUpgradeLevel);
+
+	if (bIsAlreadyUpgraded)
+	{
+		UDataTable* CardTable = GI->GetCardDataTable();
+		const FCNF_CardDataRow* Row = CardTable ? CardTable->FindRow<FCNF_CardDataRow>(BaseCardID, TEXT("ServerUpgradeImpl")) : nullptr;
+		if (!Row || !Row->bAllowInfiniteUpgrade)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] 카드 제련 거부: 이미 강화된 카드 (%s)"), *TargetCardID.ToString());
+			return;
+		}
 	}
 
 	NM->ConsumeCampfireAction();
@@ -926,6 +993,13 @@ bool ACNF_PlayerController::Server_FinishCampfire_Validate()
 
 void ACNF_PlayerController::Server_FinishCampfire_Implementation()
 {
+	// 🛡️ [SEC-01] 활성 휴식터 노드 검증: 전투/보스전 중 무단 완료 호출로 인한 방 스킵 원천 차단
+	if (!IsPlayerInActiveCampfireNode())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_FinishCampfire 거부: 활성 휴식터 노드가 아님"));
+		return;
+	}
+
 	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 휴식터 종료 통보 수신 ➔ 노드 해결 통보"));
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{

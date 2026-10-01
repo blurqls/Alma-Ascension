@@ -89,6 +89,8 @@ bool UCNF_SaveGameSubsystem::CanAccessSaveSlot()
 		if (!CurrentId.IsEmpty())
 		{
 			bSaveSlotResolved = false; // Steam 계정 슬롯으로 재바인딩 허용
+			ResolveSaveSlot();
+			LoadGameFromSlot(); // 🛡️ [BUG-04] 기존 계정 세이브를 먼저 메모리로 로드하여 덮어쓰기 파괴 방지!
 		}
 	}
 
@@ -252,9 +254,11 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 
 		if (!bIsValid)
 		{
-			if (CurrentSaveData->ChecksumHash.IsEmpty())
+			// 🛡️ [SEC-06] 레거시 구버전 호환은 SaveDataVersion <= 0 인 경우에만 허용하여 공백 체크섬 변조 우회 원천 차단
+			if (CurrentSaveData->ChecksumHash.IsEmpty() && CurrentSaveData->SaveDataVersion <= 0)
 			{
-				UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] ℹ️ 이전 버전(레거시) 세이브 데이터 감지. 안전성 검증 및 신규 체크섬을 발급합니다."));
+				UE_LOG(LogCNF, Log, TEXT("[SaveGameSubsystem] ℹ️ 이전 버전(v0 레거시) 세이브 데이터 감지. 안전성 검증 및 신규 체크섬을 발급합니다."));
+				CurrentSaveData->SaveDataVersion = 1;
 			}
 			else
 			{
@@ -530,6 +534,10 @@ int32 UCNF_SaveGameSubsystem::GetNPCAffinity(FName NPCID) const
 
 	if (!CurrentSaveData)
 	{
+		if (bWriteBlocked)
+		{
+			return 0; // 🛡️ 이미 로드 실패/차단된 상태라면 반복 디스크 로드 차단
+		}
 		const_cast<UCNF_SaveGameSubsystem*>(this)->LoadGameFromSlot();
 	}
 

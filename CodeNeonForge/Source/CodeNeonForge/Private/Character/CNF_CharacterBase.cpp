@@ -1100,7 +1100,10 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 {
 	ActiveTurnBuffs.Empty();
 	TimesDamagedThisCombat = 0;
-	bDeathHandled = false;
+	if (IsAlive())
+	{
+		bDeathHandled = false;
+	}
 
 	if (AbilitySystemComponent)
 	{

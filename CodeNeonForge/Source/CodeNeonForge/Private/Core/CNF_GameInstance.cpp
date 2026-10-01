@@ -355,9 +355,39 @@ void UCNF_GameInstance::SaveRunProgress()
 // ─────────────────────────────────────────────────────────────────────────────
 void UCNF_GameInstance::LoadSession()
 {
-	// SaveGameSubsystem::Initialize() 에서 LoadGameFromSlot() 자동 호출됨
-	ensureMsgf(GetSubsystem<UCNF_SaveGameSubsystem>() != nullptr,
-		TEXT("CNF_GameInstance::LoadSession: SaveGameSubsystem을 찾을 수 없습니다."));
+	UCNF_SaveGameSubsystem* SaveSub = GetSubsystem<UCNF_SaveGameSubsystem>();
+	if (!SaveSub)
+	{
+		return;
+	}
+
+	if (!SaveSub->CurrentSaveData)
+	{
+		SaveSub->LoadGameFromSlot();
+	}
+
+	const UCNF_SaveGame* SaveData = SaveSub->CurrentSaveData;
+	if (SaveData && SaveData->bHasSavedRun && (SaveData->SavedPlayerHealth > 0.0f))
+	{
+		CurrentBabelFloor   = SaveData->SavedBabelFloor;
+		AscensionLevel      = SaveData->SavedAscensionLevel;
+		PlayerGold          = SaveData->SavedGold;
+		MasterDeckCardIDs   = SaveData->SavedMasterDeckCardIDs;
+		AcquiredRelicIDs    = SaveData->SavedAcquiredRelicIDs;
+		AcquiredPotionIDs   = SaveData->SavedAcquiredPotionIDs;
+		SelectedDeckIndex   = SaveData->SavedSelectedDeckIndex;
+		SelectedCharacterID = !SaveData->SavedSelectedCharacterID.IsNone() ? SaveData->SavedSelectedCharacterID : FName("OA");
+		ActiveTimedRelics   = SaveData->SavedActiveTimedRelics;
+
+		if (SaveData->SavedPlayerMaxHealth > 0.0f)
+		{
+			PlayerMaxHP = SaveData->SavedPlayerMaxHealth;
+			PlayerCurrentHP = FMath::Clamp(SaveData->SavedPlayerHealth, 0.0f, PlayerMaxHP);
+		}
+
+		UE_LOG(LogCNF, Log, TEXT("[GameInstance] LoadSession 완료: 런 체크포인트 복원 (Floor=%d, Gold=%d, HP=%.0f/%.0f)"),
+			CurrentBabelFloor, PlayerGold, PlayerCurrentHP, PlayerMaxHP);
+	}
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

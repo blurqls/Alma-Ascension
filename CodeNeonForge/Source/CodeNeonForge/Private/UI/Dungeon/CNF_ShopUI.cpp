@@ -584,6 +584,10 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 				return;
 			}
 
+			if (ClickedCard)
+			{
+				ClickedCard->SetIsEnabled(false);
+			}
 			if (Entry.BuyButton.IsValid())
 			{
 				Entry.BuyButton->SetIsEnabled(false);
@@ -638,6 +642,10 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 							FCNF_ShopCardEntry& E = WeakThis->ActiveCardEntries[EntryIdx];
 							if (!E.bSoldOut)
 							{
+								if (E.CardWidget.IsValid())
+								{
+									E.CardWidget->SetIsEnabled(true);
+								}
 								if (E.PriceText.IsValid())
 								{
 									E.PriceText->SetText(FText::Format(NSLOCTEXT("Shop", "PriceFormat", "{0} G"), FText::AsNumber(E.Price)));
@@ -651,9 +659,16 @@ void UCNF_ShopUI::HandleShopCardClicked(UCNF_CardWidget* ClickedCard)
 						}
 					}, 1.2f, false);
 				}
-				else if (Entry.BuyButton.IsValid())
+				else
 				{
-					Entry.BuyButton->SetIsEnabled(true);
+					if (ClickedCard)
+					{
+						ClickedCard->SetIsEnabled(true);
+					}
+					if (Entry.BuyButton.IsValid())
+					{
+						Entry.BuyButton->SetIsEnabled(true);
+					}
 				}
 			}
 			break;
@@ -749,6 +764,12 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 			UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 이미 품절된 상품 (%s)"), *RelicID.ToString());
 			return ECNF_ShopPurchaseResult::Failed;
 		}
+	}
+
+	if (GI->AcquiredRelicIDs.Contains(RelicID))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 성유물 구매 실패: 이미 보유한 성유물 (%s)"), *RelicID.ToString());
+		return ECNF_ShopPurchaseResult::Failed;
 	}
 
 	if (!GI->TrySpendGold(Price))
@@ -1040,7 +1061,7 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 	ActiveRemovalModal = nullptr;
 
 	UCNF_GameInstance* GI = GetCNFGameInstance();
-	if (!GI)
+	if (!GI || GI->CachedShopStock.bCardRemovalPurchased)
 	{
 		return;
 	}

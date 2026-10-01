@@ -26,6 +26,7 @@ class UCNF_DungeonStatusBar;
 class UPanelWidget;
 class UPanelSlot;
 class FViewport;
+class UTexture2D;
 struct FOnAttributeChangeData;
 
 /* 오토 전투 "두뇌"가 내리는 한 번의 판단 결과. */
@@ -499,6 +500,53 @@ protected:
 	// 화면 하단 카드의 Y축 기본 오프셋 보정 (음수일수록 위로 올라와 하단 잘림 방지)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	float HandBaseYOffset = -25.0f;
+
+public:
+	// ─── 슬더스 스타일 타겟팅 화살표 설정 (Targeting Arrow Settings) ───
+
+	/* 화살촉(머리) 텍스처 에셋 (미지정 시 /Game/Art/Icons/Arrow 기본 사용) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow")
+	TObjectPtr<class UTexture2D> ArrowHeadTexture;
+
+	/* 화살표 몸통 점(도트) 텍스처 에셋 (미지정 시 /Game/Art/Icons/Widget/AutoBattle_Ring 기본 사용) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow")
+	TObjectPtr<class UTexture2D> ArrowDotTexture;
+
+	/* 기본 조준 시 화살표 색상 (사이버 네온 시안) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow")
+	FLinearColor ArrowDefaultColor = FLinearColor(0.0f, 0.85f, 1.0f, 1.0f);
+
+	/* 적 몬스터 조준(락온) 시 화살표 색상 (네온 레드/오렌지) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow")
+	FLinearColor ArrowLockedOnColor = FLinearColor(1.0f, 0.22f, 0.08f, 1.0f);
+
+	/* 베지어 곡선을 구성하는 도트 세그먼트 개수 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "4", ClampMax = "32"))
+	int32 NumArrowSegments = 14;
+
+	/* 시작점(카드) 근처 최소 도트 크기 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "2.0", ClampMax = "64.0"))
+	float ArrowMinDotSize = 8.0f;
+
+	/* 끝점(화살촉) 근처 최대 도트 크기 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "4.0", ClampMax = "128.0"))
+	float ArrowMaxDotSize = 24.0f;
+
+	/* 기본 조준 시 화살촉 크기 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "10.0", ClampMax = "256.0"))
+	float ArrowHeadSize = 38.0f;
+
+	/* 적 조준(락온) 시 화살촉 크기 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "10.0", ClampMax = "256.0"))
+	float ArrowHeadLockedOnSize = 46.0f;
+
+	/* 베지어 곡선 최소 아치 높이 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "50.0", ClampMax = "800.0"))
+	float ArrowArcHeightMin = 150.0f;
+
+	/* 베지어 곡선 최대 아치 높이 (픽셀) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Targeting Arrow", meta = (ClampMin = "100.0", ClampMax = "1200.0"))
+	float ArrowArcHeightMax = 420.0f;
 
 private:
 	/* ⭐️ 마나 어트리뷰트 변동 델리게이트 바인딩 핸들 (NativeDestruct 수명 주기 안전 언바인딩용) */

@@ -89,20 +89,13 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 	}
 	else if (Attribute == GetShockAttribute())
 	{
-		static bool bIsProcessingShock = false;
-		if (bIsProcessingShock)
-		{
-			return;
-		}
-
 		AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
 		if (TargetActor && TargetActor->HasAuthority() && NewValue >= 4.0f)
 		{
-			TGuardValue<bool> ShockGuard(bIsProcessingShock, true);
 			const int32 StunGain = FMath::FloorToInt(NewValue / 4.0f);
 			const float RemainingShock = FMath::Fmod(NewValue, 4.0f);
 			SetShock(RemainingShock);
-			SetStunned(GetStunned() + static_cast<float>(StunGain));
+			SetStunned(FMath::Max(0.0f, GetStunned()) + static_cast<float>(StunGain));
 			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 %d스택 소모! 행동불가(Stun) +%d 부여! (남은 감전 스택: %.0f)"), StunGain * 4, StunGain, RemainingShock);
 		}
 	}
@@ -125,6 +118,26 @@ void UCNF_AttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCallba
 	{
 		// ⚡️ 마나 음수 언더플로우 방지 불변식 보장
 		SetMana(FMath::Max(0.0f, GetMana()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetWeakAttribute())
+	{
+		SetWeak(FMath::Max(0.0f, GetWeak()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetVulnerableAttribute())
+	{
+		SetVulnerable(FMath::Max(0.0f, GetVulnerable()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetStunnedAttribute())
+	{
+		SetStunned(FMath::Max(0.0f, GetStunned()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetPoisonAttribute())
+	{
+		SetPoison(FMath::Max(0.0f, GetPoison()));
+	}
+	else if (Data.EvaluatedData.Attribute == GetShockAttribute())
+	{
+		SetShock(FMath::Max(0.0f, GetShock()));
 	}
 }
 

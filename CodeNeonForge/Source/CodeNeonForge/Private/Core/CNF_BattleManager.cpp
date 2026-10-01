@@ -398,18 +398,22 @@ void ACNF_BattleManager::StartPlayerTurn()
 		{
 			if (Combatant->GetTeamID() != 0)
 			{
-				// 1. 약화(Weak) 지속시간 1턴 차감
-				const float CurWeak = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
-				if (CurWeak > 0.0f)
+				// 🛡️ [BUG-05] 1라운드 시작 시점에는 적 약화/취약 차감 제외 (첫 턴 유물/패시브로 부여된 1턴 디버프 보존)
+				if (CurrentRoundNumber > 1)
 				{
-					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
-				}
+					// 1. 약화(Weak) 지속시간 1턴 차감
+					const float CurWeak = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
+					if (CurWeak > 0.0f)
+					{
+						CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
+					}
 
-				// 2. 취약(Vulnerable) 지속시간 1턴 차감
-				const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
-				if (CurVuln > 0.0f)
-				{
-					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+					// 2. 취약(Vulnerable) 지속시간 1턴 차감
+					const float CurVuln = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetVulnerableAttribute());
+					if (CurVuln > 0.0f)
+					{
+						CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
+					}
 				}
 			}
 			else
@@ -614,7 +618,7 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 	TWeakObjectPtr<ACNF_CharacterBase> CurrentEnemyPtr = PendingEnemyActionQueue[0];
 	PendingEnemyActionQueue.RemoveAt(0);
 
-	float ActionDuration = 0.6f;
+	float ActionDuration = 0.0f;
 
 	if (CurrentEnemyPtr.IsValid())
 	{
@@ -656,6 +660,13 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 				return;
 			}
 		}
+	}
+
+	// 🛡️ [DEAD-03] 이미 사망했거나 소멸한 적은 0.6초 대기 없이 즉시 다음 적 순회
+	if (ActionDuration <= 0.0f)
+	{
+		ProcessNextEnemyAction();
+		return;
 	}
 
 	// 이번 몬스터의 모션/딜레이(기본 0.6초)가 끝난 후 다음 몬스터 행동 실행
