@@ -41,6 +41,28 @@ UCNF_EnemyIntentDescription::UCNF_EnemyIntentDescription(const FObjectInitialize
 	DexterityStatusFormat  = LOCTEXT("DexterityStatus", "민첩 {0}: 방어도 획득량이 {0} 증가합니다.");
 }
 
+void UCNF_EnemyIntentDescription::NativePreConstruct()
+{
+	Super::NativePreConstruct();
+
+	// 내용의 길이로 패널 폭이 무한히 커지는 것을 막는다. 높이는 내용에 따라 늘어난다.
+	// Auto Wrap Text가 켜져 있으면 Slate가 WrapTextAt을 무시하고 당시 부모 컨테이너의
+	// 가용 폭(최초 Hover 시점엔 아직 확정되지 않음)으로 줄바꿈 폭을 대체해 버려
+	// 배경 밖으로 텍스트가 삐져나가는 원인이 된다. 고정 폭이 항상 이기도록 강제한다.
+	auto ForceFixedWrap = [](UTextBlock* TextBlock, float WrapWidth)
+	{
+		if (!TextBlock) return;
+		TextBlock->SetAutoWrapText(false);
+		TextBlock->SetWrapTextAt(WrapWidth);
+	};
+
+	ForceFixedWrap(IntentNameText, TitleWrapWidth);
+	ForceFixedWrap(RelicNameText, TitleWrapWidth);
+	ForceFixedWrap(IntentDescriptionText, BodyWrapWidth);
+	ForceFixedWrap(RelicDescText, BodyWrapWidth);
+	ForceFixedWrap(StatusEffectText, BodyWrapWidth);
+}
+
 void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 {
 	if (!Enemy)

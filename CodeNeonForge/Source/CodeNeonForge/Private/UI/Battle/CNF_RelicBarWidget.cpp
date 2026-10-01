@@ -54,6 +54,9 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 				GetOwningPlayer() ? TEXT("valid") : TEXT("NULL"));
 			return;
 		}
+		// 레이아웃(DesiredSize)이 확정되기 전까지는 숨겨 둔다.
+		// 최초 Hover 때 화면 밖/잘못된 위치에 잠깐 보이는 깜빡임을 막기 위함.
+		RelicDescription->SetVisibility(ESlateVisibility::Collapsed);
 		RelicDescription->AddToViewport(1000);
 		// 위쪽-중앙(0.5, 0.0)을 기준으로 삼으면 기준 위치의 '바로 아래·가로 중앙'에 패널이 놓인다.
 		RelicDescription->SetAlignmentInViewport(FVector2D(0.5f, 0.0f));
@@ -61,6 +64,11 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 	}
 
 	RelicDescription->UpdateFromRelic(Name, Description, Icon);
+
+	// SetText 직후에는 Slate의 DesiredSize 캐시가 아직 새 텍스트를 반영하지 못한 상태일 수 있다
+	// (특히 생성 직후인 최초 Hover). GetDesiredSize()로 읽기 전에 레이아웃을 강제로 확정해
+	// 이번 프레임부터 바로 정확한 크기가 나오게 한다.
+	RelicDescription->ForceLayoutPrepass();
 
 	// 슬롯 하단 중앙의 화면(뷰포트) 좌표를 구해 유물 바로 아래에 패널을 띄운다.
 	const FVector2D AbsBottomCenter = AnchorGeometry.GetAbsolutePositionAtCoordinates(FVector2D(0.5f, 1.0f));
@@ -71,7 +79,7 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 	FVector2D FinalPos = ViewportPos + RelicDescScreenOffset;
 
 	// 가로 중앙정렬이라 화면 왼쪽 끝 유물이면 패널 왼쪽 절반이 잘릴 수 있다.
-	// 패널 폭의 절반만큼 최소 X를 확보해 화면 안으로 밀어준다(레이아웃된 뒤에만 유효).
+	// 패널 폭의 절반만큼 최소 X를 확보해 화면 안으로 밀어준다.
 	const FVector2D PanelSize = RelicDescription->GetDesiredSize();
 	if (PanelSize.X > 0.f)
 	{
@@ -79,8 +87,9 @@ void UCNF_RelicBarWidget::ShowRelicDescription(const FGeometry& AnchorGeometry, 
 		FinalPos.X = FMath::Max(FinalPos.X, HalfW + 4.f);
 	}
 
-	RelicDescription->SetVisibility(ESlateVisibility::HitTestInvisible);
+	// 위치를 먼저 확정한 뒤에야 보이게 한다(= 잘못된 위치가 한 프레임도 노출되지 않음).
 	RelicDescription->SetPositionInViewport(FinalPos, false);
+	RelicDescription->SetVisibility(ESlateVisibility::HitTestInvisible);
 
 	UE_LOG(LogCNF, Log, TEXT("[RelicBar] ShowRelicDescription: Name='%s' Desc='%s' Icon=%s | Final=(%.0f,%.0f) PanelW=%.0f"),
 		*Name.ToString(), *Description.ToString(), Icon ? TEXT("있음") : TEXT("없음(NULL)"),

@@ -31,6 +31,15 @@ public:
 	void UpdateFromRelic(const FText& RelicName, const FText& RelicDescription, UTexture2D* RelicIcon);
 
 protected:
+	virtual void NativePreConstruct() override;
+
+	// 번역 길이가 달라도 배경이 본문 너비에 맞춰 늘어나도록 줄바꿈 폭을 제한한다.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|Layout", meta = (ClampMin = "1.0"))
+	float TitleWrapWidth = 180.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "IntentDescription|Layout", meta = (ClampMin = "1.0"))
+	float BodyWrapWidth = 240.0f;
+
 	/* 의도 유형 아이콘 (공격/방어/강화/약화). 슬더스처럼 유형명 옆/위에 배치. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> IntentIcon;
