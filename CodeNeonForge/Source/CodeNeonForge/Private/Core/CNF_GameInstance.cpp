@@ -405,6 +405,7 @@ void UCNF_GameInstance::ResetAllProgress()
 	CurrentBabelFloor = 1;
 	AscensionLevel    = 0;
 	PlayerGold        = 100;
+	CardRemovalCount  = 0;
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();
@@ -415,6 +416,18 @@ void UCNF_GameInstance::ResetAllProgress()
 	{
 		SelectDeck(0);
 	}
+
+	// 💖 전체 진행도 초기화 시 플레이어 체력을 기본 캐릭터 테이블 최대 체력으로 완전 복구
+	float BaseHP = 80.0f;
+	if (CharacterDataTable)
+	{
+		if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(SelectedCharacterID, TEXT("ResetAllProgress")))
+		{
+			BaseHP = Row->BaseMaxHP > 0 ? static_cast<float>(Row->BaseMaxHP) : 80.0f;
+		}
+	}
+	PlayerMaxHP = BaseHP;
+	PlayerCurrentHP = PlayerMaxHP;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

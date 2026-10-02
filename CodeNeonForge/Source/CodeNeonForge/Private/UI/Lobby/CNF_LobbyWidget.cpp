@@ -2,6 +2,7 @@
 
 
 #include "UI/Lobby/CNF_LobbyWidget.h"
+#include "Subsystem/CNF_UISFXSubsystem.h"
 #include "CodeNeonForge.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
@@ -184,6 +185,7 @@ void UCNF_LobbyWidget::OnGameStartHovered()
 	{
 		Line_GameStart->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::MapNodeSelect);
 }
 
 void UCNF_LobbyWidget::OnGameStartUnhovered()
@@ -200,6 +202,7 @@ void UCNF_LobbyWidget::OnCodexHovered()
 	{
 		Line_Codex->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::MapNodeSelect);
 }
 
 void UCNF_LobbyWidget::OnCodexUnhovered()
@@ -216,6 +219,7 @@ void UCNF_LobbyWidget::OnSettingHovered()
 	{
 		Line_Setting->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::MapNodeSelect);
 }
 
 void UCNF_LobbyWidget::OnSettingUnhovered()
@@ -232,6 +236,7 @@ void UCNF_LobbyWidget::OnExitHovered()
 	{
 		Line_Exit->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	}
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::MapNodeSelect);
 }
 
 void UCNF_LobbyWidget::OnExitUnhovered()

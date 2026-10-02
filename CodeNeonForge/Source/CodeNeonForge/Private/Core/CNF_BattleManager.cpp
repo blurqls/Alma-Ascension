@@ -426,13 +426,12 @@ void ACNF_BattleManager::StartPlayerTurn()
 					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetVulnerableAttribute(), FMath::Max(0.0f, CurVuln - 1.0f));
 				}
 
-				// ⚡ 플레이어 행동불가(Stun) 지속시간 1턴 차감 및 턴 스킵 플래그 활성화
+				// ⚡ 플레이어 행동불가(Stun) 지속시간 확인 및 턴 스킵 플래그 활성화 (속성은 턴 종료 시 차감하여 대기 시간 중 우회 행동 차단)
 				const float CurStun = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
 				if (CurStun > 0.0f)
 				{
-					CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, CurStun - 1.0f));
 					bPlayerIsStunnedThisTurn = true;
-					UE_LOG(LogCNF, Warning, TEXT("[Battle] ⚡ 플레이어 감전 행동불가(Stun) 상태! 이번 턴 강제 스킵 (남은 스턴: %.0f)"), FMath::Max(0.0f, CurStun - 1.0f));
+					UE_LOG(LogCNF, Warning, TEXT("[Battle] ⚡ 플레이어 감전 행동불가(Stun) 상태! 이번 턴 강제 스킵 (현재 스턴: %.0f)"), CurStun);
 				}
 			}
 
@@ -507,13 +506,19 @@ void ACNF_BattleManager::EndPlayerTurn()
 
 	SetBattleState(ECNF_BattleState::EnemyTurn);
 
-	// ⭐️ 플레이어 공격 턴이 종료되었으므로 플레이어의 약화(Weak) 지속시간만 1턴 차감 (취약은 적 공격 후 EndRound에서 차감)
+	// ⭐️ 플레이어 공격 턴이 종료되었으므로 플레이어의 약화(Weak) 및 기절(Stun) 지속시간 1턴 차감 (취약은 적 공격 후 EndRound에서 차감)
 	if (UAbilitySystemComponent* PlayerASC = PlayerCharacter->GetAbilitySystemComponent())
 	{
 		const float CurWeak = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 		if (CurWeak > 0.0f)
 		{
 			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), FMath::Max(0.0f, CurWeak - 1.0f));
+		}
+
+		const float CurStun = PlayerASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
+		if (CurStun > 0.0f)
+		{
+			PlayerASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, CurStun - 1.0f));
 		}
 
 		PlayerCharacter->UpdateStatusEffectWidget();
@@ -692,6 +697,23 @@ void ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn()
 	if (CheckWinCondition())
 	{
 		return;
+	}
+
+	// 🛡️ 필드에 살아있는 적이 없으나 대기열에 증원 몬스터가 남아있는 경우:
+	// 플레이어 턴으로 즉시 넘어가지 않고 증원 몬스터가 스폰될 때까지 대기 (무한 턴/파워 파밍 방어)
+	if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
+	{
+		if (GameMode->HasPendingMonsters())
+		{
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] FinishEnemyTurnAndStartPlayerTurn: 증원 몬스터 대기열 존재 ➔ 스폰 대기 후 0.4초 뒤 재시도"));
+			GetWorldTimerManager().SetTimer(
+				EnemyTurnTimerHandle,
+				this,
+				&ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn,
+				0.4f,
+				false);
+			return;
+		}
 	}
 
 	++CurrentRoundNumber;

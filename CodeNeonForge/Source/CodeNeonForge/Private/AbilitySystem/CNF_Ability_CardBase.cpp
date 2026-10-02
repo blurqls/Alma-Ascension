@@ -1,6 +1,7 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 #include "AbilitySystem/CNF_Ability_CardBase.h"
+#include "AbilitySystem/CNF_Ability_GenericSkill.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_DeckComponent.h"
@@ -651,8 +652,13 @@ void UCNF_Ability_CardBase::ApplyCommonCardPayload(
 	ACNF_CharacterBase* PrimaryTarget,
 	bool bIsUpgraded)
 {
-	// 1. 방어도 획득
-	ApplyBlockToSelf(CurrentCardData.GetEffectiveBlock(bIsUpgraded, CurrentCardData.Enchantment));
+	// 1. 방어도 획득 (스킬 카드에 GE_GenericBlock 등 전용 GameplayEffect가 등록된 경우 이를 통해 방어도 적용)
+	TSubclassOf<UGameplayEffect> BlockEffectClass = nullptr;
+	if (const UCNF_Ability_GenericSkill* SkillAbility = Cast<UCNF_Ability_GenericSkill>(this))
+	{
+		BlockEffectClass = SkillAbility->GenericBlockEffectClass;
+	}
+	ApplyBlockToSelf(CurrentCardData.GetEffectiveBlock(bIsUpgraded, CurrentCardData.Enchantment), BlockEffectClass);
 
 	// 2. 드로우
 	ApplyDrawCards(CurrentCardData.GetEffectiveDrawCount(bIsUpgraded));
