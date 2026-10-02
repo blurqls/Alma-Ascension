@@ -9,9 +9,13 @@
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Components/PanelWidget.h"
+#include "Components/Spacer.h"
+#include "Blueprint/WidgetTree.h"
 #include "Kismet/GameplayStatics.h"
 #include "Engine/DataTable.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "UnrealClient.h"
 #include "CodeNeonForge.h"
 
 UCNF_CharacterSelectUI::UCNF_CharacterSelectUI(const FObjectInitializer& ObjectInitializer)
@@ -89,18 +93,31 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 	// 하단 선택 썸네일 버튼 동적 생성 (DT_CharacterData 행마다 하나씩)
 	PopulateCharacterButtons();
 
+	// 아트워크/Live2D 이미지는 투명한 상태로 시작해, 초기 UI 갱신 시 첫 텍스처가 페이드인되며 나타난다.
+	if (Image_CharacterArtwork) Image_CharacterArtwork->SetRenderOpacity(0.f);
+	if (Image_CharacterLive2D) Image_CharacterLive2D->SetRenderOpacity(0.f);
+
 	// 초기 UI 갱신
 	UpdateSelectedCharacterUI(CurrentlySelectedCharID);
 	UpdateAscensionUI();
+
+	// 던전 UI와 동일하게, 화면이 21:9보다 넓어져도 이 위젯은 그 비율 이상으로 늘어나지 않고
+	// 중앙 정렬된 채 고정되도록 한다.
+	ApplyLetterboxSafeArea();
+	FViewport::ViewportResizedEvent.AddUObject(this, &UCNF_CharacterSelectUI::HandleViewportResized);
 }
 
 void UCNF_CharacterSelectUI::NativeDestruct()
 {
+	FViewport::ViewportResizedEvent.RemoveAll(this);
+
 	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
 	{
 		if (Button)
 		{
 			Button->OnCharacterSelectButtonClicked.RemoveAll(this);
+			Button->OnCharacterSelectButtonHoverStarted.RemoveAll(this);
+			Button->OnCharacterSelectButtonHoverEnded.RemoveAll(this);
 		}
 	}
 	SpawnedCharacterButtons.Empty();
@@ -129,6 +146,96 @@ void UCNF_CharacterSelectUI::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UCNF_CharacterSelectUI::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	TickImageFade(Image_CharacterArtwork, CurrentArtworkOpacity, TargetArtworkOpacity, bArtworkPendingSwap, PendingArtworkTexture, InDeltaTime);
+	TickImageFade(Image_CharacterLive2D, CurrentLive2DOpacity, TargetLive2DOpacity, bLive2DPendingSwap, PendingLive2DTexture, InDeltaTime);
+}
+
+void UCNF_CharacterSelectUI::RequestImageFadeTransition(TObjectPtr<UTexture2D>& PendingTexture, bool& bPendingSwap, float& TargetOpacity, UTexture2D* NewTexture) const
+{
+	PendingTexture = NewTexture;
+	bPendingSwap = true;
+
+	// 먼저 페이드아웃시킨다 - 완전히 투명해지면 TickImageFade가 새 텍스처로 교체하고 다시 페이드인한다.
+	TargetOpacity = 0.f;
+}
+
+void UCNF_CharacterSelectUI::TickImageFade(UImage* Image, float& CurrentOpacity, float& TargetOpacity, bool& bPendingSwap, TObjectPtr<UTexture2D>& PendingTexture, float DeltaTime) const
+{
+	if (!Image)
+	{
+		return;
+	}
+
+	if (!FMath::IsNearlyEqual(CurrentOpacity, TargetOpacity, 0.01f))
+	{
+		CurrentOpacity = FMath::FInterpTo(CurrentOpacity, TargetOpacity, DeltaTime, ImageTransitionSpeed);
+		Image->SetRenderOpacity(CurrentOpacity);
+	}
+
+	// 페이드아웃이 끝나 화면에서 완전히 사라지면, 그제서야 대기 중이던 텍스처로 교체하고 다시
+	// 페이드인(TargetOpacity = 1)을 시작한다.
+	if (bPendingSwap && CurrentOpacity <= 0.02f)
+	{
+		bPendingSwap = false;
+
+		if (PendingTexture)
+		{
+			Image->SetBrushFromTexture(PendingTexture, true);
+			Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
+		else
+		{
+			Image->SetVisibility(ESlateVisibility::Collapsed);
+		}
+
+		TargetOpacity = 1.f;
+	}
+}
+
+void UCNF_CharacterSelectUI::HandleViewportResized(FViewport* Viewport, uint32 Unused)
+{
+	ApplyLetterboxSafeArea();
+}
+
+// 뷰포트 크기를 기준으로, 이 위젯이 뷰포트 안에서 중앙 정렬로 차지할 영역(최대 21:9)을 계산해
+// 적용한다. CNF_DungeonWidget::ApplyLetterboxSafeArea와 동일한 방식.
+void UCNF_CharacterSelectUI::ApplyLetterboxSafeArea()
+{
+	const FVector2D RawViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	if (RawViewportSize.Y <= 0.f)
+	{
+		return;
+	}
+
+	const float CurrentAspectRatio = RawViewportSize.X / RawViewportSize.Y;
+
+	FVector2D SafeSize = RawViewportSize;
+	if (CurrentAspectRatio > MaxAspectRatio)
+	{
+		// 화면이 MaxAspectRatio보다 넓다 - 세로는 그대로, 가로만 그 비율만큼으로 줄여서 그 이상
+		// 바깥으로 늘어나지 않게 한다.
+		SafeSize.X = RawViewportSize.Y * MaxAspectRatio;
+	}
+
+	// SetPositionInViewport/SetDesiredSizeInViewport가 실제로 쓰는 좌표계는 DPI 스케일을 나눈
+	// "로컬" 픽셀이다. SetPositionInViewport는 bRemoveDPIScale=true로 넘기면 알아서 나눠주지만
+	// SetDesiredSizeInViewport에는 그런 옵션이 없어 크기는 직접 나눠줘야 한다 - 그래서 위치도
+	// 같은 방식(직접 나눔)으로 통일해 둘이 서로 어긋나지 않게 한다.
+	const float DPIScale = UWidgetLayoutLibrary::GetViewportScale(this);
+	const FVector2D LocalViewportSize = (DPIScale > 0.f) ? (RawViewportSize / DPIScale) : RawViewportSize;
+	const FVector2D LocalSafeSize = (DPIScale > 0.f) ? (SafeSize / DPIScale) : SafeSize;
+
+	// Anchors는 Position/Size를 설정하는 순간 내부적으로 (0,0)으로 재설정되므로 따로 지정할
+	// 필요가 없다 - Alignment(0.5, 0.5) + Position(뷰포트 중앙) 조합만으로 중앙 정렬이 완성된다.
+	SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
+	SetPositionInViewport(LocalViewportSize * 0.5f, false);
+	SetDesiredSizeInViewport(LocalSafeSize);
+}
+
 void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 {
 	if (!CharacterButtonContainer)
@@ -141,6 +248,8 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 		if (Button)
 		{
 			Button->OnCharacterSelectButtonClicked.RemoveAll(this);
+			Button->OnCharacterSelectButtonHoverStarted.RemoveAll(this);
+			Button->OnCharacterSelectButtonHoverEnded.RemoveAll(this);
 		}
 	}
 	CharacterButtonContainer->ClearChildren();
@@ -160,6 +269,7 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 	}
 
 	static const FString ContextString(TEXT("CharacterSelectUI_PopulateButtons"));
+	bool bIsFirstButton = true;
 	for (const FName& RowName : CharacterDataTable->GetRowNames())
 	{
 		const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(RowName, ContextString);
@@ -176,10 +286,48 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 
 		Button->InitializeButton(RowName, *Row);
 		Button->OnCharacterSelectButtonClicked.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonClicked);
+		Button->OnCharacterSelectButtonHoverStarted.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonHoverStarted);
+		Button->OnCharacterSelectButtonHoverEnded.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonHoverEnded);
 		Button->SetSelected(RowName == CurrentlySelectedCharID);
+
+		// 버튼 자체의 크기는 건드리지 않고, 버튼 사이에만 빈 Spacer를 끼워 간격을 띄운다.
+		if (!bIsFirstButton && ButtonSpacing > 0.f)
+		{
+			if (USpacer* Spacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass()))
+			{
+				Spacer->SetSize(FVector2D(ButtonSpacing, ButtonSpacing));
+				CharacterButtonContainer->AddChild(Spacer);
+			}
+		}
 
 		CharacterButtonContainer->AddChild(Button);
 		SpawnedCharacterButtons.Add(Button);
+		bIsFirstButton = false;
+	}
+}
+
+void UCNF_CharacterSelectUI::OnCharacterButtonHoverStarted(UCNF_CharacterSelectButton* HoveredButton)
+{
+	// 호버 중인 버튼만 원본 밝기를 유지하고, 나머지(특히 선택된 버튼)는 일시적으로 어둡게 해서
+	// 지금 호버 중인 버튼이 도드라져 보이게 한다.
+	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
+	{
+		if (Button)
+		{
+			Button->SetAnySiblingHovered(Button != HoveredButton);
+		}
+	}
+}
+
+void UCNF_CharacterSelectUI::OnCharacterButtonHoverEnded(UCNF_CharacterSelectButton* HoveredButton)
+{
+	// 호버가 끝났으니 전부 "형제가 호버 중" 상태를 해제 - 선택된 버튼은 다시 원본 밝기로 돌아간다.
+	for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
+	{
+		if (Button)
+		{
+			Button->SetAnySiblingHovered(false);
+		}
 	}
 }
 
@@ -441,13 +589,17 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 				}
 			}
 
-			if (Image_CharacterArtwork && !Row->FullArtworkTexture.IsNull())
+			if (Image_CharacterArtwork)
 			{
-				if (UTexture2D* ArtTex = Row->FullArtworkTexture.LoadSynchronous())
-				{
-					// 🎨 bMatchSize = true 로 지정하여 강제 늘림 없이 일러스트 원본 해상도 비율 그대로 렌더링!
-					Image_CharacterArtwork->SetBrushFromTexture(ArtTex, true);
-				}
+				// 🎨 즉시 바꾸지 않고 페이드아웃 → 교체 → 페이드인으로 부드럽게 전환(실제 적용은 NativeTick).
+				UTexture2D* ArtTex = Row->BackgroundTexture.IsNull() ? nullptr : Row->BackgroundTexture.LoadSynchronous();
+				RequestImageFadeTransition(PendingArtworkTexture, bArtworkPendingSwap, TargetArtworkOpacity, ArtTex);
+			}
+
+			if (Image_CharacterLive2D)
+			{
+				UTexture2D* Live2DTex = Row->CharacterLive2D.IsNull() ? nullptr : Row->CharacterLive2D.LoadSynchronous();
+				RequestImageFadeTransition(PendingLive2DTexture, bLive2DPendingSwap, TargetLive2DOpacity, Live2DTex);
 			}
 			return;
 		}

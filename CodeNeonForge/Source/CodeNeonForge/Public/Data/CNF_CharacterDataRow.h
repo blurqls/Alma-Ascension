@@ -39,9 +39,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Stats")
 	int32 StartingGold = 99;
 
-	/* 우측 대형 메인 전신 일러스트 에셋 */
+	/* 우측 대형 배경 이미지 에셋 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
-	TSoftObjectPtr<UTexture2D> FullArtworkTexture;
+	TSoftObjectPtr<UTexture2D> BackgroundTexture;
+
+	/* 캐릭터 Live2D(동영상) 텍스처 에셋. 미디어 플레이어 등으로 재생된 프레임을 받는
+	 * UTexture2D(예: 렌더타겟 또는 영상 텍스처)를 할당한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
+	TSoftObjectPtr<UTexture2D> CharacterLive2D;
 
 	/* 하단 선택 썸네일 초상화 아이콘 에셋 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
