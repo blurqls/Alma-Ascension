@@ -6,6 +6,7 @@
 #include "PaperFlipbookComponent.h"
 #include "PaperZDAnimationComponent.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
+#include "AnimSequences/PaperZDAnimSequence_Flipbook.h"
 #include "PaperFlipbook.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -46,17 +47,26 @@ float ACNF_CharacterPlayer2D::GetAutoWidgetTopOffset() const
 {
 	if (FlipbookComponent)
 	{
-		const FBoxSphereBounds Bounds = FlipbookComponent->Bounds;
+		const FBoxSphereBounds Bounds = GetWidgetReferenceSpriteBounds();
 		return (Bounds.Origin.Z + Bounds.BoxExtent.Z) - GetActorLocation().Z;
 	}
 	return Super::GetAutoWidgetTopOffset();
+}
+
+FBoxSphereBounds ACNF_CharacterPlayer2D::GetWidgetReferenceSpriteBounds() const
+{
+	if (const UPaperFlipbook* IdleFlipbook = GetIdleReferenceFlipbook())
+	{
+		return IdleFlipbook->GetRenderBounds().TransformBy(FlipbookComponent->GetComponentTransform());
+	}
+	return FlipbookComponent->Bounds;
 }
 
 float ACNF_CharacterPlayer2D::GetAutoWidgetBottomOffset() const
 {
 	if (FlipbookComponent)
 	{
-		const FBoxSphereBounds Bounds = FlipbookComponent->Bounds;
+		const FBoxSphereBounds Bounds = GetWidgetReferenceSpriteBounds();
 		return (Bounds.Origin.Z - Bounds.BoxExtent.Z) - GetActorLocation().Z;
 	}
 	return Super::GetAutoWidgetBottomOffset();
@@ -88,6 +98,37 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 	{
 		CachedSprites.Death.LoadSynchronous();
 	}
+
+	// 스프라이트 바닥 정렬과 위젯 앵커는 스프라이트 크기에서 파생되므로, 스프라이트가 바뀌면 다시 계산한다
+	// (몬스터는 SpawnActor→BeginPlay 이후에야 InitializeFromMonsterData로 실제 스프라이트가 들어온다).
+	AlignSpriteBottomToActorOrigin();
+	RefreshWidgetAnchors();
+}
+
+void ACNF_CharacterPlayer2D::AlignSpriteBottomToActorOrigin()
+{
+	const UPaperFlipbook* IdleFlipbook = GetIdleReferenceFlipbook();
+	if (!FlipbookComponent || !IdleFlipbook)
+	{
+		return; // 데이터상 Idle이 없으면 BP에 배치된 위치 그대로 둔다
+	}
+
+	// Sprite Pivot이 중앙이라 그림 키에 따라 바닥 높이가 달라지므로, Idle 바운드 바닥을 액터 원점 Z에 맞춘다.
+	// → 스폰 Z가 같으면 캐릭터/몬스터 바닥이 한 줄로 정렬된다. 현재 트랜스폼 기준으로 매번 다시 구하므로 반복 호출해도 안전.
+	const FBoxSphereBounds Bounds = IdleFlipbook->GetRenderBounds().TransformBy(FlipbookComponent->GetComponentTransform());
+	const float SpriteBottomZ = Bounds.Origin.Z - Bounds.BoxExtent.Z;
+	FlipbookComponent->AddWorldOffset(FVector(0.0f, 0.0f, GetActorLocation().Z - SpriteBottomZ));
+}
+
+const UPaperFlipbook* ACNF_CharacterPlayer2D::GetIdleReferenceFlipbook() const
+{
+	const UPaperZDAnimSequence* Sequence = CachedSprites.IdleSequence.IsValid()
+		? CachedSprites.IdleSequence.Get()
+		: CachedSprites.IdleSequence.LoadSynchronous();
+	const UPaperZDAnimSequence_Flipbook* IdleSequence = Cast<UPaperZDAnimSequence_Flipbook>(Sequence);
+	return (IdleSequence && IdleSequence->GetAnimDataSource().Num() > 0)
+		? IdleSequence->GetAnimDataSource()[0].Animation.Get()
+		: nullptr;
 }
 
 UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInstance()

@@ -19,6 +19,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 #include "Components/WidgetComponent.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "UI/Battle/CNF_HealthBarWidget.h"
@@ -29,6 +30,13 @@
 #include "Engine/StreamableManager.h"
 #include "Engine/DataTable.h"
 #include "Animation/AnimMontage.h"
+
+namespace
+{
+	// 머리 위 위젯은 아랫변 중앙, 발밑 위젯은 윗변 중앙을 앵커에 붙인다.
+	const FVector2D HeadWidgetGroupPivot(0.5f, 1.0f);
+	const FVector2D FeetWidgetGroupPivot(0.5f, 0.0f);
+}
 
 ACNF_CharacterBase::ACNF_CharacterBase()
 	: TeamID(0)
@@ -186,22 +194,14 @@ void ACNF_CharacterBase::BeginPlay()
 	// 덱 주입 및 셔플이 100% 완반된 안전한 시점에 GAS 어빌리티 일괄 등록
 	InitializeAbilities();
 
-	// 자동 모드(기본값)에서는 캡슐 콜리전 높이 기준으로 머리 위/발밑 앵커를 계산해서 캐릭터 크기가
-	// 달라져도(3D 몬스터, 2D 스프라이트 등) 위젯이 알아서 맞는 위치에 뜨도록 한다. 수동 모드에서는
-	// 기존처럼 HeightOffset 값을 그대로 절대 위치로 사용한다.
-	const float TopAnchor = bUseManualWidgetOffsets ? HealthBarHeightOffset : GetAutoWidgetTopOffset();
-	const float BottomAnchor = bUseManualWidgetOffsets ? StatusEffectWidgetHeightOffset : GetAutoWidgetBottomOffset();
+	// 위젯의 Pivot을 앵커 쪽 끝으로 밀어서(중앙 정렬이 아니라) 캐릭터 머리/발이 위젯 절반에 파묻히지 않게 한다.
+	const FVector2D TopGroupPivot = HeadWidgetGroupPivot;
+	const FVector2D BottomGroupPivot = FeetWidgetGroupPivot;
 
-	// 자동 모드에서는 위젯의 Pivot을 앵커 쪽 끝으로 밀어서(중앙 정렬이 아니라) 캐릭터 머리/발이
-	// 위젯 절반에 파묻히지 않게 한다. 수동 모드는 기존에 눈으로 맞춰둔 값이 깨지지 않도록 중앙 정렬 유지.
-	const FVector2D TopGroupPivot = bUseManualWidgetOffsets ? FVector2D(0.5f, 0.5f) : FVector2D(0.5f, 1.0f);
-	const FVector2D BottomGroupPivot = bUseManualWidgetOffsets ? FVector2D(0.5f, 0.5f) : FVector2D(0.5f, 0.0f);
-
-	// HealthBarWidgetClass가 지정된 캐릭터만 헤드 위 체력바를 띄운다.
+	// HealthBarWidgetClass가 지정된 캐릭터만 체력바를 띄운다(기본 머리 위, 옵션 시 발밑).
 	if (HealthBarWidgetComponent && HealthBarWidgetClass)
 	{
-		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor));
-		HealthBarWidgetComponent->SetPivot(TopGroupPivot);
+		HealthBarWidgetComponent->SetPivot(bHealthBarBelowCharacter ? HealthBarBelowPivot : TopGroupPivot);
 		HealthBarWidgetComponent->SetWidgetClass(HealthBarWidgetClass);
 		HealthBarWidgetComponent->SetVisibility(true);
 		HealthBarWidgetComponent->InitWidget();
@@ -210,7 +210,6 @@ void ACNF_CharacterBase::BeginPlay()
 
 	if (EnemyNameWidgetComponent && EnemyNameWidgetClass)
 	{
-		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + EnemyNameHeightOffset));
 		EnemyNameWidgetComponent->SetPivot(TopGroupPivot);
 		EnemyNameWidgetComponent->SetWidgetClass(EnemyNameWidgetClass);
 		EnemyNameWidgetComponent->SetVisibility(true);
@@ -219,7 +218,6 @@ void ACNF_CharacterBase::BeginPlay()
 
 	if (IntentWidgetComponent && IntentWidgetClass)
 	{
-		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, TopAnchor + IntentWidgetHeightOffset));
 		IntentWidgetComponent->SetPivot(TopGroupPivot);
 		IntentWidgetComponent->SetWidgetClass(IntentWidgetClass);
 		IntentWidgetComponent->SetVisibility(true);
@@ -229,13 +227,15 @@ void ACNF_CharacterBase::BeginPlay()
 	// StatusEffectWidgetClass가 지정된 캐릭터는 발밑에 상태이상바를 띄운다.
 	if (StatusEffectWidgetComponent && StatusEffectWidgetClass)
 	{
-		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, BottomAnchor));
 		StatusEffectWidgetComponent->SetPivot(BottomGroupPivot);
 		StatusEffectWidgetComponent->SetWidgetClass(StatusEffectWidgetClass);
 		StatusEffectWidgetComponent->SetVisibility(true);
 		StatusEffectWidgetComponent->InitWidget();
 		UpdateStatusEffectWidget();
 	}
+
+	// 캡슐 콜리전(2D는 스프라이트 바운드) 기준 앵커 + 폴백 위치. 스프라이트가 나중에 바뀌면 거기서 다시 호출된다.
+	RefreshWidgetAnchors();
 
 	// World space로 띄우는 위젯이 하나라도 있으면 매 프레임 카메라를 바라보게 회전을 맞춰야 한다
 	// (이름/의도는 추가로 체력바 화면 위치 기준 픽셀 오프셋 재투영도 필요).
@@ -312,20 +312,47 @@ void ACNF_CharacterBase::UpdateHeadWidgetScreenOffsets()
 	{
 		return;
 	}
-	const float WorldPerPixel = ProbeWorld / PixelsPerProbe;
+	// 해상도가 줄면 캐릭터는 화면에서 작아지는데 위젯만 같은 픽셀이면 상대적으로 커져 겹친다.
+	// 픽셀 단위(크기 + 픽셀 오프셋) 전체에 같은 UI 배율을 곱해 화면 대비 비율을 유지한다.
+	const float WorldPerPixel = (ProbeWorld / PixelsPerProbe) * GetWorldWidgetUIScale();
 
 	ApplyPixelPerfectWidgetScale(WorldPerPixel);
 
-	// X/Y는 체력바와 동일하게 맞춰 수평 정렬까지 일치시키고, Z만 원하는 픽셀만큼 위로 올린다.
+	// 체력바를 발밑에 둔 경우: 체력바는 발밑 앵커에서 HealthBarBelowScreenOffset 픽셀만큼 더 아래,
+	// 상태이상바는 체력바 바로 아래, 이름/의도는 머리 위 앵커 기준.
+	const bool bBelow = bHealthBarBelowCharacter;
+	if (bBelow)
+	{
+		const FVector FeetWorld = GetActorTransform().TransformPosition(FVector(0.0f, 0.0f, CachedFeetWidgetAnchorZ));
+		const FVector HealthBarWorld = FeetWorld - FVector(0.0f, 0.0f, HealthBarBelowScreenOffset * WorldPerPixel);
+		if (bWantHealthBar)
+		{
+			HealthBarWidgetComponent->SetWorldLocation(HealthBarWorld);
+		}
+		if (bWantStatusEffect)
+		{
+			// 앵커에서 체력바 아래 가장자리까지 = (1 - PivotY) * 높이. Pivot을 바꿔도 버프바가 바로 아래를 따라간다.
+			const float HealthBarBottomPx = bWantHealthBar
+				? (1.0f - HealthBarBelowPivot.Y) * HealthBarWidgetComponent->GetDrawSize().Y
+				: 0.0f;
+			const float DropPx = HealthBarBottomPx + StatusEffectBelowHealthBarGap;
+			StatusEffectWidgetComponent->SetWorldLocation(HealthBarWorld - FVector(0.0f, 0.0f, DropPx * WorldPerPixel));
+		}
+	}
+	const FVector HeadBaseWorld = bBelow
+		? GetActorTransform().TransformPosition(FVector(0.0f, 0.0f, CachedHeadWidgetAnchorZ))
+		: BaseWorld;
+
+	// X/Y는 기준점과 동일하게 맞춰 수평 정렬까지 일치시키고, Z만 원하는 픽셀만큼 위로 올린다.
 	if (bWantName)
 	{
-		const FVector NameLocation = BaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel);
+		const FVector NameLocation = HeadBaseWorld + FVector(0.0f, 0.0f, EnemyNameScreenOffset * WorldPerPixel);
 		EnemyNameWidgetComponent->SetWorldLocation(NameLocation);
 		EnemyNameWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
 	if (bWantIntent)
 	{
-		const FVector IntentLocation = BaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel);
+		const FVector IntentLocation = HeadBaseWorld + FVector(0.0f, 0.0f, IntentScreenOffset * WorldPerPixel);
 		IntentWidgetComponent->SetWorldLocation(IntentLocation);
 		IntentWidgetComponent->SetWorldRotation(FacingCameraPlane);
 	}
@@ -346,13 +373,136 @@ void ACNF_CharacterBase::ApplyPixelPerfectWidgetScale(float WorldPerPixel)
 	}
 }
 
+void ACNF_CharacterBase::RefreshWidgetAnchors()
+{
+	// 캡슐 콜리전(2D는 스프라이트 바운드) 기준으로 머리 위/발밑 앵커를 계산해서 캐릭터 크기가
+	// 달라져도(3D 몬스터, 2D 스프라이트 등) 위젯이 알아서 맞는 위치에 뜨도록 한다.
+	CachedHeadWidgetAnchorZ = GetAutoWidgetTopOffset();
+	CachedFeetWidgetAnchorZ = GetAutoWidgetBottomOffset();
+
+	// 아래는 기본(폴백) 위치. Tick(UpdateHeadWidgetScreenOffsets)이 투영에 성공하면 픽셀 오프셋 기준으로 덮어쓴다.
+	if (HealthBarWidgetComponent)
+	{
+		HealthBarWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f,
+			bHealthBarBelowCharacter ? CachedFeetWidgetAnchorZ : CachedHeadWidgetAnchorZ));
+	}
+	if (EnemyNameWidgetComponent)
+	{
+		EnemyNameWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, CachedHeadWidgetAnchorZ + EnemyNameHeightOffset));
+	}
+	if (IntentWidgetComponent)
+	{
+		IntentWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, CachedHeadWidgetAnchorZ + IntentWidgetHeightOffset));
+	}
+	if (StatusEffectWidgetComponent)
+	{
+		StatusEffectWidgetComponent->SetRelativeLocation(FVector(0.0f, 0.0f, CachedFeetWidgetAnchorZ));
+	}
+}
+
+void ACNF_CharacterBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+
+#if WITH_EDITOR
+	ApplyBlueprintWidgetPreview();
+#endif
+}
+
+#if WITH_EDITOR
+void ACNF_CharacterBase::ApplyBlueprintWidgetPreview()
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->WorldType != EWorldType::EditorPreview)
+	{
+		return; // 레벨 에디터/PIE/게임에서는 런타임 로직(BeginPlay/Tick)만 사용
+	}
+
+	struct FPreviewEntry
+	{
+		UWidgetComponent* Component;
+		TSubclassOf<UUserWidget> WidgetClass;
+	};
+	const FPreviewEntry Entries[] = {
+		{ HealthBarWidgetComponent, HealthBarWidgetClass },
+		{ EnemyNameWidgetComponent, EnemyNameWidgetClass },
+		{ IntentWidgetComponent, IntentWidgetClass },
+		{ StatusEffectWidgetComponent, StatusEffectWidgetClass } };
+
+	// 네이티브 컴포넌트는 컨스트럭션 재실행 시 초기화되지 않으므로, 끌 때는 명시적으로 숨긴다.
+	if (!bPreviewWidgetsInBlueprint)
+	{
+		for (const FPreviewEntry& Entry : Entries)
+		{
+			if (Entry.Component)
+			{
+				Entry.Component->SetVisibility(false);
+			}
+		}
+		return;
+	}
+
+	const float TopAnchor = GetAutoWidgetTopOffset();
+	const float BottomAnchor = GetAutoWidgetBottomOffset();
+
+	// 런타임 UpdateHeadWidgetScreenOffsets와 같은 배치 규칙을 고정 배율(WidgetPreviewWorldPerPixel)로 재현한다.
+	const float WorldPerPixel = WidgetPreviewWorldPerPixel;
+	const bool bBelow = bHealthBarBelowCharacter;
+	const float HealthBarZ = bBelow ? BottomAnchor - HealthBarBelowScreenOffset * WorldPerPixel : TopAnchor;
+	const float HealthBarBottomPx = (HealthBarWidgetComponent && HealthBarWidgetClass)
+		? (1.0f - HealthBarBelowPivot.Y) * HealthBarWidgetComponent->GetDrawSize().Y
+		: 0.0f;
+	const float StatusZ = bBelow
+		? HealthBarZ - (HealthBarBottomPx + StatusEffectBelowHealthBarGap) * WorldPerPixel
+		: BottomAnchor;
+
+	const float LocalZ[] = {
+		HealthBarZ,
+		TopAnchor + EnemyNameScreenOffset * WorldPerPixel,
+		TopAnchor + IntentScreenOffset * WorldPerPixel,
+		StatusZ };
+	const FVector2D Pivots[] = {
+		bBelow ? HealthBarBelowPivot : HeadWidgetGroupPivot, HeadWidgetGroupPivot, HeadWidgetGroupPivot, FeetWidgetGroupPivot };
+
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Entries); ++Index)
+	{
+		UWidgetComponent* Component = Entries[Index].Component;
+		if (!Component)
+		{
+			continue;
+		}
+		const bool bHasClass = Entries[Index].WidgetClass != nullptr;
+		Component->SetVisibility(bHasClass);
+		if (!bHasClass)
+		{
+			continue;
+		}
+		Component->SetWidgetClass(Entries[Index].WidgetClass);
+		Component->InitWidget();
+		Component->SetRelativeLocation(FVector(0.0f, 0.0f, LocalZ[Index]));
+		Component->SetPivot(Pivots[Index]);
+		Component->SetWorldScale3D(FVector(WorldPerPixel));
+		if (Component != StatusEffectWidgetComponent)
+		{
+			Component->SetRelativeRotation(FRotator(0.0f, WidgetPreviewYaw, 0.0f));
+		}
+	}
+}
+#endif
+
+float ACNF_CharacterBase::GetWorldWidgetUIScale() const
+{
+	const float ViewportScale = UWidgetLayoutLibrary::GetViewportScale(this);
+	return ViewportScale > KINDA_SMALL_NUMBER ? ViewportScale : 1.0f;
+}
+
 float ACNF_CharacterBase::GetAutoWidgetTopOffset() const
 {
 	if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{
 		return Capsule->GetScaledCapsuleHalfHeight();
 	}
-	return HealthBarHeightOffset;
+	return 0.0f;
 }
 
 float ACNF_CharacterBase::GetAutoWidgetBottomOffset() const
@@ -361,7 +511,7 @@ float ACNF_CharacterBase::GetAutoWidgetBottomOffset() const
 	{
 		return -Capsule->GetScaledCapsuleHalfHeight();
 	}
-	return StatusEffectWidgetHeightOffset;
+	return 0.0f;
 }
 
 

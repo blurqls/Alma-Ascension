@@ -67,17 +67,45 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_HealthBarWidget> HealthBarWidgetClass;
 
-	/* 체크 해제 시(기본값) 캡슐 콜리전 높이를 기준으로 위젯 위치를 자동 계산한다.
-	   체크하면 아래 HeightOffset 값들을 직접 지정한 값 그대로 사용한다. */
+	/* 머리 위/발밑 위젯 앵커는 캡슐(2D는 스프라이트 바운드) 기준으로 자동 계산된다.
+	   체크 시 체력바를 머리 위가 아니라 발밑에 매단다.
+	   이름/의도는 머리 위에 그대로 남고, 상태이상바는 체력바 바로 아래로 내려간다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
-	bool bUseManualWidgetOffsets = false;
+	bool bHealthBarBelowCharacter = false;
 
-	/* [수동 모드 전용] 체력바 위젯을 캐릭터 루트 기준 위로 띄울 높이. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
-	float HealthBarHeightOffset = 100.0f;
+	/* 체력바를 발밑에 둘 때 위젯 Pivot(위젯 크기 대비 비율). 발밑 앵커에 위젯의 이 지점이 붙는다.
+	   (0.5, 0) = 윗변 중앙이 발에 닿음. Y를 음수로 내리면(예: -0.3) 위젯 높이 비율만큼 더 아래로 내려간다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bHealthBarBelowCharacter"))
+	FVector2D HealthBarBelowPivot = FVector2D(0.5f, 0.0f);
 
-	/* 헤드/발밑 위젯의 화면 픽셀 크기는 각 WidgetComponent의 Draw Size를 그대로 쓴다
-	   (ApplyPixelPerfectWidgetScale로 Draw Size 1px = 화면 1px). */
+	/* 체력바를 발밑에 둘 때 Pivot 위치에서 추가로 아래로 내릴 화면 픽셀(1080p 기준, DPI 배율 적용).
+	   상태이상바도 같이 따라 내려간다. 음수면 위로 올라간다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (EditCondition = "bHealthBarBelowCharacter", ClampMin = "-200.0", ClampMax = "200.0"))
+	float HealthBarBelowScreenOffset = 0.0f;
+
+	/* 체력바를 발밑에 둘 때, 체력바 아래 가장자리와 상태이상바 사이의 화면 픽셀 간격(1080p 기준).
+	   체력바 Draw Size에 빈 여백이 있으면 음수로 당겨 붙일 수 있다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (EditCondition = "bHealthBarBelowCharacter", ClampMin = "-200.0", ClampMax = "200.0"))
+	float StatusEffectBelowHealthBarGap = 4.0f;
+
+#if WITH_EDITORONLY_DATA
+	/* BP 에디터 뷰포트에서 체력바/버프바/이름/의도 위젯을 미리보기로 띄운다(레벨/게임에는 표시 X). */
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Preview")
+	bool bPreviewWidgetsInBlueprint = true;
+
+	/* 미리보기 전용 "화면 1px = 월드 몇 유닛" 근사값. 런타임은 카메라로 매 프레임 계산하므로,
+	   게임 화면과 비슷한 크기가 되도록 한 번 맞춰두면 된다. Pivot/오프셋의 상대 위치는 이 값과 무관하게 정확하다. */
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Preview", meta = (EditCondition = "bPreviewWidgetsInBlueprint", ClampMin = "0.01"))
+	float WidgetPreviewWorldPerPixel = 0.5f;
+
+	/* 미리보기에서만 체력바/이름/의도 위젯에 적용하는 Yaw 회전(런타임은 매 프레임 카메라를 향하도록 덮어씀). */
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Preview", meta = (EditCondition = "bPreviewWidgetsInBlueprint"))
+	float WidgetPreviewYaw = 90.0f;
+#endif
+
+	/* 헤드/발밑 위젯의 화면 픽셀 크기는 각 WidgetComponent의 Draw Size를 기준으로 하고,
+	   뷰포트 DPI 배율(GetWorldWidgetUIScale)을 곱해 해상도가 바뀌어도 화면 대비 비율을 유지한다
+	   (1080p 기본 DPI 커브에서 Draw Size 1px = 화면 1px). */
 
 	/* 머리 위에 항상 표시할 이름 레이블 위젯 클래스 (EnemyTooltipWidget 사용). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
@@ -112,10 +140,6 @@ public:
 	/* 캐릭터 발밑에 띄울 상태이상(취약/약화/감전/스턴) 표시바 위젯 클래스. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI")
 	TSubclassOf<UCNF_StatusEffectWidget> StatusEffectWidgetClass;
-
-	/* [수동 모드 전용] 상태이상바를 캐릭터 루트 기준 위로 띄울 높이(발밑 배치이므로 보통 음수). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "UI", meta = (EditCondition = "bUseManualWidgetOffsets"))
-	float StatusEffectWidgetHeightOffset = -20.0f;
 
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	void UpdateStatusEffectWidget();
@@ -195,6 +219,7 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
@@ -227,6 +252,22 @@ protected:
 	   기준이며, 렌더링 방식이 다른 서브클래스(예: 2D 스프라이트)는 오버라이드해서 자체 기준을 쓸 수 있다. */
 	virtual float GetAutoWidgetTopOffset() const;
 	virtual float GetAutoWidgetBottomOffset() const;
+
+	/* 월드 위젯 픽셀 크기/오프셋에 곱할 UI 배율. 일반 UMG HUD와 같은 프로젝트 DPI 커브를 따른다. */
+	float GetWorldWidgetUIScale() const;
+
+	/* BeginPlay에서 계산한 머리 위/발밑 앵커(액터 로컬 Z). 체력바를 발밑으로 내렸을 때 Tick 배치의 기준점. */
+	float CachedHeadWidgetAnchorZ = 0.0f;
+	float CachedFeetWidgetAnchorZ = 0.0f;
+
+	/* 머리 위/발밑 앵커를 다시 계산하고 위젯 기본(폴백) 위치를 갱신한다. BeginPlay와 스프라이트 교체 시 호출.
+	   Tick은 이 앵커를 기준으로 매 프레임 픽셀 오프셋을 다시 적용한다. */
+	void RefreshWidgetAnchors();
+
+#if WITH_EDITOR
+	/* BP 에디터 뷰포트(EditorPreview 월드)에서만 헤드/발밑 위젯을 런타임과 같은 배치로 띄운다. 레벨/게임에서는 무시. */
+	void ApplyBlueprintWidgetPreview();
+#endif
 
 	/* SetEnemyHighlight가 CustomDepth/Stencil을 적용할 대상 컴포넌트. 기본은 GetMesh()이며,
 	   렌더링 방식이 다른 서브클래스(예: 2D 스프라이트)는 오버라이드해서 실제 보이는 컴포넌트를

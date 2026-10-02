@@ -29,6 +29,16 @@ protected:
 	virtual float GetAutoWidgetTopOffset() const override;
 	virtual float GetAutoWidgetBottomOffset() const override;
 
+	/* 위젯 앵커 기준 스프라이트 바운드(월드). PaperZD는 시퀀스를 다음 틱에야 FlipbookComponent에
+	   반영하므로, 현재 프레임 대신 데이터상의 Idle 플립북을 우선 기준으로 삼는다(없으면 컴포넌트 바운드). */
+	FBoxSphereBounds GetWidgetReferenceSpriteBounds() const;
+
+	/* Idle 플립북 바운드의 바닥이 액터 원점 Z에 오도록 FlipbookComponent 높이를 맞춘다(스폰 Z가 같으면 바닥 정렬). */
+	void AlignSpriteBottomToActorOrigin();
+
+	/* 데이터(CachedSprites)상 Idle 시퀀스의 대표 플립북. 바닥 정렬/위젯 앵커의 공통 기준. 없으면 nullptr. */
+	const class UPaperFlipbook* GetIdleReferenceFlipbook() const;
+
 	/* 하이라이트(CustomDepth) 대상을 3D 메시(숨겨져 있음) 대신 FlipbookComponent로 재정의한다. */
 	virtual UPrimitiveComponent* GetHighlightTargetComponent() const override;
 
