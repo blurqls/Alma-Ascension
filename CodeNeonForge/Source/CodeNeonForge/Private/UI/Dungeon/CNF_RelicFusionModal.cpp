@@ -360,6 +360,26 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 		}
 	}
 
+	// 🛡️ [보안/안전성 강화] 새로운 성유물 추출 후보 풀을 재료 소모 전에 사전 검증
+	TArray<FName> CandidatePool;
+	for (const FName& RowName : RelicDataTable->GetRowNames())
+	{
+		if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("RelicFusion")))
+		{
+			const bool bIsKeptRelic = GI->AcquiredRelicIDs.Contains(RowName) && !SelectedRelicIDs.Contains(RowName);
+			if (!Row->bIsRecipeExclusive && !bIsKeptRelic)
+			{
+				CandidatePool.Add(RowName);
+			}
+		}
+	}
+
+	if (CandidatePool.IsEmpty())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[RelicFusionModal] 합성 가능한 유물 후보가 없어(모든 유물 보유 또는 데이터 테이블 미설정) 연성 취소 - 재료 보존"));
+		return;
+	}
+
 	bIsSynthesizing = true;
 	bFusionCompleted = true;
 
@@ -377,26 +397,10 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 		}
 	}
 
-	// 2. 새로운 성유물 추출 (레시피 전용 및 이미 소지한 유물 제외)
-	TArray<FName> CandidatePool;
-	for (const FName& RowName : RelicDataTable->GetRowNames())
-	{
-		if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("RelicFusion")))
-		{
-			if (!Row->bIsRecipeExclusive && !GI->AcquiredRelicIDs.Contains(RowName))
-			{
-				CandidatePool.Add(RowName);
-			}
-		}
-	}
-
-	FName SynthesizedResultID = NAME_None;
-	if (CandidatePool.Num() > 0)
-	{
-		const int32 RandIdx = FMath::RandRange(0, CandidatePool.Num() - 1);
-		SynthesizedResultID = CandidatePool[RandIdx];
-		GI->AcquiredRelicIDs.Add(SynthesizedResultID);
-	}
+	// 2. 신규 성유물 추출 및 등록
+	const int32 RandIdx = FMath::RandRange(0, CandidatePool.Num() - 1);
+	const FName SynthesizedResultID = CandidatePool[RandIdx];
+	GI->AcquiredRelicIDs.Add(SynthesizedResultID);
 
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;

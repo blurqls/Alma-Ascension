@@ -13,6 +13,7 @@
 #include "Core/CNF_GameInstance.h"
 #include "Core/CNF_GameMode.h"
 #include "Subsystem/CNF_UISFXSubsystem.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -746,13 +747,21 @@ bool ACNF_BattleManager::CheckWinCondition()
 			GameMode->CancelPendingRefill();
 		}
 
-		// 🛡️ 전투 패배 시에도 잔여 턴 버프 및 손패 안전 정리
+		// 🛡️ 전투 패배 시에도 잔여 턴 버프 및 손패 안전 정리 + 디스크 런 진행 데이터 완전 정리
 		if (PlayerCharacter)
 		{
 			PlayerCharacter->ClearTurnBuffs();
 			if (UCNF_DeckComponent* DeckComp = PlayerCharacter->FindComponentByClass<UCNF_DeckComponent>())
 			{
 				DeckComp->DiscardHand();
+			}
+		}
+
+		if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
+		{
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				SaveSub->ClearRunProgress();
 			}
 		}
 

@@ -1081,8 +1081,8 @@ void ACNF_EventManager::HandleEventRewardProceeded()
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ApplyCardRemoval / ApplyRelicRemoval
-// bPlayerChoosesXXX == true 인 경우 원래는 플레이어가 직접 대상을 골라야 하지만,
-// 아직 선택형 제거 UI가 없어 랜덤 제거로 대체한다. (TODO: 전용 선택 UI 제작 후 교체)
+// bPlayerChooses == true 인 경우 전용 모달(CardRemovalModal)을 통해 플레이어가 제거할 카드를 직접 선택하고,
+// false 인 경우 소지 덱에서 무작위로 카드를 제거한다.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_EventManager::ApplyCardRemoval(int32 Count, bool bPlayerChooses) const
 {

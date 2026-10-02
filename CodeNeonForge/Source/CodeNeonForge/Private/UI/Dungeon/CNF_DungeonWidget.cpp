@@ -1684,6 +1684,12 @@ void UCNF_DungeonWidget::HandleCardDragStarted(UCNF_CardWidget* DraggedCard)
     bIsCardDragging = true;
     CurrentDragTarget = nullptr;
 
+    // 🛡️ 오토 전투 중 유저가 수동으로 카드를 집어들면 오토 타이머를 일시 중지하여 경합 및 인덱스 비동기화 방어
+    if (bAutoBattleEnabled)
+    {
+        StopAutoPlayTimers();
+    }
+
     // 드래그 중에는 의도 설명 위젯을 숨긴다.
     HideEnemyIntentDescription();
 
@@ -1783,6 +1789,22 @@ void UCNF_DungeonWidget::HandleCardDragEnded()
 
     // 드래그가 끝났으므로(취소/거절로 복귀했든, 드롭되어 여전히 숨겨져 있든) 부채꼴을 다시 갱신한다.
     UpdateCardLayout();
+
+    // 🛡️ 드래그 취소 후 오토 전투가 여전히 켜져 있다면, 잠시 후 자동 진행 재개
+    if (bAutoBattleEnabled)
+    {
+        if (ACNF_BattleManager* BM = ACNF_BattleManager::Get(this))
+        {
+            if (BM->IsPlayerTurn())
+            {
+                if (UWorld* World = GetWorld())
+                {
+                    World->GetTimerManager().SetTimer(AutoPlayStepTimerHandle, this,
+                        &UCNF_DungeonWidget::AutoPlayStep, AutoPlayBetweenCardsDelay, false);
+                }
+            }
+        }
+    }
 }
 
 void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
