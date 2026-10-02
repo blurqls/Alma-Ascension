@@ -34,6 +34,12 @@ void ACNF_CharacterPlayer2D::BeginPlay()
 	{
 		SyncCachedSequencesToAnimInstance();
 	}
+
+	// 🛡️ [PERF-01] 사망 연출 시 런타임 동기 로드로 인한 1프레임 멈춤(Hitch)을 방지하기 위해 스폰 시점에 미리 메모리 워밍업 로드
+	if (!CachedSprites.Death.IsNull() && !CachedSprites.Death.IsValid())
+	{
+		CachedSprites.Death.LoadSynchronous();
+	}
 }
 
 float ACNF_CharacterPlayer2D::GetAutoWidgetTopOffset() const
@@ -76,6 +82,11 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 	if (!CachedSprites.IdleSequence.IsNull() || !CachedSprites.AttackSequence.IsNull() || !CachedSprites.HitSequence.IsNull())
 	{
 		SyncCachedSequencesToAnimInstance();
+	}
+
+	if (!CachedSprites.Death.IsNull() && !CachedSprites.Death.IsValid())
+	{
+		CachedSprites.Death.LoadSynchronous();
 	}
 }
 

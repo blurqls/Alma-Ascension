@@ -531,14 +531,9 @@ void ACNF_NodeManager::ResolveNode(ECNF_NodeType NodeType)
 		break;
 
 	case ECNF_NodeType::Reward:
-		if (ACNF_GameMode* GM = GetCNFGameMode())
-		{
-			PendingRoomReward = GM->GenerateRoomReward();
-			bAwaitingRewardChoice = true;
-			UE_LOG(LogCNF, Log, TEXT("[NodeManager] Stage=%d Floor=%d: 보상방 노드, Gold=%d, 카드후보=%d장"),
-				StageIndex, FloorInStage, PendingRoomReward.GoldReward, PendingRoomReward.CardDraftOptions.Num());
-			Multicast_OnRewardReady(PendingRoomReward);
-		}
+		// ⚠️ [DEPRECATED] 보상방 노드는 폐기되었으며, 전투 종료 시 PresentRoomReward(FCNF_BattleReward)를 통해 처리됩니다.
+		UE_LOG(LogCNF, Warning, TEXT("[NodeManager] ResolveNode: Deprecated Reward 노드 진입 - 무시됨"));
+		NotifyNodeResolved();
 		break;
 
 	default:

@@ -326,7 +326,9 @@ void UCNF_SaveGameSubsystem::LoadGameFromSlot()
 						{
 							FName BaseID;
 							bool bUpgraded = false;
-							FCNF_CardDataRow::ParseCardID(CardID, BaseID, bUpgraded);
+							int32 UpgradeLevel = 0;
+							ECNF_CardEnchantment Enc = ECNF_CardEnchantment::None;
+							FCNF_CardDataRow::ParseCardID(CardID, BaseID, bUpgraded, UpgradeLevel, Enc);
 							return CardDT->FindRowUnchecked(BaseID) == nullptr;
 						});
 					}

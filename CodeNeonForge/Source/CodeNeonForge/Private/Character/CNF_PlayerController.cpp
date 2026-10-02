@@ -517,6 +517,11 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 
 	if (ACNF_NodeManager* NM = GetNodeManager())
 	{
+		if (!NM->IsAwaitingRewardChoice())
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ConfirmRoomReward 거부: 이미 보상이 처리되었거나 대기 상태가 아님"));
+			return;
+		}
 		NM->ConfirmRoomReward(ChosenCardID);
 	}
 }

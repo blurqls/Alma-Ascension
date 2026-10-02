@@ -80,31 +80,14 @@ namespace
     TWeakObjectPtr<UImage> ArrowHeadImage = nullptr;
     bool bTargetingArrowVisible = false;
 
-    // 타겟팅 화살표 텍스처 에셋 캐시
-    TWeakObjectPtr<UTexture2D> CachedArrowHeadTexture = nullptr;
-    TWeakObjectPtr<UTexture2D> CachedArrowDotTexture = nullptr;
-    bool bArrowTexturesLoaded = false;
-
     constexpr int32 NUM_ARROW_SEGMENTS = 14;
-
-    void EnsureArrowTextures()
-    {
-        if (!bArrowTexturesLoaded)
-        {
-            bArrowTexturesLoaded = true;
-            CachedArrowHeadTexture = Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/Arrow.Arrow")));
-            CachedArrowDotTexture = Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/Widget/AutoBattle_Ring.AutoBattle_Ring")));
-        }
-    }
 
     void EnsureArrowWidgets(UCNF_DungeonWidget* Widget, UCanvasPanel* Canvas)
     {
         if (!Canvas) return;
 
-        EnsureArrowTextures();
-
-        UTexture2D* DotTex = (Widget && Widget->ArrowDotTexture) ? Widget->ArrowDotTexture.Get() : CachedArrowDotTexture.Get();
-        UTexture2D* HeadTex = (Widget && Widget->ArrowHeadTexture) ? Widget->ArrowHeadTexture.Get() : CachedArrowHeadTexture.Get();
+        UTexture2D* DotTex = (Widget && Widget->ArrowDotTexture) ? Widget->ArrowDotTexture.Get() : nullptr;
+        UTexture2D* HeadTex = (Widget && Widget->ArrowHeadTexture) ? Widget->ArrowHeadTexture.Get() : nullptr;
         const int32 DesiredSegments = Widget ? FMath::Clamp(Widget->NumArrowSegments, 4, 32) : NUM_ARROW_SEGMENTS;
 
         FSlateBrush DotBrush;
