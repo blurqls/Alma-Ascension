@@ -205,7 +205,13 @@ FCNF_RelicItem UCNF_RelicComponent::SynthesizeWithRecipe(
 		}
 	}
 
-	
+	// 🛡️ 유효한 합성 결과 유물이 없으면 플레이어의 3개 재료 유물 소모를 중단하고 반환 (영구 증발 결함 방어)
+	if (ResultRelic.RelicID.IsNone())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[RelicComponent] SynthesizeWithRecipe: 유효한 합성 결과 유물이 없어 재료 소모를 중단합니다."));
+		return ResultRelic;
+	}
+
 	ConsumeIngredients(IngredientIndices);
 
 	if (!ResultRelic.RelicID.IsNone())
@@ -308,7 +314,15 @@ void UCNF_RelicComponent::GrantTimedRelic(FName TimedRelicID)
 				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetMaxHealthAttribute(), NewMax);
 
 				const float CurHealth = ASC->GetNumericAttribute(UCNF_AttributeSet::GetHealthAttribute());
-				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Clamp(CurHealth + Row->SacrificeMaxHealthDelta, 0.f, NewMax));
+				const float NewHealth = FMath::Clamp(CurHealth + Row->SacrificeMaxHealthDelta, 0.f, NewMax);
+				ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHealth);
+
+				if (GI)
+				{
+					GI->PlayerMaxHP = NewMax;
+					GI->PlayerCurrentHP = NewHealth;
+					GI->SaveSession();
+				}
 			}
 		}
 	}

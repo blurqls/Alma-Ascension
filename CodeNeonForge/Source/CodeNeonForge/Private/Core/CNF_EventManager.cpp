@@ -1321,6 +1321,12 @@ void ACNF_EventManager::EndEvent()
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_EventManager::StartChoiceBattle(FName BattleID)
 {
+	// 🌐 이벤트 방 종료 전 언어 전환 델리게이트 안전 해제 (전투 중 이벤트 위젯 재생성 방지)
+	if (UCNF_LocSubsystem* LocSub = UCNF_LocSubsystem::Get(this))
+	{
+		LocSub->OnLanguageChanged.RemoveDynamic(this, &ACNF_EventManager::HandleLanguageChanged);
+	}
+
 	if (ActiveEventWidget)
 	{
 		ActiveEventWidget->RemoveFromParent();
@@ -1331,6 +1337,11 @@ void ACNF_EventManager::StartChoiceBattle(FName BattleID)
 	UCNF_PopupBaseUI::RestoreAppropriateInputMode(GetWorld());
 
 	CurrentEventRow = FCNF_EventDataRow();
+
+	if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
+	{
+		GI->SaveSession();
+	}
 
 	if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 	{
