@@ -241,6 +241,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "UI")
 	FSlateFontInfo DefaultUIFont;
 
+	/* DefaultUIFont를 쓸 때, 폰트 자체의 ascender/descender 메트릭이 한쪽으로 치우쳐 있어서
+	 * 글자가 라인 박스 안에서 위/아래로 쏠려 보이는 걸 보정하는 전역 기본값(폰트 Size 대비
+	 * 비율, 음수면 위로/양수면 아래로 이동. 예: -0.08이면 Size의 8%만큼 위로 이동).
+	 * 개별 위젯에서 UCNF_WidgetBase::bOverrideTextBaselineOffsetRatio를 켜면 이 전역값 대신
+	 * 그 위젯만의 값을 쓸 수 있다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "UI")
+	float DefaultTextBaselineOffsetRatio = 0.f;
+
 	/* 월드 컨텍스트로부터 UCNF_GameInstance 인스턴스를 손쉽게 획득하는 정적 헬퍼 */
 	static UCNF_GameInstance* Get(const UObject* WorldContextObject);
 

@@ -23,11 +23,24 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Font")
 	FSlateFontInfo WidgetFont;
 
+	/* 이 위젯만 베이스라인 보정 비율을 따로 쓰고 싶을 때 켠다. 꺼져 있으면(기본값)
+	 * UCNF_GameInstance::DefaultTextBaselineOffsetRatio를 그대로 따른다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Font")
+	bool bOverrideTextBaselineOffsetRatio = false;
+
+	/* bOverrideTextBaselineOffsetRatio가 켜져 있을 때 이 위젯에 적용할 보정 비율(폰트 Size 대비,
+	 * 음수면 위로/양수면 아래로 이동). GameInstance::DefaultTextBaselineOffsetRatio와 같은 의미. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Font", meta = (EditCondition = "bOverrideTextBaselineOffsetRatio"))
+	float TextBaselineOffsetRatioOverride = 0.f;
+
 protected:
 	virtual void NativeConstruct() override;
 
 private:
-	/* WidgetFont가 지정돼 있으면 그걸, 아니면 GameInstance::DefaultUIFont를 이 위젯 하위의
-	 * 모든 UTextBlock에 적용한다. 둘 다 비어있으면(FontObject == nullptr) 아무것도 하지 않는다. */
+	/* WidgetFont가 지정돼 있으면 그걸, 아니면 GameInstance::DefaultUIFont를 이 위젯 하위의 모든
+	 * UTextBlock에 적용한다(폰트가 둘 다 비어있으면 폰트 교체는 건너뜀). 그와 함께, 적용되는
+	 * 폰트의 ascender/descender가 치우쳐 있어 글자가 라인 박스 안에서 위/아래로 쏠려 보이는
+	 * 문제를 보정하기 위해, 유효 보정 비율(이 위젯의 override 또는 GameInstance 전역값)이
+	 * 0이 아니면 각 텍스트블록의 세로 RenderTranslation을 "폰트 Size × 비율"만큼 적용한다. */
 	void ApplySharedUIFont();
 };

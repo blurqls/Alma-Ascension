@@ -17,18 +17,17 @@ void UCNF_WidgetBase::ApplySharedUIFont()
 		return;
 	}
 
+	UCNF_GameInstance* GI = UCNF_GameInstance::Get(this);
+
 	// 이 위젯 자체에 폰트가 지정돼 있으면 그걸 우선 사용하고, 없으면 프로젝트 공통 폰트를 사용한다.
 	const FSlateFontInfo* FontToApply = nullptr;
 	if (WidgetFont.FontObject)
 	{
 		FontToApply = &WidgetFont;
 	}
-	else if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+	else if (GI && GI->DefaultUIFont.FontObject)
 	{
-		if (GI->DefaultUIFont.FontObject)
-		{
-			FontToApply = &GI->DefaultUIFont;
-		}
+		FontToApply = &GI->DefaultUIFont;
 	}
 
 	if (!FontToApply)
@@ -43,7 +42,13 @@ void UCNF_WidgetBase::ApplySharedUIFont()
 	UObject* FontMaterialToApply = FontToApply->FontMaterial;
 	const FName TypefaceToApply = FontToApply->TypefaceFontName;
 
-	WidgetTree->ForEachWidget([FontObjectToApply, FontMaterialToApply, TypefaceToApply](UWidget* Widget)
+	// 이 폰트의 ascender/descender가 치우쳐 있어 글자가 라인 박스 안에서 위/아래로 쏠려 보이는
+	// 문제를 보정한다. 이 위젯이 개별 보정값을 켰으면 그걸 쓰고, 아니면 GameInstance 전역값을 따른다.
+	const float BaselineOffsetRatio = bOverrideTextBaselineOffsetRatio
+		? TextBaselineOffsetRatioOverride
+		: (GI ? GI->DefaultTextBaselineOffsetRatio : 0.f);
+
+	WidgetTree->ForEachWidget([FontObjectToApply, FontMaterialToApply, TypefaceToApply, BaselineOffsetRatio](UWidget* Widget)
 	{
 		if (UTextBlock* TextBlock = Cast<UTextBlock>(Widget))
 		{
@@ -52,6 +57,12 @@ void UCNF_WidgetBase::ApplySharedUIFont()
 			CurrentFont.FontMaterial = FontMaterialToApply;
 			CurrentFont.TypefaceFontName = TypefaceToApply;
 			TextBlock->SetFont(CurrentFont);
+
+			if (!FMath::IsNearlyZero(BaselineOffsetRatio))
+			{
+				// 폰트 크기에 비례한 보정값이라 글자 크기가 다른 텍스트블록들에도 똑같이 자연스럽게 맞는다.
+				TextBlock->SetRenderTranslation(FVector2D(0.f, CurrentFont.Size * BaselineOffsetRatio));
+			}
 		}
 	});
 }
