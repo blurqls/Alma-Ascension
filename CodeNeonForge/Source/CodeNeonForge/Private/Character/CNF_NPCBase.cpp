@@ -78,6 +78,14 @@ void ACNF_NPCBase::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* Oth
 			{
 				PromptWidgetComponent->SetVisibility(false);
 			}
+
+			// 🛡️ 대화창이 켜진 채로 플레이어가 범위를 벗어난 경우 대화창을 안전하게 닫고 고아(Orphan) UI 방지
+			if (IsValid(ActiveDialogueWidget))
+			{
+				ActiveDialogueWidget->OnDialogueCompleted.RemoveDynamic(this, &ACNF_NPCBase::HandleDialogueEnded);
+				ActiveDialogueWidget->CloseDialogue();
+				ActiveDialogueWidget = nullptr;
+			}
 		}
 	}
 }
@@ -114,6 +122,18 @@ void ACNF_NPCBase::Interact(APlayerController* InteractingPC)
 
 void ACNF_NPCBase::HandleDialogueEnded(FName CompletedDialogueID)
 {
+	// 🎭 던전 가이드 NPC인 경우 대화 종료 시 캐릭터 선택 화면 자동 팝업
+	if (bIsDungeonGuideNPC)
+	{
+		if (APlayerController* PC = UGameplayStatics::GetPlayerController(this, 0))
+		{
+			if (ACNF_HallPlayerController* HallPC = Cast<ACNF_HallPlayerController>(PC))
+			{
+				HallPC->OpenCharacterSelectUI();
+			}
+		}
+	}
+
 	ActiveDialogueWidget = nullptr;
-	UE_LOG(LogCNF, Log, TEXT("[NPC] %s 대화 종료 콜백 완료"), *NPCName.ToString());
+	UE_LOG(LogCNF, Log, TEXT("[NPC] %s 대화 종료 콜백 완료 (DungeonGuide=%d)"), *NPCName.ToString(), bIsDungeonGuideNPC);
 }

@@ -291,8 +291,16 @@ void UCNF_GameInstance::ResetSession()
 		SelectDeck(0);
 	}
 
-	// 💖 런 초기화 시 플레이어 체력을 기본 최대 체력으로 완전 복구 (다음 런 시작 시 즉사 방지)
-	PlayerMaxHP = FMath::Max(1.0f, PlayerMaxHP);
+	// 💖 런 초기화 시 플레이어 최대 체력을 캐릭터 기본 최대 체력으로 완전 복원 (시한부 성유물 제물 감소분 누적 영구 결함 방어)
+	float BaseHP = 80.0f;
+	if (CharacterDataTable)
+	{
+		if (const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(SelectedCharacterID, TEXT("ResetSession")))
+		{
+			BaseHP = Row->BaseMaxHP > 0 ? static_cast<float>(Row->BaseMaxHP) : 80.0f;
+		}
+	}
+	PlayerMaxHP = BaseHP;
 	PlayerCurrentHP = PlayerMaxHP;
 
 	// 사망은 진행 중이던 런 체크포인트를 무효화한다 (ClearRunProgress 내부에서 세이브 파일 플러시 완료)

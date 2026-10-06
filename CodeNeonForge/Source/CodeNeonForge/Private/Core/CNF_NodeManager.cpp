@@ -551,8 +551,7 @@ void ACNF_NodeManager::PresentRoomReward(const FCNF_BattleReward& InReward)
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ConfirmRoomReward
-// 카드를 덱에 추가하는 것은 UI(UCNF_CardRewardDraft::SelectCard)가 자체적으로 처리하므로
-// 여기서는 중복 지급하지 않는다. 골드 지급과 층 진행 확정만 담당.
+// 서버 권한으로 선택된 보상 카드의 유효성을 검증하고 GameInstance 및 DeckComponent에 안전하게 추가.
 // ─────────────────────────────────────────────────────────────────────────────
 void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 {

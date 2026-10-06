@@ -1085,6 +1085,11 @@ void ACNF_GameMode::HandlePlayerDefeat()
 		// 이벤트 전투에서 패배했거나 이벤트 도중 사망했다면 대기 중이던 승리 보너스 인챈트는 정리한다.
 		EventManagerInstance->ClearPendingBattleEnchantment();
 	}
+	if (NodeManagerInstance)
+	{
+		// 🛡️ 노드 매니저의 대기 중이던 보상 상태 안전 초기화
+		NodeManagerInstance->PendingRoomReward = FCNF_BattleReward();
+	}
 	if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(GetGameInstance()))
 	{
 		GI->ResetSession();
