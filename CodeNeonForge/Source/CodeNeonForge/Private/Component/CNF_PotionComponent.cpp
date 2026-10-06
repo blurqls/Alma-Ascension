@@ -274,7 +274,10 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 
 				if (ACNF_CharacterBase* TargetChar = Cast<ACNF_CharacterBase>(ActualTarget))
 				{
-					TargetChar->NotifyHitReceived();
+					if (TargetChar->IsAlive())
+					{
+						TargetChar->NotifyHitReceived();
+					}
 				}
 
 				if (UWorld* World = GetWorld())

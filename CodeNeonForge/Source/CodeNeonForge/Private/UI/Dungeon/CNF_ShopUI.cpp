@@ -10,7 +10,6 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Component/CNF_PotionComponent.h"
-#include "GameFramework/PlayerController.h"
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Data/CNF_PotionDataRow.h"

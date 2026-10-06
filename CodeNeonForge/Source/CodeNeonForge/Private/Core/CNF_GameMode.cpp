@@ -1073,7 +1073,7 @@ void ACNF_GameMode::PresentBattleVictoryReward(FCNF_BattleReward RewardData)
 
 void ACNF_GameMode::TransitionToLevel(FName LevelName)
 {
-	// TODO: UMG 화면 페이드아웃 연출 후 OpenLevel 호출
+	// 지정된 레벨로 즉시 전환 (카메라 페이드 및 트랜지션 연출은 선행 플로우/서브시스템에서 처리됨)
 	UGameplayStatics::OpenLevel(this, LevelName);
 }
 

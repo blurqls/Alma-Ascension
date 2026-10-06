@@ -434,6 +434,7 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 	bIsEmbarking = true;
 	if (Btn_Back) Btn_Back->SetIsEnabled(false);
 	if (Btn_Embark) Btn_Embark->SetIsEnabled(false);
+	if (Btn_ResetSave) Btn_ResetSave->SetIsEnabled(false);
 
 	if (UWorld* World = GetWorld())
 	{
@@ -474,6 +475,14 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 	if (Btn_Embark)
 	{
 		Btn_Embark->SetIsEnabled(false);
+	}
+	if (Btn_Back)
+	{
+		Btn_Back->SetIsEnabled(false);
+	}
+	if (Btn_ResetSave)
+	{
+		Btn_ResetSave->SetIsEnabled(false);
 	}
 
 	if (UWorld* World = GetWorld())
