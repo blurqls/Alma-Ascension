@@ -1064,8 +1064,27 @@ void UCNF_ShopUI::HandleCardRemovalCompleted(FName RemovedCardID)
 
 	const int32 CostPaid = GI->GetCurrentCardRemovalCost();
 
-	// 1. 소지 골드 차감
-	GI->TrySpendGold(CostPaid);
+	// 1. 소지 골드 차감 검증 (부족할 경우 제거 취소 및 덱 롤백)
+	if (!GI->TrySpendGold(CostPaid))
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[ShopUI] 카드 제거 실패: 소지 골드 부족 (%d G 필요). 제거된 카드(%s)를 덱으로 롤백합니다."),
+			CostPaid, *RemovedCardID.ToString());
+
+		if (APlayerController* OwningPC = GetOwningPlayer())
+		{
+			if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(OwningPC->GetPawn()))
+			{
+				if (UCNF_DeckComponent* DeckComp = PlayerChar->FindComponentByClass<UCNF_DeckComponent>())
+				{
+					DeckComp->AddCardToDeck(RemovedCardID);
+				}
+			}
+		}
+		GI->MasterDeckCardIDs.Add(RemovedCardID);
+		GI->SaveSession();
+		RefreshGoldUI();
+		return;
+	}
 
 	// 2. 회차 카드 제거 이용 횟수 +1 (다음 제거 시 +25G 누적 인상 적용!)
 	GI->CardRemovalCount++;

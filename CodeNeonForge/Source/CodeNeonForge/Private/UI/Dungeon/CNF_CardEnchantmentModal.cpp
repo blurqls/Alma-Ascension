@@ -104,6 +104,13 @@ void UCNF_CardEnchantmentModal::NativeConstruct()
 
 void UCNF_CardEnchantmentModal::NativeDestruct()
 {
+	// 🛡️ 모달이 확인/취소 없이 비정상 파괴되는 경우 EventManager 등의 소프트락을 방지하기 위해 취소 신호 브로드캐스트
+	if (!bIsProcessing)
+	{
+		bIsProcessing = true;
+		OnCardEnchanted.Broadcast(INDEX_NONE, NAME_None, ECNF_CardEnchantment::None);
+	}
+
 	for (auto& CardWidget : SpawnedCardWidgets)
 	{
 		if (CardWidget)

@@ -399,7 +399,11 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 	{
 		CNFPC->Server_ExecuteCampfireUpgrade(TargetIndex);
 	}
-	else
+
+	// 🛡️ 리슨 서버 / 독립 클라이언트 환경 모두에서 로컬 UI 및 덱 데이터가 일치하도록 로컬 덱 및 GI 갱신 보장
+	// (단, Server_ExecuteCampfireUpgrade를 호스트가 직접 처리한 경우 2중 중복 강화를 방지하기 위해 권한 체크)
+	const bool bShouldUpdateLocally = !bIsCampfire || (CNFPC && !CNFPC->HasAuthority());
+	if (bShouldUpdateLocally)
 	{
 		ACNF_CharacterBase* PlayerChar = OwningPC ? Cast<ACNF_CharacterBase>(OwningPC->GetPawn()) : nullptr;
 		UCNF_DeckComponent* DeckComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_DeckComponent>() : nullptr;
@@ -409,7 +413,7 @@ void UCNF_CardUpgradeModal::ConfirmCardUpgrade()
 			UE_LOG(LogCNF, Log, TEXT("[CardUpgradeModal] DeckComponent 로컬 카드 강화 완료: %s → %s (인덱스 %d)"),
 				*SelectedCardID.ToString(), *UpgradedCardID.ToString(), TargetIndex);
 		}
-		else
+		else if (GI->MasterDeckCardIDs.IsValidIndex(TargetIndex))
 		{
 			GI->MasterDeckCardIDs[TargetIndex] = UpgradedCardID;
 			GI->SaveSession();

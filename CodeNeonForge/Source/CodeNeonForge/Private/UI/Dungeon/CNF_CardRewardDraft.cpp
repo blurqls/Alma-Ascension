@@ -279,6 +279,9 @@ void UCNF_CardRewardDraft::OnSkipButtonClicked()
 		}
 	}
 
+	// 🔊 [넘기기 전용 효과음] 카드 보상 건너뛰기 시 취소/닫기 전용 사운드 재생
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::ModalClose);
+
 	UE_LOG(LogCNF, Log, TEXT("[CardRewardDraft] 카드 보상 건너뛰기(SKIP)"));
 	OnCardRewardSkipped.Broadcast();
 	ClosePopup();

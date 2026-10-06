@@ -468,6 +468,12 @@ void UCNF_SaveGameSubsystem::ClearRunProgress()
 		CurrentSaveData->SavedAcquiredPotionIDs.Empty();
 		CurrentSaveData->SavedActiveTimedRelics.Empty();
 		CurrentSaveData->SavedSelectedCharacterID = FName("OA");
+		CurrentSaveData->SavedBabelFloor = 1;
+		CurrentSaveData->SavedAscensionLevel = 0;
+		CurrentSaveData->SavedGold = 0;
+		CurrentSaveData->SavedPlayerHealth = 0.0f;
+		CurrentSaveData->SavedPlayerMaxHealth = 0.0f;
+		CurrentSaveData->SavedSelectedDeckIndex = 0;
 
 		SaveGameToSlot();
 	}

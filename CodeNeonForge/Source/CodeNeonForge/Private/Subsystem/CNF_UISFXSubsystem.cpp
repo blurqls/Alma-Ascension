@@ -32,8 +32,17 @@ void UCNF_UISFXSubsystem::PlayUISFX(ECNF_UISFXType Type)
 		return;
 	}
 
-	const TSoftObjectPtr<USoundBase>* SoundPtr = CachedUISFXData->Sounds.Find(Type);
+	const TSoftObjectPtr<USoundBase>* SoundPtr = CachedUISFXData ? CachedUISFXData->Sounds.Find(Type) : nullptr;
 	USoundBase* SFX = SoundPtr ? SoundPtr->LoadSynchronous() : nullptr;
+	if (!SFX)
+	{
+		if (Type == ECNF_UISFXType::ModalClose)
+		{
+			static USoundBase* FallbackCloseSFX = Cast<USoundBase>(
+				StaticLoadObject(USoundBase::StaticClass(), nullptr, TEXT("/Game/Data/SFX/System/SFX_popclose_modal_bad.SFX_popclose_modal_bad")));
+			SFX = FallbackCloseSFX;
+		}
+	}
 	if (!SFX)
 	{
 		return;

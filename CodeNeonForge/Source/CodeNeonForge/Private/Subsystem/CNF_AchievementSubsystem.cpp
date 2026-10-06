@@ -95,6 +95,10 @@ void UCNF_AchievementSubsystem::UnlockAchievement(FName AchievementRowName)
 	}
 
 	UCNF_SaveGameSubsystem* SaveSub = GetSaveSubsystem();
+	if (SaveSub && !SaveSub->CurrentSaveData)
+	{
+		SaveSub->LoadGameFromSlot();
+	}
 	if (!SaveSub || !SaveSub->CurrentSaveData)
 	{
 		return;
@@ -112,6 +116,10 @@ void UCNF_AchievementSubsystem::UnlockAchievement(FName AchievementRowName)
 void UCNF_AchievementSubsystem::ReportStat(FName StatId, int32 Value)
 {
 	UCNF_SaveGameSubsystem* SaveSub = GetSaveSubsystem();
+	if (SaveSub && !SaveSub->CurrentSaveData)
+	{
+		SaveSub->LoadGameFromSlot();
+	}
 	if (!SaveSub || !SaveSub->CurrentSaveData)
 	{
 		return;
@@ -142,6 +150,10 @@ void UCNF_AchievementSubsystem::AddStat(FName StatId, int32 Delta)
 	}
 
 	UCNF_SaveGameSubsystem* SaveSub = GetSaveSubsystem();
+	if (SaveSub && !SaveSub->CurrentSaveData)
+	{
+		SaveSub->LoadGameFromSlot();
+	}
 	if (!SaveSub || !SaveSub->CurrentSaveData)
 	{
 		return;

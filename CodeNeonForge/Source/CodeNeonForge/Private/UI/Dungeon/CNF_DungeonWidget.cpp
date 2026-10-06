@@ -86,6 +86,17 @@ namespace
     {
         if (!Canvas) return;
 
+        // 🛡️ 무효화된 약포인터(레벨 전환이나 재진입으로 파괴된 이전 위젯) 제거 및 부모 캔버스 일치 검증
+        ArrowSegmentPool.RemoveAll([Canvas](const TWeakObjectPtr<UImage>& Ptr)
+        {
+            return !Ptr.IsValid() || Ptr->GetParent() != Canvas;
+        });
+
+        if (ArrowHeadImage.IsValid() && ArrowHeadImage->GetParent() != Canvas)
+        {
+            ArrowHeadImage = nullptr;
+        }
+
         UTexture2D* DotTex = (Widget && Widget->ArrowDotTexture) ? Widget->ArrowDotTexture.Get() : nullptr;
         UTexture2D* HeadTex = (Widget && Widget->ArrowHeadTexture) ? Widget->ArrowHeadTexture.Get() : nullptr;
         const int32 DesiredSegments = Widget ? FMath::Clamp(Widget->NumArrowSegments, 4, 32) : NUM_ARROW_SEGMENTS;

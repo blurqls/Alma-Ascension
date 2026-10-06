@@ -452,6 +452,12 @@ void UCNF_CombatRewardScreen::OnProceedClicked()
 		OnRelicClicked();
 	}
 
+	// 🔊 [넘기기 전용 효과음] 카드를 선택하지 않고 넘겼을 때 취소/스킵 효과음 재생
+	if (!bCardClaimed)
+	{
+		UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::ModalClose);
+	}
+
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 계속 진행하기 (PROCEED) 클릭 ➔ 다음 층 전이 (선택 카드=%s)"), *ClaimedCardID.ToString());
 	OnCombatRewardProceeded.Broadcast();
 
