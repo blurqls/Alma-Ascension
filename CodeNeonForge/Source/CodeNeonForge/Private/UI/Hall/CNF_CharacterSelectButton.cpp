@@ -3,6 +3,7 @@
 #include "Components/Button.h"
 #include "Components/Image.h"
 #include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 
 void UCNF_CharacterSelectButton::NativeConstruct()
 {
@@ -47,13 +48,14 @@ void UCNF_CharacterSelectButton::SetSelected(bool bInSelected)
 		return;
 	}
 
-	if (BorderTexture)
+	UMaterialInterface* MaterialToShow = bIsSelected ? SelectedBorderMaterial : UnselectedBorderMaterial;
+	if (MaterialToShow)
 	{
-		Image_SelectionBorder->SetBrushFromTexture(BorderTexture, false);
+		Image_SelectionBorder->SetBrushFromMaterial(MaterialToShow);
 		Image_SelectionBorder->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-		// 텍스처는 하나만 쓰고, 선택/호버 여부는 명도로 표현한다(목표만 설정 - 실제 밝기 변화는
-		// NativeTick의 보간이 부드럽게 처리한다).
+		// 밝기 목표만 갱신(선택된 버튼이 다른 형제 호버 중일 때만 일시적으로 어두워짐) - 실제 밝기
+		// 변화는 NativeTick의 보간이 부드럽게 처리한다.
 		UpdateBorderBrightnessTarget();
 	}
 	else
@@ -77,17 +79,19 @@ void UCNF_CharacterSelectButton::UpdateBorderBrightnessTarget()
 {
 	if (bIsHovered)
 	{
-		// 지금 내가 호버되는 중이면 선택 여부와 상관없이 항상 원본 밝기로 도드라져 보인다.
+		// 지금 내가 호버되는 중이면 항상 원본 밝기로 도드라져 보인다.
 		TargetBorderBrightness = 1.0f;
 	}
-	else if (bIsSelected && !bAnySiblingHovered)
+	else if (bIsSelected && bAnySiblingHovered)
 	{
 		// 선택된 버튼은 평소엔 원본 밝기 그대로, 다른 형제가 호버 중일 때만 일시적으로 어두워진다.
-		TargetBorderBrightness = 1.0f;
+		TargetBorderBrightness = SelectedDimBrightness;
 	}
 	else
 	{
-		TargetBorderBrightness = UnselectedBorderBrightness;
+		// 선택/비선택 여부는 이제 머티리얼 자체(SelectedBorderMaterial/UnselectedBorderMaterial)로
+		// 구분하므로, 그 외의 경우에는 항상 원본 밝기로 보여준다.
+		TargetBorderBrightness = 1.0f;
 	}
 }
 

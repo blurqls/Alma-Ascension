@@ -9,6 +9,7 @@
 class UButton;
 class UImage;
 class UTexture2D;
+class UMaterialInterface;
 struct FCNF_CharacterDataRow;
 class UCNF_CharacterSelectButton;
 
@@ -69,17 +70,22 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> Image_Portrait;
 
-	/* 선택 전/후 상태에 따라 밝기가 바뀌는 테두리 이미지 */
+	/* 선택 전/후 상태에 맞는 테두리 머티리얼(SelectedBorderMaterial/UnselectedBorderMaterial)을 표시하는 이미지 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UImage> Image_SelectionBorder;
 
-	/* 테두리 텍스처 (선택/비선택 공용 - 텍스처 자체는 하나만 쓰고, 명도만 달리해서 상태를 표현한다) */
+	/* 선택되었을 때 표시할 테두리 머티리얼 */
 	UPROPERTY(EditDefaultsOnly, Category = "CharacterSelect")
-	TObjectPtr<UTexture2D> BorderTexture;
+	TObjectPtr<UMaterialInterface> SelectedBorderMaterial;
 
-	/* 선택되지 않았을 때 테두리 텍스처에 곱해줄 명도(0~1). 1.0이면 원본과 동일, 0.3이면 어둡게. */
+	/* 선택되지 않았을 때 표시할 테두리 머티리얼 */
+	UPROPERTY(EditDefaultsOnly, Category = "CharacterSelect")
+	TObjectPtr<UMaterialInterface> UnselectedBorderMaterial;
+
+	/* 선택된 버튼인데 다른 형제 버튼이 호버 중일 때, SelectedBorderMaterial에 일시적으로 곱해줄
+	   명도(0~1). 1.0이면 원본과 동일, 0.3이면 어둡게. 호버가 끝나면 다시 원본 밝기로 돌아간다. */
 	UPROPERTY(EditDefaultsOnly, Category = "CharacterSelect", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float UnselectedBorderBrightness = 0.3f;
+	float SelectedDimBrightness = 0.3f;
 
 	// ─── 호버 시 확대 + 들어올림 연출 ───────────────────────────────────────────
 
@@ -101,8 +107,8 @@ private:
 
 	/* bIsSelected/bIsHovered/bAnySiblingHovered 조합으로 TargetBorderBrightness를 다시 계산한다.
 	   - 이 버튼이 호버 중이면 항상 1.0(원본 밝기).
-	   - 선택된 버튼인데 다른 형제가 호버 중이면 UnselectedBorderBrightness(일시적으로 어둡게).
-	   - 그 외(선택 안 됨, 호버 안 됨)에는 UnselectedBorderBrightness. */
+	   - 선택된 버튼인데 다른 형제가 호버 중이면 SelectedDimBrightness(일시적으로 어둡게).
+	   - 그 외에는 항상 1.0(선택/비선택 여부는 이제 머티리얼 자체로 구분하므로 밝기로 표현할 필요 없음). */
 	void UpdateBorderBrightnessTarget();
 
 	FName CharacterID;

@@ -130,6 +130,12 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "Session|Character")
 	FName SelectedCharacterID = FName("OA");
 
+	/* 플레이어가 캐릭터 선택 화면에서 실제로 버튼을 클릭했거나(또는 저장된 런을 복원해) 명시적으로
+	   캐릭터를 선택한 적이 있는지. false면 SelectedCharacterID는 그냥 하드코딩된 기본값일 뿐이므로,
+	   CNF_CharacterSelectUI는 DT_CharacterData의 실제 첫 번째 행을 기본 선택으로 보여준다. */
+	UPROPERTY(BlueprintReadWrite, Category = "Session|Character")
+	bool bHasExplicitCharacterSelection = false;
+
 	/* 캐릭터 선택 헬퍼 함수 (OA, OB, OC) */
 	UFUNCTION(BlueprintCallable, Category = "Session|Character")
 	void SelectCharacterID(FName InCharID);

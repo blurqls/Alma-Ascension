@@ -44,6 +44,7 @@ void UCNF_GameInstance::Init()
 		AcquiredPotionIDs  = SaveData->SavedAcquiredPotionIDs;
 		SelectedDeckIndex  = SaveData->SavedSelectedDeckIndex;
 		SelectedCharacterID = !SaveData->SavedSelectedCharacterID.IsNone() ? SaveData->SavedSelectedCharacterID : FName("OA");
+		bHasExplicitCharacterSelection = !SaveData->SavedSelectedCharacterID.IsNone();
 		ActiveTimedRelics  = SaveData->SavedActiveTimedRelics;
 
 		if (SaveData->SavedPlayerMaxHealth > 0.0f)
@@ -377,6 +378,7 @@ void UCNF_GameInstance::LoadSession()
 		AcquiredPotionIDs   = SaveData->SavedAcquiredPotionIDs;
 		SelectedDeckIndex   = SaveData->SavedSelectedDeckIndex;
 		SelectedCharacterID = !SaveData->SavedSelectedCharacterID.IsNone() ? SaveData->SavedSelectedCharacterID : FName("OA");
+		bHasExplicitCharacterSelection = !SaveData->SavedSelectedCharacterID.IsNone();
 		ActiveTimedRelics   = SaveData->SavedActiveTimedRelics;
 
 		if (SaveData->SavedPlayerMaxHealth > 0.0f)
@@ -406,6 +408,9 @@ void UCNF_GameInstance::ResetAllProgress()
 	AscensionLevel    = 0;
 	PlayerGold        = 100;
 	CardRemovalCount  = 0;
+	// 세이브 전체 초기화 시, 캐릭터 선택도 "아직 아무도 고르지 않은" 상태로 되돌려서 캐릭터 선택
+	// 화면이 DT_CharacterData의 실제 첫 번째 행을 다시 기본 선택으로 보여주도록 한다.
+	bHasExplicitCharacterSelection = false;
 	MasterDeckCardIDs.Empty();
 	AcquiredRelicIDs.Empty();
 	AcquiredPotionIDs.Empty();

@@ -270,6 +270,8 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 
 	static const FString ContextString(TEXT("CharacterSelectUI_PopulateButtons"));
 	bool bIsFirstButton = true;
+	bool bFoundSelectedRow = false;
+	UCNF_CharacterSelectButton* FirstButton = nullptr;
 	for (const FName& RowName : CharacterDataTable->GetRowNames())
 	{
 		const FCNF_CharacterDataRow* Row = CharacterDataTable->FindRow<FCNF_CharacterDataRow>(RowName, ContextString);
@@ -289,6 +291,14 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 		Button->OnCharacterSelectButtonHoverStarted.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonHoverStarted);
 		Button->OnCharacterSelectButtonHoverEnded.AddUniqueDynamic(this, &UCNF_CharacterSelectUI::OnCharacterButtonHoverEnded);
 		Button->SetSelected(RowName == CurrentlySelectedCharID);
+		if (RowName == CurrentlySelectedCharID)
+		{
+			bFoundSelectedRow = true;
+		}
+		if (bIsFirstButton)
+		{
+			FirstButton = Button;
+		}
 
 		// 버튼 자체의 크기는 건드리지 않고, 버튼 사이에만 빈 Spacer를 끼워 간격을 띄운다.
 		if (!bIsFirstButton && ButtonSpacing > 0.f)
@@ -303,6 +313,31 @@ void UCNF_CharacterSelectUI::PopulateCharacterButtons()
 		CharacterButtonContainer->AddChild(Button);
 		SpawnedCharacterButtons.Add(Button);
 		bIsFirstButton = false;
+	}
+
+	// 아래 두 경우에는 첫 번째 버튼을 기본 선택으로 되돌린다.
+	// 1) CurrentlySelectedCharID와 일치하는 버튼이 하나도 없는 경우(데이터 테이블 변경 등)
+	// 2) 플레이어가 아직 실제로 캐릭터를 선택한 적이 없는 경우(CurrentlySelectedCharID는 그냥
+	//    GameInstance의 하드코딩된 기본값 "OA"일 뿐이고, 테이블 순서상 OA가 첫 번째가 아닐 수 있음)
+	bool bShouldDefaultToFirst = !bFoundSelectedRow;
+	if (!bShouldDefaultToFirst)
+	{
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			bShouldDefaultToFirst = !GI->bHasExplicitCharacterSelection;
+		}
+	}
+
+	if (bShouldDefaultToFirst && FirstButton)
+	{
+		CurrentlySelectedCharID = FirstButton->GetCharacterID();
+		for (UCNF_CharacterSelectButton* Button : SpawnedCharacterButtons)
+		{
+			if (Button)
+			{
+				Button->SetSelected(Button == FirstButton);
+			}
+		}
 	}
 }
 
@@ -338,6 +373,14 @@ void UCNF_CharacterSelectUI::OnCharacterButtonClicked(FName CharacterID)
 	{
 		return;
 	}
+
+	// 플레이어가 실제로 버튼을 눌러 명시적으로 캐릭터를 선택했음을 기록 - 이후부터는
+	// PopulateCharacterButtons가 이 선택을 "진짜 선택"으로 인정해 첫 번째 버튼으로 되돌리지 않는다.
+	if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+	{
+		GI->bHasExplicitCharacterSelection = true;
+	}
+
 	UpdateSelectedCharacterUI(CharacterID);
 }
 
