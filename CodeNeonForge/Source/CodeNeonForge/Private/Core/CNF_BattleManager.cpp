@@ -428,9 +428,17 @@ void ACNF_BattleManager::StartPlayerTurn()
 
 				// ⚡ 플레이어 행동불가(Stun) 지속시간 확인 및 턴 스킵 플래그 활성화 (속성은 턴 종료 시 차감하여 대기 시간 중 우회 행동 차단)
 				const float CurStun = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
-				if (CurStun > 0.0f)
+				const float CurShock = CombatantASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+				if (CurStun > 0.0f || CurShock >= 4.0f)
 				{
 					bPlayerIsStunnedThisTurn = true;
+					if (CurShock >= 4.0f)
+					{
+						const float NewShock = CurShock - 1.0f;
+						CombatantASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), NewShock);
+						Combatant->UpdateStatusEffectWidget();
+						UE_LOG(LogCNF, Warning, TEXT("[Battle] ⚡ 플레이어 감전 4스택 도달로 이번 턴 행동불가! 감전 스택 1 차감 -> %.0f"), NewShock);
+					}
 					UE_LOG(LogCNF, Warning, TEXT("[Battle] ⚡ 플레이어 감전 행동불가(Stun) 상태! 이번 턴 강제 스킵 (현재 스턴: %.0f)"), CurStun);
 				}
 			}
@@ -634,7 +642,8 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 			bool bIsStunned = false;
 			if (UAbilitySystemComponent* ASC = EnemyChar->GetAbilitySystemComponent())
 			{
-				bIsStunned = ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f;
+				bIsStunned = (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+					|| (ASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute()) >= 4.0f);
 			}
 
 			// 1. 공격 애니메이션 재생 (스턴 상태면 공격 모션 생략 후 기본 대기 시간 적용)

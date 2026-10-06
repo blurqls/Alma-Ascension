@@ -242,10 +242,11 @@ void ACNF_PlayerController::Server_PlayCardAbility_Implementation(int32 HandInde
 	const int32 TimesDamaged = PlayerChar->GetTimesDamagedThisCombat();
 	const int32 TurnCardsPlayed = BM->TurnCardsPlayedCount;
 
-	// 🛡️ 플레이어 행동불가(Stun) 상태 시 카드 시전 원천 차단
-	if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+	// 🛡️ 플레이어 행동불가(Stun/Shock 4스택) 상태 시 카드 시전 원천 차단
+	if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f
+		|| ASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute()) >= 4.0f)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility 거부: 플레이어 행동불가(Stun) 상태 (%s)"), *CardID.ToString());
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_PlayCardAbility 거부: 플레이어 행동불가(Stun/Shock) 상태 (%s)"), *CardID.ToString());
 		return;
 	}
 
@@ -372,12 +373,13 @@ void ACNF_PlayerController::Server_UsePotion_Implementation(int32 SlotIndex, ACN
 		return;
 	}
 
-	// 🛡️ 기절(Stun) 상태에서 포션 사용 규칙 우회 원천 차단
+	// 🛡️ 기절(Stun/Shock 4스택) 상태에서 포션 사용 규칙 우회 원천 차단
 	if (UAbilitySystemComponent* ASC = PlayerChar->GetAbilitySystemComponent())
 	{
-		if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+		if (ASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f
+			|| ASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute()) >= 4.0f)
 		{
-			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion 거부: 플레이어 기절(Stun) 상태"));
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_UsePotion 거부: 플레이어 기절/감전(Stun/Shock) 상태"));
 			return;
 		}
 	}

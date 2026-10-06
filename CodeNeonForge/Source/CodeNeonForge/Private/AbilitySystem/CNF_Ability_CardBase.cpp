@@ -633,6 +633,7 @@ void UCNF_Ability_CardBase::ApplyShockToTarget(ACNF_CharacterBase* TargetChar, f
 		const float CurrentShock = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
 		const float NewShock = CurrentShock + AddStacks;
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), NewShock);
+		TargetChar->UpdateStatusEffectWidget();
 		UE_LOG(LogCNF, Log, TEXT("[CardBase] %s에게 감전(Shock) +%.0f 스택 부여! (현재 감전 스택: %.0f)"),
 			*TargetChar->GetName(), AddStacks, NewShock);
 	}
@@ -644,6 +645,7 @@ void UCNF_Ability_CardBase::ConsumeShockFromTarget(ACNF_CharacterBase* TargetCha
 	if (UAbilitySystemComponent* TargetASC = TargetChar->GetAbilitySystemComponent())
 	{
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), 0.0f);
+		TargetChar->UpdateStatusEffectWidget();
 		UE_LOG(LogCNF, Log, TEXT("[CardBase] %s의 감전(Shock) 스택 모두 소모(0 초기화)"), *TargetChar->GetName());
 	}
 }

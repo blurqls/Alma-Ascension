@@ -86,6 +86,69 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 				HandCountToExhaust, HandCountToExhaust);
 		}
 	}
+	else if (bIsOniSoraizan)
+	{
+		if (PrimaryTarget && PrimaryTarget->IsAlive())
+		{
+			PlayCardEffects(PrimaryTarget->GetActorLocation());
+			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier);
+			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
+			ApplyShockToTarget(PrimaryTarget, 1.0f);
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀창뢰참(OniSoraizan) 시전: 대상 %s에게 대미지 %.1f 및 감전 +1스택 부여"), *PrimaryTarget->GetName(), Dmg);
+		}
+	}
+	else if (bIsOniChisouDenpa)
+	{
+		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
+		{
+			if (Enemy && Enemy->IsAlive())
+			{
+				PlayCardEffects(Enemy->GetActorLocation());
+				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier);
+				ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
+				ApplyShockToTarget(Enemy, 1.0f);
+				UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀지주전파(OniChisouDenpa): 대상 %s에게 대미지 %.1f 및 감전 +1스택 부여"), *Enemy->GetName(), Dmg);
+			}
+		}
+		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀지주전파(OniChisouDenpa) 시전 완료: 적 전체 광역 대미지 및 감전 +1스택 일괄 부여"));
+	}
+	else if (bIsOniSoraisen)
+	{
+		if (PrimaryTarget && PrimaryTarget->IsAlive())
+		{
+			PlayCardEffects(PrimaryTarget->GetActorLocation());
+			const float ShockStacks = GetTargetShockStacks(PrimaryTarget);
+			const float StackMultiplier = 1.0f + ShockStacks;
+			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
+			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
+			ConsumeShockFromTarget(PrimaryTarget);
+			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀쌍뢰섬(OniSoraisen) 시전: 대상 %s (감전 %.0f스택 비례 %.1fx 증폭) 대미지 %.1f 폭발! 감전 스택 소모 완료"),
+				*PrimaryTarget->GetName(), ShockStacks, StackMultiplier, Dmg);
+		}
+	}
+	else if (bIsOniTsuiraimou)
+	{
+		int32 HitCount = 0;
+		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
+		{
+			if (Enemy && Enemy->IsAlive())
+			{
+				const float ShockStacks = GetTargetShockStacks(Enemy);
+				if (ShockStacks > 0.0f)
+				{
+					HitCount++;
+					PlayCardEffects(Enemy->GetActorLocation());
+					const float StackMultiplier = 1.0f + ShockStacks;
+					const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
+					ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
+					ConsumeShockFromTarget(Enemy);
+					UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀추뢰맹(OniTsuiraimou): 감전 대상 %s (%.0f스택 비례 %.1fx 증폭) 대미지 %.1f 폭발 및 감전 소모"),
+						*Enemy->GetName(), ShockStacks, StackMultiplier, Dmg);
+				}
+			}
+		}
+		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀추뢰맹(OniTsuiraimou) 시전: 감전 상태 적 %d명에게 필중 폭발 대미지 시전 및 감전 스택 소모 완료"), HitCount);
+	}
 	else if (CurrentCardData.bTargetAllEnemies || bIsReaper)
 	{
 		float TotalUnblockedDmgHealed = 0.0f;
@@ -129,65 +192,6 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 					TotalUnblockedDmgHealed, NewHP, MaxHP);
 			}
 		}
-	}
-	else if (bIsOniSoraizan)
-	{
-		if (PrimaryTarget && PrimaryTarget->IsAlive())
-		{
-			PlayCardEffects(PrimaryTarget->GetActorLocation());
-			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier);
-			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
-			ApplyShockToTarget(PrimaryTarget, 1.0f);
-			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀창뢰참(OniSoraizan) 시전: 대미지 및 감전 +1스택 부여"));
-		}
-	}
-	else if (bIsOniChisouDenpa)
-	{
-		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
-		{
-			if (Enemy && Enemy->IsAlive())
-			{
-				PlayCardEffects(Enemy->GetActorLocation());
-				const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier);
-				ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
-				ApplyShockToTarget(Enemy, 1.0f);
-			}
-		}
-		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀지주전파(OniChisouDenpa) 시전: 적 전체 광역 대미지 및 모두에게 감전 +1스택 부여"));
-	}
-	else if (bIsOniSoraisen)
-	{
-		if (PrimaryTarget && PrimaryTarget->IsAlive())
-		{
-			PlayCardEffects(PrimaryTarget->GetActorLocation());
-			const float ShockStacks = GetTargetShockStacks(PrimaryTarget);
-			const float StackMultiplier = 1.0f + ShockStacks;
-			const float Dmg = CalculateDamage(PrimaryTarget, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
-			ApplyDamageToTarget(PrimaryTarget, Dmg, GenericDamageEffectClass);
-			ConsumeShockFromTarget(PrimaryTarget);
-			UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀쌍뢰섬(OniSoraisen) 시전: 감전 %.0f스택 비례 %.1fx 대미지 폭발! 감전 스택 소모 완료"), ShockStacks, StackMultiplier);
-		}
-	}
-	else if (bIsOniTsuiraimou)
-	{
-		int32 HitCount = 0;
-		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
-		{
-			if (Enemy && Enemy->IsAlive())
-			{
-				const float ShockStacks = GetTargetShockStacks(Enemy);
-				if (ShockStacks > 0.0f)
-				{
-					HitCount++;
-					PlayCardEffects(Enemy->GetActorLocation());
-					const float StackMultiplier = 1.0f + ShockStacks;
-					const float Dmg = CalculateDamage(Enemy, SourceASC, CardsPlayed, RelicMultiplier) * StackMultiplier;
-					ApplyDamageToTarget(Enemy, Dmg, GenericDamageEffectClass);
-					ConsumeShockFromTarget(Enemy);
-				}
-			}
-		}
-		UE_LOG(LogCNF, Log, TEXT("[GenericAttack] 귀추뢰맹(OniTsuiraimou) 시전: 감전 상태 적 %d명에게 필중 폭발 대미지 시전 및 감전 스택 소모 완료"), HitCount);
 	}
 	else
 	{

@@ -264,12 +264,25 @@ void ACNF_AIController::ExecuteCurrentIntent()
 	if (SelfASC)
 	{
 		const float StunVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
-		if (StunVal > 0.0f)
+		const float ShockVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+
+		if (ShockVal >= 4.0f || StunVal > 0.0f)
 		{
-			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, StunVal - 1.0f));
+			if (ShockVal >= 4.0f)
+			{
+				const float NewShock = ShockVal - 1.0f;
+				SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetShockAttribute(), NewShock);
+				UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 감전 4스택 누적 확정 행동불가 발동! 행동 스킵 및 감전 스택 1 감소 -> %.0f"),
+					*SelfChar->GetName(), NewShock);
+			}
+			if (StunVal > 0.0f)
+			{
+				SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStunnedAttribute(), FMath::Max(0.0f, StunVal - 1.0f));
+			}
+
 			SelfChar->UpdateStatusEffectWidget();
-			UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 감전 행동불가(Stun) 상태로 인해 이번 턴 공격/행동 스킵! (남은 스턴 턴: %.0f)"),
-				*SelfChar->GetName(), FMath::Max(0.0f, StunVal - 1.0f));
+			UE_LOG(LogCNF, Warning, TEXT("[AIController] %s: 감전/스턴 행동불가 상태로 인해 이번 턴 공격/행동 스킵 완료"),
+				*SelfChar->GetName());
 			return;
 		}
 	}
@@ -518,7 +531,8 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	if (SelfASC)
 	{
 		const float StunVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
-		if (StunVal > 0.0f)
+		const float ShockVal = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+		if (StunVal > 0.0f || ShockVal >= 4.0f)
 		{
 			return 0.0f;
 		}

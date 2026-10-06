@@ -89,14 +89,15 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 	}
 	else if (Attribute == GetShockAttribute())
 	{
-		AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
-		if (TargetActor && TargetActor->HasAuthority() && NewValue >= 4.0f)
+		if (NewValue < 0.0f)
 		{
-			const int32 StunGain = FMath::FloorToInt(NewValue / 4.0f);
-			const float RemainingShock = FMath::Fmod(NewValue, 4.0f);
-			SetShock(RemainingShock);
-			SetStunned(FMath::Max(0.0f, GetStunned()) + static_cast<float>(StunGain));
-			UE_LOG(LogCNF, Warning, TEXT("[AttributeSet] 감전 %d스택 소모! 행동불가(Stun) +%d 부여! (남은 감전 스택: %.0f)"), StunGain * 4, StunGain, RemainingShock);
+			SetShock(0.0f);
+		}
+		else if (NewValue >= 4.0f)
+		{
+			AActor* TargetActor = GetOwningAbilitySystemComponent() ? GetOwningAbilitySystemComponent()->GetAvatarActor() : nullptr;
+			UE_LOG(LogCNF, Log, TEXT("[AttributeSet] %s 감전 %.0f스택 달성! (4스택 이상: 다음 턴 확정 행동불가 대기)"),
+				TargetActor ? *TargetActor->GetName() : TEXT("Actor"), NewValue);
 		}
 	}
 }

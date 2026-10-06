@@ -9,14 +9,22 @@ UTexture2D* UCNF_StatusEffectWidget::GetIconTexture(ECNF_StatusIconKind Kind) co
 {
 	switch (Kind)
 	{
-	case ECNF_StatusIconKind::Vulnerable:   return VulnerableIconTexture;
-	case ECNF_StatusIconKind::Weak:         return WeakIconTexture;
-	case ECNF_StatusIconKind::Shock:        return ShockIconTexture;
-	case ECNF_StatusIconKind::Stunned:      return StunnedIconTexture;
-	case ECNF_StatusIconKind::Mark:         return MarkIconTexture;
-	case ECNF_StatusIconKind::Strength:      return StrengthIconTexture;
-	case ECNF_StatusIconKind::Dexterity:     return DexterityIconTexture;
-	case ECNF_StatusIconKind::Poison:        return PoisonIconTexture ? PoisonIconTexture.Get() : FCNF_CardDataRow::GetDefaultEnchantmentIcon(ECNF_CardEnchantment::Venom);
+	case ECNF_StatusIconKind::Vulnerable:
+		return VulnerableIconTexture ? VulnerableIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/vulnerable.vulnerable")));
+	case ECNF_StatusIconKind::Weak:
+		return WeakIconTexture ? WeakIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/debuff.debuff")));
+	case ECNF_StatusIconKind::Shock:
+		return ShockIconTexture ? ShockIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/ShockIcon.ShockIcon")));
+	case ECNF_StatusIconKind::Stunned:
+		return StunnedIconTexture ? StunnedIconTexture.Get() : (ShockIconTexture ? ShockIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/ShockIcon.ShockIcon"))));
+	case ECNF_StatusIconKind::Mark:
+		return MarkIconTexture;
+	case ECNF_StatusIconKind::Strength:
+		return StrengthIconTexture ? StrengthIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/StrengthIcon.StrengthIcon")));
+	case ECNF_StatusIconKind::Dexterity:
+		return DexterityIconTexture ? DexterityIconTexture.Get() : Cast<UTexture2D>(StaticLoadObject(UTexture2D::StaticClass(), nullptr, TEXT("/Game/Art/Icons/DexterityIcon.DexterityIcon")));
+	case ECNF_StatusIconKind::Poison:
+		return PoisonIconTexture ? PoisonIconTexture.Get() : FCNF_CardDataRow::GetDefaultEnchantmentIcon(ECNF_CardEnchantment::Venom);
 	}
 	return nullptr;
 }
