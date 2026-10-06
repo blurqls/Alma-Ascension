@@ -12,6 +12,7 @@ class UImage;
 class UTexture2D;
 class UWidget;
 class ACNF_CharacterBase;
+class UCNF_EnemyStatusPanel;
 
 
 UCLASS()
@@ -60,9 +61,15 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UWidget> StatusBox;
 
-	/* 적이 보유한 상태효과(취약/약화/감전 등) 설명. 활성 효과가 없으면 숨김 처리. 행동 설명 아래에 배치. */
+	/* 적이 보유한 상태효과(취약/약화/감전 등) 설명. 활성 효과가 없으면 숨김 처리. 행동 설명 아래에 배치.
+	   StatusPanel이 WBP에 배치돼 있으면 이 칸은 쓰이지 않고 StatusPanel이 대신 담당한다. */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> StatusEffectText;
+
+	/* (선택) 상태효과를 별도 위젯으로 분리해 담당하는 패널. WBP에 배치돼 있으면 상태효과 갱신을
+	   전부 이 패널에 위임하고, 위의 StatusBox/StatusEffectText(레거시)는 건드리지 않는다. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCNF_EnemyStatusPanel> StatusPanel;
 
 	/* (선택) 성유물 전용 이름 텍스트. 없으면 IntentNameText를 재사용한다. */
 	UPROPERTY(meta = (BindWidgetOptional))

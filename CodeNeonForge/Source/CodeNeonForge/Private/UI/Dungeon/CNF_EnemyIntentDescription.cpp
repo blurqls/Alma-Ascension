@@ -10,6 +10,7 @@
 #include "Components/TextBlock.h"
 #include "Components/Image.h"
 #include "Subsystem/CNF_LocSubsystem.h"
+#include "UI/Dungeon/CNF_EnemyStatusPanel.h"
 
 #define LOCTEXT_NAMESPACE "EnemyIntentDescription"
 
@@ -22,9 +23,11 @@ UCNF_EnemyIntentDescription::UCNF_EnemyIntentDescription(const FObjectInitialize
 	BuffTypeName   = LOCTEXT("Buff", "강화");
 	DebuffTypeName = LOCTEXT("Debuff", "약화");
 	
-	// 설명 문구에는 숫자를 넣지 않는다. WBP에서 덮어쓸 수 있음.
-	AttackDescFormat = LOCTEXT("AttackDesc", "피해를 줍니다.");
-	DefendDescFormat = LOCTEXT("DefendDesc", "방어도를 얻습니다.");
+	// 설명 문구 안에 숫자({0})를 포함시킨다. 언어별로 어순이 다르므로(영어는 "Deals {0} damage."처럼
+	// 동사-숫자-목적어 순) 숫자를 별도 위젯으로 떼어 문장 앞/뒤에 붙이면 번역 시 어순이 깨진다.
+	// WBP에서 덮어쓸 수 있음.
+	AttackDescFormat = LOCTEXT("AttackDesc", "{0}의 피해를 줍니다.");
+	DefendDescFormat = LOCTEXT("DefendDesc", "{0}의 방어도를 얻습니다.");
 	BuffDescFormat   = LOCTEXT("BuffDesc", "자신을 강화합니다.");
 	DebuffDescFormat = LOCTEXT("DebuffDesc", "당신을 약화시킵니다.");
 
@@ -146,8 +149,13 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 		IntentDescriptionText->SetText(FText::Format(UCNF_LocSubsystem::TranslateBySource(Format), FText::AsNumber(IntentValue)));
 	}
 
-	// 상태효과: 적이 실제로 보유한 효과만 골라 행동 설명 아래에 나열한다. 없으면 숨김.
-	if (StatusEffectText)
+	// 상태효과: StatusPanel이 WBP에 배치돼 있으면 갱신을 전부 위임한다(새 분리 위젯 경로).
+	// 아직 배치되지 않았다면(레거시) 기존처럼 이 위젯이 직접 StatusBox/StatusEffectText를 채운다.
+	if (StatusPanel)
+	{
+		StatusPanel->UpdateFromEnemy(Enemy);
+	}
+	else if (StatusEffectText)
 	{
 		TArray<FText> Lines;
 
@@ -239,7 +247,7 @@ void UCNF_EnemyIntentDescription::UpdateFromRelic(const FText& RelicName, const 
 		DescTarget->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
 
-	// 적 전용 상태효과 박스/텍스트는 유물에서 숨긴다.
+	// 적 전용 상태효과 박스/텍스트(및 분리된 StatusPanel)는 유물에서 숨긴다.
 	if (StatusBox)
 	{
 		StatusBox->SetVisibility(ESlateVisibility::Collapsed);
@@ -247,6 +255,10 @@ void UCNF_EnemyIntentDescription::UpdateFromRelic(const FText& RelicName, const 
 	if (StatusEffectText)
 	{
 		StatusEffectText->SetVisibility(ESlateVisibility::Collapsed);
+	}
+	if (StatusPanel)
+	{
+		StatusPanel->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
