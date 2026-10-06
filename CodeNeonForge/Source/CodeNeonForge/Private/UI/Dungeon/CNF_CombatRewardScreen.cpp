@@ -265,6 +265,12 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 		UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 골드 수령: +%dG (현재 총 %dG)"), CachedReward.GoldReward, GI->PlayerGold);
 	}
 
+	// 🛡️ 호스트(리슨 서버) 환경에서 Server_ConfirmRoomReward 호출 시 골드 2중 지급 치트 방어
+	if (ACNF_NodeManager* NM = ACNF_NodeManager::Get(this))
+	{
+		NM->PendingRoomReward.GoldReward = 0;
+	}
+
 	if (GoldRewardRow)
 	{
 		GoldRewardRow->MarkClaimed(FText::Format(CNFLOC("UI.Reward.GoldClaimed", "+{0} 골드 (수령 완료)"), FText::AsNumber(CachedReward.GoldReward)));
@@ -380,6 +386,14 @@ void UCNF_CombatRewardScreen::OnRelicClicked()
 	{
 		RelicRewardRow->MarkClaimed(CNFLOC("UI.Reward.RelicDone", "성유물 (획득 완료)"));
 	}
+
+	// 🛡️ 호스트(리슨 서버) 환경에서 Server_ConfirmRoomReward 호출 시 성유물 2중 지급 치트 방어
+	if (ACNF_NodeManager* NM = ACNF_NodeManager::Get(this))
+	{
+		NM->PendingRoomReward.bHasRelicReward = false;
+		NM->PendingRoomReward.RelicReward.RelicID = NAME_None;
+	}
+
 	UE_LOG(LogCNF, Log, TEXT("[CombatRewardScreen] 성유물 수령 완료: %s"), *RelicID.ToString());
 }
 

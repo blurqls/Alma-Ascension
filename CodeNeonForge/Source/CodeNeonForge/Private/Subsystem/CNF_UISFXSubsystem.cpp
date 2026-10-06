@@ -4,7 +4,22 @@
 #include "Subsystem/CNF_SettingsSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Components/AudioComponent.h"
 #include "CNFLogCategories.h"
+
+namespace
+{
+	// 🛡️ 호버 사운드 전용 AudioComponent 약포인터 추적 (이전 호버음이 재생 중이면 새 호버음 차단)
+	TWeakObjectPtr<UAudioComponent> ActiveHoverAudioComp = nullptr;
+	double LastHoverPlayTime = 0.0;
+
+	// 버튼 호버링 및 빠른 반복 선택에 사용되는 SFX 타입 판별
+	bool IsHoverSFXType(ECNF_UISFXType InType)
+	{
+		return InType == ECNF_UISFXType::MapNodeSelect ||
+		       InType == ECNF_UISFXType::RewardCardSelect;
+	}
+}
 
 void UCNF_UISFXSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -54,7 +69,29 @@ void UCNF_UISFXSubsystem::PlayUISFX(ECNF_UISFXType Type)
 		Volume = Settings->GetEffectiveSFXVolume();
 	}
 
-	UGameplayStatics::PlaySound2D(World, SFX, Volume);
+	// 🛡️ 호버 사운드 중복 재생 방어: 다른 호버 사운드가 아직 재생 중이거나 초고속 스윕 중이면 스킵
+	const double CurrentTime = FPlatformTime::Seconds();
+	if (IsHoverSFXType(Type))
+	{
+		if (ActiveHoverAudioComp.IsValid() && ActiveHoverAudioComp->IsPlaying())
+		{
+			// 이전 호버 사운드가 아직 재생 중이므로 새 호버 사운드는 재생하지 않음
+			return;
+		}
+
+		// 초고속 스윕(마우스 급이동) 시 오디오 스레드 상태 갱신 지연 대비 안전 쿨다운 (0.08초)
+		if (CurrentTime - LastHoverPlayTime < 0.08)
+		{
+			return;
+		}
+		LastHoverPlayTime = CurrentTime;
+	}
+
+	UAudioComponent* SpawnedAudio = UGameplayStatics::SpawnSound2D(World, SFX, Volume);
+	if (IsHoverSFXType(Type) && SpawnedAudio)
+	{
+		ActiveHoverAudioComp = SpawnedAudio;
+	}
 }
 
 void UCNF_UISFXSubsystem::Play(const UObject* WorldContextObject, ECNF_UISFXType Type)

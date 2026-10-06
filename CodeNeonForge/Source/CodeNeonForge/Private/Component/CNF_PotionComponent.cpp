@@ -286,6 +286,10 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 					{
 						TargetChar->NotifyHitReceived();
 					}
+					else
+					{
+						TargetChar->HandleDeath(TargetChar);
+					}
 				}
 
 				if (UWorld* World = GetWorld())

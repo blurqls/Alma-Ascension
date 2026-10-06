@@ -311,6 +311,34 @@ void ACNF_BattleManager::StartPlayerTurn()
 			}
 		}
 
+		// 🛡️ 적 몬스터에게 적용되었던 1턴 한정 임시 힘(TempStrength) 및 장막 회수 (무한 누적 밸런스 붕괴 방어)
+		for (ACNF_CharacterBase* EnemyChar : Combatants)
+		{
+			if (EnemyChar && EnemyChar != PlayerCharacter && EnemyChar->IsAlive())
+			{
+				if (UAbilitySystemComponent* EnemyASC = EnemyChar->GetAbilitySystemComponent())
+				{
+					for (int32 i = EnemyChar->ActiveTurnBuffs.Num() - 1; i >= 0; --i)
+					{
+						const FCNF_TurnTriggerBuff& Buff = EnemyChar->ActiveTurnBuffs[i];
+						if (Buff.EffectType == ECNF_TurnBuffEffect::FlameBarrier)
+						{
+							EnemyChar->ActiveTurnBuffs.RemoveAt(i);
+						}
+						else if (Buff.EffectType == ECNF_TurnBuffEffect::TempStrength)
+						{
+							const float CurStr = EnemyASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
+							const float RestoredStr = CurStr - Buff.Value;
+							EnemyASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), RestoredStr);
+							UE_LOG(LogCNF, Log, TEXT("[BattleManager] 몬스터 %s 임시 힘 회수: -%.1f (현재 힘: %.1f)"),
+								*EnemyChar->GetName(), Buff.Value, RestoredStr);
+							EnemyChar->ActiveTurnBuffs.RemoveAt(i);
+						}
+					}
+				}
+			}
+		}
+
 		// 🌟 턴 지속형 파워 버프 일괄 자동 발동 (악마화, 금속화, 기계학습 등)
 		for (const FCNF_TurnTriggerBuff& Buff : PlayerCharacter->ActiveTurnBuffs)
 		{

@@ -87,6 +87,14 @@ void UCNF_AttributeSet::PostAttributeChange(const FGameplayAttribute& Attribute,
 			}
 		}
 	}
+	else if (Attribute == GetMaxHealthAttribute())
+	{
+		// 🛡️ MaxHealth가 감소하여 현재 Health보다 낮아질 경우 Health를 새 MaxHealth로 클램핑
+		if (GetHealth() > NewValue)
+		{
+			SetHealth(NewValue);
+		}
+	}
 	else if (Attribute == GetShockAttribute())
 	{
 		if (NewValue < 0.0f)
