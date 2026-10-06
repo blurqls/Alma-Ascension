@@ -25,6 +25,7 @@ public:
 protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 protected:
 	// ---------------------------------------------------
@@ -57,13 +58,39 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UImage> Line_Exit;
+
+	// ---------------------------------------------------
+	// 배경/타이틀 이미지 (WBP_MainLobbyUI에서 이름이 일치하면 자동 바인딩)
+	// ---------------------------------------------------
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Background;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Title;
 	
+	/* 계속 시계 반대 방향으로 회전하는 장식용 뱀 이미지 */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Image_Snake;
+
+	/* 로비 배경 에셋. UTexture2D 또는 UMaterialInterface(머티리얼/머티리얼 인스턴스) 중 하나를
+	 * 넣을 수 있다 - 실제 타입에 맞춰 Image_Background에 텍스처/머티리얼 브러시로 자동 적용된다. */
+	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI|Visuals", meta = (AllowedClasses = "/Script/Engine.Texture2D,/Script/Engine.MaterialInterface"))
+	TSoftObjectPtr<UObject> BackgroundImage;
+
+	/* 로비 타이틀 에셋. 역시 UTexture2D 또는 UMaterialInterface 중 하나를 넣을 수 있다. */
+	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI|Visuals", meta = (AllowedClasses = "/Script/Engine.Texture2D,/Script/Engine.MaterialInterface"))
+	TSoftObjectPtr<UObject> TitleImage;
+
+	/* Image_Snake 회전 속도(초당 각도, deg/s). 클수록 더 빠르게 회전한다. */
+	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI|Visuals")
+	float SnakeRotationSpeed = 30.f;
+
 	// ---------------------------------------------------
 	// 띄울 UI 클래스 등록 (블루프린트 디테일 패널에서 할당)
 	// ---------------------------------------------------
 	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI")
 	TSubclassOf<UUserWidget> CodexUIClass;
-	
+
 	UPROPERTY(EditDefaultsOnly, Category = "Lobby UI")
 	TSubclassOf<UUserWidget> SettingUIClass;
 
@@ -120,7 +147,15 @@ private:
 
 	/* 버튼 하위 트리의 밑줄용 UImage 자동 검색 헬퍼 */
 	UImage* FindChildUnderlineImage(UButton* TargetButton) const;
-	
+
 	// UI 인스턴스 생성 및 화면 출력
 	void ShowUI(TSubclassOf<UUserWidget> UIClass, UUserWidget*& UIInstance);
+
+	/* Resource(TSoftObjectPtr<UObject>, UTexture2D 또는 UMaterialInterface)를 로드해 Image에
+	 * 텍스처/머티리얼 브러시로 적용한다. Resource가 비어있으면 아무 것도 하지 않는다. */
+	void ApplyImageResource(UImage* Image, const TSoftObjectPtr<UObject>& Resource) const;
+
+	/* Image_Snake의 현재 회전 각도(도). 매 틱 SnakeRotationSpeed만큼 감소시켜(시계 반대 방향)
+	 * 계속 회전시킨다. */
+	float CurrentSnakeRotationAngle = 0.f;
 };

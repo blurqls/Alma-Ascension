@@ -1,10 +1,12 @@
 #include "UI/Hall/CNF_CharacterSelectUI.h"
 #include "UI/Hall/CNF_CharacterSelectButton.h"
+#include "UI/Hall/CNF_CharacterSelectNavBar.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/Image.h"
@@ -39,9 +41,15 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 	Super::NativeConstruct();
 
 	bIsEmbarking = false;
-	if (Btn_Embark)
+	if (NavBar)
 	{
-		Btn_Embark->SetIsEnabled(true);
+		NavBar->SetEmbarkEnabled(true);
+	}
+	else
+	{
+		// 🛠️ 진단용 로그 - WBP 디자이너에서 자식 위젯 이름이 정확히 "NavBar"인지, Is Variable이
+		// 켜져 있는지, WBP_CharacterSelectUI가 NavBar 추가 후 저장/컴파일됐는지 확인하세요.
+		UE_LOG(LogCNF, Warning, TEXT("[CharacterSelectUI] NavBar 바인딩 실패 - 디자이너에서 이름/타입/Is Variable을 확인하세요."));
 	}
 
 	if (!CharacterDataTable)
@@ -74,15 +82,12 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 	}
 
 	// ─── 3. 하단 뒤로가기 & 출전 버튼 바인딩 ───────────────────────────────────
-	if (Btn_Back)
+	if (NavBar)
 	{
-		Btn_Back->OnClicked.RemoveAll(this);
-		Btn_Back->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnBackClicked);
-	}
-	if (Btn_Embark)
-	{
-		Btn_Embark->OnClicked.RemoveAll(this);
-		Btn_Embark->OnClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnEmbarkClicked);
+		NavBar->OnBackClicked.RemoveAll(this);
+		NavBar->OnBackClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnBackClicked);
+		NavBar->OnEmbarkClicked.RemoveAll(this);
+		NavBar->OnEmbarkClicked.AddDynamic(this, &UCNF_CharacterSelectUI::OnEmbarkClicked);
 	}
 	if (Btn_ResetSave)
 	{
@@ -93,9 +98,11 @@ void UCNF_CharacterSelectUI::NativeConstruct()
 	// 하단 선택 썸네일 버튼 동적 생성 (DT_CharacterData 행마다 하나씩)
 	PopulateCharacterButtons();
 
-	// 아트워크/Live2D 이미지는 투명한 상태로 시작해, 초기 UI 갱신 시 첫 텍스처가 페이드인되며 나타난다.
+	// 아트워크/Live2D/NavBar 이미지는 투명한 상태로 시작해, 초기 UI 갱신 시 첫 텍스처가 함께
+	// 페이드인되며 나타난다.
 	if (Image_CharacterArtwork) Image_CharacterArtwork->SetRenderOpacity(0.f);
 	if (Image_CharacterLive2D) Image_CharacterLive2D->SetRenderOpacity(0.f);
+	if (NavBar) NavBar->SetImagesRenderOpacity(0.f);
 
 	// 초기 UI 갱신
 	UpdateSelectedCharacterUI(CurrentlySelectedCharID);
@@ -130,13 +137,10 @@ void UCNF_CharacterSelectUI::NativeDestruct()
 	{
 		Btn_AscensionNext->OnClicked.RemoveAll(this);
 	}
-	if (Btn_Back)
+	if (NavBar)
 	{
-		Btn_Back->OnClicked.RemoveAll(this);
-	}
-	if (Btn_Embark)
-	{
-		Btn_Embark->OnClicked.RemoveAll(this);
+		NavBar->OnBackClicked.RemoveAll(this);
+		NavBar->OnEmbarkClicked.RemoveAll(this);
 	}
 	if (Btn_ResetSave)
 	{
@@ -150,49 +154,76 @@ void UCNF_CharacterSelectUI::NativeTick(const FGeometry& MyGeometry, float InDel
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
-	TickImageFade(Image_CharacterArtwork, CurrentArtworkOpacity, TargetArtworkOpacity, bArtworkPendingSwap, PendingArtworkTexture, InDeltaTime);
-	TickImageFade(Image_CharacterLive2D, CurrentLive2DOpacity, TargetLive2DOpacity, bLive2DPendingSwap, PendingLive2DTexture, InDeltaTime);
+	TickCharacterImageTransition(InDeltaTime);
 }
 
-void UCNF_CharacterSelectUI::RequestImageFadeTransition(TObjectPtr<UTexture2D>& PendingTexture, bool& bPendingSwap, float& TargetOpacity, UTexture2D* NewTexture) const
+void UCNF_CharacterSelectUI::RequestCharacterImageTransition(UObject* NewArtworkResource, UObject* NewLive2DResource)
 {
-	PendingTexture = NewTexture;
-	bPendingSwap = true;
+	PendingArtworkResource = NewArtworkResource;
+	PendingLive2DResource = NewLive2DResource;
+	bCharacterImagePendingSwap = true;
 
-	// 먼저 페이드아웃시킨다 - 완전히 투명해지면 TickImageFade가 새 텍스처로 교체하고 다시 페이드인한다.
-	TargetOpacity = 0.f;
+	// 먼저 함께 페이드아웃시킨다 - 완전히 투명해지면 TickCharacterImageTransition이 두 이미지를
+	// 동시에 교체하고 다시 페이드인한다. 하나의 공유 오파시티 값으로 둘 다 구동하므로 배경과
+	// 캐릭터가 항상 같은 프레임에 전환된다.
+	TargetCharacterImageOpacity = 0.f;
 }
 
-void UCNF_CharacterSelectUI::TickImageFade(UImage* Image, float& CurrentOpacity, float& TargetOpacity, bool& bPendingSwap, TObjectPtr<UTexture2D>& PendingTexture, float DeltaTime) const
+void UCNF_CharacterSelectUI::TickCharacterImageTransition(float DeltaTime)
+{
+	if (!FMath::IsNearlyEqual(CurrentCharacterImageOpacity, TargetCharacterImageOpacity, 0.01f))
+	{
+		CurrentCharacterImageOpacity = FMath::FInterpTo(CurrentCharacterImageOpacity, TargetCharacterImageOpacity, DeltaTime, ImageTransitionSpeed);
+
+		if (Image_CharacterArtwork)
+		{
+			Image_CharacterArtwork->SetRenderOpacity(CurrentCharacterImageOpacity);
+		}
+		if (Image_CharacterLive2D)
+		{
+			Image_CharacterLive2D->SetRenderOpacity(CurrentCharacterImageOpacity);
+		}
+		// NavBar의 버튼 이미지들도 완전히 같은 오파시티 값을 공유해, 화면 전환(배경/캐릭터 크로스
+		// 페이드)과 정확히 같은 타이밍으로 함께 페이드인/아웃된다.
+		if (NavBar)
+		{
+			NavBar->SetImagesRenderOpacity(CurrentCharacterImageOpacity);
+		}
+	}
+
+	// 페이드아웃이 끝나 둘 다 화면에서 완전히 사라지면, 그제서야 대기 중이던 리소스로 두 이미지를
+	// 동시에 교체하고 다시 페이드인(TargetOpacity = 1)을 시작한다.
+	if (bCharacterImagePendingSwap && CurrentCharacterImageOpacity <= 0.02f)
+	{
+		bCharacterImagePendingSwap = false;
+
+		ApplyImageResource(Image_CharacterArtwork, PendingArtworkResource);
+		ApplyImageResource(Image_CharacterLive2D, PendingLive2DResource);
+
+		TargetCharacterImageOpacity = 1.f;
+	}
+}
+
+void UCNF_CharacterSelectUI::ApplyImageResource(UImage* Image, UObject* Resource) const
 {
 	if (!Image)
 	{
 		return;
 	}
 
-	if (!FMath::IsNearlyEqual(CurrentOpacity, TargetOpacity, 0.01f))
+	if (UTexture2D* Texture = Cast<UTexture2D>(Resource))
 	{
-		CurrentOpacity = FMath::FInterpTo(CurrentOpacity, TargetOpacity, DeltaTime, ImageTransitionSpeed);
-		Image->SetRenderOpacity(CurrentOpacity);
+		Image->SetBrushFromTexture(Texture, true);
+		Image->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
-
-	// 페이드아웃이 끝나 화면에서 완전히 사라지면, 그제서야 대기 중이던 텍스처로 교체하고 다시
-	// 페이드인(TargetOpacity = 1)을 시작한다.
-	if (bPendingSwap && CurrentOpacity <= 0.02f)
+	else if (UMaterialInterface* Material = Cast<UMaterialInterface>(Resource))
 	{
-		bPendingSwap = false;
-
-		if (PendingTexture)
-		{
-			Image->SetBrushFromTexture(PendingTexture, true);
-			Image->SetVisibility(ESlateVisibility::HitTestInvisible);
-		}
-		else
-		{
-			Image->SetVisibility(ESlateVisibility::Collapsed);
-		}
-
-		TargetOpacity = 1.f;
+		Image->SetBrushFromMaterial(Material);
+		Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	else
+	{
+		Image->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 
@@ -432,9 +463,11 @@ void UCNF_CharacterSelectUI::OnBackClicked()
 	}
 	// 🛡️ 로비 레벨 전환 시작 즉시 플래그 잠금 및 조작 차단 (레벨 전환 경합 방지)
 	bIsEmbarking = true;
-	if (Btn_Back) Btn_Back->SetIsEnabled(false);
-	if (Btn_Embark) Btn_Embark->SetIsEnabled(false);
-	if (Btn_ResetSave) Btn_ResetSave->SetIsEnabled(false);
+	if (NavBar)
+	{
+		NavBar->SetBackEnabled(false);
+		NavBar->SetEmbarkEnabled(false);
+	}
 
 	if (UWorld* World = GetWorld())
 	{
@@ -472,17 +505,9 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 	}
 	bIsEmbarking = true;
 
-	if (Btn_Embark)
+	if (NavBar)
 	{
-		Btn_Embark->SetIsEnabled(false);
-	}
-	if (Btn_Back)
-	{
-		Btn_Back->SetIsEnabled(false);
-	}
-	if (Btn_ResetSave)
-	{
-		Btn_ResetSave->SetIsEnabled(false);
+		NavBar->SetEmbarkEnabled(false);
 	}
 
 	if (UWorld* World = GetWorld())
@@ -599,6 +624,11 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 			if (Text_MaxHP) Text_MaxHP->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Row->BaseMaxHP, Row->BaseMaxHP)));
 			if (Text_StartingGold) Text_StartingGold->SetText(FText::FromString(FString::Printf(TEXT("%d"), Row->StartingGold)));
 
+			if (NavBar)
+			{
+				NavBar->SetPersonalColor(Row->CharacterPersnalColor);
+			}
+
 			// ⭐️ 유물 데이터 테이블 (DT_RelicData) 동적 연동하여 시작 유물 명칭, 설명, 아이콘 렌더링!
 			UDataTable* RelicDT = nullptr;
 			if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
@@ -641,18 +671,14 @@ void UCNF_CharacterSelectUI::UpdateSelectedCharacterUI(FName CharacterID)
 				}
 			}
 
-			if (Image_CharacterArtwork)
-			{
-				// 🎨 즉시 바꾸지 않고 페이드아웃 → 교체 → 페이드인으로 부드럽게 전환(실제 적용은 NativeTick).
-				UTexture2D* ArtTex = Row->BackgroundTexture.IsNull() ? nullptr : Row->BackgroundTexture.LoadSynchronous();
-				RequestImageFadeTransition(PendingArtworkTexture, bArtworkPendingSwap, TargetArtworkOpacity, ArtTex);
-			}
-
-			if (Image_CharacterLive2D)
-			{
-				UTexture2D* Live2DTex = Row->CharacterLive2D.IsNull() ? nullptr : Row->CharacterLive2D.LoadSynchronous();
-				RequestImageFadeTransition(PendingLive2DTexture, bLive2DPendingSwap, TargetLive2DOpacity, Live2DTex);
-			}
+			// 🎨 즉시 바꾸지 않고 페이드아웃 → 교체 → 페이드인으로 부드럽게 전환(실제 적용은 NativeTick).
+			// BackgroundTexture는 UTexture2D/UMaterialInterface 중 하나를 담을 수 있으며, 실제
+			// 타입 판별 및 브러시 적용은 ApplyImageResource가 처리한다. 두 이미지를 하나의 공유
+			// 오파시티로 함께 전환시켜, 캐릭터(Live2D)와 배경(Artwork)의 전환 타이밍이 어긋나지
+			// 않고 항상 완전히 같은 프레임에 페이드/교체되도록 한다.
+			UObject* ArtResource = Row->BackgroundTexture.IsNull() ? nullptr : Row->BackgroundTexture.LoadSynchronous();
+			UObject* Live2DResource = Row->CharacterLive2D.IsNull() ? nullptr : Row->CharacterLive2D.LoadSynchronous();
+			RequestCharacterImageTransition(ArtResource, Live2DResource);
 			return;
 		}
 	}

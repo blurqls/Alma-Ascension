@@ -14,6 +14,7 @@ class UPanelWidget;
 class UTexture2D;
 class UCNF_GameInstance;
 class UCNF_CharacterSelectButton;
+class UCNF_CharacterSelectNavBar;
 class FViewport;
 
 /**
@@ -141,11 +142,11 @@ protected:
 
 	// ─── 하단 뒤로가기 & 등반 시작(출전) 버튼 ──────────────────────────────────────
 
+	/* 뒤로가기/출전 버튼을 묶은 위젯(WBP_CharacterSelectNavBar). 실제 레벨 전환/게임 상태 설정
+	   로직은 이 클래스(OnBackClicked/OnEmbarkClicked)가 그대로 담당하고, NavBar는 버튼 클릭
+	   델리게이트 전달과 활성/비활성 상태 제어만 담당한다. */
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_Back;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_Embark;
+	TObjectPtr<UCNF_CharacterSelectNavBar> NavBar;
 
 	// 세이브 데이터 전체 초기화 버튼 (테스트/디버그용, 없어도 무방하므로 Optional)
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -177,29 +178,36 @@ private:
 	/* 승천 난이도 UI 실시간 갱신 */
 	void UpdateAscensionUI();
 
-	/* NewTexture로 즉시 바꾸지 않고, 먼저 페이드아웃을 시작한다(교체는 NativeTick이 페이드아웃이
-	   끝난 뒤 자동으로 수행). NewTexture가 nullptr이면 페이드아웃 후 이미지를 숨긴다(Collapsed). */
-	void RequestImageFadeTransition(TObjectPtr<UTexture2D>& PendingTexture, bool& bPendingSwap, float& TargetOpacity, UTexture2D* NewTexture) const;
+	/* Image_CharacterArtwork(배경)와 Image_CharacterLive2D(캐릭터)를 각각 따로 페이드시키지 않고,
+	   단 하나의 공유 오파시티 값으로 두 이미지를 동시에 구동한다. 그래야 두 이미지가 항상 완전히
+	   같은 프레임에 페이드아웃/교체/페이드인되어, 캐릭터와 배경의 전환 타이밍이 미세하게라도
+	   어긋나는 일이 없다(과거 각자 독립적으로 보간하던 방식에서, 한쪽은 리소스가 없어 즉시
+	   Collapsed되는 등의 이유로 두 보간값이 서로 달라져 타이밍이 어긋나는 문제가 있었다). */
+	void RequestCharacterImageTransition(UObject* NewArtworkResource, UObject* NewLive2DResource);
 
-	/* Image의 RenderOpacity를 CurrentOpacity → TargetOpacity로 매 틱 보간한다. 페이드아웃이 완료되면
-	   (CurrentOpacity가 0에 가까워지면) 대기 중이던 PendingTexture로 교체하고 다시 1로 페이드인한다. */
-	void TickImageFade(UImage* Image, float& CurrentOpacity, float& TargetOpacity, bool& bPendingSwap, TObjectPtr<UTexture2D>& PendingTexture, float DeltaTime) const;
+	/* 공유 오파시티를 Current → Target으로 매 틱 보간해 Artwork/Live2D 두 이미지에 동일하게 적용한다.
+	   페이드아웃이 완료되면(0에 가까워지면) 대기 중이던 리소스로 두 이미지를 동시에 교체하고 다시
+	   1로 페이드인한다. */
+	void TickCharacterImageTransition(float DeltaTime);
+
+	/* Resource(텍스처 또는 머티리얼, 또는 nullptr)를 Image에 적용한다. 타입에 맞춰 텍스처/머티리얼
+	   브러시로 설정하거나, 아무 것도 없으면 Collapsed 처리한다. */
+	void ApplyImageResource(UImage* Image, UObject* Resource) const;
 
 	FName CurrentlySelectedCharID = FName("OA");
 	int32 CurrentAscensionLevel = 0;
 
-	// ─── Image_CharacterArtwork / Image_CharacterLive2D 크로스페이드 상태 ───────────────
+	// ─── Image_CharacterArtwork / Image_CharacterLive2D 크로스페이드 상태(공유) ───────────────
+	// (UTexture2D 또는 UMaterialInterface 중 하나를 담을 수 있다 - DT_CharacterData::BackgroundTexture 참고)
 	UPROPERTY()
-	TObjectPtr<UTexture2D> PendingArtworkTexture;
-	bool bArtworkPendingSwap = false;
-	float CurrentArtworkOpacity = 0.f;
-	float TargetArtworkOpacity = 0.f;
+	TObjectPtr<UObject> PendingArtworkResource;
 
 	UPROPERTY()
-	TObjectPtr<UTexture2D> PendingLive2DTexture;
-	bool bLive2DPendingSwap = false;
-	float CurrentLive2DOpacity = 0.f;
-	float TargetLive2DOpacity = 0.f;
+	TObjectPtr<UObject> PendingLive2DResource;
+
+	bool bCharacterImagePendingSwap = false;
+	float CurrentCharacterImageOpacity = 0.f;
+	float TargetCharacterImageOpacity = 0.f;
 
 	/* 중복 출전 클릭(OpenLevel 중복 호출) 방어 플래그 */
 	bool bIsEmbarking = false;

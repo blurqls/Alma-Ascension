@@ -39,9 +39,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "2. Stats")
 	int32 StartingGold = 99;
 
-	/* 우측 대형 배경 이미지 에셋 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets")
-	TSoftObjectPtr<UTexture2D> BackgroundTexture;
+	/* 캐릭터 고유 색상. CharacterSelectUI 하단 NavBar의 Image_Back1/Image_Embark1 Color and
+	 * Opacity에 그대로 적용되어, 캐릭터마다 다른 색감의 뒤로가기/출전 버튼을 표현한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "1. Identity")
+	FLinearColor CharacterPersnalColor = FLinearColor::White;
+
+	/* 우측 대형 배경 이미지 에셋. UTexture2D 또는 UMaterialInterface(머티리얼/머티리얼 인스턴스)
+	 * 중 하나를 넣을 수 있다 - 실제 타입에 맞춰 CharacterSelectUI가 알아서 텍스처/머티리얼
+	 * 브러시로 적용한다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "3. Assets", meta = (AllowedClasses = "/Script/Engine.Texture2D,/Script/Engine.MaterialInterface"))
+	TSoftObjectPtr<UObject> BackgroundTexture;
 
 	/* 캐릭터 Live2D(동영상) 텍스처 에셋. 미디어 플레이어 등으로 재생된 프레임을 받는
 	 * UTexture2D(예: 렌더타겟 또는 영상 텍스처)를 할당한다. */

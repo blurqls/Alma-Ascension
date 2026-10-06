@@ -9,6 +9,8 @@
 #include "Components/PanelWidget.h"
 #include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Engine/Texture2D.h"
+#include "Materials/MaterialInterface.h"
 
 UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -29,6 +31,10 @@ UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
 void UCNF_LobbyWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
+
+	// 0. 배경/타이틀 이미지 적용 (텍스처/머티리얼 중 설정된 리소스 타입에 맞춰 자동 적용)
+	ApplyImageResource(Image_Background, BackgroundImage);
+	ApplyImageResource(Image_Title, TitleImage);
 
 	// 1. 밑줄 이미지 자동 탐색 (BindWidgetOptional 미지정 또는 이름 불일치 시에도 하위 위젯 트리에서 자동 검색)
 	if (!Line_GameStart) Line_GameStart = FindChildUnderlineImage(Btn_GameStart);
@@ -81,6 +87,19 @@ void UCNF_LobbyWidget::NativeConstruct()
 		Btn_Exit->OnHovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitHovered);
 		Btn_Exit->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
 		Btn_Exit->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
+	}
+}
+
+void UCNF_LobbyWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (Image_Snake)
+	{
+		// 시계 반대 방향으로 계속 회전 - UMG는 각도가 커질수록 시계 방향이므로, 반대로 돌리려면
+		// 매 틱 각도를 "감소"시킨다.
+		CurrentSnakeRotationAngle = FMath::Fmod(CurrentSnakeRotationAngle - SnakeRotationSpeed * InDeltaTime, 360.f);
+		Image_Snake->SetRenderTransformAngle(CurrentSnakeRotationAngle);
 	}
 }
 
@@ -279,4 +298,24 @@ UImage* UCNF_LobbyWidget::FindChildUnderlineImage(UButton* TargetButton) const
 	};
 
 	return SearchWidget(TargetButton);
+}
+
+void UCNF_LobbyWidget::ApplyImageResource(UImage* Image, const TSoftObjectPtr<UObject>& Resource) const
+{
+	if (!Image || Resource.IsNull())
+	{
+		return;
+	}
+
+	UObject* LoadedResource = Resource.LoadSynchronous();
+	if (UTexture2D* Texture = Cast<UTexture2D>(LoadedResource))
+	{
+		Image->SetBrushFromTexture(Texture, true);
+		Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	else if (UMaterialInterface* Material = Cast<UMaterialInterface>(LoadedResource))
+	{
+		Image->SetBrushFromMaterial(Material);
+		Image->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
 }
