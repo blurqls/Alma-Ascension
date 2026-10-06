@@ -8,8 +8,6 @@
 #include "Kismet/GameplayStatics.h"
 #include "Engine/Engine.h"
 #include "AudioDevice.h"
-#include "Components/AudioComponent.h"
-#include "UObject/UObjectIterator.h"
 #include "Sound/SoundMix.h"
 #include "Sound/SoundClass.h"
 #include "CodeNeonForge.h"

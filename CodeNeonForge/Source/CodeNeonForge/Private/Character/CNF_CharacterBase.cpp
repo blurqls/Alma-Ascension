@@ -26,8 +26,6 @@
 #include "UI/Battle/CNF_StatusEffectWidget.h"
 #include "UI/Dungeon/CNF_EnemyTooltipWidget.h"
 #include "UI/Dungeon/CNF_EnemyIntentWidget.h"
-#include "Engine/AssetManager.h"
-#include "Engine/StreamableManager.h"
 #include "Engine/DataTable.h"
 #include "Animation/AnimMontage.h"
 

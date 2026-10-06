@@ -124,9 +124,14 @@ void UCNF_AchievementSubsystem::ReportStat(FName StatId, int32 Value)
 		return;
 	}
 
+	const int32 PrevUnlockedCount = SaveSub->CurrentSaveData->UnlockedAchievements.Num();
 	SaveSub->CurrentSaveData->AchievementStats.Add(StatId, NewValue);
-	SaveSub->SaveGameToSlot();
 	EvaluateStatAchievements(StatId);
+	// 🛡️ UnlockAchievement 내부에서 이미 SaveGameToSlot이 실행되지 않은 경우에만 디스크에 저장 (동일 프레임 2중 I/O 방어)
+	if (SaveSub->CurrentSaveData->UnlockedAchievements.Num() == PrevUnlockedCount)
+	{
+		SaveSub->SaveGameToSlot();
+	}
 }
 
 void UCNF_AchievementSubsystem::AddStat(FName StatId, int32 Delta)
@@ -144,9 +149,14 @@ void UCNF_AchievementSubsystem::AddStat(FName StatId, int32 Delta)
 
 	const int64 UpdatedValue = static_cast<int64>(SaveSub->CurrentSaveData->AchievementStats.FindRef(StatId)) + Delta;
 	const int32 NewValue = static_cast<int32>(FMath::Clamp<int64>(UpdatedValue, MIN_int32, MAX_int32));
+	const int32 PrevUnlockedCount = SaveSub->CurrentSaveData->UnlockedAchievements.Num();
 	SaveSub->CurrentSaveData->AchievementStats.Add(StatId, NewValue);
-	SaveSub->SaveGameToSlot();
 	EvaluateStatAchievements(StatId);
+	// 🛡️ UnlockAchievement 내부에서 이미 SaveGameToSlot이 실행되지 않은 경우에만 디스크에 저장 (동일 프레임 2중 I/O 방어)
+	if (SaveSub->CurrentSaveData->UnlockedAchievements.Num() == PrevUnlockedCount)
+	{
+		SaveSub->SaveGameToSlot();
+	}
 }
 
 void UCNF_AchievementSubsystem::EvaluateStatAchievements(FName StatId)

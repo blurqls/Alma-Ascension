@@ -533,7 +533,8 @@ float ACNF_AIController::GetPreviewIntentDamage() const
 	const float VulnerableMult = (TargetVulnerable > 0.0f) ? 1.5f : 1.0f;
 
 	const float Strength = SelfASC ? SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute()) : 0.0f;
-	const float EffectiveStrength = FMath::Max(0.0f, BaseIntentValue + Strength);
+	// 🛡️ 기본 피해량이 0 이하인 의도는 힘(Strength) 버프가 있더라도 피해량이 가산되지 않도록 불변식 보장
+	const float EffectiveStrength = (BaseIntentValue > 0.0f) ? FMath::Max(0.0f, BaseIntentValue + Strength) : 0.0f;
 	const float TotalDamage = FMath::FloorToFloat(FMath::Max(0.0f, EffectiveStrength * WeakMult * VulnerableMult));
 
 	return TotalDamage;
