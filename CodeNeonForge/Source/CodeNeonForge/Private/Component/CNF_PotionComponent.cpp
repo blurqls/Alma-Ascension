@@ -22,6 +22,14 @@ UCNF_PotionComponent::UCNF_PotionComponent()
 
 const FCNF_PotionDataRow* UCNF_PotionComponent::FindPotionRow(FName PotionID) const
 {
+	if (!PotionDataTable)
+	{
+		if (UCNF_GameInstance* GI = UCNF_GameInstance::Get(this))
+		{
+			const_cast<UCNF_PotionComponent*>(this)->PotionDataTable = GI->GetPotionDataTable();
+		}
+	}
+
 	if (!PotionDataTable || PotionID.IsNone())
 	{
 		return nullptr;

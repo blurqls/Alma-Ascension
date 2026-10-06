@@ -57,6 +57,22 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 	// ─── 1. 공격 실행 (단일 / 광역 / 랜덤 다단 타격 / 악마의 피 / 사신의 낫) ───
 	if (bIsFiendFire)
 	{
+		// 🛡️ 손패를 소멸시키기 전에 타겟 유효성 검증 및 기본 타겟 폴백 선행 (타겟 부재 시 손패 증발 방어)
+		if (!PrimaryTarget || !PrimaryTarget->IsAlive())
+		{
+			if (BM)
+			{
+				PrimaryTarget = BM->GetDefaultEnemyTarget();
+			}
+		}
+
+		if (!PrimaryTarget || !PrimaryTarget->IsAlive())
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[GenericAttack] 악마의 피(FiendFire) 대상이 없어 시전 중단 (손패 소멸 방어)"));
+			EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+			return;
+		}
+
 		if (UCNF_DeckComponent* DeckComp = GetCasterDeckComponent())
 		{
 			const TArray<FName> CardsToExhaust = DeckComp->Hand;
@@ -180,11 +196,14 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 				const float NewHP = FMath::Min(MaxHP, CurHP + TotalUnblockedDmgHealed);
 				SourceASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), NewHP);
 
-				if (UWorld* World = GetWorld())
+				if (CasterChar->GetTeamID() == 0)
 				{
-					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+					if (UWorld* World = GetWorld())
 					{
-						GI->PlayerCurrentHP = NewHP;
+						if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+						{
+							GI->PlayerCurrentHP = NewHP;
+						}
 					}
 				}
 
@@ -212,6 +231,19 @@ void UCNF_Ability_GenericAttack::ActivateAbility(
 			PlayCardEffects(HitTarget->GetActorLocation());
 			const float Dmg = CalculateDamage(HitTarget, SourceASC, CardsPlayed, RelicMultiplier);
 			ApplyDamageToTarget(HitTarget, Dmg, GenericDamageEffectClass);
+
+			// 🛡️ 표식 피니셔의 경우 첫 타격 즉시 표식을 소모하여 후속 다단 타격에 2배 대미지가 중복 적용되는 버그 방어
+			if (CurrentCardData.ComboRole == ECNF_ComboRole::MarkFinisher && HitTarget)
+			{
+				if (UAbilitySystemComponent* TargetASC = HitTarget->GetAbilitySystemComponent())
+				{
+					if (TargetASC->HasMatchingGameplayTag(CNFTags::CNFStates::Status::Status_Mark))
+					{
+						TargetASC->RemoveLooseGameplayTag(CNFTags::CNFStates::Status::Status_Mark);
+						HitTarget->UpdateStatusEffectWidget();
+					}
+				}
+			}
 		}
 	}
 

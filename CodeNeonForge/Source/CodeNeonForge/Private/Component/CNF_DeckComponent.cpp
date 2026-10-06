@@ -604,12 +604,14 @@ bool UCNF_DeckComponent::RemoveCardFromDeck(int32 DeckIndex)
 	// 🛡️ 활성 인게임 더미(Deck/Hand/DiscardPile/ExhaustPile)에서 정확히 1개 인스턴스만 찾아 제거 (중복 카드 보유 시 다중 삭제 방어)
 	if (Deck.RemoveSingle(RemovedCardID) == 0)
 	{
-		if (Hand.RemoveSingle(RemovedCardID) == 0)
+		if (Hand.RemoveSingle(RemovedCardID) > 0)
 		{
-			if (DiscardPile.RemoveSingle(RemovedCardID) == 0)
-			{
-				ExhaustPile.RemoveSingle(RemovedCardID);
-			}
+			// 🛡️ 손패에서 제거된 경우 손패 UI 위젯을 즉시 갱신하여 유령 카드 잔류 방지
+			OnCardDrawn.Broadcast(NAME_None);
+		}
+		else if (DiscardPile.RemoveSingle(RemovedCardID) == 0)
+		{
+			ExhaustPile.RemoveSingle(RemovedCardID);
 		}
 	}
 

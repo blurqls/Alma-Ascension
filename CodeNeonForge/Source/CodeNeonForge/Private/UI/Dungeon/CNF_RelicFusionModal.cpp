@@ -265,6 +265,37 @@ bool UCNF_RelicFusionModal::AddRelicToSlot(FName InRelicID)
 		return false;
 	}
 
+	UCNF_GameInstance* GI = GetCNFGameInstance();
+	if (!GI)
+	{
+		return false;
+	}
+
+	// 🛡️ [치트 방어] 플레이어가 실제 보유한 해당 성유물의 개수를 초과하여 슬롯에 등록할 수 없도록 검증
+	int32 OwnedCount = 0;
+	for (const FName& RelicID : GI->AcquiredRelicIDs)
+	{
+		if (RelicID == InRelicID)
+		{
+			++OwnedCount;
+		}
+	}
+
+	int32 SlottedCount = 0;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (SelectedRelicIDs.IsValidIndex(i) && SelectedRelicIDs[i] == InRelicID)
+		{
+			++SlottedCount;
+		}
+	}
+
+	if (SlottedCount >= OwnedCount)
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[RelicFusionModal] 슬롯 중복 등록 차단: 보유 수량(%d)을 초과하여 등록할 수 없습니다."), OwnedCount);
+		return false;
+	}
+
 	// 빈 슬롯(인덱스 0~2) 찾기
 	for (int32 i = 0; i < 3; ++i)
 	{
@@ -361,13 +392,15 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 	}
 
 	// 🛡️ [보안/안전성 강화] 새로운 성유물 추출 후보 풀을 재료 소모 전에 사전 검증
+	// 제물로 바친 성유물과 이미 보유 중인 성유물은 후보 풀에서 완전히 제외
 	TArray<FName> CandidatePool;
 	for (const FName& RowName : RelicDataTable->GetRowNames())
 	{
 		if (const FCNF_RelicDataRow* Row = RelicDataTable->FindRow<FCNF_RelicDataRow>(RowName, TEXT("RelicFusion")))
 		{
-			const bool bIsKeptRelic = GI->AcquiredRelicIDs.Contains(RowName) && !SelectedRelicIDs.Contains(RowName);
-			if (!Row->bIsRecipeExclusive && !bIsKeptRelic)
+			const bool bAlreadyOwned = GI->AcquiredRelicIDs.Contains(RowName);
+			const bool bSacrificed = SelectedRelicIDs.Contains(RowName);
+			if (!Row->bIsRecipeExclusive && !bAlreadyOwned && !bSacrificed)
 			{
 				CandidatePool.Add(RowName);
 			}

@@ -352,7 +352,10 @@ void UCNF_CampfireRestUI::CompleteAndProceed()
 
 	if (ACNF_PlayerController* PC = Cast<ACNF_PlayerController>(GetOwningPlayer()))
 	{
-		PC->Server_FinishCampfire();
+		if (!PC->HasAuthority())
+		{
+			PC->Server_FinishCampfire();
+		}
 	}
 
 	ClosePopup();

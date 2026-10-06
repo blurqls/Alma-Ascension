@@ -6,6 +6,7 @@
 #include "Component/CNF_DeckComponent.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Component/CNF_PotionComponent.h"
+#include "Component/CNF_RelicComponent.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Kismet/GameplayStatics.h"
@@ -581,6 +582,52 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 					{
 						DeckComp->AddCardToDeck(ChosenCardID);
 						UE_LOG(LogCNF, Log, TEXT("[NodeManager] 서버 권한 진행 중인 DeckComponent 반영 완료: %s"), *ChosenCardID.ToString());
+					}
+				}
+			}
+		}
+	}
+
+	// 🎁 [전투 보상 지급] 골드, 물약, 성유물 지급 처리 (초기화 전 보장 지급)
+	if (UCNF_GameInstance* GI = GetCNFGameInstance())
+	{
+		if (PendingRoomReward.GoldReward > 0)
+		{
+			GI->AddGold(PendingRoomReward.GoldReward);
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 전투 승리 골드 보상 지급: +%d G (현재 골드: %d)"),
+				PendingRoomReward.GoldReward, GI->PlayerGold);
+		}
+		if (PendingRoomReward.bHasRelicReward && !PendingRoomReward.RelicReward.RelicID.IsNone())
+		{
+			GI->AcquiredRelicIDs.AddUnique(PendingRoomReward.RelicReward.RelicID);
+			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 전투 승리 성유물 보상 GameInstance 지급: %s"),
+				*PendingRoomReward.RelicReward.RelicID.ToString());
+		}
+		GI->SaveSession();
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (APlayerController* PC = World->GetFirstPlayerController())
+		{
+			if (ACNF_CharacterBase* PlayerChar = Cast<ACNF_CharacterBase>(PC->GetPawn()))
+			{
+				if (PendingRoomReward.bHasPotionReward && !PendingRoomReward.PotionIDReward.IsNone())
+				{
+					if (UCNF_PotionComponent* PotionComp = PlayerChar->FindComponentByClass<UCNF_PotionComponent>())
+					{
+						PotionComp->EquipPotion(PendingRoomReward.PotionIDReward);
+						UE_LOG(LogCNF, Log, TEXT("[NodeManager] 전투 승리 물약 보상 캐릭터 장착: %s"),
+							*PendingRoomReward.PotionIDReward.ToString());
+					}
+				}
+				if (PendingRoomReward.bHasRelicReward && !PendingRoomReward.RelicReward.RelicID.IsNone())
+				{
+					if (UCNF_RelicComponent* RelicComp = PlayerChar->FindComponentByClass<UCNF_RelicComponent>())
+					{
+						RelicComp->GrantRandomRelic({PendingRoomReward.RelicReward});
+						UE_LOG(LogCNF, Log, TEXT("[NodeManager] 전투 승리 성유물 보상 컴포넌트 장착: %s"),
+							*PendingRoomReward.RelicReward.RelicID.ToString());
 					}
 				}
 			}

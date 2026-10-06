@@ -3,7 +3,6 @@
 #include "AbilitySystem/CNF_DamageExecution.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "Tags/CNFGameplayTags.h"
-#include "GameplayTagContainer.h"
 #include "CodeNeonForge.h"
 
 // ─── Attribute Capture 구조체 ───────────
@@ -71,6 +70,7 @@ void UCNF_DamageExecution::Execute_Implementation(
 
 	float TargetBlock = 0.f;
 	ExecutionParams.AttemptCalculateCapturedAttributeMagnitude(C.BlockDef, EvalParams, TargetBlock);
+	const float SafeTargetBlock = FMath::Max(0.f, TargetBlock);
 
 	// 대미지 연산 수식
 	// EffectivePower = (BaseDamage > 0) ? max(0, BaseDamage + Strength) : 0
@@ -80,12 +80,12 @@ void UCNF_DamageExecution::Execute_Implementation(
 	const float VulnerableMult   = (Vulnerable > 0.f) ? 1.5f  : 1.0f;
 	const float CalculatedDamage = FMath::FloorToFloat(FMath::Max(0.f, EffectivePower * WeakMult * VulnerableMult));
 
-	// FinalHealthDamage = max(0, CalculatedDamage - Block)
-	const float FinalHealthDamage = FMath::Max(0.f, CalculatedDamage - TargetBlock);
-	const float RemainingBlock    = FMath::Max(0.f, TargetBlock - CalculatedDamage);
+	// FinalHealthDamage = max(0, CalculatedDamage - SafeTargetBlock)
+	const float FinalHealthDamage = FMath::Max(0.f, CalculatedDamage - SafeTargetBlock);
+	const float RemainingBlock    = FMath::Max(0.f, SafeTargetBlock - CalculatedDamage);
 
 	UE_LOG(LogCNF, Log, TEXT("[DamageExecution] BaseDamage=%.1f, Strength=%.1f, Weak=%.1f, Vulnerable=%.1f, TargetBlock=%.1f → CalculatedDamage=%.1f, FinalHealthDamage=%.1f, RemainingBlock=%.1f"),
-		BaseDamage, Strength, Weak, Vulnerable, TargetBlock, CalculatedDamage, FinalHealthDamage, RemainingBlock);
+		BaseDamage, Strength, Weak, Vulnerable, SafeTargetBlock, CalculatedDamage, FinalHealthDamage, RemainingBlock);
 
 	//출력
 	// Block 을 잔여량으로 Override

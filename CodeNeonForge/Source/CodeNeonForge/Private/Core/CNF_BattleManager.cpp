@@ -678,7 +678,7 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 	}
 
 	// 🛡️ [DEAD-03] 이미 사망했거나 소멸한 적은 0.6초 대기 없이 즉시 다음 적 순회
-	if (ActionDuration <= 0.0f)
+	if (!CurrentEnemyPtr.IsValid() || !CurrentEnemyPtr->IsAlive())
 	{
 		ProcessNextEnemyAction();
 		return;
@@ -921,6 +921,11 @@ void ACNF_BattleManager::BeginPendingBattleEnd()
 
 void ACNF_BattleManager::TryFinalizePendingBattleEnd()
 {
+	PendingDeathVisualCharacters.RemoveAll([](const TWeakObjectPtr<ACNF_CharacterBase>& Ptr)
+	{
+		return !Ptr.IsValid();
+	});
+
 	if (bHasPendingBattleEnd && bResultScreenMinDelayElapsed && PendingDeathVisualCharacters.IsEmpty())
 	{
 		FinalizeBattleEnd();

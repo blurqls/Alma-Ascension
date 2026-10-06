@@ -446,8 +446,22 @@ void ACNF_PlayerController::Server_SelectDungeonNode_Implementation(int32 Option
 {
 	UE_LOG(LogCNF, Log, TEXT("[PlayerController] 던전 지도 노드 선택 RPC 수신: 다음 열=%d"), OptionIndex);
 
+	// 🛡️ [치트 방어] 사망 상태거나 패배 상태에서 노드 이동 우회 패킷 차단
+	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
+	if (!PlayerChar || !PlayerChar->IsAlive())
+	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode 거부: 플레이어 사망 상태"));
+		return;
+	}
+
 	if (ACNF_BattleManager* BM = GetBattleManager())
 	{
+		if (BM->bBattleFinished && BM->CurrentBattleState == ECNF_BattleState::Defeat)
+		{
+			UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_SelectDungeonNode 거부: 전투 패배 상태"));
+			return;
+		}
+
 		if (BM->CurrentBattleState == ECNF_BattleState::Initializing ||
 			BM->CurrentBattleState == ECNF_BattleState::PlayerTurn ||
 			BM->CurrentBattleState == ECNF_BattleState::EnemyTurn)
@@ -525,6 +539,21 @@ void ACNF_PlayerController::Server_ConfirmRoomReward_Implementation(FName Chosen
 			return;
 		}
 		NM->ConfirmRoomReward(ChosenCardID);
+
+		// 🛡️ [멀티플레이어 보정] RPC를 보낸 클라이언트의 로컬 덱 컴포넌트에도 카드 지급 보장 (NodeManager는 FirstPlayerController 기준)
+		if (!ChosenCardID.IsNone() && NM->IsValidRewardCard(ChosenCardID))
+		{
+			if (!IsLocalController())
+			{
+				if (ACNF_CharacterBase* CallingPlayer = GetPawn<ACNF_CharacterBase>())
+				{
+					if (UCNF_DeckComponent* DeckComp = CallingPlayer->FindComponentByClass<UCNF_DeckComponent>())
+					{
+						DeckComp->AddCardToDeck(ChosenCardID);
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -865,8 +894,9 @@ void ACNF_PlayerController::Server_ExecuteCampfireRest_Implementation()
 	NM->ConsumeCampfireAction();
 
 	ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>();
-	if (!PlayerChar)
+	if (!PlayerChar || !PlayerChar->IsAlive())
 	{
+		UE_LOG(LogCNF, Warning, TEXT("[PlayerController] Server_ExecuteCampfireRest 거부: 유효하지 않거나 사망한 캐릭터"));
 		return;
 	}
 

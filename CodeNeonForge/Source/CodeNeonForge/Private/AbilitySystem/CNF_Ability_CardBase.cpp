@@ -11,7 +11,6 @@
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SettingsSubsystem.h"
 #include "AbilitySystemComponent.h"
-#include "GameFramework/Character.h"
 #include "Kismet/GameplayStatics.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -138,7 +137,7 @@ bool UCNF_Ability_CardBase::CommitAbility(
 		// 폴백: CostGameplayEffectClass 지정 안 되었을 시 직접 차감
 		const float CurrentMana = ASC->GetNumericAttribute(UCNF_AttributeSet::GetManaAttribute());
 		ASC->SetNumericAttributeBase(UCNF_AttributeSet::GetManaAttribute(),
-			CurrentMana - static_cast<float>(EffectiveCost));
+			FMath::Max(0.0f, CurrentMana - static_cast<float>(EffectiveCost)));
 	}
 
 	// 유물(RelicComponent)에 카드 시전 통보 (공격 카드의 경우 카운터 증가 및 펜촉 등 대미지 배율 발동)
@@ -466,16 +465,12 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 	PlayAttackAnimationOnce();
 
 	// 공격 카드고 시전자에게 AttackSequence + Notify가 있을 때만 타격 시점까지 미룬다. 시전자의 공격
-	// 모션이 등록 안 돼있으면(=Notify가 영영 안 옴) 몬스터 쪽과 동일하게 방어도/체력 반영 전 즉시 처리한다.
-	if (CanDeferAttackEffects())
+	const bool bCanDefer = CanDeferAttackEffects();
+	if (bCanDefer)
 	{
 		// 방어도/체력 반영 전에 미리 예약해서 피격 모션과 체력바 숫자도 타격 시점까지 같이 미룬다
 		TargetChar->ReserveDeferredHitVisual();
 		PendingHitTargets.Add(TargetChar);
-	}
-	else
-	{
-		TargetChar->NotifyHitReceived();
 	}
 
 	// C++ 대미지 연산 (막히지 않고 적 체력에 직접 들어가는 실제 피해 계산)
@@ -508,6 +503,13 @@ float UCNF_Ability_CardBase::ApplyDamageToTarget(
 		const float RemainingBlock = FMath::Max(0.0f, TargetBlock - TotalDamage);
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), RemainingBlock);
 		TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetHealthAttribute(), FMath::Max(0.0f, CurrentHealth - FinalDamage));
+	}
+
+	// 🛡️ 비-지연 공격 시: 체력 피해는 HandleHealthAttributeChanged가 자동으로 피격 비주얼을 트리거하므로,
+	// 전액 방어도에 흡수된 경우(FinalDamage <= 0)에만 명시적으로 피격 비주얼 1회 재생 (중복 2회 재생 방어)
+	if (!bCanDefer && FinalDamage <= 0.0f && TotalDamage > 0.0f)
+	{
+		TargetChar->NotifyHitReceived();
 	}
 
 	// 순수 공격이 명중했을 때만 흔들림(흡혈/반사 피해 등 다른 경로는 대상 아님).
@@ -833,7 +835,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 	{
 		if (ACNF_CharacterBase* CasterChar = GetCasterCharacter())
 		{
-			if (CasterChar->HasAuthority())
+			if (CasterChar->HasAuthority() && CasterChar->GetTeamID() == 0)
 			{
 				if (UAbilitySystemComponent* ASC = GetCasterASC())
 				{
@@ -847,6 +849,7 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 						{
 							GI->PlayerMaxHP = CurMaxHP + 2.0f;
 							GI->PlayerCurrentHP = CurHP + 2.0f;
+							GI->SaveSession();
 						}
 					}
 					UE_LOG(LogCNF, Log, TEXT("[Enchantment] 영혼 각성 발동: Max HP +2 획득 (현재 Max HP: %.1f)"), CurMaxHP + 2.0f);
@@ -858,11 +861,17 @@ void UCNF_Ability_CardBase::ExecuteCardEnchantmentEffects(ACNF_CharacterBase* Pr
 	// 💎 [부유 / Affluence]: 골드 +10 획득
 	if (bHasAffluence)
 	{
-		if (UWorld* World = GetWorld())
+		if (ACNF_CharacterBase* CasterChar = GetCasterCharacter())
 		{
-			if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+			if (CasterChar->HasAuthority() && CasterChar->GetTeamID() == 0)
 			{
-				GI->AddGold(10);
+				if (UWorld* World = GetWorld())
+				{
+					if (UCNF_GameInstance* GI = Cast<UCNF_GameInstance>(World->GetGameInstance()))
+					{
+						GI->AddGold(10);
+					}
+				}
 			}
 		}
 	}

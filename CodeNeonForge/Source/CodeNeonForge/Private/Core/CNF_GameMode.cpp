@@ -817,8 +817,17 @@ void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 	ACNF_CharacterBase* Spawned = SpawnMonsterAtTransform(NextMonsterID, SpawnTransform);
 	if (!Spawned && BattleManagerInstance)
 	{
-		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 몬스터(%s) 스폰 실패 ➔ 승패 재판정 수행"), *NextMonsterID.ToString());
-		BattleManagerInstance->CheckWinCondition();
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 몬스터(%s) 스폰 실패"), *NextMonsterID.ToString());
+		if (!PendingMonsterQueue.IsEmpty())
+		{
+			// 남은 증원 몬스터가 있으면 즉시 다음 증원 스폰을 스케줄링하여 큐 고착 및 턴 전환 소프트락 방지
+			ScheduleRefillFromQueue(SpawnTransform, 0.1f);
+		}
+		else
+		{
+			// 큐가 완전히 비었을 때 승패 판정 수행
+			BattleManagerInstance->CheckWinCondition();
+		}
 	}
 }
 

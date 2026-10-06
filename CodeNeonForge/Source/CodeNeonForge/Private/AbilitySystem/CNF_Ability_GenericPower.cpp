@@ -38,7 +38,13 @@ void UCNF_Ability_GenericPower::ActivateAbility(
 	FCNF_CardDataRow::ParseCardID(CurrentCardData.CardID, BaseCardID, bIsUpgraded);
 
 	UAbilitySystemComponent* ASC = GetCasterASC();
-	const float BuffVal = CurrentCardData.GetEffectiveTurnBuffValue(bIsUpgraded);
+	float BuffVal = CurrentCardData.GetEffectiveTurnBuffValue(bIsUpgraded);
+	if (BuffVal <= 0.0f)
+	{
+		BuffVal = (CurrentCardData.BaseDamage > 0.0f)
+			? CurrentCardData.GetEffectiveDamage(bIsUpgraded)
+			: CurrentCardData.GetEffectiveBlock(bIsUpgraded);
+	}
 
 	switch (CurrentCardData.TurnBuffEffect)
 	{

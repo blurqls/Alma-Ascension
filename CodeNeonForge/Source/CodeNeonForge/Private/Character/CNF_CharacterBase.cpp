@@ -1144,7 +1144,10 @@ void ACNF_CharacterBase::NotifyHitReceived()
 	{
 		--PendingDeferredHitVisualCount;
 	}
-	PlayHitVisual();
+	if (IsAlive())
+	{
+		PlayHitVisual();
+	}
 }
 
 void ACNF_CharacterBase::ReserveDeferredHitVisual()
@@ -1249,7 +1252,8 @@ void ACNF_CharacterBase::ClearTurnBuffs()
 {
 	ActiveTurnBuffs.Empty();
 	TimesDamagedThisCombat = 0;
-	if (IsAlive())
+	PendingDeferredHitVisualCount = 0;
+	if (AttributeSet && AttributeSet->GetHealth() > 0.0f)
 	{
 		bDeathHandled = false;
 	}

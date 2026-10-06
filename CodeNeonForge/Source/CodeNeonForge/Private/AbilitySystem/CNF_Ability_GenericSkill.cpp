@@ -49,7 +49,7 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 		const FGameplayTag MarkTag = CNFTags::CNFStates::Status::Status_Mark;
 		for (ACNF_CharacterBase* Enemy : GetAliveEnemies())
 		{
-			if (Enemy && Enemy->GetAbilitySystemComponent())
+			if (Enemy && Enemy->IsAlive() && Enemy->GetAbilitySystemComponent())
 			{
 				UAbilitySystemComponent* TargetASC = Enemy->GetAbilitySystemComponent();
 				if (TargetASC && TargetASC->HasMatchingGameplayTag(MarkTag))
@@ -72,10 +72,9 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 			for (int32 i = 0; i < DeckComp->Hand.Num(); ++i)
 			{
 				const FName CardID = DeckComp->Hand[i];
-				FName CheckBaseID;
+				FName DummyBaseID;
 				bool bCardIsUpgraded = false;
-				int32 CheckLevel = 0;
-				FCNF_CardDataRow::ParseCardID(CardID, CheckBaseID, bCardIsUpgraded, CheckLevel);
+				FCNF_CardDataRow::ParseCardID(CardID, DummyBaseID, bCardIsUpgraded);
 
 				if (!bCardIsUpgraded && !CardID.IsNone())
 				{
@@ -170,10 +169,12 @@ void UCNF_Ability_GenericSkill::ActivateAbility(
 				bIsEnemyAttacking = (AIC->CurrentIntent.IntentType == ECNF_EnemyIntentType::Attack);
 			}
 
-			// 🛡️ 대상 적이 스턴(감전) 상태인 경우 이번 턴 공격이 스킵되므로 약점 포착 발동 방어
+			// 🛡️ 대상 적이 스턴이거나 감전 4스택 이상인 경우 이번 턴 공격이 확정 스킵되므로 약점 포착 발동 방어
 			if (UAbilitySystemComponent* TargetASC = PrimaryTarget->GetAbilitySystemComponent())
 			{
-				if (TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute()) > 0.0f)
+				const float StunVal = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetStunnedAttribute());
+				const float ShockVal = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute());
+				if (StunVal > 0.0f || ShockVal >= 4.0f)
 				{
 					bIsEnemyAttacking = false;
 				}
