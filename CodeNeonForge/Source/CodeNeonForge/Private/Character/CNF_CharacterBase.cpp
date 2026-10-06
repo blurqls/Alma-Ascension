@@ -859,7 +859,7 @@ void ACNF_CharacterBase::FinishDeathVisual()
 		// 🛡️ GameMode의 ScheduleRefillFromQueue를 호출하여 타이머 핸들 관리 및 전투 종료 시 자동 취소(CancelPendingRefill) 연동 (비전투 룸 고스트 스폰 방지)
 		if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 		{
-			GameMode->ScheduleRefillFromQueue(GetActorTransform(), MonsterRefillDelay);
+			GameMode->ScheduleRefillFromQueue(this, MonsterRefillDelay);
 		}
 	}
 	else
@@ -1177,6 +1177,15 @@ void ACNF_CharacterBase::SetEnemyHighlight(bool bHighlight)
 UPrimitiveComponent* ACNF_CharacterBase::GetHighlightTargetComponent() const
 {
 	return GetMesh();
+}
+
+FBox ACNF_CharacterBase::GetTargetingBounds() const
+{
+	if (const UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		return Capsule->Bounds.GetBox();
+	}
+	return GetComponentsBoundingBox();
 }
 
 bool ACNF_CharacterBase::IsAlive() const

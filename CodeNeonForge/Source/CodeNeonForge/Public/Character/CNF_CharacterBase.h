@@ -156,6 +156,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "UI")
 	virtual void SetEnemyHighlight(bool bHighlight);
 
+	/* 카드 드래그 타겟팅/의도 설명 호버의 화면 판정 영역이 될 월드 바운드. 기본은 캡슐, 2D는 스프라이트 바운드. */
+	virtual FBox GetTargetingBounds() const;
+
 	/* 체력이 0 초과면 true. */
 	UFUNCTION(BlueprintPure, Category = "Character")
 	bool IsAlive() const;

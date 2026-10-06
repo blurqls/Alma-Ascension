@@ -10,6 +10,9 @@
 #include "PaperFlipbook.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 
 ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 {
@@ -18,6 +21,19 @@ ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 
 	PaperZDAnimComponent = CreateDefaultSubobject<UPaperZDAnimationComponent>(TEXT("PaperZDAnimComponent"));
 	PaperZDAnimComponent->InitRenderComponent(FlipbookComponent);
+
+	ShadowComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ShadowComponent"));
+	ShadowComponent->SetupAttachment(FlipbookComponent);
+	ShadowComponent->SetRelativeRotation(FRotator(0.0f, 0.0f, 90.0f));
+	ShadowComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ShadowComponent->SetGenerateOverlapEvents(false);
+	ShadowComponent->SetCastShadow(false);
+	ShadowComponent->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneMesh(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	if (PlaneMesh.Succeeded())
+	{
+		ShadowComponent->SetStaticMesh(PlaneMesh.Object);
+	}
 
 	// 기존 3D 스켈레탈 메시는 화면에서만 숨기고, 콜리전/무브먼트는 그대로 캡슐이 담당한다.
 	GetMesh()->SetVisibility(false);
@@ -62,6 +78,11 @@ FBoxSphereBounds ACNF_CharacterPlayer2D::GetWidgetReferenceSpriteBounds() const
 	return FlipbookComponent->Bounds;
 }
 
+FBox ACNF_CharacterPlayer2D::GetTargetingBounds() const
+{
+	return FlipbookComponent ? GetWidgetReferenceSpriteBounds().GetBox() : Super::GetTargetingBounds();
+}
+
 float ACNF_CharacterPlayer2D::GetAutoWidgetBottomOffset() const
 {
 	if (FlipbookComponent)
@@ -104,6 +125,7 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 	// 둘 다 스케일이 반영된 바운드를 쓰므로 스케일을 먼저 적용해야 한다.
 	ApplySpriteScale(CachedSprites.SpriteScale);
 	AlignSpriteBottomToActorOrigin();
+	UpdateShadow();
 	RefreshWidgetAnchors();
 }
 
@@ -142,6 +164,34 @@ void ACNF_CharacterPlayer2D::AlignSpriteBottomToActorOrigin()
 	const FBoxSphereBounds Bounds = IdleFlipbook->GetRenderBounds().TransformBy(FlipbookComponent->GetComponentTransform());
 	const float SpriteBottomZ = Bounds.Origin.Z - Bounds.BoxExtent.Z;
 	FlipbookComponent->AddWorldOffset(FVector(0.0f, 0.0f, GetActorLocation().Z - SpriteBottomZ));
+}
+
+void ACNF_CharacterPlayer2D::UpdateShadow()
+{
+	if (!ShadowComponent || !FlipbookComponent)
+	{
+		return;
+	}
+
+	const UPaperFlipbook* IdleFlipbook = GetIdleReferenceFlipbook();
+	if (!ShadowMaterial || !IdleFlipbook)
+	{
+		ShadowComponent->SetVisibility(false);
+		return;
+	}
+
+	// FlipbookComponent 로컬 공간 기준이라 스프라이트 스케일은 부모에서 자동으로 곱해진다.
+	constexpr float PlaneSize = 100.0f;
+	const FBoxSphereBounds LocalBounds = IdleFlipbook->GetRenderBounds();
+	const float Width = LocalBounds.BoxExtent.X * 2.0f * ShadowWidthRatio;
+	const float Height = Width * ShadowHeightRatio;
+
+	ShadowComponent->SetMaterial(0, ShadowMaterial);
+	ShadowComponent->SetRelativeScale3D(FVector(Width / PlaneSize, Height / PlaneSize, 1.0f));
+	const float FeetZ = LocalBounds.Origin.Z - LocalBounds.BoxExtent.Z;
+	// 스프라이트(Masked)와 같은 평면이면 깊이가 같아 발 부분 위에 그림자가 덮여 그려지므로, 카메라 반대쪽(-Y)으로 살짝 민다.
+	ShadowComponent->SetRelativeLocation(FVector(LocalBounds.Origin.X, -ShadowBehindOffset, FeetZ - Height * ShadowDropRatio));
+	ShadowComponent->SetVisibility(true);
 }
 
 const UPaperFlipbook* ACNF_CharacterPlayer2D::GetIdleReferenceFlipbook() const

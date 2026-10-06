@@ -121,36 +121,51 @@ void ACNF_GameMode::BeginPlay()
 	NodeManagerInstance->InitializeRun(StartFloor);
 }
 
-FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, TConstArrayView<float> SlotSpriteScales) const
+void ACNF_GameMode::GetMonsterSpawnAxis(FVector& OutOrigin, FVector& OutForward) const
 {
 	// 기준점(원점 + 정면 방향 축)을 정한다: 레벨에 MonsterSpawnPointActor를 배치해뒀으면 그 액터가,
 	// 아니면(안 두었으면) 예전처럼 플레이어 캐릭터가 그 역할을 대신한다. 몹이 여러 마리일 때
 	// 이 축을 따라 한 줄로 늘어서는 계산 자체는 두 경우 모두 동일 - 그래서 몹 마릿수와 무관하게
 	// 스폰 포인트 액터는 딱 1개만 있으면 된다.
-	FVector OriginLocation = FVector::ZeroVector;
-	FVector ForwardVector = FVector::ForwardVector;
+	OutOrigin = FVector::ZeroVector;
+	OutForward = FVector::ForwardVector;
 	bool bUseFixedHeight = true; // 플레이어 기준 폴백일 때만 MonsterSpawnHeight로 높이를 강제한다.
 
 	if (MonsterSpawnPointActor)
 	{
-		OriginLocation = MonsterSpawnPointActor->GetActorLocation();
-		ForwardVector = MonsterSpawnPointActor->GetActorForwardVector();
+		OutOrigin = MonsterSpawnPointActor->GetActorLocation();
+		OutForward = MonsterSpawnPointActor->GetActorForwardVector();
 		bUseFixedHeight = false; // 스폰 포인트 자신의 높이(Z)를 그대로 존중한다.
 	}
 	else if (BattleManagerInstance && BattleManagerInstance->PlayerCharacter)
 	{
-		OriginLocation = BattleManagerInstance->PlayerCharacter->GetActorLocation();
-		ForwardVector = BattleManagerInstance->PlayerCharacter->GetActorForwardVector();
+		OutOrigin = BattleManagerInstance->PlayerCharacter->GetActorLocation();
+		OutForward = BattleManagerInstance->PlayerCharacter->GetActorForwardVector();
+	}
+
+	if (bUseFixedHeight)
+	{
+		OutOrigin.Z = MonsterSpawnHeight;
 	}
 
 	// Pitch/Roll을 제거해 수평면 기준으로만 정렬(몹이 위/아래 각도에 밀려나지 않도록).
-	ForwardVector.Z = 0.0f;
-	if (ForwardVector.IsNearlyZero())
+	OutForward.Z = 0.0f;
+	if (OutForward.IsNearlyZero())
 	{
-		ForwardVector = FVector::ForwardVector;
+		OutForward = FVector::ForwardVector;
 	}
-	ForwardVector.Normalize();
+	OutForward.Normalize();
+}
 
+FTransform ACNF_GameMode::MakeMonsterSpawnTransform(float DistanceFromOrigin) const
+{
+	FVector Origin, Forward;
+	GetMonsterSpawnAxis(Origin, Forward);
+	return FTransform(Forward.Rotation(), Origin + Forward * DistanceFromOrigin);
+}
+
+FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, TConstArrayView<float> SlotSpriteScales) const
+{
 	// 가장 앞(SpawnIndex 0)은 MonsterSpawnDistance, 그 뒤로는 MonsterSpawnSpacing씩 더 멀어진다.
 	float DistanceFromOrigin = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
 
@@ -164,15 +179,46 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, TConstArray
 		DistanceFromOrigin += 0.5f * MonsterSpriteSheetWidth * ExtraHalfWidths;
 	}
 
-	FVector SpawnLocation = OriginLocation + ForwardVector * DistanceFromOrigin;
-	if (bUseFixedHeight)
+	return MakeMonsterSpawnTransform(DistanceFromOrigin);
+}
+
+FTransform ACNF_GameMode::GetRefillSpawnTransform(int32 SlotIndex, float NewSpriteScale) const
+{
+	FVector Origin, Forward;
+	GetMonsterSpawnAxis(Origin, Forward);
+
+	auto HalfWidth = [this](float Scale) { return 0.5f * MonsterSpriteSheetWidth * Scale; };
+	auto DistanceOf = [&Origin, &Forward](const ACNF_CharacterBase* Monster)
 	{
-		SpawnLocation.Z = MonsterSpawnHeight;
+		return FVector::DotProduct(Monster->GetActorLocation() - Origin, Forward);
+	};
+	// 스케일 1끼리 붙어 있을 때의 몹-몹 사이 빈 간격. 원래 배치 간격을 기준으로 삼는다.
+	const float BaseGap = MonsterSpawnSpacing - MonsterSpriteSheetWidth;
+
+	// 살아 있는 몹은 움직이지 않고, 새 몹만 앞뒤 이웃(없으면 기준점) 사이 빈 공간에 맞춘다.
+	// 사이에 빈 슬롯이 끼어 있으면 그 슬롯 수만큼 배치 간격을 더해 원래 슬롯 자리를 유지한다.
+	float FrontBasedDistance = MonsterSpawnDistance - HalfWidth(1.0f) + SlotIndex * MonsterSpawnSpacing + HalfWidth(NewSpriteScale);
+	for (int32 Index = SlotIndex - 1; Index >= 0; --Index)
+	{
+		if (const ACNF_CharacterBase* Front = MonsterSlots[Index].Get())
+		{
+			const float FrontEdge = DistanceOf(Front) + HalfWidth(MonsterSlotScales[Index]);
+			FrontBasedDistance = FrontEdge + BaseGap + (SlotIndex - Index - 1) * MonsterSpawnSpacing + HalfWidth(NewSpriteScale);
+			break;
+		}
 	}
 
-	const FRotator SpawnRotation = ForwardVector.Rotation();
+	for (int32 Index = SlotIndex + 1; Index < MonsterSlots.Num(); ++Index)
+	{
+		if (const ACNF_CharacterBase* Back = MonsterSlots[Index].Get())
+		{
+			const float BackEdge = DistanceOf(Back) - HalfWidth(MonsterSlotScales[Index]);
+			const float BackBasedDistance = BackEdge - BaseGap - (Index - SlotIndex - 1) * MonsterSpawnSpacing - HalfWidth(NewSpriteScale);
+			return MakeMonsterSpawnTransform(0.5f * (FrontBasedDistance + BackBasedDistance));
+		}
+	}
 
-	return FTransform(SpawnRotation, SpawnLocation);
+	return MakeMonsterSpawnTransform(FrontBasedDistance);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -406,6 +452,8 @@ void ACNF_GameMode::ClearPreviousEncounter()
 		}
 	}
 	SpawnedMonsters.Empty();
+	MonsterSlots.Empty();
+	MonsterSlotScales.Empty();
 
 	if (BattleManagerInstance)
 	{
@@ -753,16 +801,29 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 		SlotSpriteScales.Add(MonsterRow ? MonsterRow->SpriteScale : 1.0f);
 	}
 
+	MonsterSlots.Init(nullptr, VisibleMonsterIDs.Num());
+	MonsterSlotScales = SlotSpriteScales;
 	for (int32 SpawnIndex = 0; SpawnIndex < VisibleMonsterIDs.Num(); ++SpawnIndex)
 	{
-		SpawnMonsterAtTransform(VisibleMonsterIDs[SpawnIndex], GetMonsterSpawnTransform(SpawnIndex, SlotSpriteScales));
+		MonsterSlots[SpawnIndex] = SpawnMonsterAtTransform(VisibleMonsterIDs[SpawnIndex], GetMonsterSpawnTransform(SpawnIndex, SlotSpriteScales));
 	}
 
 	return true;
 }
 
-void ACNF_GameMode::ScheduleRefillFromQueue(FTransform SpawnTransform, float DelaySeconds)
+void ACNF_GameMode::ScheduleRefillFromQueue(ACNF_CharacterBase* DeadMonster, float DelaySeconds)
 {
+	// 죽은 몹은 증원 여부와 상관없이 바로 슬롯에서 빼서, 다른 슬롯 증원 시 이웃으로 계산되지 않게 한다.
+	// 딜레이 동안 시체 액터가 사라질 수 있으므로 슬롯 번호는 지금 확정해 둔다.
+	const int32 SlotIndex = MonsterSlots.IndexOfByPredicate([DeadMonster](const TWeakObjectPtr<ACNF_CharacterBase>& Slot)
+	{
+		return Slot.Get() == DeadMonster;
+	});
+	if (SlotIndex != INDEX_NONE)
+	{
+		MonsterSlots[SlotIndex] = nullptr;
+	}
+
 	if (!HasAuthority() || PendingMonsterQueue.IsEmpty() || !BattleManagerInstance || BattleManagerInstance->IsBattleFinished())
 	{
 		return;
@@ -775,7 +836,7 @@ void ACNF_GameMode::ScheduleRefillFromQueue(FTransform SpawnTransform, float Del
 	FTimerHandle NewHandle;
 	GetWorldTimerManager().SetTimer(
 		NewHandle,
-		FTimerDelegate::CreateUObject(this, &ACNF_GameMode::TryRefillFromQueue, SpawnTransform),
+		FTimerDelegate::CreateUObject(this, &ACNF_GameMode::TryRefillFromQueue, SlotIndex),
 		FMath::Max(0.05f, DelaySeconds),
 		false);
 	PendingMonsterRefillTimerHandles.Add(NewHandle);
@@ -794,7 +855,7 @@ void ACNF_GameMode::CancelPendingRefill()
 // TryRefillFromQueue
 // 몹 사망으로 빈 자리에 PendingMonsterQueue 맨 앞 몹을 스폰한다.
 // ─────────────────────────────────────────────────────────────────────────────
-void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
+void ACNF_GameMode::TryRefillFromQueue(int32 SlotIndex)
 {
 	PendingMonsterRefillTimerHandles.RemoveAll([this](const FTimerHandle& Handle)
 	{
@@ -806,15 +867,26 @@ void ACNF_GameMode::TryRefillFromQueue(FTransform SpawnTransform)
 		return;
 	}
 
-	if (SpawnTransform.GetLocation().IsNearlyZero())
-	{
-		SpawnTransform = GetMonsterSpawnTransform(0);
-	}
-
 	const FName NextMonsterID = PendingMonsterQueue[0];
 	PendingMonsterQueue.RemoveAt(0);
 
+	if (!MonsterSlots.IsValidIndex(SlotIndex) || MonsterSlots[SlotIndex].IsValid())
+	{
+		SlotIndex = MonsterSlots.IndexOfByPredicate([](const TWeakObjectPtr<ACNF_CharacterBase>& Slot) { return !Slot.IsValid(); });
+	}
+
+	const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable ? MonsterDataTable->FindRow<FCNF_MonsterDataRow>(NextMonsterID, TEXT("TryRefillFromQueue"), false) : nullptr;
+	const float NewSpriteScale = MonsterRow ? MonsterRow->SpriteScale : 1.0f;
+	const FTransform SpawnTransform = MonsterSlots.IsValidIndex(SlotIndex)
+		? GetRefillSpawnTransform(SlotIndex, NewSpriteScale)
+		: GetMonsterSpawnTransform(0);
+
 	ACNF_CharacterBase* Spawned = SpawnMonsterAtTransform(NextMonsterID, SpawnTransform);
+	if (Spawned && MonsterSlots.IsValidIndex(SlotIndex))
+	{
+		MonsterSlots[SlotIndex] = Spawned;
+		MonsterSlotScales[SlotIndex] = NewSpriteScale;
+	}
 	if (!Spawned && BattleManagerInstance)
 	{
 		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 몬스터(%s) 스폰 실패"), *NextMonsterID.ToString());

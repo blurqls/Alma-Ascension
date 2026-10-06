@@ -134,15 +134,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Battle|Encounter")
 	bool HasPendingMonsters() const { return !PendingMonsterQueue.IsEmpty(); }
 
-	/* 몹 사망으로 빈 자리(SpawnTransform)에 대기열 맨 앞 몹을 스폰한다. 대기열이 비어있으면 아무 일도 안 함. */
+	/* 몹 사망으로 빈 슬롯(SlotIndex)에 대기열 맨 앞 몹을 스폰한다. 대기열이 비어있으면 아무 일도 안 함.
+	   SlotIndex가 유효하지 않거나 이미 차 있으면 비어 있는 첫 슬롯을 쓴다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
-	void TryRefillFromQueue(FTransform SpawnTransform);
+	void TryRefillFromQueue(int32 SlotIndex);
 
 	TArray<FTimerHandle> PendingMonsterRefillTimerHandles;
 
 	/* 몹 사망 후 일정 시간 뒤 증원 대기열에서 스폰하도록 예약한다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
-	void ScheduleRefillFromQueue(FTransform SpawnTransform, float DelaySeconds);
+	void ScheduleRefillFromQueue(ACNF_CharacterBase* DeadMonster, float DelaySeconds);
 
 	/* 대기 중인 증원 타이머를 취소한다 (즉시 강제 리필이나 전투 종료 시 호출). */
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
@@ -265,7 +266,16 @@ private:
 	/* 이전 조우의 BattleManager/스폰된 몬스터를 정리한다. */
 	void ClearPreviousEncounter();
 
+	/* 몹 배치 기준점(높이 보정 포함)과 수평 정면 축. */
+	void GetMonsterSpawnAxis(FVector& OutOrigin, FVector& OutForward) const;
+
+	/* 기준 축 위 DistanceFromOrigin 지점의 스폰 트랜스폼. */
+	FTransform MakeMonsterSpawnTransform(float DistanceFromOrigin) const;
+
 	FTransform GetMonsterSpawnTransform(int32 SpawnIndex, TConstArrayView<float> SlotSpriteScales = {}) const;
+
+	/* 증원 몹 위치. 살아 있는 몹은 그대로 두고, 앞뒤 이웃 사이 빈 공간의 가운데에 새 몹(NewSpriteScale)을 놓는다. */
+	FTransform GetRefillSpawnTransform(int32 SlotIndex, float NewSpriteScale) const;
 
 	/* 지정 트랜스폼에 몹 1마리 스폰 + BattleManager 등록 + 도감 해금 공용 헬퍼.
 	   TryStartBattleEvent(최초 배치)와 TryRefillFromQueue(증원) 양쪽에서 재사용. */
@@ -274,6 +284,12 @@ private:
 	/* TryStartBattleEvent 로 스폰된 몬스터 목록. 다음 조우 시작 전 정리 대상. */
 	UPROPERTY()
 	TArray<TObjectPtr<ACNF_CharacterBase>> SpawnedMonsters;
+
+	/* 앞(기준점 쪽)부터의 배치 슬롯별 현재 몹. 죽으면 비우고, 증원 몹이 들어오면 다시 채운다. */
+	TArray<TWeakObjectPtr<ACNF_CharacterBase>> MonsterSlots;
+
+	/* MonsterSlots와 같은 인덱스의 SpriteScale. */
+	TArray<float> MonsterSlotScales;
 
 	/* 슬더스 방식 미스테리 이벤트 중복 방지 추적 배열 */
 	UPROPERTY()

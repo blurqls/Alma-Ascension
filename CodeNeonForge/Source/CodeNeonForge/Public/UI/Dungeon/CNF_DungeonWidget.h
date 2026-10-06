@@ -382,9 +382,9 @@ protected:
 	UPROPERTY()
 	TObjectPtr<ACNF_CharacterBase> CurrentHoveredEnemy;
 
-	// 적 몸통 호버 판정용 화면 거리(뷰포트 픽셀). 커서와 적의 화면 거리가 이 값 이하면 호버로 인식.
+	// 의도 설명 호버 판정 여유(뷰포트 픽셀). 적 스프라이트의 화면 영역을 이만큼 넓혀 판정한다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
-	float IntentDescHoverRadius = 90.0f;
+	float IntentDescHoverPadding = 0.0f;
 
 	// 설명 위젯을 적 머리 위로 올릴 월드 높이(언리얼 유닛). 적 위치(캡슐 중심) 기준 +Z.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
@@ -499,9 +499,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
 	float RotationStrength = 6.0f;  // 카드 회전 강도 (각도)
 
-	// 드래그 타겟팅 판정 반경 (뷰포트 픽셀). 커서와 적의 화면 거리가 이 값 이하면 타겟으로 인식.
+	// 드래그 타겟팅 판정 여유(뷰포트 픽셀). 적 스프라이트의 화면 영역을 이만큼 넓혀 판정한다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Card UI|Settings")
-	float TargetingRadius = 150.0f;
+	float TargetingScreenPadding = 20.0f;
 
 	// 카드가 여러 장 한꺼번에 등장할 때 각 장 사이에 줄 지연 시간(초). 값이 클수록 한 장씩 나오는
 	// 느낌이 뚜렷해진다.

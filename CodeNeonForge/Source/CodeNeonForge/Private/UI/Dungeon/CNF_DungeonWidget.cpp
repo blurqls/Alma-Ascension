@@ -80,6 +80,49 @@ namespace
     TWeakObjectPtr<UImage> ArrowHeadImage = nullptr;
     bool bTargetingArrowVisible = false;
 
+    // 적의 타겟팅 바운드 꼭짓점 8개를 화면에 투영해 감싸는 사각형(뷰포트 픽셀)을 구한다.
+    bool GetEnemyScreenRect(const APlayerController* PC, const ACNF_CharacterBase* Enemy, FBox2D& OutRect)
+    {
+        FVector Corners[8];
+        Enemy->GetTargetingBounds().GetVertices(Corners);
+
+        OutRect.Init();
+        for (const FVector& Corner : Corners)
+        {
+            FVector2D ScreenPos;
+            if (!PC->ProjectWorldLocationToScreen(Corner, ScreenPos, true))
+            {
+                return false;
+            }
+            OutRect += ScreenPos;
+        }
+        return OutRect.bIsValid;
+    }
+
+    // 커서가 화면 사각형(Padding만큼 확장) 안에 있는 살아있는 적. 여럿 겹치면 사각형 중심이 커서에 가장 가까운 적.
+    ACNF_CharacterBase* FindEnemyUnderCursor(const APlayerController* PC, const ACNF_BattleManager* BM, const FVector2D& CursorScreenPos, float Padding)
+    {
+        ACNF_CharacterBase* Found = nullptr;
+        float MinDistSq = TNumericLimits<float>::Max();
+
+        for (const TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
+        {
+            ACNF_CharacterBase* Char = Combatant.Get();
+            if (!Char || Char->GetTeamID() == 0 || !Char->IsAlive()) continue;
+
+            FBox2D ScreenRect;
+            if (!GetEnemyScreenRect(PC, Char, ScreenRect) || !ScreenRect.ExpandBy(Padding).IsInside(CursorScreenPos)) continue;
+
+            const float DistSq = FVector2D::DistSquared(CursorScreenPos, ScreenRect.GetCenter());
+            if (DistSq < MinDistSq)
+            {
+                MinDistSq = DistSq;
+                Found = Char;
+            }
+        }
+        return Found;
+    }
+
     constexpr int32 NUM_ARROW_SEGMENTS = 14;
 
     void EnsureArrowWidgets(UCNF_DungeonWidget* Widget, UCanvasPanel* Canvas)
@@ -1833,9 +1876,8 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
     FVector2D CursorScreenPos, Dummy;
     USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
 
-    // 콘텐츠 기준: 커서와 화면상 거리가 가장 가까운(판정 반경 이내) 살아있는 적 → 이 적의 정보를 표시
-    ACNF_CharacterBase* NewHovered = nullptr;
-    float MinDistSq = IntentDescHoverRadius * IntentDescHoverRadius;
+    // 콘텐츠 기준: 커서가 화면상 스프라이트 영역 안에 있는 살아있는 적 → 이 적의 정보를 표시
+    ACNF_CharacterBase* NewHovered = FindEnemyUnderCursor(PC, BM, CursorScreenPos, IntentDescHoverPadding);
 
     // 위치 기준: 화면상 가장 왼쪽에 있는 살아있는 적 → 설명 위젯을 이 적의 왼쪽에 고정 배치
     ACNF_CharacterBase* LeftmostEnemy = nullptr;
@@ -1854,13 +1896,6 @@ void UCNF_DungeonWidget::UpdateEnemyIntentDescription()
         {
             MinScreenX = EnemyScreenPos.X;
             LeftmostEnemy = Char;
-        }
-
-        const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
-        if (DistSq < MinDistSq)
-        {
-            MinDistSq = DistSq;
-            NewHovered = Char;
         }
     }
 
@@ -1990,25 +2025,8 @@ void UCNF_DungeonWidget::NativeTick(const FGeometry& AllottedGeometry, float InD
     FVector2D CursorScreenPos, Dummy;
     USlateBlueprintLibrary::AbsoluteToViewport(GetWorld(), AbsCursorPos, CursorScreenPos, Dummy);
 
-    // 모든 적을 순회하며 화면상 거리가 가장 가까운 적을 타겟으로 선택
-    ACNF_CharacterBase* NewTarget = nullptr;
-    float MinDistSq = TargetingRadius * TargetingRadius;
-
-    for (TObjectPtr<ACNF_CharacterBase>& Combatant : BM->Combatants)
-    {
-        ACNF_CharacterBase* Char = Combatant.Get();
-        if (!Char || Char->GetTeamID() == 0 || !Char->IsAlive()) continue;
-
-        FVector2D EnemyScreenPos;
-        if (!PC->ProjectWorldLocationToScreen(Char->GetActorLocation(), EnemyScreenPos, true)) continue;
-
-        const float DistSq = FVector2D::DistSquared(CursorScreenPos, EnemyScreenPos);
-        if (DistSq < MinDistSq)
-        {
-            MinDistSq = DistSq;
-            NewTarget = Char;
-        }
-    }
+    // 커서가 화면상 스프라이트 영역 안에 있는 적을 타겟으로 선택 (스프라이트 스케일에 맞춰 영역도 커진다)
+    ACNF_CharacterBase* NewTarget = FindEnemyUnderCursor(PC, BM, CursorScreenPos, TargetingScreenPadding);
 
     // 타겟이 바뀔 때만 하이라이트 갱신
     if (NewTarget != CurrentDragTarget)

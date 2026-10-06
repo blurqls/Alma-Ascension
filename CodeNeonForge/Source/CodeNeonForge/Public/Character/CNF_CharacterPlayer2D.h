@@ -8,6 +8,8 @@
 
 class UPaperFlipbookComponent;
 class UPaperZDAnimationComponent;
+class UStaticMeshComponent;
+class UMaterialInterface;
 
 /* ACNF_CharacterBase의 GAS/전투 로직은 그대로 두고, 3D 스켈레탈 메시 대신
    PaperZD 2D 스프라이트로 렌더링하기 위한 실험용 서브클래스. */
@@ -18,6 +20,9 @@ class CODENEONFORGE_API ACNF_CharacterPlayer2D : public ACNF_CharacterBase
 
 public:
 	ACNF_CharacterPlayer2D();
+
+	/* 스케일이 반영된 Idle 스프라이트 바운드를 타겟팅 영역으로 쓴다. */
+	virtual FBox GetTargetingBounds() const override;
 
 protected:
 	/* Super::BeginPlay() 이후(=PaperZDAnimComponent::BeginPlay()까지 끝난 시점)에 시퀀스를 한 번 더
@@ -75,6 +80,34 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperZDAnimationComponent> PaperZDAnimComponent;
+
+	/* 발밑 원형 그림자. FlipbookComponent에 붙어 스프라이트 스케일/바닥 정렬을 그대로 따라간다. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (AllowPrivateAccess = "true"))
+	TObjectPtr<UStaticMeshComponent> ShadowComponent;
+
+	/* 그림자 머티리얼(Translucent/Unlit, 검은색 + 원형 그라데이션 Opacity). 비워두면 그림자를 숨긴다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow")
+	TObjectPtr<UMaterialInterface> ShadowMaterial;
+
+	/* Idle 스프라이트 폭 대비 그림자 가로 길이 비율. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0"))
+	float ShadowWidthRatio = 0.6f;
+
+	/* 그림자 가로 길이 대비 세로 길이 비율(타원 납작함). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0"))
+	float ShadowHeightRatio = 0.2f;
+
+	/* 그림자 중심을 발 라인에서 아래로 내리는 정도(그림자 세로 길이 대비). 배틀 카메라가 수평이라 발 라인 위쪽은
+	   스프라이트에 가려지므로, 진한 중심부가 발밑에 보이도록 내린다. 0 = 중심이 발 라인, 0.5 = 윗변이 발 라인. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow")
+	float ShadowDropRatio = 0.35f;
+
+	/* 스프라이트 평면보다 카메라 반대쪽(-Y)으로 그림자를 미는 거리. 같은 평면이면 그림자가 발 위에 덮여 그려진다. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0"))
+	float ShadowBehindOffset = 2.0f;
+
+	/* Idle 스프라이트 바닥에 맞춰 그림자 크기/위치를 갱신한다. */
+	void UpdateShadow();
 
 	FCNF_SpriteFlipbookSet CachedSprites;
 
