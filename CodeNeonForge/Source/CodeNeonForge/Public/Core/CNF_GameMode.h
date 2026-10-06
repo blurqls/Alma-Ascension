@@ -167,6 +167,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
 	float MonsterSpawnSpacing = 280.0f;
 
+	/* 몬스터 스프라이트 시트 한 프레임의 월드 폭(SpriteScale 1 기준, 모든 시트 동일 전제).
+	   SpriteScale로 커지거나 작아진 반폭만큼 스폰 거리를 보정해 몹 사이 간격을 스케일과 무관하게 유지한다. 0이면 보정 안 함. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter", meta = (ClampMin = "0.0"))
+	float MonsterSpriteSheetWidth = 0.0f;
+
 	/* 스폰 포인트를 두지 않아 플레이어 기준으로 폴백할 때만 사용되는 고정 높이(Z).
 	   스폰 포인트를 두면 그 액터 자신의 높이(Z)가 그대로 쓰인다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Battle|Encounter")
@@ -260,8 +265,7 @@ private:
 	/* 이전 조우의 BattleManager/스폰된 몬스터를 정리한다. */
 	void ClearPreviousEncounter();
 
-	/* 플레이어 정면 방향 축 위에 몹을 한 줄로 세우는 스폰 위치/회전을 계산. */
-	FTransform GetMonsterSpawnTransform(int32 SpawnIndex) const;
+	FTransform GetMonsterSpawnTransform(int32 SpawnIndex, TConstArrayView<float> SlotSpriteScales = {}) const;
 
 	/* 지정 트랜스폼에 몹 1마리 스폰 + BattleManager 등록 + 도감 해금 공용 헬퍼.
 	   TryStartBattleEvent(최초 배치)와 TryRefillFromQueue(증원) 양쪽에서 재사용. */

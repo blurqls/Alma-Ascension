@@ -136,6 +136,9 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	bool bMirrorDeathFlipbook = false;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset", meta = (ClampMin = "0.1"))
+	float SpriteScale = 1.0f;
+
 	/* 공격 명중 시 플레이어 위치에 재생할 VFX (선택 사항, 미지정 시 재생 안 함) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<UNiagaraSystem> AttackImpactVFX;

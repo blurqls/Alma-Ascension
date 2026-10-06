@@ -1115,6 +1115,7 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 	MonsterSprites.HitSequence = MonsterRow.HitSequence;
 	MonsterSprites.Death = MonsterRow.DeathFlipbook;
 	MonsterSprites.bMirrorDeath = MonsterRow.bMirrorDeathFlipbook;
+	MonsterSprites.SpriteScale = MonsterRow.SpriteScale;
 	ApplySpriteFlipbook(MonsterSprites);
 }
 

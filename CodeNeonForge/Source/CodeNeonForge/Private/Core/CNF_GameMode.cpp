@@ -121,7 +121,7 @@ void ACNF_GameMode::BeginPlay()
 	NodeManagerInstance->InitializeRun(StartFloor);
 }
 
-FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
+FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex, TConstArrayView<float> SlotSpriteScales) const
 {
 	// 기준점(원점 + 정면 방향 축)을 정한다: 레벨에 MonsterSpawnPointActor를 배치해뒀으면 그 액터가,
 	// 아니면(안 두었으면) 예전처럼 플레이어 캐릭터가 그 역할을 대신한다. 몹이 여러 마리일 때
@@ -152,7 +152,17 @@ FTransform ACNF_GameMode::GetMonsterSpawnTransform(int32 SpawnIndex) const
 	ForwardVector.Normalize();
 
 	// 가장 앞(SpawnIndex 0)은 MonsterSpawnDistance, 그 뒤로는 MonsterSpawnSpacing씩 더 멀어진다.
-	const float DistanceFromOrigin = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
+	float DistanceFromOrigin = MonsterSpawnDistance + SpawnIndex * MonsterSpawnSpacing;
+
+	if (MonsterSpriteSheetWidth > 0.0f)
+	{
+		float ExtraHalfWidths = 0.0f;
+		for (int32 Index = 0; Index <= SpawnIndex && Index < SlotSpriteScales.Num(); ++Index)
+		{
+			ExtraHalfWidths += (Index < SpawnIndex ? 2.0f : 1.0f) * (SlotSpriteScales[Index] - 1.0f);
+		}
+		DistanceFromOrigin += 0.5f * MonsterSpriteSheetWidth * ExtraHalfWidths;
+	}
 
 	FVector SpawnLocation = OriginLocation + ForwardVector * DistanceFromOrigin;
 	if (bUseFixedHeight)
@@ -724,17 +734,28 @@ bool ACNF_GameMode::TryStartBattleEvent(FName BattleID)
 	PendingMonsterQueue.Empty();
 
 	// 몬스터 배치: 최초 MaxVisibleMonsters 마리만 즉시 스폰, 나머지는 대기열로
-	int32 SpawnIndex = 0;
+	TArray<FName> VisibleMonsterIDs;
 	for (const FName& MonsterID : BattleRow->MonsterComposition)
 	{
-		if (SpawnIndex >= MaxVisibleMonsters)
+		if (VisibleMonsterIDs.Num() >= MaxVisibleMonsters)
 		{
 			PendingMonsterQueue.Add(MonsterID);
 			continue;
 		}
+		VisibleMonsterIDs.Add(MonsterID);
+	}
 
-		SpawnMonsterAtTransform(MonsterID, GetMonsterSpawnTransform(SpawnIndex));
-		++SpawnIndex;
+	// 뒤 슬롯 위치가 앞 슬롯들의 크기에 따라 달라지므로, 스폰 전에 슬롯별 스케일을 먼저 모은다.
+	TArray<float> SlotSpriteScales;
+	for (const FName& MonsterID : VisibleMonsterIDs)
+	{
+		const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable->FindRow<FCNF_MonsterDataRow>(MonsterID, TEXT("TryStartBattleEvent"), false);
+		SlotSpriteScales.Add(MonsterRow ? MonsterRow->SpriteScale : 1.0f);
+	}
+
+	for (int32 SpawnIndex = 0; SpawnIndex < VisibleMonsterIDs.Num(); ++SpawnIndex)
+	{
+		SpawnMonsterAtTransform(VisibleMonsterIDs[SpawnIndex], GetMonsterSpawnTransform(SpawnIndex, SlotSpriteScales));
 	}
 
 	return true;

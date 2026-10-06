@@ -34,4 +34,7 @@ struct CODENEONFORGE_API FCNF_SpriteFlipbookSet
 	   AnimBP 경로를 안 타 자동 미러링이 안 되므로 원본 아트 방향에 맞춰 수동으로 지정한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sprite")
 	bool bMirrorDeath = false;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sprite")
+	float SpriteScale = 1.0f;
 };

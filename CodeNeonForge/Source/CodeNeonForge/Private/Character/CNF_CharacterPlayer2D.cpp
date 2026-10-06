@@ -33,7 +33,7 @@ void ACNF_CharacterPlayer2D::BeginPlay()
 	// 컴포넌트 BeginPlay도 전부 끝난 시점이라, 여기서 한 번 더 동기화하면 순서와 무관하게 Idle이 반영된다.
 	if (!CachedSprites.IdleSequence.IsNull() || !CachedSprites.AttackSequence.IsNull() || !CachedSprites.HitSequence.IsNull())
 	{
-		SyncCachedSequencesToAnimInstance();
+		RandomizeIdleStartTime(SyncCachedSequencesToAnimInstance());
 	}
 
 	// 🛡️ [PERF-01] 사망 연출 시 런타임 동기 로드로 인한 1프레임 멈춤(Hitch)을 방지하기 위해 스폰 시점에 미리 메모리 워밍업 로드
@@ -91,7 +91,7 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 
 	if (!CachedSprites.IdleSequence.IsNull() || !CachedSprites.AttackSequence.IsNull() || !CachedSprites.HitSequence.IsNull())
 	{
-		SyncCachedSequencesToAnimInstance();
+		RandomizeIdleStartTime(SyncCachedSequencesToAnimInstance());
 	}
 
 	if (!CachedSprites.Death.IsNull() && !CachedSprites.Death.IsValid())
@@ -101,8 +101,32 @@ void ACNF_CharacterPlayer2D::ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& I
 
 	// 스프라이트 바닥 정렬과 위젯 앵커는 스프라이트 크기에서 파생되므로, 스프라이트가 바뀌면 다시 계산한다
 	// (몬스터는 SpawnActor→BeginPlay 이후에야 InitializeFromMonsterData로 실제 스프라이트가 들어온다).
+	// 둘 다 스케일이 반영된 바운드를 쓰므로 스케일을 먼저 적용해야 한다.
+	ApplySpriteScale(CachedSprites.SpriteScale);
 	AlignSpriteBottomToActorOrigin();
 	RefreshWidgetAnchors();
+}
+
+void ACNF_CharacterPlayer2D::ApplySpriteScale(float InSpriteScale)
+{
+	if (!FlipbookComponent)
+	{
+		return;
+	}
+
+	// 배율을 누적 곱하면 재호출 때마다 커지므로, 처음 본 BP 기본 스케일을 기준으로 매번 절대값을 설정한다.
+	if (!bBaseSpriteScaleCached)
+	{
+		BaseSpriteScale = FlipbookComponent->GetRelativeScale3D().GetAbs();
+		bBaseSpriteScaleCached = true;
+	}
+
+	FVector NewScale = BaseSpriteScale * FMath::Max(InSpriteScale, 0.1f);
+	if (FlipbookComponent->GetRelativeScale3D().X < 0.0f)
+	{
+		NewScale.X = -NewScale.X; // 좌우 반전 상태 유지
+	}
+	FlipbookComponent->SetRelativeScale3D(NewScale);
 }
 
 void ACNF_CharacterPlayer2D::AlignSpriteBottomToActorOrigin()
@@ -167,6 +191,20 @@ UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInsta
 	}
 
 	return ZDInstance;
+}
+
+void ACNF_CharacterPlayer2D::RandomizeIdleStartTime(UCNF_PaperZDAnimInstance* ZDInstance)
+{
+	if (!ZDInstance || !ZDInstance->IdleSequence)
+	{
+		return;
+	}
+
+	const float IdleDuration = ZDInstance->IdleSequence->GetTotalDuration();
+	if (IdleDuration > KINDA_SMALL_NUMBER)
+	{
+		ZDInstance->Tick(FMath::FRandRange(0.0f, IdleDuration));
+	}
 }
 
 float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UPaperFlipbook>& InFlipbook, float FallbackDuration)

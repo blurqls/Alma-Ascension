@@ -33,6 +33,8 @@ protected:
 	   반영하므로, 현재 프레임 대신 데이터상의 Idle 플립북을 우선 기준으로 삼는다(없으면 컴포넌트 바운드). */
 	FBoxSphereBounds GetWidgetReferenceSpriteBounds() const;
 
+	void ApplySpriteScale(float InSpriteScale);
+
 	/* Idle 플립북 바운드의 바닥이 액터 원점 Z에 오도록 FlipbookComponent 높이를 맞춘다(스폰 Z가 같으면 바닥 정렬). */
 	void AlignSpriteBottomToActorOrigin();
 
@@ -66,6 +68,8 @@ protected:
 	   그 인스턴스를 반환한다. PaperZDAnimComponent가 없거나 AnimInstance가 그 타입이 아니면 nullptr. */
 	class UCNF_PaperZDAnimInstance* SyncCachedSequencesToAnimInstance();
 
+	void RandomizeIdleStartTime(class UCNF_PaperZDAnimInstance* ZDInstance);
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "PaperZD", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UPaperFlipbookComponent> FlipbookComponent;
 
@@ -73,4 +77,7 @@ protected:
 	TObjectPtr<UPaperZDAnimationComponent> PaperZDAnimComponent;
 
 	FCNF_SpriteFlipbookSet CachedSprites;
+
+	FVector BaseSpriteScale = FVector::OneVector;
+	bool bBaseSpriteScaleCached = false;
 };
