@@ -892,8 +892,10 @@ void ACNF_GameMode::TryRefillFromQueue(int32 SlotIndex)
 		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 몬스터(%s) 스폰 실패"), *NextMonsterID.ToString());
 		if (!PendingMonsterQueue.IsEmpty())
 		{
-			// 남은 증원 몬스터가 있으면 즉시 다음 증원 스폰을 스케줄링하여 큐 고착 및 턴 전환 소프트락 방지
-			ScheduleRefillFromQueue(SpawnTransform, 0.1f);
+			// 남은 증원 몬스터가 있으면 즉시 다음 증원 스폰을 스케줄링하여 큐 고착 및 턴 전환 소프트락 방지.
+			// 이 경로는 스폰 자체가 실패해 Spawned가 nullptr인 경우라 넘길 죽은 몬스터 액터가 없다 -
+			// nullptr을 넘기면 TryRefillFromQueue가 알아서 비어있는 슬롯을 다시 찾아 재시도한다.
+			ScheduleRefillFromQueue(nullptr, 0.1f);
 		}
 		else
 		{
