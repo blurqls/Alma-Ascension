@@ -875,6 +875,14 @@ void ACNF_GameMode::TryRefillFromQueue(int32 SlotIndex)
 		SlotIndex = MonsterSlots.IndexOfByPredicate([](const TWeakObjectPtr<ACNF_CharacterBase>& Slot) { return !Slot.IsValid(); });
 	}
 
+	// 🛡️ 빈 슬롯이 존재하지 않을 경우 꺼낸 몬스터 ID를 큐 맨 앞에 원상 복구하고 다음 기회로 지연
+	if (!MonsterSlots.IsValidIndex(SlotIndex))
+	{
+		PendingMonsterQueue.Insert(NextMonsterID, 0);
+		UE_LOG(LogCNF, Warning, TEXT("[GameMode] TryRefillFromQueue: 가용 빈 슬롯이 없어 몬스터(%s)를 큐로 되돌림"), *NextMonsterID.ToString());
+		return;
+	}
+
 	const FCNF_MonsterDataRow* MonsterRow = MonsterDataTable ? MonsterDataTable->FindRow<FCNF_MonsterDataRow>(NextMonsterID, TEXT("TryRefillFromQueue"), false) : nullptr;
 	const float NewSpriteScale = MonsterRow ? MonsterRow->SpriteScale : 1.0f;
 	const FTransform SpawnTransform = MonsterSlots.IsValidIndex(SlotIndex)

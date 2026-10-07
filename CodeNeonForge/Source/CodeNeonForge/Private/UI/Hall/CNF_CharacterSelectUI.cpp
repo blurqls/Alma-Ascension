@@ -508,6 +508,7 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 	if (NavBar)
 	{
 		NavBar->SetEmbarkEnabled(false);
+		NavBar->SetBackEnabled(false);
 	}
 
 	if (UWorld* World = GetWorld())
