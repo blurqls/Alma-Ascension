@@ -121,7 +121,8 @@ public:
 private:
 	// 호버 확대/들어올림/그리기 순서를 즉시(보간 없이) 평상시 상태로 되돌린다.
 	// 드래그 중엔 MouseLeave가 발생하지 않을 수 있어, 손패 복귀/재사용 시점에 안전하게 호출한다.
-	void ResetHoverVisualState();
+	// bResetZOrder=false: NativeConstruct처럼 캔버스 슬롯이 아직 Slate 패널에 붙기 전에는 SetZOrder가 엔진 ensure(SConstraintCanvas)를 터뜨린다.
+	void ResetHoverVisualState(bool bResetZOrder = true);
 
 	/* ⚡️ ASC 어트리뷰트 바인딩 및 이벤트 드리븐 갱신 관리 */
 	void BindOwnerAttributes();

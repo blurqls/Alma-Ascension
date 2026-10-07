@@ -4,6 +4,7 @@
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
 #include "Subsystem/CNF_SaveGameSubsystem.h"
+#include "Subsystem/CNF_LoadingScreenSubsystem.h"
 #include "Data/CNF_CharacterDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Materials/MaterialInterface.h"
@@ -578,7 +579,14 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 
 			// 3. 던전 레벨 로드 (DungeonLevelName 에디터 조절 가능, 기본값: "Dungeon")
 			const FName LevelToLoad = DungeonLevelName.IsNone() ? FName("Dungeon") : DungeonLevelName;
-			UGameplayStatics::OpenLevel(World, LevelToLoad);
+			if (UCNF_LoadingScreenSubsystem* LoadingSub = GI->GetSubsystem<UCNF_LoadingScreenSubsystem>())
+			{
+				LoadingSub->OpenLevelWithLoadingScreen(LevelToLoad);
+			}
+			else
+			{
+				UGameplayStatics::OpenLevel(World, LevelToLoad);
+			}
 		}
 	}
 }
