@@ -8,6 +8,7 @@
 
 class UButton;
 class UImage;
+class FViewport;
 
 /**
  *
@@ -16,7 +17,7 @@ UCLASS()
 class CODENEONFORGE_API UCNF_LobbyWidget : public UCNF_WidgetBase
 {
 	GENERATED_BODY()
-	
+
 public:
 	UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer);
 
@@ -26,6 +27,19 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+
+	// CNF_CharacterSelectUI/CNF_DungeonWidget과 동일한 레터박스 방식: 화면이 이 비율보다 넓어져도
+	// 이 위젯은 가로로 그 이상 늘어나지 않고(세로는 그대로) 중앙 정렬된 채 고정되어, 바깥으로
+	// 위젯이 튀어나가거나 지나치게 넓게 늘어지는 것을 막는다.
+	UPROPERTY(EditDefaultsOnly, Category = "UI|Safe Area")
+	float MaxAspectRatio = 21.f / 9.f;
+
+	/* 현재 뷰포트 크기를 기준으로 이 위젯이 뷰포트 안에서 실제로 차지할 영역(중앙 정렬, 최대
+	   21:9)을 계산해 적용한다. NativeConstruct와 뷰포트 크기가 바뀔 때(창 크기 변경/전체화면
+	   전환/해상도 변경)마다 호출된다. */
+	void ApplyLetterboxSafeArea();
+
+	void HandleViewportResized(FViewport* Viewport, uint32 Unused);
 
 protected:
 	// ---------------------------------------------------
