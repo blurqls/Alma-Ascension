@@ -106,6 +106,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0"))
 	float ShadowBehindOffset = 2.0f;
 
+	/* 스프라이트 배율(SpriteScale)이 그림자 크기에 반영되는 정도. 1 = 배율 그대로, 0.5 = 2배 스케일일 때 약 1.41배, 0 = 배율 무시. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ShadowScaleExponent = 0.5f;
+
 	/* Idle 스프라이트 바닥에 맞춰 그림자 크기/위치를 갱신한다. */
 	void UpdateShadow();
 

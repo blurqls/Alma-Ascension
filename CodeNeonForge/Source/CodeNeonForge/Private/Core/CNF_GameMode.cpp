@@ -902,7 +902,7 @@ void ACNF_GameMode::TryRefillFromQueue(int32 SlotIndex)
 		{
 			// 남은 증원 몬스터가 있으면 즉시 다음 증원 스폰을 스케줄링하여 큐 고착 및 턴 전환 소프트락 방지.
 			// 이 경로는 스폰 자체가 실패해 Spawned가 nullptr인 경우라 넘길 죽은 몬스터 액터가 없다 -
-			// nullptr을 넘기면 TryRefillFromQueue가 알아서 비어있는 슬롯을 다시 찾아 재시도한다.
+			// nullptr을 넘기면 첫 번째 빈 슬롯(실패한 슬롯 포함)으로 재시도가 예약된다.
 			ScheduleRefillFromQueue(nullptr, 0.1f);
 		}
 		else

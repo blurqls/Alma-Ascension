@@ -183,7 +183,10 @@ void ACNF_CharacterPlayer2D::UpdateShadow()
 	// FlipbookComponent 로컬 공간 기준이라 스프라이트 스케일은 부모에서 자동으로 곱해진다.
 	constexpr float PlaneSize = 100.0f;
 	const FBoxSphereBounds LocalBounds = IdleFlipbook->GetRenderBounds();
-	const float Width = LocalBounds.BoxExtent.X * 2.0f * ShadowWidthRatio;
+	// 부모 스케일이 이미 SpriteScale만큼 곱해 주므로, 지수 보정분만 역으로 곱해 큰 몬스터의 그림자가 과하게 커지지 않게 한다.
+	const float AppliedSpriteScale = FMath::Max(CachedSprites.SpriteScale, 0.1f);
+	const float ScaleCompensation = FMath::Pow(AppliedSpriteScale, ShadowScaleExponent - 1.0f);
+	const float Width = LocalBounds.BoxExtent.X * 2.0f * ShadowWidthRatio * ScaleCompensation;
 	const float Height = Width * ShadowHeightRatio;
 
 	ShadowComponent->SetMaterial(0, ShadowMaterial);
