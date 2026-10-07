@@ -23,6 +23,10 @@ struct CODENEONFORGE_API FCNF_SpriteFlipbookSet
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sprite")
 	TSoftObjectPtr<UPaperZDAnimSequence> AttackSequence;
 
+	/* Buff 의도 행동 시 재생. 비어 있으면 Idle 유지. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sprite")
+	TSoftObjectPtr<UPaperZDAnimSequence> BuffSequence;
+
 	/* PaperZDAnimSequence. PlayHit()이 "HitSlot"으로 재생한다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Sprite")
 	TSoftObjectPtr<UPaperZDAnimSequence> HitSequence;

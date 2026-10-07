@@ -674,10 +674,13 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 					|| (ASC->GetNumericAttribute(UCNF_AttributeSet::GetShockAttribute()) >= 4.0f);
 			}
 
-			// 1. 공격 애니메이션 재생 (스턴 상태면 공격 모션 생략 후 기본 대기 시간 적용)
+			ACNF_AIController* AI = Cast<ACNF_AIController>(EnemyChar->GetController());
+
+			// 1. 의도별 모션 재생 (Buff만 버프 모션, 스턴이면 생략)
 			if (!bIsStunned)
 			{
-				ActionDuration = EnemyChar->PlayAttackAnimation();
+				const bool bIsBuffIntent = AI && AI->CurrentIntent.IntentType == ECNF_EnemyIntentType::Buff;
+				ActionDuration = bIsBuffIntent ? EnemyChar->PlayBuffAnimation() : EnemyChar->PlayAttackAnimation();
 			}
 			else
 			{
@@ -685,7 +688,7 @@ void ACNF_BattleManager::ProcessNextEnemyAction()
 			}
 
 			// 2. 의도(Intent) 행동 실행 및 다음 턴 의도 예고 갱신
-			if (ACNF_AIController* AI = Cast<ACNF_AIController>(EnemyChar->GetController()))
+			if (AI)
 			{
 				AI->ExecuteCurrentIntent();
 

@@ -61,6 +61,7 @@ protected:
 	virtual void ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites) override;
 
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage) override;
+	virtual float PlayBuffAnimation() override;
 	virtual void PlayHitVisual() override;
 	virtual float ApplyDeathVisual() override;
 	virtual bool CanDeferAttackImpactToNotify() const override;
@@ -69,7 +70,7 @@ protected:
 	   없으면 FallbackDuration)를 반환한다. ApplyDeathVisual()이 사용하는 공통 처리. */
 	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration);
 
-	/* CachedSprites의 Idle/Attack/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
+	/* CachedSprites의 Idle/Attack/Buff/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
 	   그 인스턴스를 반환한다. PaperZDAnimComponent가 없거나 AnimInstance가 그 타입이 아니면 nullptr. */
 	class UCNF_PaperZDAnimInstance* SyncCachedSequencesToAnimInstance();
 

@@ -171,6 +171,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage = nullptr);
 
+	/* 버프 모션 재생 후 길이 반환. 모션이 없으면 0.6초. */
+	virtual float PlayBuffAnimation();
+
 	/* 공격을 받는 시점(방어도로 완전히 막혔어도)에 호출한다. 피격 모션 재생과 체력바 갱신을 담당한다. */
 	UFUNCTION(BlueprintCallable, Category = "Battle")
 	void NotifyHitReceived();

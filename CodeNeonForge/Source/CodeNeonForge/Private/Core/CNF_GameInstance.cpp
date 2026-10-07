@@ -508,6 +508,7 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 
 				PreloadSoftAsset(Row->IdleSequence);
 				PreloadSoftAsset(Row->AttackSequence);
+				PreloadSoftAsset(Row->BuffSequence);
 				PreloadSoftAsset(Row->HitSequence);
 				PreloadSoftAsset(Row->DeathFlipbook);
 			}

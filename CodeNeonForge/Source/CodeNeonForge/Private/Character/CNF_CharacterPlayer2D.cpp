@@ -236,6 +236,13 @@ UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInsta
 			: CachedSprites.AttackSequence.LoadSynchronous();
 	}
 
+	if (!CachedSprites.BuffSequence.IsNull())
+	{
+		ZDInstance->BuffSequence = CachedSprites.BuffSequence.IsValid()
+			? CachedSprites.BuffSequence.Get()
+			: CachedSprites.BuffSequence.LoadSynchronous();
+	}
+
 	if (!CachedSprites.HitSequence.IsNull())
 	{
 		ZDInstance->HitSequence = CachedSprites.HitSequence.IsValid()
@@ -316,6 +323,24 @@ float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMont
 	}
 
 	// 오버라이드 슬롯 재생이 끝나면 AnimBP 그래프의 Idle Play Sequence로 자동 복귀하므로 FlipbookComponent를 직접 건드리지 않는다.
+	return Duration;
+}
+
+float ACNF_CharacterPlayer2D::PlayBuffAnimation()
+{
+	// 버프 모션이 없으면 Idle 유지
+	if (CachedSprites.BuffSequence.IsNull())
+	{
+		return 0.6f;
+	}
+
+	UCNF_PaperZDAnimInstance* ZDInstance = SyncCachedSequencesToAnimInstance();
+	float Duration = 0.6f;
+	if (!ZDInstance || !ZDInstance->PlayBuff(Duration))
+	{
+		return 0.6f;
+	}
+
 	return Duration;
 }
 
