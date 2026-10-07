@@ -294,9 +294,8 @@ float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UP
 	}
 
 	// PaperZD가 FlipbookComponent를 수동 구동 모드로 정지시켜놔서 SetFlipbook만으론 정지 이미지로 보인다.
-	// 사망 모션은 Idle로 안 돌아가고 계속 반복 재생한다.
 	FlipbookComponent->SetFlipbook(Flipbook);
-	FlipbookComponent->SetLooping(true);
+	FlipbookComponent->SetLooping(false);
 	FlipbookComponent->PlayFromStart();
 	const float Duration = FMath::Max(0.1f, Flipbook->GetTotalDuration());
 	UE_LOG(LogCNFAnimation, Log, TEXT("[CharacterPlayer2D] %s: %s 재생 시작 (길이=%.2fs)"), *GetName(), *Flipbook->GetName(), Duration);

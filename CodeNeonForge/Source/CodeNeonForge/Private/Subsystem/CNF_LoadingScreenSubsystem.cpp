@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "Engine/AssetManager.h"
 #include "Engine/DataTable.h"
+#include "Engine/Texture2D.h"
 #include "Core/CNF_GameInstance.h"
 #include "Data/CNF_CardDataRow.h"
 
@@ -17,6 +18,7 @@ void UCNF_LoadingScreenSubsystem::Initialize(FSubsystemCollectionBase& Collectio
 {
 	Super::Initialize(Collection);
 	FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UCNF_LoadingScreenSubsystem::HandlePostLoadMap);
+	PrepareNextScreenAssets();
 }
 
 void UCNF_LoadingScreenSubsystem::Deinitialize()
@@ -41,6 +43,7 @@ void UCNF_LoadingScreenSubsystem::OpenLevelWithLoadingScreen(FName LevelName)
 	LoadStartTime = FPlatformTime::Seconds();
 	PendingLevelName = LevelName;
 
+	// PrepareNextScreenAssets로 미리 올려둔 상태면 즉시 반환되고, 아직이면 동기 로드로 폴백한다.
 	const UCNF_LoadingScreenDataAsset* Data = GetLoadingScreenData();
 	TSubclassOf<UCNF_LoadingScreenWidget> WidgetClass = Data->WidgetClass.IsNull()
 		? UCNF_LoadingScreenWidget::StaticClass()
@@ -53,7 +56,7 @@ void UCNF_LoadingScreenSubsystem::OpenLevelWithLoadingScreen(FName LevelName)
 	LoadingWidget = CreateWidget<UCNF_LoadingScreenWidget>(GetGameInstance(), WidgetClass);
 	if (LoadingWidget)
 	{
-		LoadingWidget->ApplyData(Data);
+		LoadingWidget->ApplyData(Data, NextBackground.IsNull() ? nullptr : NextBackground.LoadSynchronous());
 		LoadingWidget->AddToViewport(1000);
 	}
 
@@ -105,6 +108,27 @@ const UCNF_LoadingScreenDataAsset* UCNF_LoadingScreenSubsystem::GetLoadingScreen
 	return LoadingData;
 }
 
+void UCNF_LoadingScreenSubsystem::PrepareNextScreenAssets()
+{
+	const UCNF_LoadingScreenDataAsset* Data = GetLoadingScreenData();
+
+	TArray<TSoftObjectPtr<UTexture2D>> Candidates = Data->BackgroundImages;
+	Candidates.RemoveAll([](const TSoftObjectPtr<UTexture2D>& Ptr) { return Ptr.IsNull(); });
+	NextBackground = Candidates.IsEmpty() ? nullptr : Candidates[FMath::RandRange(0, Candidates.Num() - 1)];
+
+	TArray<FSoftObjectPath> Paths;
+	if (!NextBackground.IsNull())
+	{
+		Paths.Add(NextBackground.ToSoftObjectPath());
+	}
+	if (!Data->WidgetClass.IsNull())
+	{
+		Paths.Add(Data->WidgetClass.ToSoftObjectPath());
+	}
+
+	ScreenAssetsHandle = Paths.IsEmpty() ? nullptr : UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths);
+}
+
 TArray<FSoftObjectPath> UCNF_LoadingScreenSubsystem::CollectWarmupAssetPaths(const UCNF_LoadingScreenDataAsset* Data) const
 {
 	TArray<FSoftObjectPath> Paths;
@@ -154,15 +178,17 @@ TArray<FSoftObjectPath> UCNF_LoadingScreenSubsystem::CollectWarmupAssetPaths(con
 
 void UCNF_LoadingScreenSubsystem::OnMapPackageLoaded(const FName& PackageName, UPackage* LoadedPackage, EAsyncLoadingResult::Type Result)
 {
-	if (Result == EAsyncLoadingResult::Succeeded)
+	if (Result == EAsyncLoadingResult::Succeeded && LoadedPackage)
 	{
-		PreloadedMapPackage = LoadedPackage;
+		PreloadedWorld = UWorld::FindWorldInPackage(LoadedPackage);
 	}
 	bPackageLoaded = true;
 }
 
 bool UCNF_LoadingScreenSubsystem::TickLoading(float DeltaTime)
 {
+	const double Now = FPlatformTime::Seconds();
+
 	// 로딩바가 100%로 그려진 프레임을 한 번 보여준 뒤에 게임 스레드를 막는 OpenLevel을 호출한다.
 	if (bReadyToOpen)
 	{
@@ -174,8 +200,7 @@ bool UCNF_LoadingScreenSubsystem::TickLoading(float DeltaTime)
 		return false;
 	}
 
-	const float Elapsed = static_cast<float>(FPlatformTime::Seconds() - LoadStartTime);
-
+	const float Elapsed = static_cast<float>(Now - LoadStartTime);
 	const bool bAllLoaded = bPackageLoaded && bWarmupLoaded;
 
 	float Target = 1.0f;
@@ -199,7 +224,7 @@ bool UCNF_LoadingScreenSubsystem::TickLoading(float DeltaTime)
 	}
 	if (DisplayedProgress >= 1.0f && CompleteTime <= 0.0)
 	{
-		CompleteTime = FPlatformTime::Seconds();
+		CompleteTime = Now;
 	}
 
 	if (LoadingWidget)
@@ -210,7 +235,7 @@ bool UCNF_LoadingScreenSubsystem::TickLoading(float DeltaTime)
 	const UCNF_LoadingScreenDataAsset* Data = GetLoadingScreenData();
 	if (DisplayedProgress >= 1.0f
 		&& Elapsed >= Data->MinDisplayTime
-		&& FPlatformTime::Seconds() - CompleteTime >= Data->CompleteHoldTime)
+		&& Now - CompleteTime >= Data->CompleteHoldTime)
 	{
 		bReadyToOpen = true;
 	}
@@ -220,7 +245,14 @@ bool UCNF_LoadingScreenSubsystem::TickLoading(float DeltaTime)
 
 void UCNF_LoadingScreenSubsystem::HandlePostLoadMap(UWorld* LoadedWorld)
 {
-	PreloadedMapPackage = nullptr;
+	// 전역 델리게이트라 다른 GameInstance(멀티 클라이언트 PIE 등)의 맵 로드에도 불린다.
+	if (!bIsLoading || !LoadedWorld || LoadedWorld->GetGameInstance() != GetGameInstance())
+	{
+		return;
+	}
+
+	PreloadedWorld = nullptr;
 	LoadingWidget = nullptr;
 	bIsLoading = false;
+	PrepareNextScreenAssets();
 }

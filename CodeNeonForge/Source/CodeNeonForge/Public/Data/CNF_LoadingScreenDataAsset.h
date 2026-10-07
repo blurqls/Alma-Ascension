@@ -32,7 +32,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loading Screen", meta = (ClampMin = "0.0"))
 	float CompleteHoldTime = 0.3f;
 
-	/* 기본 레이아웃(WidgetClass 비움)일 때만 적용. WBP를 쓰면 WBP의 ProgressBar 스타일이 그대로 쓰인다. */
+	/* 코드로 만든 기본 레이아웃일 때만 적용. WBP에 직접 배치한 ProgressBar는 WBP 스타일이 그대로 쓰인다. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Loading Screen")
 	FLinearColor BarFillColor = FLinearColor(0.0f, 0.9f, 1.0f, 1.0f);
 
