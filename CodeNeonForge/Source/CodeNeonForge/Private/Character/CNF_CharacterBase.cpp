@@ -1112,9 +1112,11 @@ void ACNF_CharacterBase::InitializeFromMonsterData(const FCNF_MonsterDataRow& Mo
 	FCNF_SpriteFlipbookSet MonsterSprites;
 	MonsterSprites.IdleSequence = MonsterRow.IdleSequence;
 	MonsterSprites.AttackSequence = MonsterRow.AttackSequence;
+	MonsterSprites.BuffSequence = MonsterRow.BuffSequence;
 	MonsterSprites.HitSequence = MonsterRow.HitSequence;
 	MonsterSprites.Death = MonsterRow.DeathFlipbook;
 	MonsterSprites.bMirrorDeath = MonsterRow.bMirrorDeathFlipbook;
+	MonsterSprites.DeathSFX = MonsterRow.DeathSFX;
 	MonsterSprites.SpriteScale = MonsterRow.SpriteScale;
 	ApplySpriteFlipbook(MonsterSprites);
 }
@@ -1217,6 +1219,11 @@ float ACNF_CharacterBase::PlayAttackAnimation(const TSoftObjectPtr<UAnimMontage>
 	}
 
 	UE_LOG(LogCNF, Log, TEXT("[CharacterBase] %s 공격 몽타주 없음 ➔ 기본 0.6초 딜레이 적용"), *GetName());
+	return 0.6f;
+}
+
+float ACNF_CharacterBase::PlayBuffAnimation()
+{
 	return 0.6f;
 }
 

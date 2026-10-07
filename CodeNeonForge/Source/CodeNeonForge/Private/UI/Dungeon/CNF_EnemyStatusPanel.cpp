@@ -52,6 +52,9 @@ void UCNF_EnemyStatusPanel::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 			AppendIfActive(StunStatusFormat,       UCNF_AttributeSet::GetStunnedAttribute());
 			AppendIfActive(StrengthStatusFormat,   UCNF_AttributeSet::GetStrengthAttribute());
 			AppendIfActive(DexterityStatusFormat,  UCNF_AttributeSet::GetDexterityAttribute());
+
+			const FText PoisonStatusFormat = LOCTEXT("PoisonStatus", "중독 {0}: 턴 시작 시 {0}의 피해를 입고 1 감소합니다.");
+			AppendIfActive(PoisonStatusFormat,     UCNF_AttributeSet::GetPoisonAttribute());
 		}
 	}
 

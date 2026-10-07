@@ -33,7 +33,7 @@ void UCNF_CardWidget::NativeConstruct()
     SetRenderTranslation(FVector2D::ZeroVector);
     SetRenderTransformAngle(0.0f);
 
-    ResetHoverVisualState();
+    ResetHoverVisualState(false);
     BindOwnerAttributes();
 }
 
@@ -422,7 +422,7 @@ void UCNF_CardWidget::PlayDrawInAnimation(float InStaggerDelay)
     SetRenderOpacity(CurrentOpacity);
 }
 
-void UCNF_CardWidget::ResetHoverVisualState()
+void UCNF_CardWidget::ResetHoverVisualState(bool bResetZOrder)
 {
     VisualRootCurrentScale = FVector2D(1.f, 1.f);
     VisualRootTargetScale = FVector2D(1.f, 1.f);
@@ -435,6 +435,11 @@ void UCNF_CardWidget::ResetHoverVisualState()
         CardVisualRoot->SetRenderTranslation(VisualRootCurrentTranslation);
         CardVisualRoot->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
         CardVisualRoot->SetRenderOpacity(1.0f);
+    }
+
+    if (!bResetZOrder)
+    {
+        return;
     }
 
     if (UCanvasPanelSlot* CanvasSlot = Cast<UCanvasPanelSlot>(Slot))

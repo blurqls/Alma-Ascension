@@ -28,6 +28,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CNF")
 	TObjectPtr<UPaperZDAnimSequence> AttackSequence;
 
+	/* PlayBuff()가 "DefaultSlot"으로 재생할 시퀀스. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CNF")
+	TObjectPtr<UPaperZDAnimSequence> BuffSequence;
+
 	/* PlayHit()이 "HitSlot" 오버라이드 슬롯으로 재생할 시퀀스. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "CNF")
 	TObjectPtr<UPaperZDAnimSequence> HitSequence;
@@ -36,7 +40,13 @@ public:
 	   true를 반환한다. AttackSequence 미설정/로드 실패/재생 실패 시 false와 함께 원인을 로그로 남긴다. */
 	bool PlayAttack(float& OutDuration);
 
+	/* BuffSequence를 "DefaultSlot"으로 재생한다. 반환/로그 규칙은 PlayAttack()과 동일. */
+	bool PlayBuff(float& OutDuration);
+
 	/* HitSequence를 "HitSlot"으로 재생한다. HitSequence 미설정/로드 실패/재생 실패 시 false와 함께
 	   원인을 로그로 남긴다. */
 	bool PlayHit();
+
+private:
+	bool PlayDefaultSlot(UPaperZDAnimSequence* Sequence, const TCHAR* SequenceLabel, float& OutDuration);
 };

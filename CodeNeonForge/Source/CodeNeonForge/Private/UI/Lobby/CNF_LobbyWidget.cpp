@@ -11,6 +11,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Engine/Texture2D.h"
 #include "Materials/MaterialInterface.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "UnrealClient.h"
 
 UCNF_LobbyWidget::UCNF_LobbyWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -88,6 +90,10 @@ void UCNF_LobbyWidget::NativeConstruct()
 		Btn_Exit->OnUnhovered.RemoveDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
 		Btn_Exit->OnUnhovered.AddUniqueDynamic(this, &UCNF_LobbyWidget::OnExitUnhovered);
 	}
+
+	// 화면이 21:9보다 넓어져도 이 위젯은 그 비율 이상으로 늘어나지 않고 중앙 정렬된 채 고정되도록 한다.
+	ApplyLetterboxSafeArea();
+	FViewport::ViewportResizedEvent.AddUObject(this, &UCNF_LobbyWidget::HandleViewportResized);
 }
 
 void UCNF_LobbyWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -133,7 +139,49 @@ void UCNF_LobbyWidget::NativeDestruct()
 		Btn_Exit->OnUnhovered.RemoveAll(this);
 	}
 
+	FViewport::ViewportResizedEvent.RemoveAll(this);
+
 	Super::NativeDestruct();
+}
+
+void UCNF_LobbyWidget::HandleViewportResized(FViewport* Viewport, uint32 Unused)
+{
+	ApplyLetterboxSafeArea();
+}
+
+// 뷰포트 크기를 기준으로, 이 위젯이 뷰포트 안에서 중앙 정렬로 차지할 영역(최대 21:9)을 계산해
+// 적용한다. CNF_CharacterSelectUI::ApplyLetterboxSafeArea와 동일한 방식.
+void UCNF_LobbyWidget::ApplyLetterboxSafeArea()
+{
+	const FVector2D RawViewportSize = UWidgetLayoutLibrary::GetViewportSize(this);
+	if (RawViewportSize.Y <= 0.f)
+	{
+		return;
+	}
+
+	const float CurrentAspectRatio = RawViewportSize.X / RawViewportSize.Y;
+
+	FVector2D SafeSize = RawViewportSize;
+	if (CurrentAspectRatio > MaxAspectRatio)
+	{
+		// 화면이 MaxAspectRatio보다 넓다 - 세로는 그대로, 가로만 그 비율만큼으로 줄여서 그 이상
+		// 바깥으로 늘어나지 않게 한다.
+		SafeSize.X = RawViewportSize.Y * MaxAspectRatio;
+	}
+
+	// SetPositionInViewport/SetDesiredSizeInViewport가 실제로 쓰는 좌표계는 DPI 스케일을 나눈
+	// "로컬" 픽셀이다. SetPositionInViewport는 bRemoveDPIScale=true로 넘기면 알아서 나눠주지만
+	// SetDesiredSizeInViewport에는 그런 옵션이 없어 크기는 직접 나눠줘야 한다 - 그래서 위치도
+	// 같은 방식(직접 나눔)으로 통일해 둘이 서로 어긋나지 않게 한다.
+	const float DPIScale = UWidgetLayoutLibrary::GetViewportScale(this);
+	const FVector2D LocalViewportSize = (DPIScale > 0.f) ? (RawViewportSize / DPIScale) : RawViewportSize;
+	const FVector2D LocalSafeSize = (DPIScale > 0.f) ? (SafeSize / DPIScale) : SafeSize;
+
+	// Anchors는 Position/Size를 설정하는 순간 내부적으로 (0,0)으로 재설정되므로 따로 지정할
+	// 필요가 없다 - Alignment(0.5, 0.5) + Position(뷰포트 중앙) 조합만으로 중앙 정렬이 완성된다.
+	SetAlignmentInViewport(FVector2D(0.5f, 0.5f));
+	SetPositionInViewport(LocalViewportSize * 0.5f, false);
+	SetDesiredSizeInViewport(LocalSafeSize);
 }
 
 void UCNF_LobbyWidget::OnGameStartClicked()

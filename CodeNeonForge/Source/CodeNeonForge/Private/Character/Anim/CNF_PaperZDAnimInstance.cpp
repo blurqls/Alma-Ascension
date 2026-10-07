@@ -11,23 +11,33 @@ namespace
 
 bool UCNF_PaperZDAnimInstance::PlayAttack(float& OutDuration)
 {
+	return PlayDefaultSlot(AttackSequence, TEXT("AttackSequence"), OutDuration);
+}
+
+bool UCNF_PaperZDAnimInstance::PlayBuff(float& OutDuration)
+{
+	return PlayDefaultSlot(BuffSequence, TEXT("BuffSequence"), OutDuration);
+}
+
+bool UCNF_PaperZDAnimInstance::PlayDefaultSlot(UPaperZDAnimSequence* Sequence, const TCHAR* SequenceLabel, float& OutDuration)
+{
 	OutDuration = 0.6f;
 
-	if (!AttackSequence)
+	if (!Sequence)
 	{
-		UE_LOG(LogCNFAnimation, Warning, TEXT("[CNF_PaperZDAnimInstance] %s: AttackSequence가 설정되지 않음"),
-			GetOwningActor() ? *GetOwningActor()->GetName() : TEXT("Unknown"));
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CNF_PaperZDAnimInstance] %s: %s가 설정되지 않음"),
+			GetOwningActor() ? *GetOwningActor()->GetName() : TEXT("Unknown"), SequenceLabel);
 		return false;
 	}
 
-	if (!PlayAnimationOverride(AttackSequence))
+	if (!PlayAnimationOverride(Sequence))
 	{
-		UE_LOG(LogCNFAnimation, Warning, TEXT("[CNF_PaperZDAnimInstance] %s: PlayAnimationOverride 실패 (DefaultSlot)"),
-			GetOwningActor() ? *GetOwningActor()->GetName() : TEXT("Unknown"));
+		UE_LOG(LogCNFAnimation, Warning, TEXT("[CNF_PaperZDAnimInstance] %s: PlayAnimationOverride 실패 (DefaultSlot, %s)"),
+			GetOwningActor() ? *GetOwningActor()->GetName() : TEXT("Unknown"), SequenceLabel);
 		return false;
 	}
 
-	OutDuration = FMath::Max(0.6f, AttackSequence->GetTotalDuration());
+	OutDuration = FMath::Max(0.6f, Sequence->GetTotalDuration());
 	return true;
 }
 

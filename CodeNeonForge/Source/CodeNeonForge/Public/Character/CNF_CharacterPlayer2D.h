@@ -61,6 +61,7 @@ protected:
 	virtual void ApplySpriteFlipbook(const FCNF_SpriteFlipbookSet& InSprites) override;
 
 	virtual float PlayAttackAnimation(const TSoftObjectPtr<class UAnimMontage>& OverrideMontage) override;
+	virtual float PlayBuffAnimation() override;
 	virtual void PlayHitVisual() override;
 	virtual float ApplyDeathVisual() override;
 	virtual bool CanDeferAttackImpactToNotify() const override;
@@ -69,7 +70,7 @@ protected:
 	   없으면 FallbackDuration)를 반환한다. ApplyDeathVisual()이 사용하는 공통 처리. */
 	float PlayTransientFlipbookState(const TSoftObjectPtr<class UPaperFlipbook>& InFlipbook, float FallbackDuration);
 
-	/* CachedSprites의 Idle/Attack/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
+	/* CachedSprites의 Idle/Attack/Buff/HitSequence 중 값이 있는 것만 UCNF_PaperZDAnimInstance에 대입하고
 	   그 인스턴스를 반환한다. PaperZDAnimComponent가 없거나 AnimInstance가 그 타입이 아니면 nullptr. */
 	class UCNF_PaperZDAnimInstance* SyncCachedSequencesToAnimInstance();
 
@@ -105,6 +106,10 @@ protected:
 	/* 스프라이트 평면보다 카메라 반대쪽(-Y)으로 그림자를 미는 거리. 같은 평면이면 그림자가 발 위에 덮여 그려진다. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0"))
 	float ShadowBehindOffset = 2.0f;
+
+	/* 스프라이트 배율(SpriteScale)이 그림자 크기에 반영되는 정도. 1 = 배율 그대로, 0.5 = 2배 스케일일 때 약 1.41배, 0 = 배율 무시. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "PaperZD|Shadow", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ShadowScaleExponent = 0.5f;
 
 	/* Idle 스프라이트 바닥에 맞춰 그림자 크기/위치를 갱신한다. */
 	void UpdateShadow();

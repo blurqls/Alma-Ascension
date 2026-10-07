@@ -13,6 +13,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 {
@@ -183,7 +186,10 @@ void ACNF_CharacterPlayer2D::UpdateShadow()
 	// FlipbookComponent 로컬 공간 기준이라 스프라이트 스케일은 부모에서 자동으로 곱해진다.
 	constexpr float PlaneSize = 100.0f;
 	const FBoxSphereBounds LocalBounds = IdleFlipbook->GetRenderBounds();
-	const float Width = LocalBounds.BoxExtent.X * 2.0f * ShadowWidthRatio;
+	// 부모 스케일이 이미 SpriteScale만큼 곱해 주므로, 지수 보정분만 역으로 곱해 큰 몬스터의 그림자가 과하게 커지지 않게 한다.
+	const float AppliedSpriteScale = FMath::Max(CachedSprites.SpriteScale, 0.1f);
+	const float ScaleCompensation = FMath::Pow(AppliedSpriteScale, ShadowScaleExponent - 1.0f);
+	const float Width = LocalBounds.BoxExtent.X * 2.0f * ShadowWidthRatio * ScaleCompensation;
 	const float Height = Width * ShadowHeightRatio;
 
 	ShadowComponent->SetMaterial(0, ShadowMaterial);
@@ -231,6 +237,13 @@ UCNF_PaperZDAnimInstance* ACNF_CharacterPlayer2D::SyncCachedSequencesToAnimInsta
 		ZDInstance->AttackSequence = CachedSprites.AttackSequence.IsValid()
 			? CachedSprites.AttackSequence.Get()
 			: CachedSprites.AttackSequence.LoadSynchronous();
+	}
+
+	if (!CachedSprites.BuffSequence.IsNull())
+	{
+		ZDInstance->BuffSequence = CachedSprites.BuffSequence.IsValid()
+			? CachedSprites.BuffSequence.Get()
+			: CachedSprites.BuffSequence.LoadSynchronous();
 	}
 
 	if (!CachedSprites.HitSequence.IsNull())
@@ -281,9 +294,8 @@ float ACNF_CharacterPlayer2D::PlayTransientFlipbookState(const TSoftObjectPtr<UP
 	}
 
 	// PaperZD가 FlipbookComponent를 수동 구동 모드로 정지시켜놔서 SetFlipbook만으론 정지 이미지로 보인다.
-	// 사망 모션은 Idle로 안 돌아가고 계속 반복 재생한다.
 	FlipbookComponent->SetFlipbook(Flipbook);
-	FlipbookComponent->SetLooping(true);
+	FlipbookComponent->SetLooping(false);
 	FlipbookComponent->PlayFromStart();
 	const float Duration = FMath::Max(0.1f, Flipbook->GetTotalDuration());
 	UE_LOG(LogCNFAnimation, Log, TEXT("[CharacterPlayer2D] %s: %s 재생 시작 (길이=%.2fs)"), *GetName(), *Flipbook->GetName(), Duration);
@@ -313,6 +325,24 @@ float ACNF_CharacterPlayer2D::PlayAttackAnimation(const TSoftObjectPtr<UAnimMont
 	}
 
 	// 오버라이드 슬롯 재생이 끝나면 AnimBP 그래프의 Idle Play Sequence로 자동 복귀하므로 FlipbookComponent를 직접 건드리지 않는다.
+	return Duration;
+}
+
+float ACNF_CharacterPlayer2D::PlayBuffAnimation()
+{
+	// 버프 모션이 없으면 Idle 유지
+	if (CachedSprites.BuffSequence.IsNull())
+	{
+		return 0.6f;
+	}
+
+	UCNF_PaperZDAnimInstance* ZDInstance = SyncCachedSequencesToAnimInstance();
+	float Duration = 0.6f;
+	if (!ZDInstance || !ZDInstance->PlayBuff(Duration))
+	{
+		return 0.6f;
+	}
+
 	return Duration;
 }
 
@@ -351,6 +381,19 @@ float ACNF_CharacterPlayer2D::ApplyDeathVisual()
 	}
 
 	const float Duration = PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
+
+	if (USoundBase* DeathSound = CachedSprites.DeathSFX.LoadSynchronous())
+	{
+		float Volume = 1.0f;
+		if (const UGameInstance* GI = GetGameInstance())
+		{
+			if (const UCNF_SettingsSubsystem* Settings = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+			{
+				Volume = Settings->GetEffectiveSFXVolume();
+			}
+		}
+		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation(), Volume);
+	}
 
 	// AnimBP 경로가 아니라 SetFlipbook을 직접 호출하므로 MirrorMode 자동 미러링이 적용되지 않아 여기서 수동 반전한다.
 	// 남아있는 반전 상태를 물려받지 않도록 부호를 항상 명시적으로 정한다.

@@ -83,6 +83,11 @@ namespace
     // 적의 타겟팅 바운드 꼭짓점 8개를 화면에 투영해 감싸는 사각형(뷰포트 픽셀)을 구한다.
     bool GetEnemyScreenRect(const APlayerController* PC, const ACNF_CharacterBase* Enemy, FBox2D& OutRect)
     {
+        if (!PC || !Enemy)
+        {
+            return false;
+        }
+
         FVector Corners[8];
         Enemy->GetTargetingBounds().GetVertices(Corners);
 
@@ -102,6 +107,11 @@ namespace
     // 커서가 화면 사각형(Padding만큼 확장) 안에 있는 살아있는 적. 여럿 겹치면 사각형 중심이 커서에 가장 가까운 적.
     ACNF_CharacterBase* FindEnemyUnderCursor(const APlayerController* PC, const ACNF_BattleManager* BM, const FVector2D& CursorScreenPos, float Padding)
     {
+        if (!PC || !BM)
+        {
+            return nullptr;
+        }
+
         ACNF_CharacterBase* Found = nullptr;
         float MinDistSq = TNumericLimits<float>::Max();
 
