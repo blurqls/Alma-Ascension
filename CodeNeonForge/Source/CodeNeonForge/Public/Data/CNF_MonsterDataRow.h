@@ -150,4 +150,8 @@ struct CODENEONFORGE_API FCNF_MonsterDataRow : public FTableRowBase
 	/* 공격 명중 시 재생할 SFX (선택 사항, 미지정 시 재생 안 함) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
 	TSoftObjectPtr<USoundBase> AttackImpactSFX;
+
+	/* DeathFlipbook 재생 시작 시 재생할 SFX (Attack/Hit/Buff SFX는 각 시퀀스의 CNF Play SFX 노티파이로 재생) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Monster|Asset")
+	TSoftObjectPtr<USoundBase> DeathSFX;
 };

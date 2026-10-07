@@ -8,6 +8,7 @@
 #include "Data/CNF_CharacterDataRow.h"
 #include "AnimSequences/PaperZDAnimSequence.h"
 #include "PaperFlipbook.h"
+#include "Sound/SoundBase.h"
 #include "Blueprint/UserWidget.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
@@ -511,6 +512,7 @@ void UCNF_GameInstance::PreloadCommonGameAssets()
 				PreloadSoftAsset(Row->BuffSequence);
 				PreloadSoftAsset(Row->HitSequence);
 				PreloadSoftAsset(Row->DeathFlipbook);
+				PreloadSoftAsset(Row->DeathSFX);
 			}
 		}
 	}

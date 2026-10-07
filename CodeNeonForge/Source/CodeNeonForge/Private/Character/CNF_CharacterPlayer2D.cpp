@@ -13,6 +13,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Subsystem/CNF_SettingsSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 
 ACNF_CharacterPlayer2D::ACNF_CharacterPlayer2D()
 {
@@ -379,6 +382,19 @@ float ACNF_CharacterPlayer2D::ApplyDeathVisual()
 	}
 
 	const float Duration = PlayTransientFlipbookState(CachedSprites.Death, 0.0f);
+
+	if (USoundBase* DeathSound = CachedSprites.DeathSFX.LoadSynchronous())
+	{
+		float Volume = 1.0f;
+		if (const UGameInstance* GI = GetGameInstance())
+		{
+			if (const UCNF_SettingsSubsystem* Settings = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+			{
+				Volume = Settings->GetEffectiveSFXVolume();
+			}
+		}
+		UGameplayStatics::PlaySoundAtLocation(this, DeathSound, GetActorLocation(), Volume);
+	}
 
 	// AnimBP 경로가 아니라 SetFlipbook을 직접 호출하므로 MirrorMode 자동 미러링이 적용되지 않아 여기서 수동 반전한다.
 	// 남아있는 반전 상태를 물려받지 않도록 부호를 항상 명시적으로 정한다.
