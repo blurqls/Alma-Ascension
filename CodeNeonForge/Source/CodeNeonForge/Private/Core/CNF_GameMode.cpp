@@ -851,6 +851,14 @@ void ACNF_GameMode::CancelPendingRefill()
 	PendingMonsterRefillTimerHandles.Empty();
 }
 
+bool ACNF_GameMode::HasActiveRefillTimer() const
+{
+	return PendingMonsterRefillTimerHandles.ContainsByPredicate([this](const FTimerHandle& Handle)
+	{
+		return GetWorldTimerManager().IsTimerActive(Handle);
+	});
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // TryRefillFromQueue
 // 몹 사망으로 빈 자리에 PendingMonsterQueue 맨 앞 몹을 스폰한다.

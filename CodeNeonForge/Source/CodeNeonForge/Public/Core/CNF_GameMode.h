@@ -139,6 +139,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Battle|Encounter")
 	void TryRefillFromQueue(int32 SlotIndex);
 
+	/* 예약된 증원 리필 타이머가 하나라도 진행 중인지 */
+	bool HasActiveRefillTimer() const;
+
 	TArray<FTimerHandle> PendingMonsterRefillTimerHandles;
 
 	/* 몹 사망 후 일정 시간 뒤 증원 대기열에서 스폰하도록 예약한다. */

@@ -743,9 +743,21 @@ void ACNF_BattleManager::FinishEnemyTurnAndStartPlayerTurn()
 	// 플레이어 턴으로 즉시 넘어가지 않고 증원 몬스터가 스폰될 때까지 대기 (무한 턴/파워 파밍 방어)
 	if (ACNF_GameMode* GameMode = Cast<ACNF_GameMode>(UGameplayStatics::GetGameMode(this)))
 	{
-		if (GameMode->HasPendingMonsters())
+		const bool bAnyEnemyAlive = Combatants.ContainsByPredicate([](const TObjectPtr<ACNF_CharacterBase>& C)
 		{
-			UE_LOG(LogCNF, Log, TEXT("[BattleManager] FinishEnemyTurnAndStartPlayerTurn: 증원 몬스터 대기열 존재 ➔ 스폰 대기 후 0.4초 뒤 재시도"));
+			return C && C->GetTeamID() != 0 && C->IsAlive();
+		});
+
+		if (GameMode->HasPendingMonsters() && !bAnyEnemyAlive)
+		{
+			// 🛡️ 예약된 리필이 없으면 대기가 끝나지 않으므로 직접 증원을 요청
+			if (!GameMode->HasActiveRefillTimer())
+			{
+				UE_LOG(LogCNF, Warning, TEXT("[BattleManager] FinishEnemyTurnAndStartPlayerTurn: 예약된 리필 없음 ➔ 증원 즉시 요청"));
+				GameMode->TryRefillFromQueue(INDEX_NONE);
+			}
+
+			UE_LOG(LogCNF, Log, TEXT("[BattleManager] FinishEnemyTurnAndStartPlayerTurn: 필드 적 전멸 + 증원 대기열 존재 ➔ 스폰 대기 후 0.4초 뒤 재시도"));
 			GetWorldTimerManager().SetTimer(
 				EnemyTurnTimerHandle,
 				this,
