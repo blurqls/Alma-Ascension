@@ -10,6 +10,7 @@
 #include "Component/CNF_PotionComponent.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Subsystem/CNF_UISFXSubsystem.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "AbilitySystem/CNF_AttributeSet.h"
 #include "AbilitySystem/CNF_Ability_CardBase.h"
 #include "Data/CNF_CardDataRow.h"
@@ -706,6 +707,10 @@ void ACNF_PlayerController::Server_PurchaseShopRelic_Implementation(FName RelicI
 
 	FoundRelic->bSoldOut = true;
 	GI->AcquiredRelicIDs.AddUnique(RelicID);
+	if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+	{
+		SaveSub->UnlockCodexItem(RelicID, FName(TEXT("Relic")));
+	}
 
 	if (ACNF_CharacterBase* PlayerChar = GetPawn<ACNF_CharacterBase>())
 	{

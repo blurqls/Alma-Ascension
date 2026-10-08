@@ -600,6 +600,10 @@ void ACNF_NodeManager::ConfirmRoomReward(FName ChosenCardID)
 		if (PendingRoomReward.bHasRelicReward && !PendingRoomReward.RelicReward.RelicID.IsNone())
 		{
 			GI->AcquiredRelicIDs.AddUnique(PendingRoomReward.RelicReward.RelicID);
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				SaveSub->UnlockCodexItem(PendingRoomReward.RelicReward.RelicID, FName(TEXT("Relic")));
+			}
 			UE_LOG(LogCNF, Log, TEXT("[NodeManager] 전투 승리 성유물 보상 GameInstance 지급: %s"),
 				*PendingRoomReward.RelicReward.RelicID.ToString());
 		}

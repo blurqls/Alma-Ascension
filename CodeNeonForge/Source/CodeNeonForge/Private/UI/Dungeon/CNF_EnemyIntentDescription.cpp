@@ -181,6 +181,12 @@ void UCNF_EnemyIntentDescription::UpdateFromEnemy(ACNF_CharacterBase* Enemy)
 			AppendIfActive(StunStatusFormat,       UCNF_AttributeSet::GetStunnedAttribute());
 			AppendIfActive(StrengthStatusFormat,   UCNF_AttributeSet::GetStrengthAttribute());
 			AppendIfActive(DexterityStatusFormat,  UCNF_AttributeSet::GetDexterityAttribute());
+
+			const int32 PoisonAmount = FMath::RoundToInt(ASC->GetNumericAttribute(UCNF_AttributeSet::GetPoisonAttribute()));
+			if (PoisonAmount > 0)
+			{
+				Lines.Add(FText::Format(CNFLOC("UI.EnemyStatus.Poison", "중독 {0}"), FText::AsNumber(PoisonAmount)));
+			}
 		}
 
 		const bool bHasStatus = Lines.Num() > 0;

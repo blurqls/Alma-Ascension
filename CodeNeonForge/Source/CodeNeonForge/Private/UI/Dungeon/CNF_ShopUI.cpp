@@ -13,6 +13,7 @@
 #include "Data/CNF_CardDataRow.h"
 #include "Data/CNF_RelicDataRow.h"
 #include "Data/CNF_PotionDataRow.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Components/TextBlock.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
@@ -775,6 +776,10 @@ ECNF_ShopPurchaseResult UCNF_ShopUI::TryPurchaseRelic(FName RelicID, int32 Price
 	}
 
 	GI->AcquiredRelicIDs.AddUnique(RelicID);
+	if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+	{
+		SaveSub->UnlockCodexItem(RelicID, FName(TEXT("Relic")));
+	}
 
 	for (FCNF_CachedShopItem& CachedRelic : GI->CachedShopStock.Relics)
 	{

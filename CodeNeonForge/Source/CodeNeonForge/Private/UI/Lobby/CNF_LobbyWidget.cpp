@@ -186,10 +186,10 @@ void UCNF_LobbyWidget::ApplyLetterboxSafeArea()
 
 void UCNF_LobbyWidget::OnGameStartClicked()
 {
-	if (Btn_GameStart)
-	{
-		Btn_GameStart->SetIsEnabled(false);
-	}
+	if (Btn_GameStart) Btn_GameStart->SetIsEnabled(false);
+	if (Btn_Codex)     Btn_Codex->SetIsEnabled(false);
+	if (Btn_Setting)   Btn_Setting->SetIsEnabled(false);
+	if (Btn_Exit)      Btn_Exit->SetIsEnabled(false);
 
 	// Hall 레벨(마을/스테이징 허브)로 전환
 	UGameplayStatics::OpenLevel(this, TEXT("Hall"));
@@ -216,10 +216,10 @@ void UCNF_LobbyWidget::OnSettingClicked()
 
 void UCNF_LobbyWidget::OnExitClicked()
 {
-	if (Btn_Exit)
-	{
-		Btn_Exit->SetIsEnabled(false);
-	}
+	if (Btn_GameStart) Btn_GameStart->SetIsEnabled(false);
+	if (Btn_Codex)     Btn_Codex->SetIsEnabled(false);
+	if (Btn_Setting)   Btn_Setting->SetIsEnabled(false);
+	if (Btn_Exit)      Btn_Exit->SetIsEnabled(false);
 
 	if (APlayerController* PlayerController = GetWorld()->GetFirstPlayerController())
 	{

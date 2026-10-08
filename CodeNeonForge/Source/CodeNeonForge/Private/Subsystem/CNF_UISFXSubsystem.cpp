@@ -64,9 +64,12 @@ void UCNF_UISFXSubsystem::PlayUISFX(ECNF_UISFXType Type)
 	}
 
 	float Volume = 1.0f;
-	if (UCNF_SettingsSubsystem* Settings = GetGameInstance()->GetSubsystem<UCNF_SettingsSubsystem>())
+	if (UGameInstance* GI = GetGameInstance())
 	{
-		Volume = Settings->GetEffectiveSFXVolume();
+		if (UCNF_SettingsSubsystem* Settings = GI->GetSubsystem<UCNF_SettingsSubsystem>())
+		{
+			Volume = Settings->GetEffectiveSFXVolume();
+		}
 	}
 
 	// 🛡️ 호버 사운드 중복 재생 방어: 다른 호버 사운드가 아직 재생 중이거나 초고속 스윕 중이면 스킵

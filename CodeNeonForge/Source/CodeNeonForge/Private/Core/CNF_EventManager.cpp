@@ -1,5 +1,6 @@
 #include "Core/CNF_EventManager.h"
 #include "Subsystem/CNF_LocSubsystem.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "CodeNeonForge.h"
 #include "UI/Dungeon/CNF_EventRoomUI.h"
 #include "UI/Dungeon/CNF_CardRemovalModal.h"
@@ -629,6 +630,10 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 			if (UCNF_GameInstance* GI = GetGameInstance<UCNF_GameInstance>())
 			{
 				GI->AcquiredRelicIDs.Add(RelicIDToGrant);
+				if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+				{
+					SaveSub->UnlockCodexItem(RelicIDToGrant, FName(TEXT("Relic")));
+				}
 				GI->SaveSession();
 			}
 			if (UCNF_RelicComponent* RelicComp = PlayerChar ? PlayerChar->FindComponentByClass<UCNF_RelicComponent>() : nullptr)

@@ -4,6 +4,7 @@
 #include "UI/Battle/CNF_PotionSlotWidget.h"
 #include "Component/CNF_PotionComponent.h"
 #include "Data/CNF_PotionDataRow.h"
+#include "Subsystem/CNF_LocSubsystem.h"
 #include "Engine/DataTable.h"
 #include "GameFramework/Pawn.h"
 
@@ -80,7 +81,27 @@ void UCNF_PotionBarWidget::RefreshSlots()
 			if (const FCNF_PotionDataRow* Row = DataTable->FindRow<FCNF_PotionDataRow>(PotionID, TEXT("PotionBarRefresh")))
 			{
 				Icon = Row->PotionIcon.LoadSynchronous();
+				FText EffectText;
+				const FText ValText = FText::AsNumber(FMath::RoundToInt(Row->Value));
+				switch (Row->EffectType)
+				{
+				case ECNF_PotionEffectType::Heal:       EffectText = FText::Format(CNFLOC("UI.Potion.Heal", "체력 +{0} HP 즉시 회복"), ValText); break;
+				case ECNF_PotionEffectType::Energy:     EffectText = FText::Format(CNFLOC("UI.Potion.Energy", "마나 +{0} 획득"), ValText); break;
+				case ECNF_PotionEffectType::Block:      EffectText = FText::Format(CNFLOC("UI.Potion.Block", "방어도 +{0} 획득"), ValText); break;
+				case ECNF_PotionEffectType::DebuffWeak: EffectText = FText::Format(CNFLOC("UI.Potion.Weak", "적 전체에 약화 {0}턴 부여"), ValText); break;
+				case ECNF_PotionEffectType::Poison:     EffectText = FText::Format(CNFLOC("UI.Potion.Poison", "적 전체에 중독 {0} 부여"), ValText); break;
+				case ECNF_PotionEffectType::BombDamage: EffectText = FText::Format(CNFLOC("UI.Potion.Bomb", "적 전체에 폭탄 피해 {0}"), ValText); break;
+				case ECNF_PotionEffectType::Resurrect:  EffectText = FText::Format(CNFLOC("UI.Potion.Resurrect", "사망 시 체력 {0}%로 부활"), ValText); break;
+				}
+				const FString TooltipStr = FString::Printf(TEXT("[%s]\n%s"),
+					Row->PotionName.IsEmpty() ? *PotionID.ToString() : *Row->PotionName.ToString(),
+					*EffectText.ToString());
+				SlotWidget->SetToolTipText(FText::FromString(TooltipStr));
 			}
+		}
+		else
+		{
+			SlotWidget->SetToolTipText(FText::GetEmpty());
 		}
 
 		SlotWidget->SetupSlot(i, PotionID, Icon);

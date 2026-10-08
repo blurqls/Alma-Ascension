@@ -3,6 +3,7 @@
 #include "UI/Dungeon/CNF_RelicFusionModal.h"
 #include "Subsystem/CNF_LocSubsystem.h"
 #include "Core/CNF_GameInstance.h"
+#include "Subsystem/CNF_SaveGameSubsystem.h"
 #include "Character/CNF_CharacterBase.h"
 #include "Component/CNF_RelicComponent.h"
 #include "Data/CNF_RelicDataRow.h"
@@ -434,6 +435,10 @@ void UCNF_RelicFusionModal::ExecuteRelicFusion()
 	const int32 RandIdx = FMath::RandRange(0, CandidatePool.Num() - 1);
 	const FName SynthesizedResultID = CandidatePool[RandIdx];
 	GI->AcquiredRelicIDs.Add(SynthesizedResultID);
+	if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+	{
+		SaveSub->UnlockCodexItem(SynthesizedResultID, FName(TEXT("Relic")));
+	}
 
 	APlayerController* PC = GetOwningPlayer();
 	ACNF_CharacterBase* PlayerChar = PC ? Cast<ACNF_CharacterBase>(PC->GetPawn()) : nullptr;

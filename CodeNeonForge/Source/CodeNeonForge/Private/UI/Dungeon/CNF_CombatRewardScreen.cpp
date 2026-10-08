@@ -258,6 +258,7 @@ void UCNF_CombatRewardScreen::OnGoldClicked()
 {
 	if (bGoldClaimed) return;
 	bGoldClaimed = true;
+	UCNF_UISFXSubsystem::Play(this, ECNF_UISFXType::GoldChanged);
 
 	if (UCNF_GameInstance* GI = GetCNFGameInstance())
 	{

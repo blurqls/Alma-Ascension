@@ -572,6 +572,25 @@ void UCNF_CharacterSelectUI::OnEmbarkClicked()
 			}
 			GI->PlayerCurrentHP = GI->PlayerMaxHP;
 
+			// 도감(Codex) 시작 유물 및 시작 덱 카드 자동 해금 등록
+			if (UCNF_SaveGameSubsystem* SaveSub = GI->GetSubsystem<UCNF_SaveGameSubsystem>())
+			{
+				for (const FName& RelicID : GI->AcquiredRelicIDs)
+				{
+					if (!RelicID.IsNone())
+					{
+						SaveSub->UnlockCodexItem(RelicID, FName(TEXT("Relic")));
+					}
+				}
+				for (const FName& CardID : GI->MasterDeckCardIDs)
+				{
+					if (!CardID.IsNone())
+					{
+						SaveSub->UnlockCodexItem(CardID, FName(TEXT("Card")));
+					}
+				}
+			}
+
 			GI->SaveSession();
 
 			UE_LOG(LogCNF, Log, TEXT("[CharacterSelectUI] 오르마 탑 등반 시작! 캐릭터=%s, 승천레벨=%d, 골드=%d, 마스터덱=%d장, 시작유물=%d개"),

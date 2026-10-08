@@ -846,7 +846,9 @@ void UCNF_Codex::PopulatePotions(const FString& FilterText)
 			case ECNF_PotionEffectType::Energy:     EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Energy", "에너지(마나) +{0} 완충"), EffectValue); break;
 			case ECNF_PotionEffectType::Block:      EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Block", "방어도 +{0} 획득"), EffectValue); break;
 			case ECNF_PotionEffectType::DebuffWeak: EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Weak", "적 전체에 약화 {0}턴 부여"), EffectValue); break;
+			case ECNF_PotionEffectType::Poison:     EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Poison", "적 전체에 중독 {0} 부여"), EffectValue); break;
 			case ECNF_PotionEffectType::BombDamage: EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Bomb", "적 전체에 폭탄 피해 {0}"), EffectValue); break;
+			case ECNF_PotionEffectType::Resurrect:  EffectText = FText::Format(CNFLOC("UI.Codex.PotionEffect.Resurrect", "치명상 시 체력 {0}%로 부활"), EffectValue); break;
 			}
 
 			const FString ToolTipStr = FString::Printf(TEXT("🧪 [%s]\n%s"), *PotionNameStr, *EffectText.ToString());
