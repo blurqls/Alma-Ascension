@@ -88,8 +88,11 @@ void ACNF_HallCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		}
 	}
 
-	// 기본 F키 다이렉트 바인딩 (IA 미할당 시에도 즉시 작동하도록 지원)
-	PlayerInputComponent->BindKey(DefaultInteractKey, IE_Pressed, this, &ACNF_HallCharacter::Interact);
+	if (!InteractAction)
+	{
+		// 기본 F키 다이렉트 바인딩 (IA 미할당 시에만 폴백으로 작동하도록 지원하여 2중 실행 방지)
+		PlayerInputComponent->BindKey(DefaultInteractKey, IE_Pressed, this, &ACNF_HallCharacter::Interact);
+	}
 }
 
 void ACNF_HallCharacter::Interact()
@@ -104,6 +107,10 @@ void ACNF_HallCharacter::Interact()
 	{
 		if (ACNF_NPCBase* NPC = Cast<ACNF_NPCBase>(Actor))
 		{
+			if (!NPC->IsPlayerInRange())
+			{
+				continue;
+			}
 			const float DistSq = FVector::DistSquared(GetActorLocation(), NPC->GetActorLocation());
 			if (DistSq < MinDistSq)
 			{

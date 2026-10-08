@@ -147,6 +147,11 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 						GI->PlayerMaxHP = AS->GetMaxHealth();
 					}
 				}
+
+				if (ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner()))
+				{
+					OwnerChar->UpdateStatusEffectWidget();
+				}
 			}
 			break;
 		}
@@ -171,6 +176,11 @@ bool UCNF_PotionComponent::UsePotion(int32 SlotIndex, AActor* TargetActor)
 				AS->SetBlock(AS->GetBlock() + Row->Value);
 				bEffectApplied = true;
 				UCNF_UISFXSubsystem::Play(GetOwner(), ECNF_UISFXType::PotionUse);
+
+				if (ACNF_CharacterBase* OwnerChar = Cast<ACNF_CharacterBase>(GetOwner()))
+				{
+					OwnerChar->UpdateStatusEffectWidget();
+				}
 			}
 			break;
 		}

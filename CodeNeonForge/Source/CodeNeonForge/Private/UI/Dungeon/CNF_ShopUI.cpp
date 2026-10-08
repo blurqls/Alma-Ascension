@@ -503,6 +503,15 @@ void UCNF_ShopUI::GenerateShopStock()
 				case ECNF_PotionEffectType::BombDamage:
 					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionBomb", "대미지 {0} 입힘"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
 					break;
+				case ECNF_PotionEffectType::Poison:
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionPoison", "적 전체에 중독 {0} 부여"), FText::AsNumber(FMath::RoundToInt(PotionRow->Value)));
+					break;
+				case ECNF_PotionEffectType::Resurrect:
+				{
+					const float ResurrectPercent = (PotionRow->Value <= 1.0f && PotionRow->Value > 0.0f) ? (PotionRow->Value * 100.0f) : PotionRow->Value;
+					PotionDesc = FText::Format(CNFLOC("UI.Shop.PotionResurrect", "사망 시 체력 {0}%로 부활"), FText::AsNumber(FMath::RoundToInt(ResurrectPercent)));
+					break;
+				}
 				default:
 					PotionDesc = CNFLOC("UI.Shop.PotionDefault", "특수 효과 물약");
 					break;

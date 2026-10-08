@@ -92,7 +92,7 @@ void ACNF_NPCBase::OnOverlapEnd(UPrimitiveComponent* OverlappedComp, AActor* Oth
 
 void ACNF_NPCBase::Interact(APlayerController* InteractingPC)
 {
-	if (!InteractingPC)
+	if (!InteractingPC || !bPlayerInRange)
 	{
 		return;
 	}

@@ -584,7 +584,7 @@ void ACNF_EventManager::ResolveChoice(int32 ChoiceIndex)
 					const FName GainedID = ExchangePool[RandIdx];
 					ExchangePool.RemoveAt(RandIdx);
 
-					ExchangeGameInstance->MasterDeckCardIDs.Add(GainedID);
+					ExchangeGameInstance->AddCardToDeck(GainedID);
 					if (ExchangeDeckComp)
 					{
 						ExchangeDeckComp->MasterDeck.Add(GainedID);

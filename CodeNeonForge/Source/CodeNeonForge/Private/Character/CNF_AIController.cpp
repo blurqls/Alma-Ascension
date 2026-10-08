@@ -407,6 +407,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 몬스터 방어도 획득
 			const float CurrentBlock = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetBlockAttribute());
 			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetBlockAttribute(), CurrentBlock + CurrentIntent.Value);
+			SelfChar->UpdateStatusEffectWidget();
 		}
 		break;
 	}
@@ -417,6 +418,7 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 몬스터 자신 힘(Strength) 버프 가산
 			const float CurrentStrength = SelfASC->GetNumericAttribute(UCNF_AttributeSet::GetStrengthAttribute());
 			SelfASC->SetNumericAttributeBase(UCNF_AttributeSet::GetStrengthAttribute(), CurrentStrength + CurrentIntent.Value);
+			SelfChar->UpdateStatusEffectWidget();
 		}
 		break;
 	}
@@ -427,6 +429,10 @@ void ACNF_AIController::ExecuteCurrentIntent()
 			// 플레이어 대상 약화(Weak) 디버프 부여
 			const float CurrentWeak = TargetASC->GetNumericAttribute(UCNF_AttributeSet::GetWeakAttribute());
 			TargetASC->SetNumericAttributeBase(UCNF_AttributeSet::GetWeakAttribute(), CurrentWeak + CurrentIntent.Value);
+			if (PlayerTarget)
+			{
+				PlayerTarget->UpdateStatusEffectWidget();
+			}
 		}
 		break;
 	}
